@@ -254,7 +254,7 @@ public final class DynUtil {
         var value = cv.value().optUnwrap();
         if (!(value instanceof ValueDynamic vd)) {
             throw new IllegalStateException("DynUtil::valueReg: value has no JVM source: "
-                    + value.getClass().getName());
+                    + value.getClass().getName() + " at " + loc);
         }
         var b = new JavaBytecodeBuilder(loc);
         var codeRes = b.addCode(loc, cv.code());

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 @Immutable
 public final class IOrderedMap<K, V> implements Iterable<Map.Entry<K, V>> {
@@ -27,6 +28,10 @@ public final class IOrderedMap<K, V> implements Iterable<Map.Entry<K, V>> {
 
     public int size() {
         return backing.size();
+    }
+
+    public Set<Map.Entry<K, V>> entrySet() {
+        return backing.entrySet();
     }
 
     public TList<K> keys() {

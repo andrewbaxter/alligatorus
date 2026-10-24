@@ -3,6 +3,8 @@ package compilerxyz.main.safejson;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
+import compilerxyz.prelude.util.IList;
+import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
@@ -112,22 +114,18 @@ public final class JsonValues {
         };
     }
 
-    public static TList<JsonValue> array(JsonValue value, Json.FieldPath path) {
+    public static IList<JsonValue> array(JsonValue value, Json.FieldPath path) {
         return switch (value) {
-            case JsonValueArray a -> TList.from(a.view());
+            case JsonValueArray a -> a.view();
             default ->
                 throw new Json.DeserializationException(
                         "Expected array, got " + value.getClass().getSimpleName(), path);
         };
     }
 
-    public static TOrderedMap<String, JsonValue> object(JsonValue value, Json.FieldPath path) {
+    public static IOrderedMap<String, JsonValue> object(JsonValue value, Json.FieldPath path) {
         return switch (value) {
-            case JsonValueObject o -> {
-                var out = new TOrderedMap<String, JsonValue>();
-                for (var entry : o.view()) out.put(entry.getKey(), entry.getValue());
-                yield out;
-            }
+            case JsonValueObject o -> o.view();
             default ->
                 throw new Json.DeserializationException(
                         "Expected object, got " + value.getClass().getSimpleName(), path);
