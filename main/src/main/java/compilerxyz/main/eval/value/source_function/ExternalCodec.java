@@ -96,8 +96,14 @@ public final class ExternalCodec {
                     artRes.drainInto(errors);
                     return EResult.errs(errors);
                 }
-                out.add(new ArtifactExternal.Exported(
-                        artRes.requireValue("ExternalCodec::export host artifact"), false));
+                var typeArtRes = Exporters.exportType(xx, loc, entry.type());
+                if (typeArtRes.hasErrors()) {
+                    typeArtRes.drainInto(errors);
+                    return EResult.errs(errors);
+                }
+                out.add(new ArtifactExternal.ExportedData(
+                        artRes.requireValue("ExternalCodec::export host artifact"),
+                        typeArtRes.requireValue("ExternalCodec::export host artifact type")));
             }
         }
         return EResult.ok(out);
@@ -156,6 +162,23 @@ public final class ExternalCodec {
                         out.add(new EvalContext.ExternalEntry(
                                 new BindingId(), entryType, new External(imported.getClass(), imported)));
                     }
+                }
+                case ArtifactExternal.ExportedData ed -> {
+                    var importedRes = ArtifactSupport.independentFinalizeImportArtifact(xx, loc, ed.artifact());
+                    if (importedRes.hasErrors()) {
+                        importedRes.drainInto(errors);
+                        return EResult.errs(errors);
+                    }
+                    var typeRes = ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, ed.type());
+                    if (typeRes.hasErrors()) {
+                        typeRes.drainInto(errors);
+                        return EResult.errs(errors);
+                    }
+                    var imported = importedRes.requireValue("ExternalCodec::import exported data external");
+                    out.add(new EvalContext.ExternalEntry(
+                            new BindingId(),
+                            typeRes.requireValue("ExternalCodec::import exported data external type"),
+                            new External(imported.getClass(), imported)));
                 }
                 case ArtifactExternal.UniqueRef uq -> {
                     out.add(new EvalContext.ExternalEntry(

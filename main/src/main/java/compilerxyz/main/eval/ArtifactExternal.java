@@ -10,6 +10,8 @@ public sealed interface ArtifactExternal extends SafeJsonSerializable {
 
     record Exported(Artifact artifact, boolean lowered) implements ArtifactExternal {}
 
+    record ExportedData(Artifact artifact, Artifact type) implements ArtifactExternal {}
+
     record UniqueRef(Unique unique) implements ArtifactExternal {}
 
     record Loc(ArtifactExpr.ArtifactQExprId loc) implements ArtifactExternal {}

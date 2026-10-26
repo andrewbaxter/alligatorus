@@ -10,10 +10,6 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.eval.dynamic.JvmConstants;
-import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -37,15 +33,7 @@ public record AspectFieldMapEntryDynamic(TypeMapEntryDynamic type) implements As
         var selfRes = DynUtil.valueReg(xx, loc, self);
         if (selfRes.hasErrors()) return selfRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
-        var out = b.invokeInterface(
-                TypeMapEntryDynamic.MAP_ENTRY_INAME,
-                spec.jvmGetter(),
-                JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Object.class), TList.of()),
-                b.reg(selfRes.requireValue("selfDyn")));
-        var fieldDesc = JvmSort.descriptor(xx, spec.type());
-        if (fieldDesc.isReference() && !fieldDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
-            out = b.checkcast(fieldDesc, out);
-        }
+        var out = TypeMapEntryDynamic.fieldReg(xx, b, b.reg(selfRes.requireValue("selfDyn")), spec);
         return EResult.ok(DynUtil.regToValue(b.code(), out, spec.type()));
     }
 

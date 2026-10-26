@@ -3,11 +3,11 @@ package compilerxyz.main.gen;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -51,7 +51,11 @@ public interface Target {
     CodeValue targetReturn(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetStage(
-            ExprContext xx, QExprId loc, Expr tree, TList<CodeValue> lowerValues, TList<CodeValue> graftValues);
+            ExprContext xx,
+            QExprId loc,
+            StagedExprCell tree,
+            TList<CodeValue> lowerValues,
+            TList<CodeValue> graftValues);
 
     EResult<CodeValue> targetIf(ExprContext xx, QExprId loc, TList<IfBranch> conditions, Opt<CodeValue> else_);
 

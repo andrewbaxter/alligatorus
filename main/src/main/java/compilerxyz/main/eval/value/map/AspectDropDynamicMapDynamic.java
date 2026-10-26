@@ -35,12 +35,15 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
         var iteratorSlot = new BindingId();
         var entryClassName = JavaInternalName.fromClass(Map.Entry.class);
         var entryDesc = JavaDataDescriptor.fromInternalName(entryClassName);
-        var objNoArgs = JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Object.class), TList.of());
 
         var body = new JavaBytecodeBuilder(loc);
         if (keyDropOpt.optIsSome()) {
             var access = new JavaBytecodeBuilder(loc);
-            var key = access.invokeInterface(entryClassName, "getKey", objNoArgs, access.load(entrySlot, entryDesc));
+            var key = TypeMapEntryDynamic.fieldReg(
+                    xx,
+                    access,
+                    access.load(entrySlot, entryDesc),
+                    type.entryType().keySpec());
             var keyDropRes = keyDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType));
@@ -51,7 +54,11 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
         }
         if (valDropOpt.optIsSome()) {
             var access = new JavaBytecodeBuilder(loc);
-            var val = access.invokeInterface(entryClassName, "getValue", objNoArgs, access.load(entrySlot, entryDesc));
+            var val = TypeMapEntryDynamic.fieldReg(
+                    xx,
+                    access,
+                    access.load(entrySlot, entryDesc),
+                    type.entryType().valueSpec());
             var valDropRes = valDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType));

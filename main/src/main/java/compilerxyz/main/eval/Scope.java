@@ -142,13 +142,14 @@ public final class Scope {
                             }
                         }
                     }
+                    var mergedRes = entry.binding.bindingMerge(xx, loc, branchBindings);
+                    if (mergedRes.hasErrors()) return mergedRes.errorsOpt();
+                    var mergedBinding = mergedRes.requireValue("Scope.merge binding");
                     if (!anyStateDiffers) {
-                        merged.add(Opt.some(new MergedEntry(entry.binding, entry.state, entry.dropState)));
+                        merged.add(Opt.some(new MergedEntry(mergedBinding, entry.state, entry.dropState)));
                     } else {
-                        var mergedRes = entry.binding.bindingMerge(xx, loc, branchBindings);
-                        if (mergedRes.hasErrors()) return mergedRes.errorsOpt();
                         merged.add(Opt.some(new MergedEntry(
-                                mergedRes.requireValue("Scope.merge binding"),
+                                mergedBinding,
                                 vx.nextDropState(),
                                 anyDropStateDiffers ? vx.nextDropState() : entry.dropState)));
                     }

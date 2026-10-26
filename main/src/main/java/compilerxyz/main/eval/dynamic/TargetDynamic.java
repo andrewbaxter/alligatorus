@@ -9,7 +9,6 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
-import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.External;
@@ -624,8 +623,11 @@ public final class TargetDynamic implements Target {
 
     @Override
     public EResult<CodeValue> targetStage(
-            ExprContext xx, QExprId loc, Expr tree, TList<CodeValue> lowerValues, TList<CodeValue> graftValues) {
-        var treeCell = new StagedExprCell(tree);
+            ExprContext xx,
+            QExprId loc,
+            StagedExprCell treeCell,
+            TList<CodeValue> lowerValues,
+            TList<CodeValue> graftValues) {
         var treeEntry = new EvalContext.ExternalEntry(
                 new BindingId(), new TypeExpr(), new External(StagedExprCell.class, treeCell));
         var b = new JavaBytecodeBuilder(loc);

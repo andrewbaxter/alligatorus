@@ -12,7 +12,13 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
+import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.dynamic.JvmConstants;
+import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -23,6 +29,7 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Pair;
+import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import java.util.Map;
 
@@ -31,12 +38,31 @@ public record TypeMapEntryDynamic(Type keyType, Type valueType) implements Aspec
 
     static final JavaInternalName MAP_ENTRY_INAME = JavaInternalName.fromClass(Map.Entry.class);
 
+    private static final JavaMethodDescriptor GETTER_DESC =
+            JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Object.class), TList.of());
+
     record FieldSpec(Type type, String jvmGetter) {}
+
+    FieldSpec keySpec() {
+        return new FieldSpec(keyType, "getKey");
+    }
+
+    FieldSpec valueSpec() {
+        return new FieldSpec(valueType, "getValue");
+    }
 
     TMap<ConstKey, FieldSpec> fieldSpecs() {
         return TMap.ofEntries(
-                new Pair<>(new ConstKey.Str("key"), new FieldSpec(keyType, "getKey")),
-                new Pair<>(new ConstKey.Str("value"), new FieldSpec(valueType, "getValue")));
+                new Pair<>(new ConstKey.Str("key"), keySpec()), new Pair<>(new ConstKey.Str("value"), valueSpec()));
+    }
+
+    static JavaBytecodeReg fieldReg(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg entry, FieldSpec spec) {
+        var raw = b.invokeInterface(MAP_ENTRY_INAME, spec.jvmGetter(), GETTER_DESC, entry);
+        var desc = JvmSort.descriptor(xx, spec.type());
+        if (desc.isReference() && !desc.value().equals(JvmConstants.DESC_OBJECT.value())) {
+            return b.checkcast(desc, raw);
+        }
+        return raw;
     }
 
     @Override

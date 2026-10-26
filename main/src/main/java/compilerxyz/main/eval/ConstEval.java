@@ -1,5 +1,6 @@
 package compilerxyz.main.eval;
 
+import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
@@ -394,7 +395,8 @@ public final class ConstEval {
                     if (opt.optIsNone()) yield EResult.errs(stageErb.errors());
                     graftValues.add(opt.optUnwrap());
                 }
-                var staged = stageErb.mustEr(xx.target.targetStage(xx, loc, tree, values, graftValues));
+                var staged =
+                        stageErb.mustEr(xx.target.targetStage(xx, loc, new StagedExprCell(tree), values, graftValues));
                 if (staged.optIsNone()) yield EResult.errs(stageErb.errors());
                 yield EResult.ok(EvalRes.of(staged.optUnwrap(), xx.scope));
             }

@@ -5,11 +5,8 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
@@ -26,21 +23,14 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
             throw new IllegalStateException("TypeMapEntryDynamic::drop: expected ValueDynamic, got "
                     + cv.value().optUnwrap().getClass());
         }
-        var descObjNoArgs = JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Object.class), TList.of());
-        record Child(Type type, String getter) {}
-        var children = TList.of(new Child(type.keyType(), "getKey"), new Child(type.valueType(), "getValue"));
         var b = new JavaBytecodeBuilder(loc);
         boolean any = false;
-        for (var child : children) {
-            var dropOpt = GenAspectDropDynamic.getMaybe(xx, child.type());
+        for (var spec : TList.of(type.keySpec(), type.valueSpec())) {
+            var dropOpt = GenAspectDropDynamic.getMaybe(xx, spec.type());
             if (dropOpt.optIsNone()) continue;
             var access = new JavaBytecodeBuilder(loc);
-            var raw = access.invokeInterface(
-                    TypeMapEntryDynamic.MAP_ENTRY_INAME,
-                    child.getter(),
-                    descObjNoArgs,
-                    DynUtil.sourceReg(xx, access, vd));
-            var childCv = DynUtil.regToValue(access.code(), raw, child.type());
+            var child = TypeMapEntryDynamic.fieldReg(xx, access, DynUtil.sourceReg(xx, access, vd), spec);
+            var childCv = DynUtil.regToValue(access.code(), child, spec.type());
             var childDropRes = dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv);
             if (childDropRes.hasErrors()) return childDropRes.reerr();
             b.add(access.code());

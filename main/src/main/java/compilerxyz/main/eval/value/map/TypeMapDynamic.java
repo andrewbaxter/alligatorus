@@ -152,6 +152,10 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
                 new Pair<>(new ConstKey.Str("put"), new FieldSpec.PutFn(new TypeMapPutFnDynamic(keyType, valueType))));
     }
 
+    TypeMapEntryDynamic entryType() {
+        return new TypeMapEntryDynamic(keyType, valueType);
+    }
+
     DynUtil.ElementDecode entryDecode() {
         return (b, raw) ->
                 b.checkcast(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Map.Entry.class)), raw);

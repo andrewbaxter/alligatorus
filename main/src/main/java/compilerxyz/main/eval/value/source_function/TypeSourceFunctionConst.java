@@ -174,6 +174,10 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                             switch (ext) {
                                 case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
                                 case ArtifactExternal.Exported ex -> deps.add(ex.artifact());
+                                case ArtifactExternal.ExportedData ed -> {
+                                    deps.add(ed.artifact());
+                                    deps.add(ed.type());
+                                }
                                 case ArtifactExternal.StagedExpr ignored -> {}
                                 case ArtifactExternal.UniqueRef ignored -> {}
                                 case ArtifactExternal.Loc ignored -> {}

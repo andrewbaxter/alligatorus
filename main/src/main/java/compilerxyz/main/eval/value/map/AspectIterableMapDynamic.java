@@ -36,7 +36,7 @@ public record AspectIterableMapDynamic<K extends Type, V extends Type>(TypeMapDy
 
     @Override
     public Type aspectIterableElementType() {
-        return new TypeMapEntryDynamic(type.keyType, type.valueType);
+        return type.entryType();
     }
 
     @Override
