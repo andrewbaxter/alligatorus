@@ -81,12 +81,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof TypeSourceFunctionConst fc)) {
-                return EResult.err(
-                        loc,
-                        "TypeSourceFunctionConst::exporterRootDelegateSelfExport: expected TypeSourceFunctionConst, got "
-                                + self.getClass());
-            }
+            var fc = MustCast.mustCast(TypeSourceFunctionConst.class, self);
             var data = fc.data;
             var set = data.set;
             if (set == null) {
@@ -173,7 +168,9 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         for (var ext : body.capturedExternals()) {
                             switch (ext) {
                                 case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
-                                case ArtifactExternal.Exported ex -> deps.add(ex.artifact());
+                                case ArtifactExternal.Lowered lw -> deps.add(lw.artifact());
+                                case ArtifactExternal.HostType ht -> deps.add(ht.artifact());
+                                case ArtifactExternal.HostValue hv -> deps.add(hv.artifact());
                                 case ArtifactExternal.ExportedData ed -> {
                                     deps.add(ed.artifact());
                                     deps.add(ed.type());

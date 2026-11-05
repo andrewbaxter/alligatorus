@@ -13,6 +13,7 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.function.TypeFunctionConst;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 
@@ -38,7 +39,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         if (argCodesRes.hasErrors()) return argCodesRes.reerr();
         var positional = argCodesRes.requireValue("TypeSourceFunctionConst::call arg codes");
 
-        var descRes = TypeFunctionConst.descriptorFor(xx, loc, argType, retType, false);
+        var descRes = TypeFunctionConst.descriptorFor(xx, argType, retType, false);
         if (descRes.hasErrors()) return descRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(set);
@@ -56,7 +57,8 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         if (retType.optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), invocation.optUnwrap(), retType.optUnwrap()));
+        return EResult.ok(
+                DynUtil.regToValue(b.code(), invocation.optUnwrap(), TypeHostedConst.of(xx, retType.optUnwrap())));
     }
 
     @Override

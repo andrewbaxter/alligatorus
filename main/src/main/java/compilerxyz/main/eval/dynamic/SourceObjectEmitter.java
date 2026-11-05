@@ -6,9 +6,6 @@ import compilerxyz.main.eval.value.source_interface.InterfaceMethodData;
 import compilerxyz.main.eval.value.source_object.SourceObjectInstance;
 import compilerxyz.main.eval.value.source_object.SourceObjectInterfaceMethodImplData;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
-import compilerxyz.main.gen.AspectConsumeDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import compilerxyz.prelude.util.TOrderedSet;
@@ -61,15 +58,7 @@ public final class SourceObjectEmitter {
                     "SourceObjectEmitter.interfaceMethodMethodDescriptor: missing compiledArgParamTypes");
         }
         for (var argType : m.compiledArgParamTypes.optUnwrap()) {
-            var argConsume =
-                    switch (GenAspectConsumeDynamic.getMaybe(xx, argType)) {
-                        case Opt.Some<AspectConsumeDynamic> s -> s.value();
-                        case Opt.None<AspectConsumeDynamic> n ->
-                            throw new IllegalStateException(
-                                    "SourceObjectEmitter.interfaceMethodMethodDescriptor: argParamType "
-                                            + argType.typeDesc() + " does not implement AspectConsumeDynamic");
-                    };
-            jvmParamDescs.add(argConsume.aspectConsumeDynamicJvmClass(xx));
+            jvmParamDescs.add(JvmSort.descriptor(xx, argType));
         }
         var retDesc = ifaceMethod.jvmDescriptor.returnDescriptor();
         return JavaMethodDescriptor.fromParts(retDesc, jvmParamDescs);

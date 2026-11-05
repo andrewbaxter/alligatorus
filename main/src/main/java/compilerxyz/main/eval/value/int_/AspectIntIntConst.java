@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.int_;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectInt;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectIntIntConst implements AspectInt {
     public static final AspectIntIntConst INSTANCE = new AspectIntIntConst();
@@ -11,7 +12,9 @@ public final class AspectIntIntConst implements AspectInt {
 
     @Override
     public long aspectIntGet(Value value) {
-        if (value instanceof ValueObjectConst v && v.data() instanceof Number dv) return dv.longValue();
-        throw new IllegalArgumentException("TypeIntConst::get: expected int ValueObjectConst, got " + value.getClass());
+        return MustCast.mustCast(
+                        Number.class,
+                        MustCast.mustCast(ValueObjectConst.class, value).data())
+                .longValue();
     }
 }

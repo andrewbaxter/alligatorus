@@ -17,6 +17,7 @@ import compilerxyz.main.eval.dynamic.DynUtil.ArgSignatureSlot;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.argrecord.ArgumentEntry;
 import compilerxyz.main.eval.value.argrecord.ArgumentRecordBinding;
 import compilerxyz.main.eval.value.argrecord.ArgumentTuple;
@@ -27,6 +28,7 @@ import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -79,10 +81,7 @@ public final class SourceDataMethodData {
         }
         var implExprValue = implExpr.optUnwrap();
         implExpr = Opt.none();
-        if (!(implExprValue instanceof Expr implExprAst)) {
-            throw new AssertionError(
-                    "Data type '" + dtName + "' method '" + name + "' impl is not an Expr: " + implExprValue);
-        }
+        var implExprAst = MustCast.mustCast(Expr.class, implExprValue);
         var bodyLoc = implExprAst.loc();
         var retT = retType;
         var innerVx = new EvalContext(xx.vx.ix);
@@ -108,7 +107,7 @@ public final class SourceDataMethodData {
         Opt<TList<BindingId>> argSlotIdsOut = Opt.none();
         if (argType.optIsSome()) {
             var argT = argType.optUnwrap();
-            var slotsRes = DynUtil.argSignatureSlots(xx, bodyLoc, argT);
+            var slotsRes = DynUtil.argSignatureSlots(xx, argT);
             if (slotsRes.hasErrors()) return slotsRes.errorsOpt();
             var argSlots = slotsRes.requireValue("SourceDataMethodData::finish argSignatureSlots");
             var argSlotIds = new TList<BindingId>(argSlots.size());
@@ -160,7 +159,7 @@ public final class SourceDataMethodData {
         var implEv = implResult.requireValue("SourceDataMethodData::compile constEval");
         var implCv = implEv.cv();
         var convertedResult = retT.optIsSome()
-                ? Eval.typecheckConvert(methodXx, bodyLoc, retT.optUnwrap(), implCv)
+                ? Eval.typecheckConvert(methodXx, bodyLoc, TypeForms.registerForm(methodXx, retT.optUnwrap()), implCv)
                 : EResult.ok(implCv);
         if (convertedResult.hasErrors()) {
             return convertedResult.errorsOpt();

@@ -2,6 +2,7 @@ package compilerxyz.main.gen;
 
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
@@ -12,6 +13,7 @@ import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
 
 @BuiltinFull(uniqueId = 2006L, scopeId = 3006)
 @BuiltinPath("eval.target")
@@ -21,11 +23,15 @@ public interface Target {
 
     EResult<Binding> targetInitialBind(ExprContext xx, QExprId loc, Type type);
 
-    boolean targetValueIsRuntime(ExprContext xx, Value value);
-
     @BuiltinFull(uniqueId = 1049L)
     @BuiltinPath("types.exit_value")
     record ExitValue(boolean carries, CodeValue cv) {}
+
+    EResult<CodeValue> targetLower(ExprContext xx, QExprId loc, Value value);
+
+    CodeValue targetRecord(ExprContext xx, QExprId loc, Code code, TOrderedMap<ConstKey, EResult<CodeValue>> fields);
+
+    CodeValue targetTuple(ExprContext xx, QExprId loc, Code code, TList<EResult<CodeValue>> elements);
 
     EResult<CodeValue> targetSourceValue(ExprContext xx, QExprId loc, CodeValue cv);
 
@@ -48,7 +54,7 @@ public interface Target {
 
     EResult<Code> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
 
-    CodeValue targetReturn(ExprContext xx, QExprId loc, CodeValue cv);
+    EResult<CodeValue> targetReturn(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetStage(
             ExprContext xx,

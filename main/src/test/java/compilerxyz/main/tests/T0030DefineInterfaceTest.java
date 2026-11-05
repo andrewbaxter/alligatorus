@@ -83,7 +83,27 @@ public final class T0030DefineInterfaceTest {
                                                                                                                                 "to_dynamic",
                                                                                                                                 "xx",
                                                                                                                                 "loc",
-                                                                                                                                "cv"))),
+                                                                                                                                "cv")))))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        mb.call(
+                                                                                mb.field(
+                                                                                        mb.call(
+                                                                                                mb.typesMap(),
+                                                                                                mb.tupleOf(
+                                                                                                        mb
+                                                                                                                .typesConstkey(),
+                                                                                                        mb
+                                                                                                                .typesExpr())),
+                                                                                        mb.str("new")),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
                                                                                                 new TestMb.RecordPair(
                                                                                                         "jvm_class",
                                                                                                         mb.stage(
@@ -92,7 +112,7 @@ public final class T0030DefineInterfaceTest {
                                                                                                                                 mb
                                                                                                                                         .typesString(),
                                                                                                                                 mb
-                                                                                                                                        .evalAspectConsumeDynamic(),
+                                                                                                                                        .evalAspectDynamic(),
                                                                                                                                 "jvm_class",
                                                                                                                                 "xx")))))))))),
                                         mb.call(
@@ -368,7 +388,27 @@ public final class T0030DefineInterfaceTest {
                                                                                                                                 "to_dynamic",
                                                                                                                                 "xx",
                                                                                                                                 "loc",
-                                                                                                                                "cv"))),
+                                                                                                                                "cv")))))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        mb.call(
+                                                                                mb.field(
+                                                                                        mb.call(
+                                                                                                mb.typesMap(),
+                                                                                                mb.tupleOf(
+                                                                                                        mb
+                                                                                                                .typesConstkey(),
+                                                                                                        mb
+                                                                                                                .typesExpr())),
+                                                                                        mb.str("new")),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
                                                                                                 new TestMb.RecordPair(
                                                                                                         "jvm_class",
                                                                                                         mb.stage(
@@ -377,7 +417,7 @@ public final class T0030DefineInterfaceTest {
                                                                                                                                 mb
                                                                                                                                         .typesString(),
                                                                                                                                 mb
-                                                                                                                                        .evalAspectConsumeDynamic(),
+                                                                                                                                        .evalAspectDynamic(),
                                                                                                                                 "jvm_class",
                                                                                                                                 "xx")))))))))),
                                         mb.call(

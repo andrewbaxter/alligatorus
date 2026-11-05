@@ -9,6 +9,7 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.SourceUnionEmitter;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.prelude.util.TList;
 
@@ -25,7 +26,7 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
 
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionSourceUnionDynamic::test base"));
@@ -36,7 +37,7 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var variantType = type.variants.get(variantIndex).type;
         var internal = type.variantInternal(variantIndex);
@@ -45,6 +46,6 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var baseReg = b.reg(baseRes.requireValue("AspectUnionSourceUnionDynamic::extract base"));
         var variant = b.checkcast(JavaDataDescriptor.fromInternalName(internal), baseReg);
         var payload = b.getField(internal, SourceUnionEmitter.PAYLOAD_FIELD, payloadDesc, variant);
-        return EResult.ok(DynUtil.regToValue(b.code(), payload, variantType));
+        return EResult.ok(DynUtil.regToValue(b.code(), payload, TypeHostedConst.of(xx, variantType)));
     }
 }

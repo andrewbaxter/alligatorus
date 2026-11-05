@@ -20,7 +20,7 @@ public record AspectFieldSourceObjectConst(TypeSourceObjectConst type) implement
         if (DynUtil.dynamicHasCode(self)) {
             return GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, self, key);
         }
-        var selfCodeRes = new AspectConsumeDynamicSourceObjectConst(type).aspectConsumeDynamicToDynamic(xx, loc, self);
+        var selfCodeRes = new ConvertSourceObjectConst(type).convertToDynamic(loc, self);
         if (selfCodeRes.hasErrors()) return selfCodeRes.reerr();
         var selfDynamic = selfCodeRes.requireValue("TypeSourceObjectConst::field toDynamic");
         return GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, selfDynamic, key);

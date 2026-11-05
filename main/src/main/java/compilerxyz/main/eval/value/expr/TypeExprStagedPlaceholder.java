@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.expr;
 
 import compilerxyz.main.artifact.ArtifactExporter;
+import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
@@ -8,9 +9,17 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
+import compilerxyz.main.eval.aspect.AspectDynamicObject;
+import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.value.object.TypeObjectDynamic;
+import compilerxyz.main.gen.GenAspectBind;
+import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenTypeExprStagedPlaceholder;
@@ -40,6 +49,18 @@ public record TypeExprStagedPlaceholder() implements Aspect, Type, Value {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicObject.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicObject.INSTANCE);
+        }
+        if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
+            return Opt.some(new AspectFieldUseDynamicDefault(this));
+        }
+        if (key.equals(GenAspectBindDynamic.AspectId)) {
+            return Opt.some(AspectBindDynamicDefault.INSTANCE);
+        }
+        if (key.equals(GenAspectBind.AspectId)) {
+            return Opt.some(AspectBindViaTarget.INSTANCE);
         }
         return Opt.none();
     }
@@ -74,7 +95,7 @@ public record TypeExprStagedPlaceholder() implements Aspect, Type, Value {
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
-        return Opt.none();
+        return Opt.some(ExporterRoot.EXPR_STAGED_PLACEHOLDER);
     }
 
     @Override

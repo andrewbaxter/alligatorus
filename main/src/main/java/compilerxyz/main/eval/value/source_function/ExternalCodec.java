@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_function;
 
+import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.ArtifactExpr;
@@ -12,101 +13,96 @@ import compilerxyz.main.eval.ExprArtifacts;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.StageLiftCell;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.unique.TypeUniqueDynamic;
 import compilerxyz.main.gen.GenQExprId;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 public final class ExternalCodec {
     private ExternalCodec() {}
+
+    private static Opt<Artifact> drain(EResult<Artifact> res, TList<ExprErr> errors) {
+        if (res.hasErrors()) {
+            res.drainInto(errors);
+            return Opt.none();
+        }
+        return Opt.some(res.requireValue("ExternalCodec::export artifact"));
+    }
 
     public static EResult<TList<ArtifactExternal>> exportExternals(
             ExprContext xx, QExprId loc, TList<EvalContext.ExternalEntry> entries) {
         var errors = new TList<ExprErr>();
         var out = new TList<ArtifactExternal>(entries.size());
         for (var entry : entries) {
-            var host = entry.external().hostValue();
-            if (host instanceof StagedExprCell cell && cell.value() instanceof Expr expr) {
-                var exprArtRes = ExprArtifacts.exprToArtifact(xx, expr);
-                if (exprArtRes.hasErrors()) {
-                    exprArtRes.drainInto(errors);
-                    return EResult.errs(errors);
+            switch (entry.external().host()) {
+                case ExternalHost.Staged s -> {
+                    var value = s.cell().value();
+                    if (value.valueType()
+                            .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
+                            .optIsSome()) {
+                        var exprArtRes = ExprArtifacts.exprToArtifact(xx, MustCast.mustCast(Expr.class, value));
+                        if (exprArtRes.hasErrors()) {
+                            exprArtRes.drainInto(errors);
+                            return EResult.errs(errors);
+                        }
+                        out.add(new ArtifactExternal.StagedExpr(
+                                exprArtRes.requireValue("ExternalCodec::export StagedExpr artifact")));
+                    } else {
+                        var art = drain(Exporters.exportValue(xx, loc, value), errors);
+                        if (art.optIsNone()) return EResult.errs(errors);
+                        out.add(new ArtifactExternal.Lowered(art.optUnwrap()));
+                    }
                 }
-                var exprArt = exprArtRes.requireValue("ExternalCodec::export StagedExpr artifact");
-                out.add(new ArtifactExternal.StagedExpr(exprArt));
-            } else if (host instanceof StagedExprCell cell && cell.value() instanceof Value lowered) {
-                var artRes = Exporters.exportValue(xx, loc, lowered);
-                if (artRes.hasErrors()) {
-                    artRes.drainInto(errors);
-                    return EResult.errs(errors);
+                case ExternalHost.Lift l -> {
+                    var art = drain(Exporters.exportType(xx, loc, l.cell().sourceType()), errors);
+                    if (art.optIsNone()) return EResult.errs(errors);
+                    out.add(new ArtifactExternal.StageLift(art.optUnwrap()));
                 }
-                out.add(new ArtifactExternal.Exported(
-                        artRes.requireValue("ExternalCodec::export lowered value artifact"), true));
-            } else if (host instanceof StagedExprCell cell && cell.value() instanceof Type lowered) {
-                var artRes = Exporters.exportType(xx, loc, lowered);
-                if (artRes.hasErrors()) {
-                    artRes.drainInto(errors);
-                    return EResult.errs(errors);
+                case ExternalHost.HostType t -> {
+                    var art = drain(Exporters.exportType(xx, loc, t.type()), errors);
+                    if (art.optIsNone()) return EResult.errs(errors);
+                    out.add(new ArtifactExternal.HostType(art.optUnwrap()));
                 }
-                out.add(new ArtifactExternal.Exported(
-                        artRes.requireValue("ExternalCodec::export lowered artifact"), true));
-            } else if (host instanceof StagedExprCell cell) {
-                return EResult.err(
-                        loc,
-                        "ExternalCodec: lowered value is not exportable: "
-                                + cell.value().getClass().getSimpleName());
-            } else if (host instanceof StageLiftCell liftCell) {
-                var srcTypeArtRes = Exporters.exportType(xx, loc, liftCell.sourceType());
-                if (srcTypeArtRes.hasErrors()) {
-                    srcTypeArtRes.drainInto(errors);
-                    return EResult.errs(errors);
+                case ExternalHost.HostValue v -> {
+                    var art = drain(Exporters.exportValue(xx, loc, v.value()), errors);
+                    if (art.optIsNone()) return EResult.errs(errors);
+                    out.add(new ArtifactExternal.HostValue(art.optUnwrap()));
                 }
-                var srcTypeArt = srcTypeArtRes.requireValue("ExternalCodec::export StageLift source type artifact");
-                out.add(new ArtifactExternal.StageLift(srcTypeArt));
-            } else if (host instanceof Type type) {
-                var artRes = Exporters.exportType(xx, loc, type);
-                if (artRes.hasErrors()) {
-                    artRes.drainInto(errors);
-                    return EResult.errs(errors);
+                case ExternalHost.Id i -> out.add(new ArtifactExternal.UniqueRef(i.unique()));
+                case ExternalHost.Loc l ->
+                    out.add(new ArtifactExternal.Loc(ArtifactExpr.ArtifactQExprId.fromQExprId(l.loc())));
+                case ExternalHost.Graft g -> {
+                    var data = exportData(xx, loc, entry.type(), g.cv(), errors);
+                    if (data.optIsNone()) return EResult.errs(errors);
+                    out.add(data.optUnwrap());
                 }
-                out.add(new ArtifactExternal.Exported(
-                        artRes.requireValue("ExternalCodec::export host type artifact"), false));
-            } else if (host instanceof Value value) {
-                var artRes = Exporters.exportValue(xx, loc, value);
-                if (artRes.hasErrors()) {
-                    artRes.drainInto(errors);
-                    return EResult.errs(errors);
+                case ExternalHost.Data d -> {
+                    var data = exportData(xx, loc, entry.type(), d.data(), errors);
+                    if (data.optIsNone()) return EResult.errs(errors);
+                    out.add(data.optUnwrap());
                 }
-                out.add(new ArtifactExternal.Exported(
-                        artRes.requireValue("ExternalCodec::export host value artifact"), false));
-            } else if (host instanceof Unique u) {
-                out.add(new ArtifactExternal.UniqueRef(u));
-            } else if (host instanceof QExprId q) {
-                out.add(new ArtifactExternal.Loc(ArtifactExpr.ArtifactQExprId.fromQExprId(q)));
-            } else {
-                var artRes = Exporters.exportData(xx, loc, TypeForms.constForm(xx, entry.type()), host);
-                if (artRes.hasErrors()) {
-                    artRes.drainInto(errors);
-                    return EResult.errs(errors);
-                }
-                var typeArtRes = Exporters.exportType(xx, loc, entry.type());
-                if (typeArtRes.hasErrors()) {
-                    typeArtRes.drainInto(errors);
-                    return EResult.errs(errors);
-                }
-                out.add(new ArtifactExternal.ExportedData(
-                        artRes.requireValue("ExternalCodec::export host artifact"),
-                        typeArtRes.requireValue("ExternalCodec::export host artifact type")));
             }
         }
         return EResult.ok(out);
+    }
+
+    private static Opt<ArtifactExternal> exportData(
+            ExprContext xx, QExprId loc, Type type, Object host, TList<ExprErr> errors) {
+        var art = drain(Exporters.exportData(xx, loc, TypeForms.constForm(xx, type), host), errors);
+        if (art.optIsNone()) return Opt.none();
+        var typeArt = drain(Exporters.exportType(xx, loc, type), errors);
+        if (typeArt.optIsNone()) return Opt.none();
+        return Opt.some(new ArtifactExternal.ExportedData(art.optUnwrap(), typeArt.optUnwrap()));
     }
 
     public static EResult<TList<EvalContext.ExternalEntry>> importExternals(
@@ -121,10 +117,9 @@ public final class ExternalCodec {
                         exprRes.drainInto(errors);
                         return EResult.errs(errors);
                     }
-                    var expr = exprRes.requireValue("ExternalCodec::import StagedExpr expr");
-                    var cell = new StagedExprCell(expr);
+                    var cell = new StagedExprCell(exprRes.requireValue("ExternalCodec::import StagedExpr expr"));
                     out.add(new EvalContext.ExternalEntry(
-                            new BindingId(), new TypeExpr(), new External(StagedExprCell.class, cell)));
+                            new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell))));
                 }
                 case ArtifactExternal.StageLift sl -> {
                     var typeRes =
@@ -137,31 +132,43 @@ public final class ExternalCodec {
                     var liftCell = new StageLiftCell(
                             loc, xx.vx, xx.importState, xx.scope, sourceType, xx.currentExceptionType, xx.target);
                     out.add(new EvalContext.ExternalEntry(
-                            new BindingId(), sourceType, new External(StageLiftCell.class, liftCell)));
+                            new BindingId(), sourceType, new External(new ExternalHost.Lift(liftCell))));
                 }
-                case ArtifactExternal.Exported ex -> {
-                    var importedRes = ArtifactSupport.independentFinalizeImportArtifact(xx, loc, ex.artifact());
+                case ArtifactExternal.Lowered lw -> {
+                    var importedRes = ArtifactSupport.independentFinalizeImportArtifact(xx, loc, lw.artifact());
                     if (importedRes.hasErrors()) {
                         importedRes.drainInto(errors);
                         return EResult.errs(errors);
                     }
-                    var imported = importedRes.requireValue("ExternalCodec::import exported external");
-                    if (ex.lowered()) {
-                        var cell = new StagedExprCell(imported);
-                        out.add(new EvalContext.ExternalEntry(
-                                new BindingId(), new TypeExpr(), new External(StagedExprCell.class, cell)));
-                    } else {
-                        var entryType =
-                                switch (imported) {
-                                    case Type t -> t;
-                                    case Value v -> v.valueType();
-                                    default ->
-                                        throw new IllegalStateException("ExternalCodec: imported host external "
-                                                + imported.getClass().getName() + " is neither a type nor a value");
-                                };
-                        out.add(new EvalContext.ExternalEntry(
-                                new BindingId(), entryType, new External(imported.getClass(), imported)));
+                    var value = MustCast.mustCast(
+                            Value.class, importedRes.requireValue("ExternalCodec::import lowered external"));
+                    out.add(new EvalContext.ExternalEntry(
+                            new BindingId(),
+                            new TypeExpr(),
+                            new External(new ExternalHost.Staged(new StagedExprCell(value)))));
+                }
+                case ArtifactExternal.HostType ht -> {
+                    var typeRes = ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, ht.artifact());
+                    if (typeRes.hasErrors()) {
+                        typeRes.drainInto(errors);
+                        return EResult.errs(errors);
                     }
+                    var type = typeRes.requireValue("ExternalCodec::import host type external");
+                    out.add(new EvalContext.ExternalEntry(
+                            new BindingId(), type, new External(new ExternalHost.HostType(type.getClass(), type))));
+                }
+                case ArtifactExternal.HostValue hv -> {
+                    var importedRes = ArtifactSupport.independentFinalizeImportArtifact(xx, loc, hv.artifact());
+                    if (importedRes.hasErrors()) {
+                        importedRes.drainInto(errors);
+                        return EResult.errs(errors);
+                    }
+                    var value = MustCast.mustCast(
+                            Value.class, importedRes.requireValue("ExternalCodec::import host value external"));
+                    out.add(new EvalContext.ExternalEntry(
+                            new BindingId(),
+                            value.valueType(),
+                            new External(new ExternalHost.HostValue(value.getClass(), value))));
                 }
                 case ArtifactExternal.ExportedData ed -> {
                     var importedRes = ArtifactSupport.independentFinalizeImportArtifact(xx, loc, ed.artifact());
@@ -178,16 +185,17 @@ public final class ExternalCodec {
                     out.add(new EvalContext.ExternalEntry(
                             new BindingId(),
                             typeRes.requireValue("ExternalCodec::import exported data external type"),
-                            new External(imported.getClass(), imported)));
+                            new External(new ExternalHost.Data(imported.getClass(), imported))));
                 }
                 case ArtifactExternal.UniqueRef uq -> {
                     out.add(new EvalContext.ExternalEntry(
-                            new BindingId(), new TypeUniqueDynamic(), new External(Unique.class, uq.unique())));
+                            new BindingId(), new TypeUniqueDynamic(), new External(new ExternalHost.Id(uq.unique()))));
                 }
                 case ArtifactExternal.Loc l -> {
-                    var q = l.loc().toQExprId();
                     out.add(new EvalContext.ExternalEntry(
-                            new BindingId(), GenQExprId.dynamicType(), new External(QExprId.class, q)));
+                            new BindingId(),
+                            GenQExprId.dynamicType(),
+                            new External(new ExternalHost.Loc(l.loc().toQExprId()))));
                 }
             }
         }

@@ -7,6 +7,7 @@ import compilerxyz.main.eval.value.object.ObjectAspectSource;
 import compilerxyz.main.eval.value.object.TypeObjectDynamic;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.prelude.util.IList;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -48,10 +49,7 @@ public final class InterfaceData {
         }
         var methods = new TList<InterfaceMethodData>();
         for (var m : type.methods()) {
-            if (!(m.funcType() instanceof TypeMethodDynamic mt)) {
-                throw new IllegalStateException(type.typeDesc() + "::ofBuiltinType: method " + m.langName()
-                        + " funcType is not TypeMethodDynamic");
-            }
+            var mt = MustCast.mustCast(TypeMethodDynamic.class, m.funcType());
             methods.add(new InterfaceMethodData(m.langName(), mt.arg(), mt.ret(), mt.methodName(), mt.descriptor()));
         }
         return new InterfaceData(

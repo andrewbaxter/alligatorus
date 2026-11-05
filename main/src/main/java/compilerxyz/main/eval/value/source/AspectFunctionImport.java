@@ -14,8 +14,10 @@ import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.IOrderedMap;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -48,12 +50,18 @@ public record AspectFunctionImport(TypeImport type) implements AspectFunction {
             }
             var fieldCv = fieldRes.requireValue("import field");
             if (fieldCv.value().optIsNone()
-                    || !(fieldCv.value().optUnwrap() instanceof ValueObjectConst voc)
-                    || !(voc.type() instanceof TypeSourceSpec)
-                    || !(voc.data() instanceof SourceSpecValue specValue)) {
+                    || fieldCv.value()
+                            .optUnwrap()
+                            .valueType()
+                            .typeAspect(xx, GenTrivialIdentityAspects.TYPE_SOURCE_SPEC_IDENTITY)
+                            .optIsNone()) {
                 erb.errPush("import: entry '" + key.constKeyToCanonical() + "' is not a source spec");
                 continue;
             }
+            var specValue = MustCast.mustCast(
+                    SourceSpecValue.class,
+                    MustCast.mustCast(ValueObjectConst.class, fieldCv.value().optUnwrap())
+                            .data());
             specs.put(key, specValue);
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

@@ -6,19 +6,23 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenQExprId;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.util.Opt;
 import org.objectweb.asm.tree.LdcInsnNode;
 
@@ -33,9 +37,9 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var aspectTypeRes = GenAspectType.get(xx, loc, argValue.valueType());
         if (aspectTypeRes.hasErrors()) return aspectTypeRes.reerr();
         var destType = aspectTypeRes.requireValue("code.target.cast AspectType").aspectTypeType(argValue);
-        var consumeRes = GenAspectConsumeDynamic.get(xx, loc, destType);
+        var consumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, destType));
         if (consumeRes.hasErrors()) return consumeRes.reerr();
-        var destDesc = consumeRes.requireValue("code.target.cast dest consume").aspectConsumeDynamicJvmClass(xx);
+        var destDesc = consumeRes.requireValue("code.target.cast dest dynamic").aspectDynamicJvmClass(xx);
         if (!destDesc.isReference() || destDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
             return EResult.err(
                     loc,
@@ -45,9 +49,14 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var selfRes = DynUtil.valueReg(xx, loc, self);
         if (selfRes.hasErrors()) return selfRes.reerr();
         var locEntry = new EvalContext.ExternalEntry(
-                new BindingId(), GenQExprId.dynamicType(), new External(QExprId.class, loc));
+                new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
         var b = new JavaBytecodeBuilder(loc);
-        if (destType instanceof TypeSourceObjectDynamic destObject && destObject.set != null) b.defSet(destObject.set);
+        var destObjectOpt = AspectLookup.getMaybe(
+                xx,
+                destType,
+                GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_DYNAMIC_IDENTITY,
+                TypeSourceObjectDynamic.class);
+        if (destObjectOpt.optIsSome() && destObjectOpt.optUnwrap().set != null) b.defSet(destObjectOpt.optUnwrap().set);
         var selfReg = b.reg(selfRes.requireValue("selfDyn"));
         var argRes = b.addCode(loc, argument.code());
         if (argRes.optIsSome()) return EResult.errs(argRes.optUnwrap());

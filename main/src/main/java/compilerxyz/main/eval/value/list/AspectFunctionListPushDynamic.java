@@ -10,6 +10,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 
@@ -18,7 +19,7 @@ public record AspectFunctionListPushDynamic(TypeListPushDynamic type) implements
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var elementType = type.listType().elementType;
-        var convertedRes = Eval.typecheckConvert(xx, loc, elementType, argument);
+        var convertedRes = Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, elementType), argument);
         if (convertedRes.hasErrors()) return convertedRes.reerr();
         var converted = convertedRes.requireValue("typecheckConvert");
         var argRes = DynUtil.materialize(xx, loc, converted);

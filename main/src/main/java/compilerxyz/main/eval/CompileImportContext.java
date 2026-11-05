@@ -1,9 +1,9 @@
 package compilerxyz.main.eval;
 
+import compilerxyz.main.artifact.ArtifactImportScope;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.builtin.FileHandle;
 import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
-import compilerxyz.main.eval.dynamic.CompileImportContextTarget;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.langhelp.Compiles;
@@ -25,17 +25,18 @@ public final class CompileImportContext {
     final Counter evalRootCounter = new Counter();
     private final Counter uniqueCounter = new Counter();
     public final Artifacts artifacts;
-    final ArtifactImportScope artifactImportScope = new ArtifactImportScope();
+    public final ArtifactImportScope artifactImportScope = new ArtifactImportScope();
     final GlobalContext gx;
     public final ImportStateId importState;
     final TSet<DefSetId> installedDefSets = new TSet<>();
 
     public final SourceId sourceId;
     final SourceSpecAbsolute currentSpec;
+    final TList<CompileId> dependencies = new TList<>();
     final TList<CompileId> localDependencies = new TList<>();
     final TList<Compiles.LocalMeta> localData = new TList<>();
 
-    public final CompileImportContextTarget dynamic;
+    public final CompileImportContextDynamic dynamic;
 
     CompileImportContext(
             GlobalContext gx,

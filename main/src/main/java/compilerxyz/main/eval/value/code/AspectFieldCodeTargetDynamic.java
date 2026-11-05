@@ -9,6 +9,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.prelude.util.Opt;
@@ -31,9 +32,11 @@ public final class AspectFieldCodeTargetDynamic implements AspectField {
         if (!ck.equals(TypeCodeTargetDynamic.CAST_KEY)) {
             return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on code.target");
         }
-        if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic selfVd)) {
+        var selfVdOpt = DynUtil.runtimeValue(self);
+        if (selfVdOpt.optIsNone()) {
             return EResult.err(loc, "code.target: receiver has no dynamic source");
         }
+        var selfVd = selfVdOpt.optUnwrap();
         return EResult.ok(new CodeValue(
                 self.code(),
                 EvalOutcome.ofValue(new ValueDynamic(selfVd.source(), new TypeCodeTargetCastFnDynamic()))));

@@ -8,6 +8,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -41,7 +42,7 @@ public record AspectIterableListDynamic<T extends Type>(TypeListDynamic<T> type)
     @Override
     public EResult<CodeValue> aspectIterableForeach(
             ExprContext xx, QExprId loc, CodeValue base, Binding loop, Code elementBind, CodeValue body) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var bodyCodeRes = foreachBody(xx, loc, body);
         if (bodyCodeRes.hasErrors()) return bodyCodeRes.reerr();
@@ -52,12 +53,12 @@ public record AspectIterableListDynamic<T extends Type>(TypeListDynamic<T> type)
         var slots = mustCast(BindingIteratorIndexed.class, loop);
         var b = new JavaBytecodeBuilder(loc);
         b.store(slots.baseSlot(), b.reg(baseRes.requireValue("base")));
-        var loopRes = indexLoop(loc, type, slots, b, elementBindDyn, bodyCode);
-        if (loopRes.hasErrors()) return loopRes.reerr();
+        var loopErrs = indexLoop(loc, type, slots, b, elementBindDyn, bodyCode);
+        if (loopErrs.optIsSome()) return EResult.errs(loopErrs.optUnwrap());
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }
 
-    static EResult<Object> indexLoop(
+    static Opt<TList<ExprErr>> indexLoop(
             QExprId loc,
             TypeListDynamic<?> type,
             BindingIteratorIndexed slots,
@@ -74,7 +75,7 @@ public record AspectIterableListDynamic<T extends Type>(TypeListDynamic<T> type)
         b.branch(Opcodes.IF_ICMPGE, doneKey, index, size);
         b.add(elementBind);
         var bodyRes = b.addCode(loc, body);
-        if (bodyRes.optIsSome()) return EResult.errs(bodyRes.optUnwrap());
+        if (bodyRes.optIsSome()) return bodyRes;
         var next = b.op(
                 Opcodes.IADD,
                 JavaDataDescriptor.DESC_INT,
@@ -83,7 +84,7 @@ public record AspectIterableListDynamic<T extends Type>(TypeListDynamic<T> type)
         b.store(slots.indexSlot(), next);
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(new Object());
+        return Opt.none();
     }
 
     @Override

@@ -6,7 +6,6 @@ import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.CodeLoc;
-import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -18,9 +17,9 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
-import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
 import compilerxyz.main.gen.Binding;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenBuiltinTree;
 import compilerxyz.main.gen.Value;
@@ -55,7 +54,7 @@ public final class CompileModule {
     private CompileModule() {}
 
     public record CompileModuleResult(
-            CompileRes res, TList<CompileId> localDeps, TList<Compiles.LocalMeta> localData) {}
+            CompileRes res, TList<CompileId> deps, TList<CompileId> localDeps, TList<Compiles.LocalMeta> localData) {}
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
@@ -101,7 +100,7 @@ public final class CompileModule {
                         case Expr.Graft.Evaluated g -> false;
                         case Expr.If i -> false;
                         case Expr.Labeled l -> false;
-                        case Expr.Literal l -> false;
+                        case Expr.Lowered l -> false;
                         case Expr.Lower l -> false;
                         case Expr.Match m -> false;
                         case Expr.OperatorBinary o -> false;
@@ -123,8 +122,7 @@ public final class CompileModule {
                 var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
                 var evalTarget = new TargetDynamic(
                         Opt.some(JavaInternalName.of(EvalRootEmitter.toInternalName(evalBinaryName))));
-                var evalXx = new ExprContext(
-                        evalRootScope, evalTarget, evalVx, importState, Opt.some(new TypeStringConst()), Opt.none());
+                var evalXx = new ExprContext(evalRootScope, evalTarget, evalVx, importState, Opt.none(), Opt.none());
                 var res = GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState);
                 if (res.hasErrors()) {
                     evalResult = new EvalOutcome.Err(res.errorsOpt().optUnwrap());
@@ -145,9 +143,12 @@ public final class CompileModule {
                 var evalRes = cvRes.requireValue("Eval::eval constEval");
                 var cv = evalRes.cv();
                 Opt<CodeDynamicReg> stage1Code;
-                Opt<Value> fallbackValue;
-                Opt<Type> valueType;
-                if (cv.value().optIsNone() || !DynUtil.valueIsRuntime(cv.value().optUnwrap())) {
+                Opt<Value> rootValue = cv.value();
+                var rootDynamic = rootValue.optIsSome()
+                        && GenAspectDynamic.getMaybe(
+                                        evalXx, rootValue.optUnwrap().valueType())
+                                .optIsSome();
+                if (!rootDynamic) {
                     var codeDynCast = CodeDynamic.castOpt(evalRootLoc, cv.code());
                     if (codeDynCast.hasErrors()) {
                         evalResult = new EvalOutcome.Err(codeDynCast.errorsOpt().optUnwrap());
@@ -161,21 +162,16 @@ public final class CompileModule {
                         nb.add(codeDyn.optUnwrap());
                         stage1Code = Opt.some(nb.code(nb.constNull()));
                     }
-                    fallbackValue = cv.value();
-                    valueType = cv.value().optMap(Value::valueType);
                 } else {
-                    var cvValue = cv.value().optUnwrap();
-                    valueType = Opt.some(cvValue.valueType());
                     var dynamicRes = DynUtil.materialize(evalXx, evalRootLoc, cv);
                     if (dynamicRes.hasErrors()) {
                         evalResult = new EvalOutcome.Err(dynamicRes.errorsOpt().optUnwrap());
                         break evalBlock;
                     }
                     stage1Code = Opt.some(dynamicRes.requireValue("Eval::eval materialize"));
-                    fallbackValue = Opt.none();
                 }
                 if (stage1Code.optIsNone()) {
-                    evalResult = new EvalOutcome.Ok(fallbackValue, new TList<>());
+                    evalResult = new EvalOutcome.Ok(rootValue, new TList<>());
                     break evalBlock;
                 }
                 Object rawResult;
@@ -294,8 +290,7 @@ public final class CompileModule {
                         }
                         dependencyLoaders.add(installRes.requireValue("EvalRoot::run install"));
                     }
-                    var loader =
-                            CompileImportContextDynamic.of(evalXx.vx.ix.dynamic).classLoaderOrCreate(dependencyLoaders);
+                    var loader = DynUtil.classLoaderOrCreate(evalXx.vx.ix, dependencyLoaders);
                     loader.registerClass(evalBinaryName, bytecode);
                     loader.registerLocs(evalBinaryName, locTable.locs());
                     rootStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, evalXx);
@@ -320,12 +315,11 @@ public final class CompileModule {
                     rawResult = result;
                 }
                 Opt<Value> finalValue;
-                if (fallbackValue.optIsSome()) {
-                    finalValue = fallbackValue;
-                } else if (valueType.optIsNone()) {
-                    finalValue = Opt.none();
+                if (!rootDynamic) {
+                    finalValue = rootValue;
                 } else {
-                    var liftRes = GenAspectLift.get(evalXx, evalRootLoc, valueType.optUnwrap());
+                    var liftRes = GenAspectLift.get(
+                            evalXx, evalRootLoc, rootValue.optUnwrap().valueType());
                     if (liftRes.hasErrors()) {
                         evalResult = new EvalOutcome.Err(liftRes.errorsOpt().optUnwrap());
                         break evalBlock;
@@ -348,6 +342,7 @@ public final class CompileModule {
                                     System.currentTimeMillis(),
                                     allLogs,
                                     new CompileResResult.Err(err.errors())),
+                            cix.dependencies,
                             cix.localDependencies,
                             cix.localData);
                 }
@@ -366,6 +361,7 @@ public final class CompileModule {
                                             System.currentTimeMillis(),
                                             allLogs,
                                             new CompileResResult.Ok(Opt.none())),
+                                    cix.dependencies,
                                     cix.localDependencies,
                                     cix.localData);
                         }
@@ -380,6 +376,7 @@ public final class CompileModule {
                                             System.currentTimeMillis(),
                                             allLogs,
                                             new CompileResResult.Err(exportErrors)),
+                                    cix.dependencies,
                                     cix.localDependencies,
                                     cix.localData);
                         }
@@ -390,6 +387,7 @@ public final class CompileModule {
                                         System.currentTimeMillis(),
                                         allLogs,
                                         new CompileResResult.Ok(Opt.some(artifact))),
+                                cix.dependencies,
                                 cix.localDependencies,
                                 cix.localData);
                     }
@@ -402,6 +400,7 @@ public final class CompileModule {
                                         new CompileResResult.Err(TList.of(new ExprErr(
                                                 rootLoc,
                                                 TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
+                                cix.dependencies,
                                 cix.localDependencies,
                                 cix.localData);
                     }
@@ -432,7 +431,7 @@ public final class CompileModule {
                     case Expr.Graft.Pending p -> lowerExcess(p.expr(), sd, ld);
                     case Expr.Graft.Evaluated e -> Opt.none();
                 };
-            case Expr.Literal lit -> Opt.none();
+            case Expr.Lowered lit -> Opt.none();
             case Expr.ScopeUse u -> Opt.none();
             case Expr.Labeled lb -> lowerExcess(lb.inner(), sd, ld);
             case Expr.Return rt ->

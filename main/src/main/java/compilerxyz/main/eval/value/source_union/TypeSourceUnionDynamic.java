@@ -22,15 +22,20 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
+import compilerxyz.main.eval.aspect.AspectDynamicObject;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.SourceUnionEmitter;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -150,6 +155,9 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicObject.INSTANCE);
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicObject.INSTANCE);
+        }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
         }
@@ -158,6 +166,16 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicSourceUnionDynamic(this));
+        }
+        if (key.equals(GenAspectDynamicConst.AspectId)) {
+            return Opt.some(new AspectDynamicConstSourceUnionDynamic(this));
+        }
+        if (key.equals(GenAspectLift.AspectId)) {
+            for (var v : variants) {
+                if (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, v.type))
+                        .optIsNone()) return Opt.none();
+            }
+            return Opt.some(new AspectLiftSourceUnionDynamic(this));
         }
         if (key.equals(identity)
                 || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY)
@@ -276,11 +294,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
                             var defSetVal =
                                     defSetAny.requireValue("TypeTypeSourceUnionConst::finalizer defSet artifact");
-                            if (!(defSetVal instanceof DefinitionSet set)) {
-                                throw new IllegalStateException(
-                                        "TypeTypeSourceUnionConst finalizer: defSet artifact resolved to "
-                                                + defSetVal.getClass());
-                            }
+                            var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             tu.initSetReflectively(set);
                             var variantsIt = body.variants().iterator();
                             for (int i = 0; i < tu.variants.size(); i++) {

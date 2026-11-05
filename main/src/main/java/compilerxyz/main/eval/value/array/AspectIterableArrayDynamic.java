@@ -34,7 +34,7 @@ public record AspectIterableArrayDynamic<T extends Type>(TypeArrayDynamic<T> typ
     @Override
     public EResult<CodeValue> aspectIterableForeach(
             ExprContext xx, QExprId loc, CodeValue base, Binding loop, Code elementBind, CodeValue body) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var bodyCodeRes = AspectIterableListDynamic.foreachBody(xx, loc, body);
         if (bodyCodeRes.hasErrors()) return bodyCodeRes.reerr();

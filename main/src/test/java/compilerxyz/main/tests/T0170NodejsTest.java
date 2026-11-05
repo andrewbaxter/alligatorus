@@ -1091,7 +1091,43 @@ public final class T0170NodejsTest {
                         rp("jump", targetPanic(mb, "jump")),
                         rp("land", targetPanic(mb, "land")),
                         rp("exit", targetPanic(mb, "exit")),
-                        rp("value_is_runtime", mb.bool(false)),
+                        rp(
+                                "lower",
+                                eresultOk(
+                                        mb,
+                                        mb.typesCve(),
+                                        mb.call(
+                                                mb.evalCodevalue(),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                rp("code", codeNone(mb)),
+                                                                rp(
+                                                                        "value",
+                                                                        mb.field(
+                                                                                mb.scopeUse("arg"),
+                                                                                mb.str("value")))))))),
+                        rp(
+                                "record",
+                                mb.call(
+                                        mb.evalCodevalue(),
+                                        mb.recordOf(TList.of(
+                                                rp("code", mb.field(mb.scopeUse("arg"), mb.str("code"))),
+                                                rp(
+                                                        "value",
+                                                        mb.call(
+                                                                mb.builtin("eval", "record_value"),
+                                                                mb.field(mb.scopeUse("arg"), mb.str("fields")))))))),
+                        rp(
+                                "tuple",
+                                mb.call(
+                                        mb.evalCodevalue(),
+                                        mb.recordOf(TList.of(
+                                                rp("code", mb.field(mb.scopeUse("arg"), mb.str("code"))),
+                                                rp(
+                                                        "value",
+                                                        mb.call(
+                                                                mb.builtin("eval", "tuple_value"),
+                                                                mb.field(mb.scopeUse("arg"), mb.str("elements")))))))),
                         rp("source_value", targetPanic(mb, "source_value")),
                         rp("exit_value", targetPanic(mb, "exit_value")),
                         rp("guarded", targetPanic(mb, "guarded")),

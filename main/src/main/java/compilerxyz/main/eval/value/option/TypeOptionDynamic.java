@@ -22,10 +22,12 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -39,6 +41,7 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -98,6 +101,9 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicOptionDynamic<>(this));
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicOptionDynamic<>(this));
+        }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(new AspectBindDynamicOptionDynamic(this));
         }
@@ -111,7 +117,7 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
             return Opt.some(new AspectSetOptionDynamic(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            return switch (GenAspectLift.getMaybe(xx, elementType)) {
+            return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftOptionDynamic<>(this));
                 case Opt.None<AspectLift> none -> Opt.none();
             };
@@ -148,12 +154,7 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof OptionDynamic option)) {
-                return EResult.err(
-                        loc,
-                        "TypeOptionDynamic::exporterRootDelegateSelfExport: expected an option type, got "
-                                + self.getClass());
-            }
+            var option = MustCast.mustCast(OptionDynamic.class, self);
             var cell = option.optionDynamicArtifactIdCell();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 var elementArtRes = Exporters.exportType(xx, loc, option.optionDynamicElementType());

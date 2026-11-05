@@ -16,6 +16,7 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.argrecord.ArgumentEntry;
 import compilerxyz.main.eval.value.argrecord.ArgumentRecordBinding;
 import compilerxyz.main.eval.value.argrecord.ArgumentTuple;
@@ -26,6 +27,7 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -62,9 +64,7 @@ public final class SourceObjectInterfaceMethodImplData {
         }
         var implExprValue = implExpr.optUnwrap();
         implExpr = Opt.none();
-        if (!(implExprValue instanceof Expr implExprAst)) {
-            throw new AssertionError("Interface method impl is not an Expr: " + implExprValue);
-        }
+        var implExprAst = MustCast.mustCast(Expr.class, implExprValue);
         var bodyLoc = implExprAst.loc();
         var ifaceMethod = interfaceMethod;
         if (ifaceMethod.retType.optIsNone()) {
@@ -93,7 +93,7 @@ public final class SourceObjectInterfaceMethodImplData {
             bodyScope.pushNamed(new ConstKey.Str("inner"), selfRes.requireValue("inner binding"));
         }
         var methodArgType = ifaceMethod.argType;
-        var slotsRes = DynUtil.argSignatureSlots(xx, bodyLoc, methodArgType);
+        var slotsRes = DynUtil.argSignatureSlots(xx, methodArgType);
         if (slotsRes.hasErrors()) return slotsRes.errorsOpt();
         var argSlots = slotsRes.requireValue("SourceObjectInterfaceMethodImplData::finish argSignatureSlots");
         var paramTypes = new TList<Type>(argSlots.size());
@@ -146,7 +146,7 @@ public final class SourceObjectInterfaceMethodImplData {
         }
         var implEv = implResult.requireValue("SourceObjectInterfaceMethodImplData::compile constEval");
         var implCv = implEv.cv();
-        var convertedResult = Eval.typecheckConvert(methodXx, bodyLoc, retT, implCv);
+        var convertedResult = Eval.typecheckConvert(methodXx, bodyLoc, TypeForms.registerForm(methodXx, retT), implCv);
         if (convertedResult.hasErrors()) {
             return convertedResult.errorsOpt();
         }

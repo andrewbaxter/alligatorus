@@ -131,7 +131,8 @@ public final class ImportRun {
                 var compileRes = gx.compiles.compilesGetOrCompute(compileId, abs, () -> {
                     var module = SourceModuleToModule.sourceModuleToModule(m.id(), m.module());
                     var cir = CompileModule.compileModuleId(gx, ix.importState, module, newPath, abs);
-                    return new Compiles.CompileProduct(cir.res(), m.local(), cir.localDeps(), cir.localData());
+                    return new Compiles.CompileProduct(
+                            cir.res(), m.local(), cir.deps(), cir.localDeps(), cir.localData());
                 });
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }
@@ -144,6 +145,7 @@ public final class ImportRun {
                 EResult.ok(
                         new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ValueEmpty(new TypeBundle(b.base())))));
             case SpecOutcome.ModuleOut m -> {
+                xx.vx.ix.dependencies.add(m.compileId());
                 switch (m.abs()) {
                     case SourceSpecAbsolute.Local ignored -> xx.vx.ix.localDependencies.add(m.compileId());
                     case SourceSpecAbsolute.Virtual v -> {}
@@ -171,7 +173,7 @@ public final class ImportRun {
                 var valueType = value.valueType();
                 var pdRes = erb.mustEr(GenAspectPostDeserialize.get(xx, loc, valueType));
                 if (pdRes.optIsNone()) yield EResult.errs(erb.errors());
-                var finalRes = erb.mustEr(pdRes.optUnwrap().aspectPostDeserializePostDeserialize(xx, loc, cv));
+                var finalRes = erb.mustErCv(pdRes.optUnwrap().aspectPostDeserializePostDeserialize(xx, loc, cv));
                 if (finalRes.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(finalRes.optUnwrap());
             }
@@ -199,6 +201,7 @@ public final class ImportRun {
     }
 
     private static Expr constString(QExprId loc, String value) {
-        return new Expr(loc, new Expr.Literal(new Expr.LitValue(new ValueObjectConst(new TypeStringConst(), value))));
+        return new Expr(
+                loc, new Expr.Lowered(new Expr.LoweredValue(new ValueObjectConst(new TypeStringConst(), value))));
     }
 }

@@ -4,6 +4,7 @@ import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectNumericConst;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectNumericConstShortConst implements AspectNumericConst {
     public static final AspectNumericConstShortConst INSTANCE = new AspectNumericConstShortConst();
@@ -12,9 +13,8 @@ public final class AspectNumericConstShortConst implements AspectNumericConst {
 
     @Override
     public Number aspectNumericConstGet(Value value) {
-        if (value instanceof ValueObjectConst v && v.data() instanceof Number dv) return dv;
-        throw new IllegalArgumentException(
-                "TypeShortConst::get: expected short ValueObjectConst, got " + value.getClass());
+        return MustCast.mustCast(
+                Number.class, MustCast.mustCast(ValueObjectConst.class, value).data());
     }
 
     @Override

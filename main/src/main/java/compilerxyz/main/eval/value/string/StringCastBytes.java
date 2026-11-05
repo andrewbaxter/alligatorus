@@ -27,7 +27,7 @@ final class StringCastBytes {
     }
 
     static EResult<CodeValue> cast(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        var stringRes = DynUtil.materialize(xx, loc, cv);
+        var stringRes = DynUtil.materialize(xx, loc, new TypeStringDynamic(), cv);
         if (stringRes.hasErrors()) return stringRes.reerr();
         var stringDesc = JavaDataDescriptor.fromClass(String.class);
         var b = new JavaBytecodeBuilder(loc);

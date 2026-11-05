@@ -3,7 +3,6 @@ package compilerxyz.main.eval;
 import compilerxyz.main.eval.dynamic.DynCompileErrors;
 import compilerxyz.main.eval.dynamic.DynException;
 import compilerxyz.main.eval.dynamic.DynPanic;
-import compilerxyz.prelude.util.TList;
 import java.lang.reflect.InvocationTargetException;
 
 public final class EvalRoot {
@@ -30,16 +29,7 @@ public final class EvalRoot {
             return EResult.err(at, "panic: " + panic.getMessage());
         }
         if (cause instanceof DynException dynEx) {
-            if (dynEx.payload instanceof TList<?> thrown) {
-                var errors = new TList<ExprErr>();
-                for (var item : thrown) {
-                    if (!(item instanceof ExprErr err)) {
-                        return EResult.err(at, "uncaught throw: " + dynEx.getMessage());
-                    }
-                    errors.add(err);
-                }
-                if (!errors.isEmpty()) return EResult.errs(errors);
-            }
+            if (dynEx.errors.optIsSome()) return EResult.errs(dynEx.errors.optUnwrap());
             return EResult.err(at, "uncaught throw: " + dynEx.getMessage());
         }
         var trace = new StringBuilder("uncaught ").append(cause);

@@ -21,7 +21,7 @@ public record AspectUnionObjectDynamic(TypeObjectDynamic type) implements Aspect
 
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var v = type.unionVariants().get(variantIndex);
         var b = new JavaBytecodeBuilder(loc);
@@ -31,7 +31,7 @@ public record AspectUnionObjectDynamic(TypeObjectDynamic type) implements Aspect
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var v = type.unionVariants().get(variantIndex);
         var b = new JavaBytecodeBuilder(loc);

@@ -12,7 +12,6 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.prelude.util.TList;
@@ -28,9 +27,11 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
     public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         var keyDropOpt = GenAspectDropDynamic.getMaybe(xx, type.keyType);
         var valDropOpt = GenAspectDropDynamic.getMaybe(xx, type.valueType);
-        if (cv.value().optIsNone() || !(cv.value().optUnwrap() instanceof ValueDynamic vd)) {
+        var vdOpt = DynUtil.runtimeValue(cv);
+        if (vdOpt.optIsNone()) {
             return EResult.ok(Code.none(loc));
         }
+        var vd = vdOpt.optUnwrap();
         var entrySlot = new BindingId();
         var iteratorSlot = new BindingId();
         var entryClassName = JavaInternalName.fromClass(Map.Entry.class);

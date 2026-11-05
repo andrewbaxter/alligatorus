@@ -50,12 +50,21 @@ public final class T0120ImplTypeTest {
                                                                                 "to_dynamic",
                                                                                 "xx",
                                                                                 "loc",
-                                                                                "cv")),
+                                                                                "cv")))))))),
+                        mb.call(
+                                mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
+                                mb.recordOf(TList.of(
+                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
+                                        new TestMb.RecordPair(
+                                                "record",
+                                                ifaceMethods(
+                                                        mb,
+                                                        TList.of(
                                                                 new TestMb.RecordPair(
                                                                         "jvm_class",
                                                                         mb.delegateAspect(
                                                                                 mb.typesObject(),
-                                                                                mb.evalAspectConsumeDynamic(),
+                                                                                mb.evalAspectDynamic(),
                                                                                 "jvm_class",
                                                                                 "xx")))))))),
                         mb.call(

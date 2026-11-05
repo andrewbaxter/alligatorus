@@ -15,14 +15,6 @@ public final class CompositeClassEmitter {
         return "_" + slotIndex;
     }
 
-    public static JavaMethodDescriptor constructorDesc(ExprContext xx, TList<Type> sortedTypes) {
-        var args = new TList<JavaDataDescriptor>(sortedTypes.size());
-        for (var t : sortedTypes) {
-            args.add(slotDescriptor(xx, t));
-        }
-        return JavaMethodDescriptor.fromConstructorParts(args);
-    }
-
     public static JavaDataDescriptor slotDescriptor(ExprContext xx, Type t) {
         return JvmSort.descriptor(xx, t);
     }
@@ -61,7 +53,7 @@ public final class CompositeClassEmitter {
             }
         }
         var binaryName = sb.toString();
-        var dynamic = CompileImportContextDynamic.of(xx.vx.ix.dynamic);
+        var dynamic = xx.vx.ix.dynamic;
         var cache = dynamic.compositeCache;
         var existing = cache.get(binaryName);
         if (existing != null) {
@@ -79,10 +71,6 @@ public final class CompositeClassEmitter {
         }
         cache.put(binaryName, defined);
         return defined;
-    }
-
-    public static String internalNameFor(ExprContext xx, TList<Type> sortedTypes) {
-        return getOrEmit(xx, sortedTypes).getName().replace('.', '/');
     }
 
     public static byte[] emitBytecode(String binaryName, TList<JavaDataDescriptor> slotDescs) {

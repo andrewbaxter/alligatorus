@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenAspectType;
@@ -32,7 +33,7 @@ public final class AspectFunctionEResultConstructorConst implements AspectFuncti
                 .aspectTypeType(argValue);
         var elementRes = DynUtil.requireBoxedTypeArgument(xx, loc, "eresult element type", elementType);
         if (elementRes.hasErrors()) return elementRes.reerr();
-        var eresultType = new TypeEResultDynamic<>(elementType);
+        var eresultType = new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType));
         var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
         if (concatRes.hasErrors()) return concatRes.reerr();
         return EResult.ok(new CodeValue(

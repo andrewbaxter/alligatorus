@@ -17,7 +17,7 @@ public record AspectFieldOptionConst<T extends Type>(TypeOptionConst<T> type) im
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var dynRes = new AspectConsumeDynamicOptionConst<>(type).aspectConsumeDynamicToDynamic(xx, loc, self);
+        var dynRes = new ConvertOptionConst<>(type).convertToDynamic(xx, loc, self);
         if (dynRes.hasErrors()) return dynRes.reerr();
         var fieldRes =
                 GenAspectField.get(xx, loc, GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType)));

@@ -5,7 +5,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenType;
@@ -33,30 +33,22 @@ public final class InterfaceMethodData {
         this.jvmDescriptor = jvmDescriptor;
     }
 
-    public static JavaMethodDescriptor deriveDescriptor(ExprContext xx, Type arg, Opt<Type> ret, String what) {
+    public static JavaMethodDescriptor deriveDescriptor(ExprContext xx, Type arg, Opt<Type> ret) {
         var argDescs = new TList<JavaDataDescriptor>();
         var tupleOpt = GenAspectTuple.getMaybe(xx, arg);
         var recordOpt = GenAspectRecord.getMaybe(xx, arg);
         if (tupleOpt.optIsSome()) {
             for (var et : tupleOpt.optUnwrap().aspectTupleElementTypes()) {
-                argDescs.add(jvmDesc(xx, et, what));
+                argDescs.add(JvmSort.descriptor(xx, et));
             }
         } else if (recordOpt.optIsSome()) {
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
-                argDescs.add(jvmDesc(xx, entry.getValue(), what));
+                argDescs.add(JvmSort.descriptor(xx, entry.getValue()));
             }
         } else {
-            argDescs.add(jvmDesc(xx, arg, what));
+            argDescs.add(JvmSort.descriptor(xx, arg));
         }
-        var retDesc = ret.optIsSome() ? jvmDesc(xx, ret.optUnwrap(), what) : JavaDataDescriptor.DESC_VOID;
+        var retDesc = ret.optIsSome() ? JvmSort.descriptor(xx, ret.optUnwrap()) : JavaDataDescriptor.DESC_VOID;
         return JavaMethodDescriptor.fromParts(retDesc, argDescs);
-    }
-
-    private static JavaDataDescriptor jvmDesc(ExprContext xx, Type t, String what) {
-        var consume = GenAspectConsumeDynamic.getMaybe(xx, t);
-        if (consume.optIsNone()) {
-            throw new IllegalStateException(what + ": type " + t.typeDesc() + " has no dynamic representation");
-        }
-        return consume.optUnwrap().aspectConsumeDynamicJvmClass(xx);
     }
 }

@@ -4,12 +4,10 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalContext;
-import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
-import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -18,7 +16,6 @@ import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.lang.reflect.Array;
 
 public final class ConstHost {
     private ConstHost() {}
@@ -39,35 +36,11 @@ public final class ConstHost {
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var cell = new StagedExprCell(cv.value().optUnwrap());
         var entry = new EvalContext.ExternalEntry(
-                new BindingId(), new TypeExpr(), new External(StagedExprCell.class, cell));
-        var host = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_CONST_HOST, b.external(entry));
+                new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
+        var host = hostDesc.isReference()
+                ? b.invokeStatic(
+                        GenCodegenDescriptors.DYN_RUNTIME_CONST_HOST_AS, b.external(entry), b.constClass(hostDesc))
+                : b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_CONST_HOST, b.external(entry));
         return EResult.ok(DynUtil.regToValue(b.code(), b.checkcast(hostDesc, host), dynamicType));
-    }
-
-    public static Class<?> hostClass(ExprContext xx, JavaDataDescriptor desc) {
-        var d = desc.value;
-        return switch (d.charAt(0)) {
-            case 'I' -> int.class;
-            case 'J' -> long.class;
-            case 'S' -> short.class;
-            case 'B' -> byte.class;
-            case 'F' -> float.class;
-            case 'D' -> double.class;
-            case 'Z' -> boolean.class;
-            case 'C' -> char.class;
-            case '[' ->
-                Array.newInstance(hostClass(xx, new JavaDataDescriptor(d.substring(1))), 0)
-                        .getClass();
-            default -> {
-                var name = d.substring(1, d.length() - 1).replace('/', '.');
-                var loaderOpt = CompileImportContextDynamic.of(xx.vx.ix.dynamic).classLoaderOpt();
-                ClassLoader loader = loaderOpt.optIsSome() ? loaderOpt.optUnwrap() : DynRuntime.class.getClassLoader();
-                try {
-                    yield Class.forName(name, false, loader);
-                } catch (ClassNotFoundException e) {
-                    throw new AssertionError("ConstHost: host class " + name + " not found", e);
-                }
-            }
-        };
     }
 }

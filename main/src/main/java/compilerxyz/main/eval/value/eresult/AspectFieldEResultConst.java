@@ -15,7 +15,7 @@ public record AspectFieldEResultConst<T extends Type>(TypeEResultConst<T> type) 
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var dynRes = new AspectConsumeDynamicEResultConst<>(type).aspectConsumeDynamicToDynamic(xx, loc, self);
+        var dynRes = new ConvertEResultConst<>(type).convertToDynamic(xx, loc, self);
         if (dynRes.hasErrors()) return dynRes.reerr();
         return new AspectFieldEResultDynamic<>(new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, type.elementType)))
                 .aspectFieldField(xx, loc, dynRes.requireValue("TypeEResultConst::field self"), key);

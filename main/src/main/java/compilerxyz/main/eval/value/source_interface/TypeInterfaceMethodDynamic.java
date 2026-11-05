@@ -16,12 +16,10 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.AspectLookup;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.value.function.AspectConsumeDynamicMethod;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
-import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceMethodCodec;
@@ -43,20 +41,14 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
-        if (key.equals(GenAspectInitialBind.AspectId)) {
-            return Opt.some(new AspectInitialBindInterfaceMethodDynamic(this));
+        if (key.equals(GenAspectBind.AspectId)) {
+            return Opt.some(AspectBindConstValue.INSTANCE);
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_INTERFACE_METHOD_DYNAMIC_IDENTITY)) {
             return Opt.some(this);
         }
         if (key.equals(GenAspectFunction.AspectId)) {
             return Opt.some(new AspectFunctionInterfaceMethodDynamic(this));
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicMethod(JavaDataDescriptor.fromInternalName(iface.internalName())));
-        }
-        if (key.equals(GenAspectFunction.AspectId)) {
-            return Opt.some(this);
         }
         return Opt.none();
     }
@@ -193,8 +185,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                             argVal,
                                             retVal,
                                             user.name(),
-                                            InterfaceMethodData.deriveDescriptor(
-                                                    xx2, argVal, retVal, "interface method '" + user.name() + "'"));
+                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal));
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };

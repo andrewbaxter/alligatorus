@@ -40,12 +40,7 @@ public record ValueObjectConst(Type type, Object data) implements Value {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof ValueObjectConst voc)) {
-                return EResult.err(
-                        loc,
-                        "ValueObjectConst::exporterRootDelegateSelfExport: expected ValueObjectConst, got "
-                                + self.getClass().getName());
-            }
+            var voc = MustCast.mustCast(ValueObjectConst.class, self);
             var errors = new TList<ExprErr>();
             var typeRes = Exporters.exportType(xx, loc, voc.type());
             typeRes.drainInto(errors);

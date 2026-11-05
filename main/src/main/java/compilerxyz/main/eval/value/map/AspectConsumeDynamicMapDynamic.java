@@ -5,16 +5,10 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.gen.AspectConsumeDynamic;
 
 public record AspectConsumeDynamicMapDynamic<K extends Type, V extends Type>(TypeMapDynamic<K, V> type)
         implements AspectConsumeDynamic {
-
-    @Override
-    public JavaDataDescriptor aspectConsumeDynamicJvmClass(ExprContext xx) {
-        return JavaDataDescriptor.fromClass(compilerxyz.prelude.util.TOrderedMap.class);
-    }
 
     @Override
     public EResult<CodeValue> aspectConsumeDynamicToDynamic(ExprContext xx, QExprId loc, CodeValue cv) {

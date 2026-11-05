@@ -35,9 +35,9 @@ public final class AspectOperatorEqUniqueDynamic implements AspectOperatorEq {
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "TypeUniqueDynamic::eq: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, new TypeUniqueDynamic(), base);
         if (baseRes.hasErrors()) return baseRes.reerr();
-        var refRes = DynUtil.materialize(xx, loc, reference);
+        var refRes = DynUtil.materialize(xx, loc, new TypeUniqueDynamic(), reference);
         if (refRes.hasErrors()) return refRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("eq base"));

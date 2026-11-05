@@ -39,7 +39,7 @@ import compilerxyz.main.eval.value.ulong.TypeUlongConst;
 import compilerxyz.main.eval.value.ulong.TypeUlongDynamic;
 import compilerxyz.main.eval.value.ushort.TypeUshortConst;
 import compilerxyz.main.eval.value.ushort.TypeUshortDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectInt;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectNumericDynamic;
@@ -153,9 +153,9 @@ public final class Numerics {
         if (GenAspectInt.getMaybe(xx, t).optIsSome()) {
             return Opt.some(new Operand(NumericKind.LONG, true, v));
         }
-        var cdOpt = GenAspectConsumeDynamic.getMaybe(xx, t);
+        var cdOpt = GenAspectDynamic.getMaybe(xx, t);
         if (cdOpt.optIsSome()) {
-            var desc = cdOpt.optUnwrap().aspectConsumeDynamicJvmClass(xx).value();
+            var desc = cdOpt.optUnwrap().aspectDynamicJvmClass(xx).value();
             if (!desc.isEmpty()) {
                 NumericKind k =
                         switch (desc.charAt(0)) {
@@ -808,6 +808,9 @@ public final class Numerics {
         JavaBytecodeReg out;
         if (src.isConst()) {
             var n = constNumber(xx, src.value());
+            if (to != NumericKind.FLOAT && to != NumericKind.DOUBLE && n.doubleValue() != Math.rint(n.doubleValue())) {
+                return EResult.err(loc, "constant " + n + " is not an integer, for " + dest.typeDesc());
+            }
             var carriedRes = jb.addCode(loc, cv.code());
             if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
             out = switch (to) {
@@ -832,34 +835,19 @@ public final class Numerics {
             var n = constNumber(xx, op.value());
             var carriedRes = jb.addCode(loc, cv.code());
             if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
-            return EResult.ok(convert(jb, op.kind(), target, pushNatural(jb, op.kind(), n)));
+            var natural =
+                    switch (op.kind()) {
+                        case BYTE, SHORT, INT, UBYTE, USHORT, UINT -> jb.constInt((int) n.longValue());
+                        case LONG, ULONG -> jb.constLong(n.longValue());
+                        case FLOAT -> jb.constFloat(n.floatValue());
+                        case DOUBLE -> jb.constDouble(n.doubleValue());
+                    };
+            return EResult.ok(convert(jb, op.kind(), target, natural));
         }
         var consumed = DynUtil.materialize(xx, loc, cv);
         if (consumed.hasErrors()) return consumed.reerr();
         return EResult.ok(
                 convert(jb, op.kind(), target, jb.reg(consumed.requireValue("Numerics::pushConverted consume"))));
-    }
-
-    public static EResult<CodeValue> constConsume(ExprContext xx, QExprId loc, CodeValue cv, NumericKind kind) {
-        var vOpt = valueOf(cv);
-        if (vOpt.optIsNone()) {
-            return EResult.err(loc, "Numerics::constConsume: operand has no compile-time value");
-        }
-        var n = constNumber(xx, ((Opt.Some<Value>) vOpt).value());
-        var jb = new JavaBytecodeBuilder(loc);
-        var carriedRes = jb.addCode(loc, cv.code());
-        if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
-        var boxed = box(jb, kind, pushNatural(jb, kind, n));
-        return EResult.ok(DynUtil.regToValue(jb.code(), boxed, DynUtil.substituteBoxed(xx, dynamicType(kind))));
-    }
-
-    private static JavaBytecodeReg pushNatural(JavaBytecodeBuilder jb, NumericKind kind, Number n) {
-        return switch (kind) {
-            case BYTE, SHORT, INT, UBYTE, USHORT, UINT -> jb.constInt((int) n.longValue());
-            case LONG, ULONG -> jb.constLong(n.longValue());
-            case FLOAT -> jb.constFloat(n.floatValue());
-            case DOUBLE -> jb.constDouble(n.doubleValue());
-        };
     }
 
     private static JavaBytecodeReg convert(

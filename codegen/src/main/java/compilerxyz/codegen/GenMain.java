@@ -585,6 +585,12 @@ public final class GenMain {
                             !spec.lift() ? "NONE" : interfaceRef.equals(BuiltinInterfacesGen.VALUE) ? "SELF" : "OBJECT";
                     if (spec.isAspect()) {
                         b.addStatement("trivialIdentityAspects.add($T.IdentityId)", self);
+                        if (spec.lift()) {
+                            b.addStatement(
+                                    "castRules.add(new $T.RestampToIdentity($T.IdentityId))",
+                                    BuiltinInterfacesGen.TYPE_OBJECT_CAST_RULE,
+                                    self);
+                        }
                         b.addStatement(
                                 "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
                                         + "$T.<$T>some(new $T($T.AspectId, $T.IdentityId)), false, $T.OBJECT, $L)",
@@ -614,6 +620,13 @@ public final class GenMain {
                                 "trivialIdentityAspects.add(new $T($LL))",
                                 BuiltinInterfacesGen.UNIQUE_BUILTIN,
                                 spec.uniqueId());
+                        if (spec.lift()) {
+                            b.addStatement(
+                                    "castRules.add(new $T.RestampToIdentity(new $T($LL)))",
+                                    BuiltinInterfacesGen.TYPE_OBJECT_CAST_RULE,
+                                    BuiltinInterfacesGen.UNIQUE_BUILTIN,
+                                    spec.uniqueId());
+                        }
                         BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
                         b.addStatement(
                                 "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
@@ -643,6 +656,13 @@ public final class GenMain {
                                 "trivialIdentityAspects.add(new $T($LL))",
                                 BuiltinInterfacesGen.UNIQUE_BUILTIN,
                                 spec.uniqueId());
+                        if (spec.lift()) {
+                            b.addStatement(
+                                    "castRules.add(new $T.RestampToIdentity(new $T($LL)))",
+                                    BuiltinInterfacesGen.TYPE_OBJECT_CAST_RULE,
+                                    BuiltinInterfacesGen.UNIQUE_BUILTIN,
+                                    spec.uniqueId());
+                        }
                         BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
                         b.addStatement(
                                 "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
@@ -1463,6 +1483,11 @@ public final class GenMain {
                         BuiltinTreeGen.TYPE_OF_TYPES_EXPR);
                 BuiltinTreeGen.addSpecial(
                         pathToLeaf,
+                        "eval.aspect_dynamic",
+                        CodeBlock.of("$T.dynamicType()", ClassName.get("compilerxyz.main.gen", "GenAspectDynamic")),
+                        BuiltinTreeGen.TYPE_OF_TYPES_EXPR);
+                BuiltinTreeGen.addSpecial(
+                        pathToLeaf,
                         "eval.aspect_string_dynamic",
                         CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectStringDynamic")),
                         BuiltinTreeGen.TUC_TYPE_EXPR);
@@ -1490,6 +1515,11 @@ public final class GenMain {
                         pathToLeaf,
                         "eval.aspect_consume_dynamic_id",
                         CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectConsumeDynamic")),
+                        BuiltinTreeGen.TUC_TYPE_EXPR);
+                BuiltinTreeGen.addSpecial(
+                        pathToLeaf,
+                        "eval.aspect_dynamic_id",
+                        CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectDynamic")),
                         BuiltinTreeGen.TUC_TYPE_EXPR);
                 BuiltinTreeGen.addSpecial(
                         pathToLeaf,
@@ -1720,9 +1750,12 @@ public final class GenMain {
                         .addParameter(ParameterSpec.builder(BuiltinTreeGen.IMPORT_STATE_ID, "importState")
                                 .build());
 
+                m.beginControlFlow(
+                        "synchronized ($T.class)", ClassName.get(BuiltinTreeGen.GEN_PACKAGE, "GenBuiltinTree"));
                 for (var linkName : linkClassNames) {
                     m.addStatement("$T.link()", ClassName.get(BuiltinTreeGen.GEN_PACKAGE, linkName));
                 }
+                m.endControlFlow();
                 var st = new BuiltinTreeGen.EmitState();
                 var vars = BuiltinTreeGen.emitNode(root, st);
                 m.addCode(st.body.build());

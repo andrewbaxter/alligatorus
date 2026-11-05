@@ -39,7 +39,6 @@ import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectInt;
 import compilerxyz.main.gen.GenAspectLift;
@@ -153,9 +152,6 @@ public record TypeByteConst() implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(AspectFieldByteConst.INSTANCE);
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(AspectConsumeDynamicByteConst.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);

@@ -29,7 +29,7 @@ public final class AspectFunctionPanicConst implements AspectFunction {
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         Type stringType = new TypeStringDynamic();
         var erb = new Erb(loc);
-        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, stringType, argument));
+        var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, stringType, argument));
         if (convertedOpt.optIsNone()) {
             return EResult.errs(erb.errors());
         }

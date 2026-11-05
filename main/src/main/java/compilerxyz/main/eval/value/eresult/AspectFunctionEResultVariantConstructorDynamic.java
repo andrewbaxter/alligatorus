@@ -33,7 +33,7 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
         var erb = new Erb(loc);
         Type resultType = new TypeEResultDynamic(type.elementType());
         if (type.kind() == Kind.OK) {
-            var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, type.elementType(), argument));
+            var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, type.elementType(), argument));
             if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
             var innerRes = DynUtil.materialize(xx, loc, convertedOpt.optUnwrap());
             if (innerRes.hasErrors()) return innerRes.reerr();
@@ -49,7 +49,7 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
         }
         if (type.kind() == Kind.ERRS) {
             var errsArgType = TypeListDynamic.ofObject(GenExprErr.dynamicType());
-            var convertedErrsOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, errsArgType, argument));
+            var convertedErrsOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, errsArgType, argument));
             if (convertedErrsOpt.optIsNone()) return EResult.errs(erb.errors());
             var listRes = DynUtil.materialize(xx, loc, convertedErrsOpt.optUnwrap());
             if (listRes.hasErrors()) return listRes.reerr();
@@ -66,7 +66,7 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
         }
         var argTupleType = new Tuple(IList.of(
                 new TupleElement.Dynamic(GenQExprId.dynamicType()), new TupleElement.Dynamic(new TypeStringDynamic())));
-        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, argTupleType, argument));
+        var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, argTupleType, argument));
         if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
         var slotsRes = DynUtil.destructurePositional(xx, loc, argTupleType, convertedOpt.optUnwrap());
         if (slotsRes.hasErrors()) return slotsRes.reerr();

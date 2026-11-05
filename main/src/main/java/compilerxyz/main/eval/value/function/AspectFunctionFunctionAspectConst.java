@@ -7,17 +7,21 @@ import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeAspect;
-import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
+import compilerxyz.main.eval.value.object.TypeObjectConst;
+import compilerxyz.main.eval.value.object.TypeObjectDynamic;
 import compilerxyz.main.eval.value.option.TypeOptionDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenAspectTuple;
+import compilerxyz.main.gen.GenAspectType;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.prelude.util.Opt;
 
@@ -49,18 +53,38 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
         if (aspectTypeCv.value().optIsNone()) {
             return EResult.err(loc, "aspect_lookup: aspect_type has no compile-time value");
         }
-        Object aspectTypeVal = aspectTypeCv.value().optUnwrap();
-        if (aspectTypeVal instanceof ValueObjectConst wrap) {
-            aspectTypeVal = wrap.data();
-        }
-        if (!(aspectTypeVal instanceof TypeAspect aspTa)) {
+        var aspectTypeValue = aspectTypeCv.value().optUnwrap();
+        var atAspectOpt = GenAspectType.getMaybe(xx, aspectTypeValue.valueType());
+        if (atAspectOpt.optIsNone()) {
             return EResult.err(
-                    loc, "aspect_lookup: aspect_type must implement TypeAspect, got " + aspectTypeVal.getClass());
+                    loc,
+                    "aspect_lookup: aspect_type is not a type value: "
+                            + aspectTypeValue.valueType().typeDesc());
         }
-        if (aspectTypeVal instanceof TypeSourceInterfaceDynamic si && !si.cell().isAspect()) {
-            return EResult.err(loc, "aspect_lookup: interface is not an aspect (set_is_aspect was not called)");
+        var aspectType = atAspectOpt.optUnwrap().aspectTypeType(aspectTypeValue);
+        Opt<TypeAspect> aspTaOpt = Opt.none();
+        var objectConst = AspectLookup.getMaybe(
+                xx, aspectType, GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY, TypeObjectConst.class);
+        if (objectConst.optIsSome()) aspTaOpt = Opt.some(objectConst.optUnwrap());
+        var objectDynamic = AspectLookup.getMaybe(
+                xx, aspectType, GenTrivialIdentityAspects.TYPE_OBJECT_DYNAMIC_IDENTITY, TypeObjectDynamic.class);
+        if (objectDynamic.optIsSome()) aspTaOpt = Opt.some(objectDynamic.optUnwrap());
+        var siOpt = AspectLookup.getMaybe(
+                xx,
+                aspectType,
+                GenTrivialIdentityAspects.TYPE_SOURCE_INTERFACE_DYNAMIC_IDENTITY,
+                TypeSourceInterfaceDynamic.class);
+        if (siOpt.optIsSome()) {
+            if (!siOpt.optUnwrap().cell().isAspect()) {
+                return EResult.err(loc, "aspect_lookup: interface is not an aspect (set_is_aspect was not called)");
+            }
+            aspTaOpt = Opt.some(siOpt.optUnwrap());
         }
-        var auq = aspTa.typeAspectId();
+        if (aspTaOpt.optIsNone()) {
+            return EResult.err(
+                    loc, "aspect_lookup: aspect_type must implement TypeAspect, got " + aspectType.typeDesc());
+        }
+        var auq = aspTaOpt.optUnwrap().typeAspectId();
 
         var anyDyn = GenType.dynamicType();
         var subjectConvertedRes = Eval.typecheckConvert(xx, loc, anyDyn, subjectCv);
@@ -71,7 +95,7 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
         var xxDynRes = DynUtil.valueReg(xx, loc, xxCv);
         if (xxDynRes.hasErrors()) return xxDynRes.reerr();
 
-        var uniqueEntry = new EvalContext.ExternalEntry(new BindingId(), type, new External(Unique.class, auq));
+        var uniqueEntry = new EvalContext.ExternalEntry(new BindingId(), type, new External(new ExternalHost.Id(auq)));
 
         var b = new JavaBytecodeBuilder(loc);
         var argumentAdd = b.addCode(loc, argument.code());
@@ -86,7 +110,7 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
                 subject,
                 xxReg,
                 uniqueLoad);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeOptionDynamic(aspTa)));
+        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeOptionDynamic(aspTaOpt.optUnwrap())));
     }
 
     @Override

@@ -17,7 +17,10 @@ import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.byte_.TypeByteConst;
 import compilerxyz.main.eval.value.byte_.TypeByteDynamic;
 import compilerxyz.main.eval.value.byte_.TypeByteDynamicBox;
+import compilerxyz.main.eval.value.code.TypeCodeConst;
 import compilerxyz.main.eval.value.code.TypeCodeDynamic;
+import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
+import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.eval.value.double_.TypeDoubleConst;
 import compilerxyz.main.eval.value.double_.TypeDoubleDynamic;
 import compilerxyz.main.eval.value.double_.TypeDoubleDynamicBox;
@@ -26,6 +29,8 @@ import compilerxyz.main.eval.value.eresult.TypeEResultConst;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.eresult.TypeTypeEResult;
 import compilerxyz.main.eval.value.expr.TypeExpr;
+import compilerxyz.main.eval.value.expr.TypeExprConst;
+import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
 import compilerxyz.main.eval.value.float_.TypeFloatConst;
 import compilerxyz.main.eval.value.float_.TypeFloatDynamic;
 import compilerxyz.main.eval.value.float_.TypeFloatDynamicBox;
@@ -40,6 +45,7 @@ import compilerxyz.main.eval.value.list.TypeTypeList;
 import compilerxyz.main.eval.value.long_.TypeLongConst;
 import compilerxyz.main.eval.value.long_.TypeLongDynamic;
 import compilerxyz.main.eval.value.long_.TypeLongDynamicBox;
+import compilerxyz.main.eval.value.lower_empty.LowerEmpty;
 import compilerxyz.main.eval.value.map.TypeMapConst;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
 import compilerxyz.main.eval.value.map.TypeTypeMap;
@@ -57,12 +63,14 @@ import compilerxyz.main.eval.value.short_.TypeShortDynamicBox;
 import compilerxyz.main.eval.value.source_function.TypeSourceFunctionConst;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
+import compilerxyz.main.eval.value.source_interface.TypeTypeSourceInterfaceConst;
 import compilerxyz.main.eval.value.source_interface.TypeTypeSourceInterfaceDynamic;
 import compilerxyz.main.eval.value.source_macro.TypeSourceMacroConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_object.TypeTypeSourceObjectConst;
 import compilerxyz.main.eval.value.source_object_new.TypeSourceObjectNewDynamic;
+import compilerxyz.main.eval.value.source_union.TypeSourceUnionConst;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.source_union.TypeTypeSourceUnionConst;
 import compilerxyz.main.eval.value.source_union_new.TypeSourceUnionNewDynamic;
@@ -296,6 +304,18 @@ public enum ExporterRoot implements ArtifactExporter {
             return Dir.DELEGATE;
         }
     },
+    EXPR_STAGED_PLACEHOLDER("expr_staged_placeholder") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return nullaryType(TypeExprStagedPlaceholder::new);
+        }
+    },
+    QEXPR_ID("qexpr_id") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return QExprId.DELEGATE;
+        }
+    },
     EXPR_ERR("expr_err") {
         @Override
         ExporterRootDelegate delegate() {
@@ -306,6 +326,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return TypeOptionVariantConstructorDynamic.DELEGATE;
+        }
+    },
+    COMPOSITE_DYNAMIC("composite_dynamic") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeCompositeDynamic.DELEGATE;
         }
     },
     RECORD("record") {
@@ -398,10 +424,28 @@ public enum ExporterRoot implements ArtifactExporter {
             return TypeSourceUnionDynamic.DELEGATE;
         }
     },
+    SOURCE_UNION_VALUE("source_union_value") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeSourceUnionConst.DELEGATE;
+        }
+    },
+    SOURCE_UNION_CONST_TYPE("source_union_const_type") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeSourceUnionConst.TYPE_DELEGATE;
+        }
+    },
     SOURCE_UNION_NEW("source_union_new") {
         @Override
         ExporterRootDelegate delegate() {
             return TypeSourceUnionNewDynamic.DELEGATE;
+        }
+    },
+    LOWER_EMPTY("lower_empty") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return LowerEmpty.DELEGATE;
         }
     },
     VALUE_EMPTY("value_empty") {
@@ -440,6 +484,12 @@ public enum ExporterRoot implements ArtifactExporter {
             return TypeTypeSourceInterfaceDynamic.TYPE_DELEGATE;
         }
     },
+    SOURCE_INTERFACE_TYPE_CONST("source_interface_type_const") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeTypeSourceInterfaceConst.TYPE_DELEGATE;
+        }
+    },
     BOOL_CONST_TYPE("bool_const_type") {
         @Override
         ExporterRootDelegate delegate() {
@@ -476,6 +526,18 @@ public enum ExporterRoot implements ArtifactExporter {
             return nullaryType(TypeCodeDynamic::new);
         }
     },
+    CONSTKEY_DYNAMIC("constkey_dynamic") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return nullaryType(TypeConstkeyDynamic::new);
+        }
+    },
+    CODE_CONST_TYPE("code_const_type") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return nullaryType(TypeCodeConst::new);
+        }
+    },
     DOUBLE_CONST_TYPE("double_const_type") {
         @Override
         ExporterRootDelegate delegate() {
@@ -504,6 +566,18 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return TypeExpr.DELEGATE;
+        }
+    },
+    EXPR_CONST_TYPE("expr_const_type") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return nullaryType(TypeExprConst::new);
+        }
+    },
+    EXPR_DATA("expr_data") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeExpr.DATA_DELEGATE;
         }
     },
     FLOAT_CONST_TYPE("float_const_type") {

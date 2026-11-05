@@ -13,7 +13,6 @@ import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.safejson.JsonValue;
-import compilerxyz.main.safejson.JsonValueBoolean;
 import compilerxyz.main.safejson.JsonValueNull;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -97,7 +96,27 @@ public final class T0100ImportTest {
                                                                                                                                 "to_dynamic",
                                                                                                                                 "xx",
                                                                                                                                 "loc",
-                                                                                                                                "cv"))),
+                                                                                                                                "cv")))))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        mb.call(
+                                                                                mb.field(
+                                                                                        mb.call(
+                                                                                                mb.typesMap(),
+                                                                                                mb.tupleOf(
+                                                                                                        mb
+                                                                                                                .typesConstkey(),
+                                                                                                        mb
+                                                                                                                .typesExpr())),
+                                                                                        mb.str("new")),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
                                                                                                 new TestMb.RecordPair(
                                                                                                         "jvm_class",
                                                                                                         mb.stage(
@@ -106,7 +125,7 @@ public final class T0100ImportTest {
                                                                                                                                 mb
                                                                                                                                         .typesString(),
                                                                                                                                 mb
-                                                                                                                                        .evalAspectConsumeDynamic(),
+                                                                                                                                        .evalAspectDynamic(),
                                                                                                                                 "jvm_class",
                                                                                                                                 "xx")))))))))),
                                         mb.call(
@@ -334,19 +353,21 @@ public final class T0100ImportTest {
                                                         "to_dynamic",
                                                         "_iface0_method0",
                                                         externalType(),
-                                                        externalUnique(1024)),
-                                                methodImpl(
-                                                        4024,
-                                                        "jvm_class",
-                                                        "_iface0_method1",
-                                                        externalType(),
                                                         externalUnique(1024))),
+                                        interfaceImpl(
+                                                4068,
+                                                methodImpl(
+                                                        4068,
+                                                        "jvm_class",
+                                                        "_iface1_method0",
+                                                        externalType(),
+                                                        externalUnique(1068))),
                                         interfaceImpl(
                                                 4022,
                                                 methodImpl(
                                                         4022,
                                                         "bind",
-                                                        "_iface1_method0",
+                                                        "_iface2_method0",
                                                         externalType(),
                                                         externalUnique(1022))),
                                         interfaceImpl(
@@ -354,7 +375,7 @@ public final class T0100ImportTest {
                                                 methodImpl(
                                                         4023,
                                                         "bind_dynamic",
-                                                        "_iface2_method0",
+                                                        "_iface3_method0",
                                                         externalType(),
                                                         externalUnique(1023))),
                                         interfaceImpl(
@@ -362,11 +383,11 @@ public final class T0100ImportTest {
                                                 methodImpl(
                                                         4015,
                                                         "field",
-                                                        "_iface3_method0",
+                                                        "_iface4_method0",
                                                         externalType(),
                                                         externalUnique(1015)),
-                                                methodImpl(4015, "type_opt", "_iface3_method1"),
-                                                methodImpl(4015, "keys", "_iface3_method2")))),
+                                                methodImpl(4015, "type_opt", "_iface4_method1"),
+                                                methodImpl(4015, "keys", "_iface4_method2")))),
                         jsonField("binary_name", jsonStr("SourceObject$0_0_0_0")),
                         jsonField(
                                 "compiled_class",
@@ -431,11 +452,7 @@ public final class T0100ImportTest {
     }
 
     private static JsonValue externalType() {
-        return jsonObj(jsonField(
-                "exported",
-                jsonObj(
-                        jsonField("artifact", typeArtifact("string_dynamic")),
-                        jsonField("lowered", new JsonValueBoolean(false)))));
+        return jsonObj(jsonField("host_type", typeArtifact("string_dynamic")));
     }
 
     private static JsonValue externalUnique(long builtinId) {

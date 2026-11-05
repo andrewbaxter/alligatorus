@@ -22,9 +22,9 @@ public final class AspectOperatorEqBoolDynamic implements AspectOperatorEq {
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "bool eq: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
         if (baseRes.hasErrors()) return baseRes.reerr();
-        var refRes = DynUtil.materialize(xx, loc, reference);
+        var refRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference);
         if (refRes.hasErrors()) return refRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("eq base"));

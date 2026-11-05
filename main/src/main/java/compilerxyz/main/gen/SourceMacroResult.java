@@ -40,6 +40,7 @@ public final class SourceMacroResult {
         function.argType = Opt.some(new Record(IOrderedMap.from(arg)));
         function.retType = Opt.some(new TypeEResultDynamic<>(GenCodeValue.dynamicType()));
         function.implExpr = Opt.some((Value) implBody.value());
+        function.exceptionType = exceptionType;
         data.exceptionType = exceptionType;
         data.description = description;
     }

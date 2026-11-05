@@ -10,6 +10,7 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 
 public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) implements AspectDropDynamic {
@@ -19,10 +20,7 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
         if (cv.value().optIsNone()) {
             throw new IllegalStateException("TypeMapEntryDynamic::drop: called on absent CodeValue");
         }
-        if (!(cv.value().optUnwrap() instanceof ValueDynamic vd)) {
-            throw new IllegalStateException("TypeMapEntryDynamic::drop: expected ValueDynamic, got "
-                    + cv.value().optUnwrap().getClass());
-        }
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
         var b = new JavaBytecodeBuilder(loc);
         boolean any = false;
         for (var spec : TList.of(type.keySpec(), type.valueSpec())) {

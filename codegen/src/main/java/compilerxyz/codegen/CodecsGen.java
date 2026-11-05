@@ -353,6 +353,9 @@ public final class CodecsGen {
                 }
                 throw new IllegalStateException("Unsupported array type: " + t);
             }
+            if (t.isWildcardType()) {
+                return new ParsedType(ParsedTypeKind.NAMED, "java.lang.Object", TList.of());
+            }
             if (t instanceof ClassOrInterfaceType cit) {
                 var name = cit.getNameAsString();
 

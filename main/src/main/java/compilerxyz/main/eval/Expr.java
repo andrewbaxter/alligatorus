@@ -3,6 +3,7 @@ package compilerxyz.main.eval;
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.eval.value.expr.TypeExpr;
+import compilerxyz.main.eval.value.expr.TypeExprConst;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.syntax.BinaryOperator;
 import compilerxyz.main.syntax.UnaryOperator;
@@ -16,7 +17,7 @@ public record Expr(QExprId loc, Variant variant) implements Value {
     }
 
     public Type valueType() {
-        return new TypeExpr();
+        return new TypeExprConst();
     }
 
     public sealed interface Variant {}
@@ -45,7 +46,7 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record Labeled(String label, Expr inner) implements Variant {}
 
-    public record Literal(LitValue value) implements Variant {}
+    public record Lowered(LoweredValue value) implements Variant {}
 
     public record Lower(Expr expr) implements Variant {}
 
@@ -79,7 +80,7 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record Tuple(TList<Expr> elements) implements Variant {}
 
-    public record LitValue(Value litValueValue) {}
+    public record LoweredValue(Value loweredValueValue) {}
 
     public sealed interface Module {
         record V1(SourceId source, TList<Expr> exprs) implements Module {}

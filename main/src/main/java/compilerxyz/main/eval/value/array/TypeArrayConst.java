@@ -17,13 +17,12 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JvmSort;
-import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
@@ -70,9 +69,6 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectIterableArrayConst<>(
                     this, new TypeArrayDynamic<>(TypeForms.dynamicForm(xx, elementType))));
         }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicArrayConst<>(this));
-        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindArrayConst<>(this));
         }
@@ -113,7 +109,7 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var array = Array.newInstance(
-                    ConstHost.hostClass(xx, JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType))),
+                    DynUtil.hostClass(xx, JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType))),
                     hosts.size());
             for (int i = 0; i < hosts.size(); i++) Array.set(array, i, hosts.get(i));
             return EResult.ok(array);
@@ -192,9 +188,9 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
     @Override
     public boolean typeIsEqual(ExprContext xx, Type other) {
         var someOpt = other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_ARRAY_CONST_IDENTITY);
-        return someOpt.optIsSome()
-                && someOpt.optUnwrap() instanceof TypeArrayConst<?> o
-                && elementType.typeIsEqual(xx, o.elementType);
+        if (someOpt.optIsNone()) return false;
+        var o = MustCast.mustCast(TypeArrayConst.class, someOpt.optUnwrap());
+        return elementType.typeIsEqual(xx, o.elementType);
     }
 
     @Override
@@ -215,7 +211,7 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        return new AspectConsumeDynamicArrayConst<>(this).aspectConsumeDynamicToDynamic(xx, loc, cv);
+        return new ConvertArrayConst<>(this).convertToDynamic(xx, loc, cv);
     }
 
     @Override

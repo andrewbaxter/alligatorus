@@ -11,10 +11,13 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
@@ -45,6 +48,12 @@ public record TypeJvmObjectDynamic() implements Type, Aspect {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicJvmObjectDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicJvmObjectDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
+            return Opt.some(new AspectFieldUseDynamicDefault(this));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -87,7 +96,7 @@ public record TypeJvmObjectDynamic() implements Type, Aspect {
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return AspectConsumeDynamicJvmObjectConst.INSTANCE.aspectConsumeDynamicToDynamic(xx, loc, cv);
+        return ConvertJvmObjectConst.INSTANCE.convertToDynamic(loc, cv);
     }
 
     @Override

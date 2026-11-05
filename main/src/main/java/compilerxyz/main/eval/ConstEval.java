@@ -42,8 +42,6 @@ import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
-import compilerxyz.prelude.util.IList;
-import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -68,13 +66,74 @@ public final class ConstEval {
         return expr.loc().withSite(xx.site);
     }
 
+    private static EResult<CodeValue> lowerValue(ExprContext xx, QExprId loc, Value value) {
+        switch (value) {
+            case Record record -> {
+                var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+                var errors = new TList<ExprErr>();
+                for (var entry : record.fields()) {
+                    switch (entry.getValue()) {
+                        case RecordField.Dynamic d -> {
+                            return xx.target.targetLower(xx, loc, value);
+                        }
+                        case RecordField.EvalRes er -> {
+                            var cvOpt = er.result().valueOpt();
+                            if (cvOpt.optIsNone() || cvOpt.optUnwrap().value().optIsNone()) {
+                                fields.put(entry.getKey(), er.result());
+                                continue;
+                            }
+                            var inner = lowerValue(
+                                    xx, loc, cvOpt.optUnwrap().value().optUnwrap());
+                            if (inner.hasErrors()) {
+                                inner.drainInto(errors);
+                                continue;
+                            }
+                            fields.put(entry.getKey(), EResult.ok(inner.requireValue("lower field")));
+                        }
+                    }
+                }
+                if (!errors.isEmpty()) return EResult.errs(errors);
+                return EResult.ok(xx.target.targetRecord(xx, loc, Code.none(loc), fields));
+            }
+            case Tuple tuple -> {
+                var elements = new TList<EResult<CodeValue>>();
+                var errors = new TList<ExprErr>();
+                for (var element : tuple.elements()) {
+                    switch (element) {
+                        case TupleElement.Dynamic d -> {
+                            return xx.target.targetLower(xx, loc, value);
+                        }
+                        case TupleElement.EvalRes er -> {
+                            var cvOpt = er.result().valueOpt();
+                            if (cvOpt.optIsNone() || cvOpt.optUnwrap().value().optIsNone()) {
+                                elements.add(er.result());
+                                continue;
+                            }
+                            var inner = lowerValue(
+                                    xx, loc, cvOpt.optUnwrap().value().optUnwrap());
+                            if (inner.hasErrors()) {
+                                inner.drainInto(errors);
+                                continue;
+                            }
+                            elements.add(EResult.ok(inner.requireValue("lower element")));
+                        }
+                    }
+                }
+                if (!errors.isEmpty()) return EResult.errs(errors);
+                return EResult.ok(xx.target.targetTuple(xx, loc, Code.none(loc), elements));
+            }
+            default -> {
+                return xx.target.targetLower(xx, loc, value);
+            }
+        }
+    }
+
     public static EResult<EvalRes> constEvalAt(ExprContext xx, QExprId loc, Expr expr) {
         return switch (expr.variant()) {
-            case Expr.Literal lit -> {
-                yield EResult.ok(EvalRes.of(
-                        new CodeValue(
-                                Code.none(loc), EvalOutcome.ofValue(lit.value().litValueValue())),
-                        xx.scope));
+            case Expr.Lowered lowered -> {
+                var loweredRes = lowerValue(xx, loc, lowered.value().loweredValueValue());
+                if (loweredRes.hasErrors()) yield loweredRes.reerr();
+                yield EResult.ok(EvalRes.of(loweredRes.requireValue("ConstEval::lowered"), xx.scope));
             }
             case Expr.ScopeUse p -> {
                 var erb = new Erb(loc);
@@ -135,7 +194,7 @@ public final class ConstEval {
                 var codeOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), arg.code()));
                 if (codeOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var selfElement = new CodeValue(Code.none(loc), self.outcome());
-                Value combined;
+                CodeValue combinedCv;
                 var recordOpt = GenAspectRecord.getMaybe(xx, argType);
                 if (recordOpt.optIsSome()) {
                     var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal.value());
@@ -144,27 +203,21 @@ public final class ConstEval {
                                 "pipe: the argument record already has a 'self' field; the piped value takes that field");
                         yield EResult.errs(erb.errors());
                     }
-                    var fields = new TOrderedMap<ConstKey, RecordField>();
-                    fields.put(PIPE_SELF_KEY, new RecordField.EvalRes(EResult.ok(selfElement)));
-                    for (var entry : fieldCvs.entrySet()) {
-                        fields.put(entry.getKey(), new RecordField.EvalRes(entry.getValue()));
-                    }
-                    combined = new Record(IOrderedMap.from(fields));
+                    var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+                    fields.put(PIPE_SELF_KEY, EResult.ok(selfElement));
+                    for (var entry : fieldCvs.entrySet()) fields.put(entry.getKey(), entry.getValue());
+                    combinedCv = xx.target.targetRecord(xx, loc, codeOpt.optUnwrap(), fields);
                 } else {
-                    var elements = new TList<TupleElement>();
-                    elements.add(new TupleElement.EvalRes(EResult.ok(selfElement)));
+                    var elements = new TList<EResult<CodeValue>>();
+                    elements.add(EResult.ok(selfElement));
                     var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
                     if (tupleOpt.optIsSome()) {
-                        for (var elem : tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argVal.value())) {
-                            elements.add(new TupleElement.EvalRes(elem));
-                        }
+                        elements.addAll(tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argVal.value()));
                     } else {
-                        elements.add(
-                                new TupleElement.EvalRes(EResult.ok(new CodeValue(Code.none(loc), arg.outcome()))));
+                        elements.add(EResult.ok(new CodeValue(Code.none(loc), arg.outcome())));
                     }
-                    combined = new Tuple(IList.from(elements));
+                    combinedCv = xx.target.targetTuple(xx, loc, codeOpt.optUnwrap(), elements);
                 }
-                var combinedCv = new CodeValue(codeOpt.optUnwrap(), EvalOutcome.ofValue(combined));
                 var callOut = callValues(xx, loc, erb, fopt.optUnwrap(), combinedCv, pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
@@ -201,7 +254,7 @@ public final class ConstEval {
                 var aspectFieldOpt = erb.mustEr(GenAspectField.get(xx, loc, baseType));
                 if (aspectFieldOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var aspectFieldField = aspectFieldOpt.optUnwrap();
-                var primaryOpt = erb.mustEr(aspectFieldField.aspectFieldField(xx, loc, base, field));
+                var primaryOpt = erb.mustErCv(aspectFieldField.aspectFieldField(xx, loc, base, field));
                 if (primaryOpt.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(primaryOpt.optUnwrap(), xx.scope));
             }
@@ -243,7 +296,7 @@ public final class ConstEval {
                                 case Expr.Graft.Evaluated g -> Opt.none();
                                 case Expr.If i -> Opt.none();
                                 case Expr.Labeled l -> Opt.none();
-                                case Expr.Literal l -> Opt.none();
+                                case Expr.Lowered l -> Opt.none();
                                 case Expr.Lower l -> Opt.none();
                                 case Expr.Match m -> Opt.none();
                                 case Expr.OperatorBinary o -> Opt.none();
@@ -395,8 +448,8 @@ public final class ConstEval {
                     if (opt.optIsNone()) yield EResult.errs(stageErb.errors());
                     graftValues.add(opt.optUnwrap());
                 }
-                var staged =
-                        stageErb.mustEr(xx.target.targetStage(xx, loc, new StagedExprCell(tree), values, graftValues));
+                var staged = stageErb.mustErCv(
+                        xx.target.targetStage(xx, loc, new StagedExprCell(tree), values, graftValues));
                 if (staged.optIsNone()) yield EResult.errs(stageErb.errors());
                 yield EResult.ok(EvalRes.of(staged.optUnwrap(), xx.scope));
             }
@@ -406,7 +459,7 @@ public final class ConstEval {
                 EResult.err(loc, "Graft outside of stage processing — its inner was never evaluated");
             case Expr.Tuple t -> {
                 var erb = new Erb(loc);
-                var elements = new TList<TupleElement>(t.elements().size());
+                var elements = new TList<EResult<CodeValue>>(t.elements().size());
                 int operandBase = xx.scope.levelCount();
                 for (int ei = 0; ei < t.elements().size(); ei++) {
                     var elExpr = t.elements().get(ei);
@@ -422,20 +475,19 @@ public final class ConstEval {
                                 .add(new ExprErr(
                                         exprLoc(xx, elExpr),
                                         TList.of(new ExprSubErr.Opaque(
-                                                "Tuple element does not fall through (contains an unreachable"
-                                                        + " control jump like throw/panic); not valid in element"
+                                                "Tuple element yields no value (a statement, a block falling through without a return, or"
+                                                        + " one never falling through: throw/panic); not valid in element"
                                                         + " position"))));
                         continue;
                     }
-                    elements.add(new TupleElement.EvalRes(elRes));
+                    elements.add(elRes);
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
                 var tupleCodeOpt = blocksSplice(xx, loc, pendingBlocks, erb);
                 if (tupleCodeOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var tupleCode = tupleCodeOpt.optUnwrap();
-                yield EResult.ok(EvalRes.of(
-                        new CodeValue(tupleCode, EvalOutcome.ofValue(new Tuple(IList.from(elements)))), xx.scope));
+                yield EResult.ok(EvalRes.of(xx.target.targetTuple(xx, loc, tupleCode, elements), xx.scope));
             }
             case Expr.Record r -> {
                 var entries = new TOrderedMap<ConstKey, EResult<CodeValue>>();
@@ -465,12 +517,16 @@ public final class ConstEval {
                             if (valRes.valueOpt().optIsNone()) {
                                 valRes.drainInto(errors);
                             } else if (valRes.valueOpt().optUnwrap().value().optIsNone()) {
-                                errors.add(new ExprErr(
-                                        exprLoc(xx, entry.value()),
-                                        TList.of(new ExprSubErr.Opaque(
-                                                "Record field '" + ok.value().constKeyToCanonical()
-                                                        + "' does not fall through (contains an unreachable control"
-                                                        + " jump like throw/panic); not valid in field position"))));
+                                errors.add(
+                                        new ExprErr(
+                                                exprLoc(xx, entry.value()),
+                                                TList.of(
+                                                        new ExprSubErr.Opaque(
+                                                                "Record field '"
+                                                                        + ok.value()
+                                                                                .constKeyToCanonical()
+                                                                        + "' yields no value (a statement, a block falling through without a return, or"
+                                                                        + " one never falling through: throw/panic); not valid in field position"))));
                             } else {
                                 entries.put(ok.value(), valRes);
                             }
@@ -491,10 +547,7 @@ public final class ConstEval {
                 var codeRes = xx.target.targetSeq(loc, keyCodes);
                 if (codeRes.hasErrors()) yield codeRes.reerr();
                 var rCode = codeRes.requireValue("record key codes");
-                var fields = new TOrderedMap<ConstKey, RecordField>();
-                for (var fe : entries.entrySet()) fields.put(fe.getKey(), new RecordField.EvalRes(fe.getValue()));
-                yield EResult.ok(EvalRes.of(
-                        new CodeValue(rCode, EvalOutcome.ofValue(new Record(IOrderedMap.from(fields)))), xx.scope));
+                yield EResult.ok(EvalRes.of(xx.target.targetRecord(xx, loc, rCode, entries), xx.scope));
             }
             case Expr.OperatorBinary e -> {
                 var erb = new Erb(loc);
@@ -521,87 +574,87 @@ public final class ConstEval {
                             case ADD -> {
                                 var aopt = erb.mustEr(GenAspectOperatorAdd.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorAddAdd(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorAddAdd(xx, loc, base, reference));
                             }
                             case SUB -> {
                                 var aopt = erb.mustEr(GenAspectOperatorSub.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorSubSub(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorSubSub(xx, loc, base, reference));
                             }
                             case MUL -> {
                                 var aopt = erb.mustEr(GenAspectOperatorMul.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorMulMul(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorMulMul(xx, loc, base, reference));
                             }
                             case DIV -> {
                                 var aopt = erb.mustEr(GenAspectOperatorDiv.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorDivDiv(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorDivDiv(xx, loc, base, reference));
                             }
                             case MOD -> {
                                 var aopt = erb.mustEr(GenAspectOperatorMod.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorModMod(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorModMod(xx, loc, base, reference));
                             }
                             case AND -> {
                                 var aopt = erb.mustEr(GenAspectOperatorAnd.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorAndAnd(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorAndAnd(xx, loc, base, reference));
                             }
                             case OR -> {
                                 var aopt = erb.mustEr(GenAspectOperatorOr.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorOrOr(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorOrOr(xx, loc, base, reference));
                             }
                             case XOR -> {
                                 var aopt = erb.mustEr(GenAspectOperatorXor.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorXorXor(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorXorXor(xx, loc, base, reference));
                             }
                             case SHL -> {
                                 var aopt = erb.mustEr(GenAspectOperatorShl.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorShlShl(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorShlShl(xx, loc, base, reference));
                             }
                             case SHR -> {
                                 var aopt = erb.mustEr(GenAspectOperatorShr.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorShrShr(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorShrShr(xx, loc, base, reference));
                             }
                             case USHR -> {
                                 var aopt = erb.mustEr(GenAspectOperatorUshr.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorUshrUshr(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorUshrUshr(xx, loc, base, reference));
                             }
                             case EQ -> {
                                 var aopt = erb.mustEr(GenAspectOperatorEq.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorEqEq(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorEqEq(xx, loc, base, reference));
                             }
                             case NE -> {
                                 var aopt = erb.mustEr(GenAspectOperatorNe.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorNeNe(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorNeNe(xx, loc, base, reference));
                             }
                             case LT -> {
                                 var aopt = erb.mustEr(GenAspectOperatorLt.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorLtLt(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorLtLt(xx, loc, base, reference));
                             }
                             case LE -> {
                                 var aopt = erb.mustEr(GenAspectOperatorLe.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorLeLe(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorLeLe(xx, loc, base, reference));
                             }
                             case GT -> {
                                 var aopt = erb.mustEr(GenAspectOperatorGt.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorGtGt(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorGtGt(xx, loc, base, reference));
                             }
                             case GE -> {
                                 var aopt = erb.mustEr(GenAspectOperatorGe.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorGeGe(xx, loc, base, reference));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorGeGe(xx, loc, base, reference));
                             }
                         };
                 if (out.optIsNone()) yield EResult.errs(erb.errors());
@@ -621,12 +674,12 @@ public final class ConstEval {
                             case NEG -> {
                                 var aopt = erb.mustEr(GenAspectOperatorNeg.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorNegNeg(xx, loc, base));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorNegNeg(xx, loc, base));
                             }
                             case BITNOT -> {
                                 var aopt = erb.mustEr(GenAspectOperatorBitNot.get(xx, loc, baseType));
                                 if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustEr(aopt.optUnwrap().aspectOperatorBitNotBitNot(xx, loc, base));
+                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorBitNotBitNot(xx, loc, base));
                             }
                         };
                 if (out.optIsNone()) yield EResult.errs(erb.errors());
@@ -716,11 +769,6 @@ public final class ConstEval {
                         break foreachCompute;
                     }
                     var iterSplice = iterSpliceOpt.optUnwrap();
-                    var elemDropOpt = entryDrop(xx, loc, erb, bodyRanScope, elemEntry);
-                    if (elemDropOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
                     popByBox(bodyRanScope, elemEntry);
                     var iterDropOpt = entryDrop(xx, loc, erb, bodyRanScope, iterEntry);
                     if (iterDropOpt.optIsNone()) {
@@ -736,7 +784,7 @@ public final class ConstEval {
                         break foreachCompute;
                     }
                     xx.scope.adopt(bodyRanScope);
-                    var iterBodyOpt = seqCode(xx, loc, erb, TList.of(bodyEv.cv().code(), elemDropOpt.optUnwrap()));
+                    var iterBodyOpt = seqCode(xx, loc, erb, TList.of(bodyEv.cv().code()));
                     if (iterBodyOpt.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break foreachCompute;
@@ -975,7 +1023,7 @@ public final class ConstEval {
                             if (resultType == null) {
                                 resultType = bodyCv.value().optUnwrap().valueType();
                             } else {
-                                var convertedOpt = erb.mustEr(Eval.typecheckConvert(caseXx, loc, resultType, bodyCv));
+                                var convertedOpt = erb.mustErCv(Eval.typecheckConvert(caseXx, loc, resultType, bodyCv));
                                 if (convertedOpt.optIsNone()) {
                                     res = EResult.errs(erb.errors());
                                     break matchCompute;
@@ -1049,7 +1097,8 @@ public final class ConstEval {
                             if (resultType == null) {
                                 resultType = fbCv.value().optUnwrap().valueType();
                             } else {
-                                var convertedOpt = erb.mustEr(Eval.typecheckConvert(fallbackXx, loc, resultType, fbCv));
+                                var convertedOpt =
+                                        erb.mustErCv(Eval.typecheckConvert(fallbackXx, loc, resultType, fbCv));
                                 if (convertedOpt.optIsNone()) {
                                     res = EResult.errs(erb.errors());
                                     break matchCompute;
@@ -1210,7 +1259,8 @@ public final class ConstEval {
                             if (resultType == null) {
                                 resultType = bodyCv.value().optUnwrap().valueType();
                             } else {
-                                var convertedOpt = erb.mustEr(Eval.typecheckConvert(branchXx, loc, resultType, bodyCv));
+                                var convertedOpt =
+                                        erb.mustErCv(Eval.typecheckConvert(branchXx, loc, resultType, bodyCv));
                                 if (convertedOpt.optIsNone()) {
                                     res = EResult.errs(erb.errors());
                                     break ifCompute;
@@ -1243,7 +1293,7 @@ public final class ConstEval {
                             if (resultType == null) {
                                 resultType = eCv.value().optUnwrap().valueType();
                             } else {
-                                var convertedOpt = erb.mustEr(Eval.typecheckConvert(elseXx, loc, resultType, eCv));
+                                var convertedOpt = erb.mustErCv(Eval.typecheckConvert(elseXx, loc, resultType, eCv));
                                 if (convertedOpt.optIsNone()) {
                                     res = EResult.errs(erb.errors());
                                     break ifCompute;
@@ -1291,7 +1341,7 @@ public final class ConstEval {
                 var aspectTypeOpt = erb.mustEr(GenAspectType.get(xx, loc, targetMeta));
                 if (aspectTypeOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var targetType = aspectTypeOpt.optUnwrap().aspectTypeType(tv.value());
-                var converted = erb.mustEr(Eval.typecheckConvert(xx, loc, targetType, base));
+                var converted = erb.mustErCv(Eval.typecheckConvert(xx, loc, targetType, base));
                 if (converted.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(converted.optUnwrap(), xx.scope));
             }
@@ -1488,7 +1538,10 @@ public final class ConstEval {
                 } else {
                     valCv = new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE);
                 }
-                valCv = xx.target.targetReturn(xx, loc, valCv);
+                var retRes = xx.target.targetReturn(xx, loc, valCv);
+                if (retRes.valueOpt().optIsNone()) yield retRes.reerr();
+                retRes.drainInto(erb.errors());
+                valCv = retRes.requireValue("constEvalReturn target return");
                 Opt<Value> retValue;
                 switch (valCv.outcome()) {
                     case EvalOutcome.HasValue hv -> retValue = Opt.some(hv.value());
@@ -1536,7 +1589,7 @@ public final class ConstEval {
                             yield EResult.errs(erb.errors());
                         }
                     } else {
-                        var convOpt = erb.mustEr(
+                        var convOpt = erb.mustErCv(
                                 Eval.typecheckConvert(xx, loc, target.landing.resultType.optUnwrap(), valCv));
                         if (convOpt.optIsNone()) yield EResult.errs(erb.errors());
                         valCv = convOpt.optUnwrap();
@@ -2005,7 +2058,7 @@ public final class ConstEval {
             case Expr.Stage st -> findMatchedLowersInner(st.expr(), sd + 1, ld, out);
             case Expr.Graft.Pending p -> findMatchedLowersInner(p.expr(), sd, ld, out);
             case Expr.Graft.Evaluated ignored -> {}
-            case Expr.Literal ignored -> {}
+            case Expr.Lowered ignored -> {}
             case Expr.ScopeUse ignored -> {}
             case Expr.Labeled lb -> findMatchedLowersInner(lb.inner(), sd, ld, out);
             case Expr.Return rt -> {
@@ -2103,7 +2156,7 @@ public final class ConstEval {
             case Expr.Graft.Evaluated ignored -> {}
             case Expr.Stage st -> findMatchedGraftsInner(st.expr(), sd + 1, out);
             case Expr.Lower lo -> findMatchedGraftsInner(lo.expr(), sd, out);
-            case Expr.Literal ignored -> {}
+            case Expr.Lowered ignored -> {}
             case Expr.ScopeUse ignored -> {}
             case Expr.Labeled lb -> findMatchedGraftsInner(lb.inner(), sd, out);
             case Expr.Return rt -> {

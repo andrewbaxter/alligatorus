@@ -39,6 +39,7 @@ import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
@@ -171,6 +172,9 @@ public record TypeDoubleDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicDoubleDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicDoubleDynamic.INSTANCE);
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);

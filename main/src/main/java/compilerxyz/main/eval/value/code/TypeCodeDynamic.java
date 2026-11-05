@@ -2,18 +2,28 @@ package compilerxyz.main.eval.value.code;
 
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ExporterRoot;
+import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
+import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -21,6 +31,7 @@ import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinPath("types.code")
@@ -47,7 +58,10 @@ public record TypeCodeDynamic() implements Aspect, Type {
             return Opt.some(AspectLiftCodeDynamic.INSTANCE);
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicCodeDynamic(this));
+            return Opt.some(AspectConsumeDynamicObject.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicCodeDynamic(this));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -76,8 +90,11 @@ public record TypeCodeDynamic() implements Aspect, Type {
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
         return sourceType
-                .typeAspect(xx, GenTrivialIdentityAspects.CODE_IDENTITY)
-                .optIsSome();
+                        .typeAspect(xx, GenTrivialIdentityAspects.CODE_IDENTITY)
+                        .optIsSome()
+                || sourceType
+                        .typeAspect(xx, GenTrivialIdentityAspects.TYPE_CODE_CONST_IDENTITY)
+                        .optIsSome();
     }
 
     @Override
@@ -87,7 +104,24 @@ public record TypeCodeDynamic() implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
+        if (cv.value().optIsNone()) {
+            return EResult.err(loc, "TypeCodeDynamic::typeCastFrom: CodeValue has no value");
+        }
+        var value = cv.value().optUnwrap();
+        if (value.valueType()
+                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_CODE_CONST_IDENTITY)
+                .optIsNone()) {
+            return EResult.ok(cv);
+        }
+        var codeObj = MustCast.mustCast(
+                Code.class, MustCast.mustCast(ValueObjectConst.class, value).data());
+        var entry = new EvalContext.ExternalEntry(
+                new BindingId(), this, new External(new ExternalHost.Data(Code.class, codeObj)));
+        var b = new JavaBytecodeBuilder(loc);
+        var carryRes = b.addCode(loc, cv.code());
+        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+        var loaded = b.external(entry);
+        return EResult.ok(DynUtil.regToValue(b.code(), loaded, this));
     }
 
     @Override

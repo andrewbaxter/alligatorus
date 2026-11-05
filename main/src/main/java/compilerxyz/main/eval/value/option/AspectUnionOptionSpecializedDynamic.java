@@ -1,8 +1,10 @@
 package compilerxyz.main.eval.value.option;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -30,7 +32,7 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
 
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionOptionSpecializedDynamic::test base"));
@@ -47,12 +49,12 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionOptionSpecializedDynamic::extract base"));
         if (variantIndex == 1) {
-            return EResult.ok(DynUtil.regToValue(b.code(), b.constNull(), new Tuple(IList.of())));
+            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(new Tuple(IList.of()))));
         }
         var value = b.invokeVirtual(
                 type.storeName,

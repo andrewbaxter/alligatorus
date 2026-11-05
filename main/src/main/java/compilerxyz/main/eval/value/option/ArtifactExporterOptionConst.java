@@ -22,13 +22,8 @@ public record ArtifactExporterOptionConst<T extends Type>(TypeOptionConst<T> typ
         var erb = new Erb(loc);
         var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType));
         Opt<Artifact> payloadArt = Opt.none();
-        Opt<Object> payload;
-        if (self instanceof OptionStore store) {
-            payload = store.optionStoreBoxed();
-        } else {
-            var opt = MustCast.mustCast(Opt.class, self);
-            payload = opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
-        }
+        var opt = MustCast.mustCast(Opt.class, self);
+        Opt<Object> payload = opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
         if (payload.optIsSome()) {
             var art = erb.mustErMaybeUnreachable(Exporters.exportData(xx, loc, type.elementType, payload.optUnwrap()));
             if (art.optIsSome()) payloadArt = Opt.some(art.optUnwrap());

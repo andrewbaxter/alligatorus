@@ -18,10 +18,12 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -64,7 +66,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
     }
 
     public JavaDataDescriptor elementDescriptor(ExprContext xx) {
-        return GenAspectConsumeDynamic.getMaybe(xx, elementType).optUnwrap().aspectConsumeDynamicJvmClass(xx);
+        return GenAspectDynamic.getMaybe(xx, TypeForms.registerForm(xx, elementType))
+                .optUnwrap()
+                .aspectDynamicJvmClass(xx);
     }
 
     public OptionStore storeFromBoxed(Opt<Object> payload) {
@@ -117,6 +121,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicOptionSpecializedDynamic<>(this));
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicOptionSpecializedDynamic<>(this));
+        }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(new AspectBindDynamicOptionDynamic(this));
         }
@@ -127,7 +134,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
             return Opt.some(new AspectSetOptionDynamic(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            return switch (GenAspectLift.getMaybe(xx, elementType)) {
+            return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftOptionSpecializedDynamic<>(this));
                 case Opt.None<AspectLift> none -> Opt.none();
             };

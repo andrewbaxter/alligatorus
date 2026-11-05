@@ -1,158 +1,101 @@
 package compilerxyz.main.eval.value.record;
 
-import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.dynamic.BindingDynamicSlot;
-import compilerxyz.main.eval.value.ValueDynamic;
-import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
-import compilerxyz.prelude.util.IOrderedMap;
-import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
-public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields, Opt<BindingId> jsKey)
-        implements Binding, BindingDynamicSlot {
-    @Override
-    public BindingId bindingDynamicSlotKey() {
-        if (jsKey.optIsNone()) {
-            throw new IllegalStateException("BindingRecord: binding has no dynamic slot");
-        }
-        return jsKey.optUnwrap();
-    }
-
+public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) implements Binding {
     @Override
     public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
-        var resultFields = new TOrderedMap<ConstKey, RecordField>();
+        var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
         for (var entry : fields.entrySet()) {
-            RecordField rf =
+            parts.put(
+                    entry.getKey(),
                     switch (entry.getValue()) {
                         case RecordScopeField.Scope s ->
-                            new RecordField.EvalRes(EResult.ok(s.binding()
+                            EResult.ok(s.binding()
                                     .bindingUse(
                                             xx,
                                             loc,
-                                            new BindingSetterRecordField(fields, entry.getKey(), jsKey, setter),
-                                            Code.none(loc))));
-                        case RecordScopeField.Dynamic d -> new RecordField.Dynamic(d.type());
-                        case RecordScopeField.Error e -> new RecordField.EvalRes(EResult.errs(e.errors()));
-                    };
-            resultFields.put(entry.getKey(), rf);
+                                            new BindingSetterRecordField(fields, entry.getKey(), setter),
+                                            Code.none(loc)));
+                        case RecordScopeField.Error e -> EResult.errs(e.errors());
+                    });
         }
-        var record = new Record(IOrderedMap.from(resultFields));
-        return switch (jsKey) {
-            case Opt.Some<BindingId> some -> {
-                yield new CodeValue(
-                        code,
-                        EvalOutcome.ofValue(
-                                new ValueDynamic(new ValueDynamicSource.Slot(some.value(), setter), record)));
-            }
-            case Opt.None<BindingId> none -> new CodeValue(code, EvalOutcome.ofValue(record));
-        };
+        return xx.target.targetRecord(xx, loc, code, parts);
     }
 
     @Override
     public Binding bindingFork() {
         var forked = new TOrderedMap<ConstKey, RecordScopeField>();
         for (var entry : fields.entrySet()) {
-            var v = entry.getValue();
-            RecordScopeField nf =
-                    switch (v) {
+            forked.put(
+                    entry.getKey(),
+                    switch (entry.getValue()) {
                         case RecordScopeField.Scope s ->
                             new RecordScopeField.Scope(s.binding().bindingFork());
-                        case RecordScopeField.Dynamic d -> d;
                         case RecordScopeField.Error e -> e;
-                    };
-            forked.put(entry.getKey(), nf);
+                    });
         }
-        return new BindingRecord(forked, jsKey);
+        return new BindingRecord(forked);
     }
 
     @Override
     public EResult<Binding> bindingMerge(ExprContext xx, QExprId loc, TList<Binding> others) {
         for (var other : others) {
-            if (!(other instanceof BindingRecord o)) {
-                return EResult.err(loc, "cannot merge BindingRecord with a differently-typed binding across branches");
-            }
-            if (!o.fields.keySet().equals(fields.keySet())) {
+            if (!MustCast.mustCast(BindingRecord.class, other).fields.keySet().equals(fields.keySet())) {
                 return EResult.err(loc, "cannot merge BindingRecord with different field keys across branches");
             }
         }
-        var mergedFields = new TOrderedMap<ConstKey, RecordScopeField>();
+        var merged = new TOrderedMap<ConstKey, RecordScopeField>();
         var errors = new TList<ExprErr>();
         for (var entry : fields.entrySet()) {
             var key = entry.getKey();
-            var v = entry.getValue();
-            switch (v) {
+            switch (entry.getValue()) {
                 case RecordScopeField.Scope s -> {
-                    var otherSubs = new TList<Binding>(others.size());
-                    boolean shapeOk = true;
+                    var otherBindings = new TList<Binding>(others.size());
+                    var sameShape = true;
                     for (var other : others) {
-                        var ov = ((BindingRecord) other).fields.getOpt(key).optUnwrap();
-                        var os =
-                                switch (ov) {
-                                    case RecordScopeField.Scope scopeField -> Opt.some(scopeField);
-                                    case RecordScopeField.Dynamic dynField -> Opt.<RecordScopeField.Scope>none();
-                                    case RecordScopeField.Error errField -> Opt.<RecordScopeField.Scope>none();
-                                };
-                        if (os.optIsNone()) {
-                            shapeOk = false;
-                            break;
+                        switch (MustCast.mustCast(BindingRecord.class, other)
+                                .fields
+                                .getOpt(key)
+                                .optUnwrap()) {
+                            case RecordScopeField.Scope os -> otherBindings.add(os.binding());
+                            case RecordScopeField.Error os -> sameShape = false;
                         }
-                        otherSubs.add(os.optUnwrap().binding());
                     }
-                    if (!shapeOk) {
+                    if (!sameShape) {
                         errors.add(new ExprErr(
                                 loc,
                                 TList.of(new ExprSubErr.Opaque("cannot merge BindingRecord: field " + key
                                         + " has a different variant across branches"))));
-                        mergedFields.put(key, v);
-                    } else {
-                        var mres = s.binding().bindingMerge(xx, loc, otherSubs);
-                        mres.drainInto(errors);
-                        var mv = mres.valueOpt();
-                        if (mv.optIsSome()) {
-                            mergedFields.put(key, new RecordScopeField.Scope(mv.optUnwrap()));
-                        } else {
-                            mergedFields.put(key, v);
-                        }
+                        merged.put(key, s);
+                        continue;
                     }
+                    var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
+                    mergedRes.drainInto(errors);
+                    merged.put(
+                            key,
+                            mergedRes.valueOpt().optIsSome()
+                                    ? new RecordScopeField.Scope(
+                                            mergedRes.valueOpt().optUnwrap())
+                                    : s);
                 }
-                case RecordScopeField.Dynamic d -> {
-                    for (var other : others) {
-                        var ov = ((BindingRecord) other).fields.getOpt(key).optUnwrap();
-                        var isDynamic =
-                                switch (ov) {
-                                    case RecordScopeField.Dynamic od -> true;
-                                    case RecordScopeField.Scope os -> false;
-                                    case RecordScopeField.Error oe -> false;
-                                };
-                        if (!isDynamic) {
-                            errors.add(new ExprErr(
-                                    loc,
-                                    TList.of(new ExprSubErr.Opaque("cannot merge BindingRecord: field " + key
-                                            + " has a different variant across branches"))));
-                            break;
-                        }
-                    }
-                    mergedFields.put(key, d);
-                }
-                case RecordScopeField.Error e -> mergedFields.put(key, e);
+                case RecordScopeField.Error e -> merged.put(key, e);
             }
         }
-        if (!errors.isEmpty()) {
-            return EResult.errs(errors);
-        }
-        return EResult.ok(new BindingRecord(mergedFields, jsKey));
+        if (!errors.isEmpty()) return EResult.errs(errors);
+        return EResult.ok(new BindingRecord(merged));
     }
 
     @Override
@@ -161,7 +104,7 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields, Opt<
     }
 
     private record BindingSetterRecordField(
-            TOrderedMap<ConstKey, RecordScopeField> fields, ConstKey key, Opt<BindingId> jsKey, BindingSetter parent)
+            TOrderedMap<ConstKey, RecordScopeField> fields, ConstKey key, BindingSetter parent)
             implements BindingSetter {
         @Override
         public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
@@ -171,7 +114,7 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields, Opt<
                         entry.getKey(),
                         entry.getKey().equals(key) ? new RecordScopeField.Scope(newBinding) : entry.getValue());
             }
-            return parent.bindingSetterSet(xx, loc, new BindingRecord(replaced, jsKey), dropModified);
+            return parent.bindingSetterSet(xx, loc, new BindingRecord(replaced), dropModified);
         }
     }
 }

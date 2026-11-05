@@ -289,6 +289,10 @@ public final class TestMb {
         return builtin("eval", "aspect_consume_dynamic");
     }
 
+    public SourceExpr evalAspectDynamic() {
+        return builtin("eval", "aspect_dynamic");
+    }
+
     public SourceExpr evalAspectBindDynamic() {
         return builtin("eval", "aspect_bind_dynamic");
     }
@@ -357,8 +361,16 @@ public final class TestMb {
         return builtin("eval", "aspect_consume_dynamic_id");
     }
 
+    public SourceExpr evalAspectDynamicId() {
+        return builtin("eval", "aspect_dynamic_id");
+    }
+
     public SourceExpr evalAspectBindDynamicId() {
         return builtin("eval", "aspect_bind_dynamic_id");
+    }
+
+    public SourceExpr evalAspectInitialBindId() {
+        return builtin("eval", "aspect_initial_bind_id");
     }
 
     public SourceExpr evalAspectSetId() {

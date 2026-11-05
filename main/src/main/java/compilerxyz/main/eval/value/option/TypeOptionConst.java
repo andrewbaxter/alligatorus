@@ -21,7 +21,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
@@ -67,9 +66,6 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldOptionConst<>(this));
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicOptionConst<>(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindOptionConst<>(this));
@@ -174,9 +170,9 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     @Override
     public boolean typeIsEqual(ExprContext xx, Type other) {
         var someOpt = other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_OPTION_CONST_IDENTITY);
-        return someOpt.optIsSome()
-                && someOpt.optUnwrap() instanceof TypeOptionConst<?> o
-                && elementType.typeIsEqual(xx, o.elementType);
+        if (someOpt.optIsNone()) return false;
+        var o = MustCast.mustCast(TypeOptionConst.class, someOpt.optUnwrap());
+        return elementType.typeIsEqual(xx, o.elementType);
     }
 
     @Override
@@ -198,7 +194,7 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        var dynamicRes = new AspectConsumeDynamicOptionConst<>(this).aspectConsumeDynamicToDynamic(xx, loc, cv);
+        var dynamicRes = new ConvertOptionConst<>(this).convertToDynamic(xx, loc, cv);
         if (dynamicRes.hasErrors()) return dynamicRes.reerr();
         var dynamic = GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
         if (dynamic.typeIsEqual(xx, destType)) return dynamicRes;

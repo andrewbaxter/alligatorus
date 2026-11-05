@@ -8,10 +8,6 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.gen.AspectConsumeDynamic;
 
 public record AspectConsumeDynamicMethod(JavaDataDescriptor receiver) implements AspectConsumeDynamic {
-    @Override
-    public JavaDataDescriptor aspectConsumeDynamicJvmClass(ExprContext xx) {
-        return receiver;
-    }
 
     @Override
     public EResult<CodeValue> aspectConsumeDynamicToDynamic(ExprContext xx, QExprId loc, CodeValue cv) {

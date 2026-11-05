@@ -132,6 +132,56 @@ public final class T0105ExportRoundTripTest {
     }
 
     @Test
+    public void test00350UnionValueField() {
+        var e = new TestMbShorthand();
+        var defs = e.lower(defsetLib(
+                e,
+                e.let("uni", e.callM0(e.v("d"), "union")),
+                e.let(
+                        "uni_a",
+                        e.callM(
+                                e.v("uni"),
+                                "variant",
+                                e.rec(e.p("tag", e.s("a")), e.p("type_ref", e.mb.typesString())))),
+                e.let(
+                        "uni_b",
+                        e.callM(e.v("uni"), "variant", e.rec(e.p("tag", e.s("b")), e.p("type_ref", e.mb.typesInt())))),
+                e.finish(e.v("d")),
+                e.ret(e.rec(e.p("uni_a", e.v("uni_a")), e.p("uni_t", e.fld(e.v("uni"), "type"))))));
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "lib",
+                new SourceModule.V1(TList.of(
+                        e.let("x", defs),
+                        e.let(
+                                "av",
+                                e.mb.as(
+                                        e.call(e.fld(e.v("x"), "uni_a"), e.s("lifted-payload")),
+                                        e.fld(e.v("x"), "uni_t"))),
+                        e.ret(e.rec(e.p("av", e.v("av")))))));
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        importLib(e),
+                        e.mb.matchOf(
+                                e.fld(e.v("r"), "av"),
+                                e.s("x"),
+                                TList.of(
+                                        new TestMb.Branch(e.s("a"), e.call(e.mb.log(), e.v("x"))),
+                                        new TestMb.Branch(e.s("b"), e.call(e.mb.log(), e.s("wrong-variant")))),
+                                Opt.none()))));
+        var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+        Result.Ok<Compile.CompileResult, ?> ok;
+        switch (res) {
+            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
+            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+        }
+        var out = new TList<String>();
+        for (var log : ok.value().logs()) out.add(log.message());
+        assertEquals(TList.of("lifted-payload"), out);
+    }
+
+    @Test
     public void test00400UnionTypeField() {
         var e = new TestMbShorthand();
         var lib = e.lower(defsetLib(

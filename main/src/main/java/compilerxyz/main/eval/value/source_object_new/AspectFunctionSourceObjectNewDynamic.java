@@ -12,6 +12,7 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -29,7 +30,8 @@ public record AspectFunctionSourceObjectNewDynamic(TypeSourceObjectNewDynamic ty
         }
         Type underlyingType = type.type().underlyingType.optUnwrap();
         var erb = new Erb(loc);
-        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, underlyingType, argument));
+        var convertedOpt =
+                erb.mustErCv(Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, underlyingType), argument));
         if (convertedOpt.optIsNone()) {
             return EResult.errs(erb.errors());
         }

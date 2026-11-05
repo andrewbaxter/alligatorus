@@ -21,6 +21,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -28,6 +29,7 @@ import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.eval.dynamic.SourceObjectEmitter;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
 import compilerxyz.main.eval.value.code.TypeCodeDynamic;
+import compilerxyz.main.eval.value.jvm_object.TypeJvmObjectDynamic;
 import compilerxyz.main.eval.value.source_function.ExternalCodec;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
@@ -35,6 +37,7 @@ import compilerxyz.main.gen.GenAspect;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -157,7 +160,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceObjectDynamic(this));
         }
-        if (key.equals(identity)) {
+        if (key.equals(identity) || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_DYNAMIC_IDENTITY)) {
             return Opt.some(this);
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
@@ -168,6 +171,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicSourceObjectDynamic(this));
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicSourceObjectDynamic(this));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -209,6 +215,10 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.ASPECT_IDENTITY).optIsSome()) {
             return true;
         }
+        if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
+                .optIsSome()) {
+            return true;
+        }
         return false;
     }
 
@@ -216,6 +226,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, identity).optIsSome()) {
             return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+        }
+        if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
+                .optIsSome()) {
+            var objectRegRes = DynUtil.valueReg(xx, loc, cv);
+            if (objectRegRes.hasErrors()) return objectRegRes.reerr();
+            return EResult.ok(
+                    DynUtil.regToValue(objectRegRes.requireValue("object source"), new TypeJvmObjectDynamic()));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IDENTITY).optIsSome()) {
             boolean hasTypeImpl = false;
@@ -275,12 +292,28 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return sourceType.typeAspect(xx, identity).optIsSome();
+        return sourceType.typeAspect(xx, identity).optIsSome()
+                || constFormOf(xx, sourceType).optIsSome();
+    }
+
+    private Opt<TypeSourceObjectConst> constFormOf(ExprContext xx, Type sourceType) {
+        var constOpt = AspectLookup.getMaybe(
+                xx,
+                sourceType,
+                GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_CONST_IDENTITY,
+                TypeSourceObjectConst.class);
+        if (constOpt.optIsNone() || !constOpt.optUnwrap().dynamic().identity.equals(identity)) return Opt.none();
+        return constOpt;
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
+        if (cv.value().optIsNone()) {
+            return EResult.err(loc, typeDesc() + "::typeCastFrom: CodeValue has no value");
+        }
+        var constOpt = constFormOf(xx, cv.value().optUnwrap().valueType());
+        if (constOpt.optIsNone()) return EResult.ok(cv);
+        return new ConvertSourceObjectConst(constOpt.optUnwrap()).convertToDynamic(loc, cv);
     }
 
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
@@ -412,7 +445,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                             for (var ce : m.capturedExternals()) {
                                 switch (ce) {
                                     case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
-                                    case ArtifactExternal.Exported ex -> deps.add(ex.artifact());
+                                    case ArtifactExternal.Lowered lw -> deps.add(lw.artifact());
+                                    case ArtifactExternal.HostType ht -> deps.add(ht.artifact());
+                                    case ArtifactExternal.HostValue hv -> deps.add(hv.artifact());
                                     case ArtifactExternal.ExportedData ed -> {
                                         deps.add(ed.artifact());
                                         deps.add(ed.type());
@@ -430,7 +465,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 for (var ce : mi.capturedExternals()) {
                                     switch (ce) {
                                         case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
-                                        case ArtifactExternal.Exported ex -> deps.add(ex.artifact());
+                                        case ArtifactExternal.Lowered lw -> deps.add(lw.artifact());
+                                        case ArtifactExternal.HostType ht -> deps.add(ht.artifact());
+                                        case ArtifactExternal.HostValue hv -> deps.add(hv.artifact());
                                         case ArtifactExternal.ExportedData ed -> {
                                             deps.add(ed.artifact());
                                             deps.add(ed.type());

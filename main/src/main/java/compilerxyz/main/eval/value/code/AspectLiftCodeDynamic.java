@@ -7,6 +7,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectLiftCodeDynamic implements AspectLift {
     public static final AspectLiftCodeDynamic INSTANCE = new AspectLiftCodeDynamic();
@@ -15,9 +16,7 @@ public final class AspectLiftCodeDynamic implements AspectLift {
 
     @Override
     public EResult<Value> aspectLiftLift(ExprContext xx, QExprId loc, Object externalHostValue) {
-        if (!(externalHostValue instanceof Code codeObj)) {
-            return EResult.err(loc, "TypeCodeDynamic::lift: expected host Code");
-        }
-        return EResult.ok(new ValueObjectConst(new TypeCodeDynamic(), codeObj));
+        var codeObj = MustCast.mustCast(Code.class, externalHostValue);
+        return EResult.ok(new ValueObjectConst(new TypeCodeConst(), codeObj));
     }
 }

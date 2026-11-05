@@ -263,12 +263,14 @@ public final class ServeCompiler {
                 cache.compilesGetOrCompute(rootId, spec, () -> {
                     var m = SourceModuleToModule.sourceModuleToModule(module.id(), module.module());
                     var cir = CompileModule.compileModuleId(gx, new ImportStateId(0), m, new TList<>(), spec);
-                    return new Compiles.CompileProduct(cir.res(), module.local(), cir.localDeps(), cir.localData());
+                    return new Compiles.CompileProduct(
+                            cir.res(), module.local(), cir.deps(), cir.localDeps(), cir.localData());
                 });
             } catch (CacheDamaged e) {
                 if (!repaired.add(root)) throw e;
                 System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
                 cache.cacheClear();
+                reported.clear();
                 roots.add(root);
                 continue;
             }

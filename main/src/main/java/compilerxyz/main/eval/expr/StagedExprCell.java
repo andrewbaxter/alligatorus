@@ -1,3 +1,5 @@
 package compilerxyz.main.eval.expr;
 
-public record StagedExprCell(Object value) {}
+import compilerxyz.main.gen.Value;
+
+public record StagedExprCell(Value value) {}

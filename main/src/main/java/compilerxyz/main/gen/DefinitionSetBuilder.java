@@ -17,7 +17,6 @@ import compilerxyz.main.eval.value.source_macro.SourceMacroData;
 import compilerxyz.main.eval.value.source_macro.TypeSourceMacroConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
-import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
@@ -99,14 +98,14 @@ public final class DefinitionSetBuilder {
         }
     }
 
-    static ExprContext builderContext(EvalContext vx) {
+    public static ExprContext builderContext(EvalContext vx) {
         var builderVx = new EvalContext(vx.ix);
         return new ExprContext(
                 new Scope(builderVx),
                 new TargetDynamic(Opt.none()),
                 builderVx,
                 vx.ix.importState,
-                Opt.some(new TypeStringConst()),
+                Opt.none(),
                 Opt.none());
     }
 

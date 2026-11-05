@@ -9,17 +9,21 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.ConstHost;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
+import compilerxyz.main.eval.value.option.OptionStore;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.ListStore;
 import compilerxyz.prelude.util.MustCast;
@@ -34,12 +38,12 @@ public final class DynRuntime {
 
     @CodegenDescriptor
     public static Type listType(ExprContext xx, Type elementType) {
-        return GenLists.listDynamic(xx, elementType);
+        return GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
     }
 
     @CodegenDescriptor
     public static Type optionType(ExprContext xx, Type elementType) {
-        return GenOptions.optionDynamic(xx, elementType);
+        return GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
     }
 
     @CodegenDescriptor
@@ -50,7 +54,7 @@ public final class DynRuntime {
                         + "; use its boxed type (e.g. types.int_box)");
             }
         }
-        return new TypeMapDynamic<>(keyType, valueType);
+        return new TypeMapDynamic<>(TypeForms.dynamicForm(xx, keyType), TypeForms.dynamicForm(xx, valueType));
     }
 
     @CodegenDescriptor
@@ -64,12 +68,7 @@ public final class DynRuntime {
             i += 2;
             if (liftArg == null) {
                 var cell = (StagedExprCell) valArg;
-                var cellValue = cell.value();
-                if (cellValue instanceof Expr expr) {
-                    values.add(new StageLowerValue.ExprStage(expr));
-                } else {
-                    values.add(new StageLowerValue.Val((Value) cellValue));
-                }
+                values.add(stageLowerValue(cell.value()));
             } else {
                 var liftCell = (StageLiftCell) liftArg;
                 var liftXx = new ExprContext(
@@ -100,28 +99,70 @@ public final class DynRuntime {
         }
         var grafts = new TList<CodeValue>(rest.length - i);
         while (i < rest.length) {
-            var raw = rest[i];
-            CodeValue graft;
-            if (raw instanceof CodeValue cv) {
-                graft = cv;
-            } else if (raw instanceof Code code) {
-                graft = new CodeValue(code, EvalOutcome.NO_VALUE);
-            } else {
-                throw new RuntimeException("__stage: graft argument is neither CodeValue nor Code: "
-                        + (raw == null ? "null" : raw.getClass().getName()));
-            }
-            grafts.add(graft);
+            grafts.add(mustCast(CodeValue.class, rest[i]));
             i += 1;
         }
+        return stageWith(tree, values, grafts);
+    }
+
+    @BuiltinPath(value = "eval.stage_const", scopeId = 5078L)
+    public static CodeValue stageConst(QExprId loc, StagedExprCell tree, TList<Value> lowers) {
+        var values = new TList<StageLowerValue>(lowers.size());
+        for (var lower : lowers) values.add(stageLowerValue(lower));
+        var cell = stageWith(mustCast(Expr.class, tree.value()), values, new TList<>());
+        return new CodeValue(Code.none(loc), EvalOutcome.ofValue(mustCast(Expr.class, cell.value())));
+    }
+
+    @BuiltinPath(value = "eval.expr_cell", scopeId = 5079L)
+    public static StagedExprCell exprCell(Value value) {
+        return new StagedExprCell(value);
+    }
+
+    private static StagedExprCell stageWith(Expr tree, TList<StageLowerValue> values, TList<CodeValue> grafts) {
         var valueIter = values.iterator();
         var graftIter = grafts.iterator();
         var newTree = cloneWithLowerSubstitutions(tree, 0, 0, valueIter, graftIter);
         return new StagedExprCell(newTree);
     }
 
+    private static StageLowerValue stageLowerValue(Value value) {
+        return switch (value) {
+            case Expr expr -> new StageLowerValue.ExprStage(expr);
+            default -> new StageLowerValue.Val(value);
+        };
+    }
+
+    @CodegenDescriptor
+    public static CodeValue graftCode(Code code) {
+        return new CodeValue(code, EvalOutcome.NO_VALUE);
+    }
+
     @CodegenDescriptor
     public static Object constHost(StagedExprCell cell) {
         return copyHost(MustCast.mustCast(ValueObjectConst.class, cell.value()).data());
+    }
+
+    @CodegenDescriptor
+    public static Object constHostAs(StagedExprCell cell, Class<?> as) {
+        var host = constHost(cell);
+        if (as.isInstance(host)) return host;
+        try {
+            return switch (host) {
+                case Opt<?> opt
+                when OptionStore.class.isAssignableFrom(as) ->
+                    as.getMethod("fromOpt", Opt.class).invoke(null, opt);
+                case TList<?> list
+                when ListStore.class.isAssignableFrom(as) -> {
+                    var store = (ListStore) as.getConstructor().newInstance();
+                    for (var element : list) store.listStoreAddBoxed(element);
+                    yield store;
+                }
+                default -> host;
+            };
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(
+                    "DynRuntime::constHostAs: store " + as.getName() + " without its host conversion", e);
+        }
     }
 
     private static Object copyHost(Object host) {
@@ -195,7 +236,7 @@ public final class DynRuntime {
                     }
                     yield switch (values.next()) {
                         case StageLowerValue.ExprStage e -> e.expr();
-                        case StageLowerValue.Val v -> new Expr(loc, new Expr.Literal(new Expr.LitValue(v.value())));
+                        case StageLowerValue.Val v -> new Expr(loc, new Expr.Lowered(new Expr.LoweredValue(v.value())));
                     };
                 }
                 yield new Expr(
@@ -221,7 +262,7 @@ public final class DynRuntime {
                         };
                 yield new Expr(loc, next);
             }
-            case Expr.Literal lit -> expr;
+            case Expr.Lowered lit -> expr;
             case Expr.ScopeUse u -> expr;
             case Expr.Labeled lb ->
                 new Expr(

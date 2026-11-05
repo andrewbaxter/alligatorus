@@ -4,6 +4,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectTypeSourceObjectConst implements AspectType {
     public static final AspectTypeSourceObjectConst INSTANCE = new AspectTypeSourceObjectConst();
@@ -12,14 +13,8 @@ public final class AspectTypeSourceObjectConst implements AspectType {
 
     @Override
     public Type aspectTypeType(Value value) {
-        if (!(value instanceof ValueObjectConst voc)) {
-            throw new IllegalStateException("TypeSourceObjectConst::type_: expected ValueObjectConst, got "
-                    + (value == null ? "null" : value.getClass().getName()));
-        }
-        if (!(voc.data() instanceof Type t)) {
-            throw new IllegalStateException("TypeSourceObjectConst::type_: wrapped data is not a Type, got "
-                    + (voc.data() == null ? "null" : voc.data().getClass().getName()));
-        }
+        var t = MustCast.mustCast(
+                Type.class, MustCast.mustCast(ValueObjectConst.class, value).data());
         return t;
     }
 }

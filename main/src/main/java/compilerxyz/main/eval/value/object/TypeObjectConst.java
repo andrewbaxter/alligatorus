@@ -18,11 +18,12 @@ import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
+import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectAspect;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -49,6 +50,15 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
 
     public String typeDesc() {
         return meta.typeDesc();
+    }
+
+    public TypeObjectDynamic dynamic() {
+        var found = GenDynamicTypes.byClassName(externalHostClass.getName());
+        if (found.optIsNone()) {
+            throw new IllegalStateException(
+                    typeDesc() + "::dynamic: no registered dynamic type for host class " + externalHostClass.getName());
+        }
+        return MustCast.mustCast(TypeObjectDynamic.class, found.optUnwrap());
     }
 
     public IList<TypeObjectCastRule> castRules() {
@@ -91,6 +101,9 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectConstDynamic.AspectId)) {
+            return Opt.some(new AspectConstDynamicOf(dynamic()));
+        }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindObjectConst(this));
         }
@@ -98,7 +111,10 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
             return Opt.some(this);
         }
         if (key.equals(GenAspectType.AspectId)) {
-            return Opt.some(new AspectTypeObjectConst(this));
+            if (meta.lift() == ObjectLiftKind.SELF || Type.class.isAssignableFrom(externalHostClass)) {
+                return Opt.some(new AspectTypeObjectConst(this));
+            }
+            return Opt.none();
         }
         if (key.equals(GenAspectLift.AspectId)) {
             switch (meta.lift()) {
@@ -112,9 +128,6 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldObjectConst(this));
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicObjectConst(this));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicObjectConst.INSTANCE);
@@ -156,7 +169,7 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
                 var codeCast = CodeDynamic.castOpt(loc, cv.code());
                 if (codeCast.hasErrors()) return codeCast.reerr();
                 if (codeCast.requireValue("code").optIsNone()) {
-                    var dynRes = new AspectConsumeDynamicObjectConst(this).aspectConsumeDynamicToDynamic(xx, loc, cv);
+                    var dynRes = new ConvertObjectConst(this).convertToDynamic(loc, cv);
                     if (dynRes.hasErrors()) return dynRes.reerr();
                     materialized = dynRes.requireValue(typeDesc() + "::typeCastTo materialize");
                 }
@@ -190,19 +203,8 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
         if (self.value().optIsNone()) {
             return EResult.err(loc, typeDesc() + "::" + op + ": self has no compile-time value");
         }
-        var v = self.value().optUnwrap();
-        if (v instanceof ValueObjectConst wrap) {
-            if (!(wrap.data() instanceof Type inner)) {
-                var dataDesc = wrap.data() instanceof ValueObjectConst innerWrap
-                        ? "value_object_const of " + innerWrap.type().typeDesc() + " over "
-                                + innerWrap.data().getClass().getName()
-                        : wrap.data().getClass().getName();
-                throw new IllegalStateException(typeDesc() + "::" + op + ": type value of "
-                        + wrap.type().typeDesc() + " does not hold a Type: " + dataDesc);
-            }
-            return EResult.ok(inner);
-        }
-        return EResult.err(loc, typeDesc() + "::" + op + ": expected ValueObjectConst, got " + v.getClass());
+        var wrap = MustCast.mustCast(ValueObjectConst.class, self.value().optUnwrap());
+        return EResult.ok(MustCast.mustCast(Type.class, wrap.data()));
     }
 
     @Override

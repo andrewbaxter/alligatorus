@@ -4,6 +4,7 @@ import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectNumericConst;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectNumericConstByteConst implements AspectNumericConst {
     public static final AspectNumericConstByteConst INSTANCE = new AspectNumericConstByteConst();
@@ -12,9 +13,8 @@ public final class AspectNumericConstByteConst implements AspectNumericConst {
 
     @Override
     public Number aspectNumericConstGet(Value value) {
-        if (value instanceof ValueObjectConst v && v.data() instanceof Number dv) return dv;
-        throw new IllegalArgumentException(
-                "TypeByteConst::get: expected byte ValueObjectConst, got " + value.getClass());
+        return MustCast.mustCast(
+                Number.class, MustCast.mustCast(ValueObjectConst.class, value).data());
     }
 
     @Override

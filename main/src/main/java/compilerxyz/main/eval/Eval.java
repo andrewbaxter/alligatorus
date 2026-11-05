@@ -47,13 +47,13 @@ public final class Eval {
         var sourceType = source.value().optUnwrap().valueType();
         CodeValue dest;
         if (sourceType.typeCanCastTo(xx, loc, destType)) {
-            var castOpt = erb.mustEr(sourceType.typeCastTo(xx, loc, source, destType));
+            var castOpt = erb.mustErCv(sourceType.typeCastTo(xx, loc, source, destType));
             if (castOpt.optIsNone()) {
                 return EResult.errs(erb.errors());
             }
             dest = castOpt.optUnwrap();
         } else if (destType.typeCanCastFrom(xx, loc, sourceType)) {
-            var castOpt = erb.mustEr(destType.typeCastFrom(xx, loc, source));
+            var castOpt = erb.mustErCv(destType.typeCastFrom(xx, loc, source));
             if (castOpt.optIsNone()) {
                 return EResult.errs(erb.errors());
             }

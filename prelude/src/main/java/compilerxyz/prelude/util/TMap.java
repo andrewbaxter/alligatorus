@@ -1,6 +1,5 @@
 package compilerxyz.prelude.util;
 
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -55,10 +54,6 @@ public final class TMap<K, V> {
 
     public Set<K> keySet() {
         return backing.keySet();
-    }
-
-    public Collection<V> values() {
-        return backing.values();
     }
 
     public Set<Map.Entry<K, V>> entrySet() {

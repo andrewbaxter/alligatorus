@@ -9,21 +9,38 @@ import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.serve.ServeCompiler;
+import compilerxyz.main.langhelp.serve.ServeExport;
 import compilerxyz.main.langhelp.serve.ServeProtocol;
 import compilerxyz.main.langhelp.serve.ServeWatcher;
+import compilerxyz.main.safejson.Json;
+import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.IList;
+import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.ProcessSpawn;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 public final class Main {
     private Main() {}
@@ -33,9 +50,18 @@ public final class Main {
             usage: alligatorus build <path.at>
                    alligatorus build <path.at> --dir <out>
                    alligatorus run <path.at> [args...]
+                   alligatorus test [--jobs <n>] [<file.att or dir>...]
                    alligatorus serve""";
 
-    private record MainError(Opt<QExprId> loc, TList<String> messages) {}
+    private static final long SUITE_TIMEOUT_DEFAULT_S = 300;
+    private static final int SUITE_SHOWN_CHARS = 2000;
+    private static final int SUITE_SLOWEST_SHOWN = 8;
+
+    private record SuiteOutcome(String name, Opt<String> failure, long ms) {}
+
+    private record SuiteProcessOut(int status, byte[] stdout, byte[] stderr) {}
+
+    record MainError(Opt<QExprId> loc, TList<String> messages) {}
 
     public static void main(String[] args) {
         if (args.length == 1 && args[0].equals("serve")) {
@@ -72,6 +98,466 @@ public final class Main {
                 compiler.compilerRun();
             }
             return;
+        }
+        if (args.length >= 1 && args[0].equals("test")) {
+            var jobs = Runtime.getRuntime().availableProcessors();
+            var roots = new TList<Path>();
+            for (int i = 1; i < args.length; i++) {
+                if (args[i].equals("--jobs") && i + 1 < args.length) {
+                    try {
+                        jobs = Integer.parseInt(args[i + 1]);
+                    } catch (NumberFormatException e) {
+                        System.err.println(USAGE);
+                        System.exit(2);
+                    }
+                    i++;
+                } else {
+                    roots.add(Path.of(args[i]));
+                }
+            }
+            if (jobs < 1) {
+                System.err.println(USAGE);
+                System.exit(2);
+            }
+            if (roots.isEmpty()) roots.add(Path.of("."));
+            int status;
+            try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
+                suite:
+                {
+                    var cwd = Path.of("").toAbsolutePath().normalize();
+                    var files = new TreeSet<Path>();
+                    for (var root : roots) {
+                        var abs = root.toAbsolutePath().normalize();
+                        if (Files.isRegularFile(abs)) {
+                            files.add(abs);
+                            continue;
+                        }
+                        if (!Files.isDirectory(abs)) {
+                            System.err.println("test: no such file or directory: " + root);
+                            status = 2;
+                            break suite;
+                        }
+                        try (var walk = Files.walk(abs)) {
+                            walk.filter(p -> p.getFileName().toString().endsWith(".att") && Files.isRegularFile(p))
+                                    .forEach(files::add);
+                        } catch (IOException e) {
+                            System.err.println("test: cannot list " + root + ": " + e.getMessage());
+                            status = 2;
+                            break suite;
+                        }
+                    }
+                    if (files.isEmpty()) {
+                        System.err.println("test: no .att files found");
+                        status = 2;
+                        break suite;
+                    }
+                    var outcomes = new TList<SuiteOutcome>();
+                    var specs = new TList<SuiteSpec>();
+                    for (var file : files) {
+                        Result<SuiteSpec, String> parsedSpec;
+                        parse:
+                        {
+                            JsonValue root;
+                            try {
+                                root = JsonValues.parse(Files.readString(file));
+                            } catch (IOException e) {
+                                parsedSpec = Result.err("cannot read: " + e.getMessage());
+                                break parse;
+                            }
+                            try {
+                                var path = Json.FieldPath.root();
+                                Opt<String> module = Opt.none();
+                                Opt<String> mode = Opt.none();
+                                Opt<String> stdin = Opt.none();
+                                Opt<String> stdout = Opt.none();
+                                Opt<Long> runStatus = Opt.none();
+                                Opt<IOrderedMap<String, TList<String>>> outFiles = Opt.none();
+                                Opt<String> log = Opt.none();
+                                Opt<IList<String>> check = Opt.none();
+                                var exclusive = new TList<String>();
+                                var timeoutS = SUITE_TIMEOUT_DEFAULT_S;
+                                for (var entry : JsonValues.object(root, path).entrySet()) {
+                                    var key = entry.getKey();
+                                    var value = entry.getValue();
+                                    var at = path.field(key);
+                                    switch (key) {
+                                        case "module" -> module = Opt.some(JsonValues.string(value, at));
+                                        case "mode" -> mode = Opt.some(JsonValues.string(value, at));
+                                        case "stdin" -> stdin = Opt.some(JsonValues.string(value, at));
+                                        case "stdout" -> stdout = Opt.some(JsonValues.string(value, at));
+                                        case "status" -> runStatus = Opt.some(JsonValues.numberInt(value, at));
+                                        case "log" -> log = Opt.some(JsonValues.string(value, at));
+                                        case "files" -> {
+                                            var out = new TOrderedMap<String, TList<String>>();
+                                            for (var fileEntry :
+                                                    JsonValues.object(value, at).entrySet()) {
+                                                var fileAt = at.field(fileEntry.getKey());
+                                                var segments = new TList<String>();
+                                                var elements = JsonValues.array(fileEntry.getValue(), fileAt);
+                                                for (int i = 0; i < elements.size(); i++) {
+                                                    segments.add(JsonValues.string(elements.get(i), fileAt.index(i)));
+                                                }
+                                                out.put(fileEntry.getKey(), segments);
+                                            }
+                                            outFiles = Opt.some(IOrderedMap.from(out));
+                                        }
+                                        case "check" -> {
+                                            var out = new TList<String>();
+                                            var elements = JsonValues.array(value, at);
+                                            for (int i = 0; i < elements.size(); i++) {
+                                                out.add(JsonValues.string(elements.get(i), at.index(i)));
+                                            }
+                                            if (out.isEmpty()) {
+                                                parsedSpec = Result.err("check names no command");
+                                                break parse;
+                                            }
+                                            check = Opt.some(IList.from(out));
+                                        }
+                                        case "exclusive" -> {
+                                            var elements = JsonValues.array(value, at);
+                                            for (int i = 0; i < elements.size(); i++) {
+                                                exclusive.add(JsonValues.string(elements.get(i), at.index(i)));
+                                            }
+                                        }
+                                        case "timeout" -> timeoutS = JsonValues.numberInt(value, at);
+                                        default -> {
+                                            parsedSpec = Result.err("unknown key " + key);
+                                            break parse;
+                                        }
+                                    }
+                                }
+                                if (module.optIsNone()) {
+                                    parsedSpec = Result.err("no module");
+                                    break parse;
+                                }
+                                var outNames = new TList<String>();
+                                if (outFiles.optIsSome())
+                                    outNames.addAll(outFiles.optUnwrap().keys());
+                                if (log.optIsSome()) outNames.add(log.optUnwrap());
+                                for (var name : outNames) {
+                                    var relative = Path.of(name).normalize();
+                                    if (name.isEmpty() || relative.isAbsolute() || relative.startsWith("..")) {
+                                        parsedSpec = Result.err("output file " + name + " is not a path inside OUT");
+                                        break parse;
+                                    }
+                                }
+                                if (mode.optIsNone()) {
+                                    parsedSpec = Result.err("no mode");
+                                    break parse;
+                                }
+                                var runKeys = stdin.optIsSome() || stdout.optIsSome() || runStatus.optIsSome();
+                                var buildKeys = outFiles.optIsSome() || log.optIsSome() || check.optIsSome();
+                                SuiteSpec.SuiteMode parsed;
+                                switch (mode.optUnwrap()) {
+                                    case "build" -> {
+                                        if (runKeys) {
+                                            parsedSpec = Result.err("build takes only files, log and check");
+                                            break parse;
+                                        }
+                                        parsed = new SuiteSpec.SuiteMode.Build(
+                                                outFiles.optUnwrapOr(IOrderedMap.from(new TOrderedMap<>())),
+                                                log,
+                                                check.optUnwrapOr(IList.of()));
+                                    }
+                                    case "build_fail" -> {
+                                        if (runKeys || buildKeys) {
+                                            parsedSpec = Result.err("build_fail takes no other keys");
+                                            break parse;
+                                        }
+                                        parsed = new SuiteSpec.SuiteMode.BuildFail();
+                                    }
+                                    case "run" -> {
+                                        if (buildKeys) {
+                                            parsedSpec = Result.err("run takes only stdin, stdout and status");
+                                            break parse;
+                                        }
+                                        if (stdout.optIsNone()) {
+                                            parsedSpec = Result.err("run needs stdout");
+                                            break parse;
+                                        }
+                                        parsed = new SuiteSpec.SuiteMode.Run(
+                                                stdin.optUnwrapOr(""), stdout.optUnwrap(), runStatus.optUnwrapOr(0L));
+                                    }
+                                    default -> {
+                                        parsedSpec = Result.err(
+                                                "unknown mode " + mode.optUnwrap() + " (build, build_fail or run)");
+                                        break parse;
+                                    }
+                                }
+                                parsedSpec = Result.ok(new SuiteSpec(
+                                        file,
+                                        file.toAbsolutePath()
+                                                .resolveSibling(module.optUnwrap())
+                                                .normalize(),
+                                        parsed,
+                                        IList.from(exclusive),
+                                        timeoutS * 1000));
+                            } catch (Json.DeserializationException e) {
+                                parsedSpec = Result.err("malformed: " + e.getMessage());
+                            }
+                        }
+                        switch (parsedSpec) {
+                            case Result.Ok<SuiteSpec, String> ok -> specs.add(ok.value());
+                            case Result.Err<SuiteSpec, String> err -> {
+                                var outcome =
+                                        new SuiteOutcome(cwd.relativize(file).toString(), Opt.some(err.error()), 0);
+                                System.out.println("FAIL " + outcome.name() + ": " + err.error());
+                                outcomes.add(outcome);
+                            }
+                        }
+                    }
+                    var locks = new TMap<String, Semaphore>();
+                    for (var spec : specs) {
+                        for (var name : spec.exclusive()) locks.computeIfAbsentT(name, k -> new Semaphore(1));
+                    }
+                    var started = System.nanoTime();
+                    var pool = Executors.newFixedThreadPool(jobs);
+                    try {
+                        var completion = new ExecutorCompletionService<SuiteOutcome>(pool);
+                        for (var spec : specs) {
+                            completion.submit(() -> {
+                                var testStarted = System.nanoTime();
+                                Path work;
+                                try {
+                                    work = Files.createTempDirectory("allig-test");
+                                } catch (IOException e) {
+                                    throw new RuntimeException("test: cannot create a work directory", e);
+                                }
+                                var compiled = compileRoot(cache, spec.module().toString());
+                                Opt<String> failure =
+                                        switch (spec.mode()) {
+                                            case SuiteSpec.SuiteMode.BuildFail ignored ->
+                                                switch (compiled) {
+                                                    case Result.Ok<Compile.CompileResult, TList<MainError>> ok ->
+                                                        Opt.some("the build succeeded; it must fail");
+                                                    case Result.Err<Compile.CompileResult, TList<MainError>> err ->
+                                                        Opt.none();
+                                                };
+                                            case SuiteSpec.SuiteMode.Build build ->
+                                                switch (compiled) {
+                                                    case Result.Err<Compile.CompileResult, TList<MainError>> err ->
+                                                        Opt.some("the build failed:\n"
+                                                                + String.join("\n", mainErrorLines(err.error())));
+                                                    case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
+                                                        if (build.files().size() == 0
+                                                                && build.log().optIsNone()
+                                                                && build.check().isEmpty()) {
+                                                            yield Opt.none();
+                                                        }
+                                                        if (build.files().size() > 0
+                                                                && ok.value()
+                                                                        .artifact()
+                                                                        .optIsNone()) {
+                                                            yield Opt.some(
+                                                                    "the module exports nothing; files cannot be read");
+                                                        }
+                                                        var out = work.resolve("out");
+                                                        Opt<String> filesFailure = Opt.none();
+                                                        try {
+                                                            Files.createDirectories(out);
+                                                            if (build.log().optIsSome()) {
+                                                                var log = new StringBuilder();
+                                                                for (var entry : ok.value()
+                                                                        .logs()) {
+                                                                    log.append(entry.message())
+                                                                            .append('\n');
+                                                                }
+                                                                var target = out.resolve(build.log()
+                                                                        .optUnwrap());
+                                                                Files.createDirectories(target.resolveSibling(""));
+                                                                Files.writeString(target, log);
+                                                            }
+                                                            for (var entry : build.files()
+                                                                    .entrySet()) {
+                                                                switch (ServeExport.exportRead(
+                                                                        cache,
+                                                                        ok.value()
+                                                                                .artifact()
+                                                                                .optUnwrap(),
+                                                                        entry.getValue())) {
+                                                                    case Result.Ok<byte[], String> bytes -> {
+                                                                        var target = out.resolve(entry.getKey());
+                                                                        Files.createDirectories(
+                                                                                target.resolveSibling(""));
+                                                                        Files.write(target, bytes.value());
+                                                                    }
+                                                                    case Result.Err<byte[], String> err ->
+                                                                        filesFailure = Opt.some(
+                                                                                "cannot read export " + entry.getValue()
+                                                                                        + ": " + err.error());
+                                                                }
+                                                                if (filesFailure.optIsSome()) break;
+                                                            }
+                                                        } catch (IOException e) {
+                                                            throw new RuntimeException("test: cannot write " + out, e);
+                                                        }
+                                                        if (filesFailure.optIsSome()
+                                                                || build.check().isEmpty()) {
+                                                            yield filesFailure;
+                                                        }
+                                                        var argv = new ArrayList<String>();
+                                                        for (var arg : build.check()) argv.add(arg);
+                                                        yield switch (mainSuiteProcess(
+                                                                spec,
+                                                                locks,
+                                                                argv,
+                                                                spec.file()
+                                                                        .toAbsolutePath()
+                                                                        .resolveSibling(""),
+                                                                Opt.some(out),
+                                                                new byte[0],
+                                                                work)) {
+                                                            case Result.Err<SuiteProcessOut, String> err ->
+                                                                Opt.some(err.error());
+                                                            case Result.Ok<SuiteProcessOut, String> done ->
+                                                                done.value().status() == 0
+                                                                        ? Opt.none()
+                                                                        : Opt.some("check exited with "
+                                                                                + done.value()
+                                                                                        .status()
+                                                                                + "\n"
+                                                                                + mainShown(done.value()
+                                                                                        .stdout())
+                                                                                + mainShown(done.value()
+                                                                                        .stderr()));
+                                                        };
+                                                    }
+                                                };
+                                            case SuiteSpec.SuiteMode.Run run ->
+                                                switch (compiled) {
+                                                    case Result.Err<Compile.CompileResult, TList<MainError>> err ->
+                                                        Opt.some("the build failed:\n"
+                                                                + String.join("\n", mainErrorLines(err.error())));
+                                                    case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
+                                                        if (ok.value()
+                                                                .artifact()
+                                                                .optIsNone()) {
+                                                            yield Opt.some(
+                                                                    "the module exports nothing; run expects an app");
+                                                        }
+                                                        yield switch (ArtifactResolve.artifactResolveApp(
+                                                                cache,
+                                                                ok.value()
+                                                                        .artifact()
+                                                                        .optUnwrap())) {
+                                                            case Result.Err<App, String> appErr ->
+                                                                Opt.some(appErr.error());
+                                                            case Result.Ok<App, String> appOk -> {
+                                                                var app = appOk.value();
+                                                                List<String> argv;
+                                                                try {
+                                                                    argv = appInstall(app, work.resolve("app"));
+                                                                } catch (IOException e) {
+                                                                    throw new RuntimeException(
+                                                                            "test: cannot write the app", e);
+                                                                }
+                                                                yield switch (mainSuiteProcess(
+                                                                        spec,
+                                                                        locks,
+                                                                        argv,
+                                                                        work,
+                                                                        Opt.none(),
+                                                                        run.stdin()
+                                                                                .getBytes(StandardCharsets.UTF_8),
+                                                                        work)) {
+                                                                    case Result.Err<SuiteProcessOut, String> err ->
+                                                                        Opt.some(err.error());
+                                                                    case Result.Ok<SuiteProcessOut, String> done -> {
+                                                                        var want = run.stdout()
+                                                                                .getBytes(StandardCharsets.UTF_8);
+                                                                        if (done.value()
+                                                                                                .status()
+                                                                                        == run.status()
+                                                                                && Arrays.equals(
+                                                                                        done.value()
+                                                                                                .stdout(),
+                                                                                        want)) {
+                                                                            yield Opt.none();
+                                                                        }
+                                                                        yield Opt.some("status "
+                                                                                + done.value()
+                                                                                        .status() + " (want "
+                                                                                + run.status() + ")\nstdout:\n"
+                                                                                + mainShown(done.value()
+                                                                                        .stdout()) + "want:\n"
+                                                                                + mainShown(want)
+                                                                                + "stderr:\n"
+                                                                                + mainShown(done.value()
+                                                                                        .stderr()));
+                                                                    }
+                                                                };
+                                                            }
+                                                        };
+                                                    }
+                                                };
+                                        };
+                                if (failure.optIsSome()) {
+                                    failure = Opt.some(failure.optUnwrap() + "\n(work directory kept: " + work + ")");
+                                } else {
+                                    try (var walk = Files.walk(work)) {
+                                        for (var p :
+                                                (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
+                                            Files.delete(p);
+                                        }
+                                    } catch (IOException e) {
+                                        throw new RuntimeException("test: cannot delete " + work, e);
+                                    }
+                                }
+                                return new SuiteOutcome(
+                                        cwd.relativize(spec.file()
+                                                        .toAbsolutePath()
+                                                        .normalize())
+                                                .toString(),
+                                        failure,
+                                        (System.nanoTime() - testStarted) / 1_000_000);
+                            });
+                        }
+                        for (int i = 0; i < specs.size(); i++) {
+                            SuiteOutcome outcome;
+                            try {
+                                outcome = completion.take().get();
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new RuntimeException("test: interrupted", e);
+                            } catch (ExecutionException e) {
+                                throw new RuntimeException("test: runner failed", e.getCause());
+                            }
+                            var time = String.format("%.1fs", outcome.ms() / 1000.0);
+                            if (outcome.failure().optIsSome()) {
+                                System.out.println("FAIL " + outcome.name() + " (" + time + ")");
+                                System.out.println("  "
+                                        + outcome.failure().optUnwrap().strip().replace("\n", "\n  "));
+                            } else {
+                                System.out.println("ok   " + outcome.name() + " (" + time + ")");
+                            }
+                            System.out.flush();
+                            outcomes.add(outcome);
+                        }
+                    } finally {
+                        pool.shutdown();
+                    }
+                    var wall = (System.nanoTime() - started) / 1_000_000;
+                    var sorted = new ArrayList<SuiteOutcome>();
+                    for (var outcome : outcomes) sorted.add(outcome);
+                    sorted.sort(Comparator.comparingLong(SuiteOutcome::ms).reversed());
+                    System.out.println("slowest:");
+                    for (int i = 0; i < Math.min(SUITE_SLOWEST_SHOWN, sorted.size()); i++) {
+                        System.out.printf(
+                                "  %6.1fs  %s%n",
+                                sorted.get(i).ms() / 1000.0, sorted.get(i).name());
+                    }
+                    var failed = new TList<String>();
+                    for (var outcome : outcomes) {
+                        if (outcome.failure().optIsSome()) failed.add(outcome.name());
+                    }
+                    System.out.printf(
+                            "%d tests, %d failed, %.1fs with %d jobs%n",
+                            outcomes.size(), failed.size(), wall / 1000.0, jobs);
+                    for (var name : failed) System.out.println("  FAIL " + name);
+                    status = failed.isEmpty() ? 0 : 1;
+                }
+            }
+            System.exit(status);
         }
         if (args.length < 2) {
             System.err.println(USAGE);
@@ -172,15 +658,7 @@ public final class Main {
                 switch (app) {
                     case Result.Ok<App, TList<MainError>> ok -> System.exit(runApp(ok.value(), rest));
                     case Result.Err<App, TList<MainError>> err -> {
-                        for (var e : err.error()) {
-                            for (var m : e.messages()) {
-                                if (e.loc().optIsSome()) {
-                                    System.err.println("error at " + e.loc().optUnwrap() + ": " + m);
-                                } else {
-                                    System.err.println("error: " + m);
-                                }
-                            }
-                        }
+                        for (var line : mainErrorLines(err.error())) System.err.println(line);
                         System.exit(1);
                     }
                 }
@@ -220,7 +698,17 @@ public final class Main {
         }
     }
 
-    private static Result<Compile.CompileResult, TList<MainError>> compileRoot(CacheReal cache, String path) {
+    static TList<String> mainErrorLines(TList<MainError> errors) {
+        var out = new TList<String>();
+        for (var e : errors) {
+            for (var m : e.messages()) {
+                out.add(e.loc().optIsSome() ? "error at " + e.loc().optUnwrap() + ": " + m : "error: " + m);
+            }
+        }
+        return out;
+    }
+
+    static Result<Compile.CompileResult, TList<MainError>> compileRoot(CacheReal cache, String path) {
         try {
             return compileRootOnce(cache, path);
         } catch (CacheDamaged e) {
@@ -264,27 +752,35 @@ public final class Main {
         };
     }
 
+    static List<String> appInstall(App app, Path exe) throws IOException {
+        synchronized (ProcessSpawn.LOCK) {
+            Files.write(exe, app.bytes());
+        }
+        Files.setPosixFilePermissions(
+                exe,
+                EnumSet.of(
+                        PosixFilePermission.OWNER_READ,
+                        PosixFilePermission.OWNER_WRITE,
+                        PosixFilePermission.OWNER_EXECUTE));
+        var argv = new ArrayList<String>();
+        if (app.executor().optIsSome()) argv.add(app.executor().optUnwrap());
+        argv.add(exe.toString());
+        return argv;
+    }
+
     public static int runApp(App app, String[] args) {
         Path exe;
+        List<String> argv;
         try {
             exe = Files.createTempFile("allig-app", "");
-            Files.write(exe, app.bytes());
-            Files.setPosixFilePermissions(
-                    exe,
-                    EnumSet.of(
-                            PosixFilePermission.OWNER_READ,
-                            PosixFilePermission.OWNER_WRITE,
-                            PosixFilePermission.OWNER_EXECUTE));
+            argv = appInstall(app, exe);
         } catch (IOException e) {
             System.err.println("error: cannot write executable: " + e.getMessage());
             return 1;
         }
         try {
-            var argv = new ArrayList<String>(args.length + 2);
-            if (app.executor().optIsSome()) argv.add(app.executor().optUnwrap());
-            argv.add(exe.toString());
             argv.addAll(Arrays.asList(args));
-            var process = new ProcessBuilder(argv).inheritIO().start();
+            var process = ProcessSpawn.spawnStart(new ProcessBuilder(argv).inheritIO());
             return process.waitFor();
         } catch (IOException e) {
             System.err.println("error: cannot start app: " + e.getMessage());
@@ -299,5 +795,66 @@ public final class Main {
                 System.err.println("warning: cannot delete " + exe + ": " + e.getMessage());
             }
         }
+    }
+
+    private static Result<SuiteProcessOut, String> mainSuiteProcess(
+            SuiteSpec spec,
+            TMap<String, Semaphore> locks,
+            List<String> argv,
+            Path dir,
+            Opt<Path> out,
+            byte[] stdin,
+            Path work) {
+        var stdinFile = work.resolve("stdin");
+        var stdoutFile = work.resolve("stdout");
+        var stderrFile = work.resolve("stderr");
+        try {
+            Files.write(stdinFile, stdin);
+        } catch (IOException e) {
+            throw new RuntimeException("test: cannot write " + stdinFile, e);
+        }
+        var builder = new ProcessBuilder(argv)
+                .directory(dir.toFile())
+                .redirectInput(stdinFile.toFile())
+                .redirectOutput(stdoutFile.toFile())
+                .redirectError(stderrFile.toFile());
+        if (out.optIsSome()) builder.environment().put("OUT", out.optUnwrap().toString());
+        var held = new TreeSet<String>();
+        for (var name : spec.exclusive()) held.add(name);
+        var acquired = new TList<Semaphore>();
+        try {
+            for (var name : held) {
+                var lock = locks.getOpt(name).optUnwrap();
+                lock.acquire();
+                acquired.add(lock);
+            }
+            Process process;
+            try {
+                process = ProcessSpawn.spawnStart(builder);
+            } catch (IOException e) {
+                return Result.err("cannot start " + argv.get(0) + ": " + e.getMessage());
+            }
+            if (!process.waitFor(spec.timeoutMs(), TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                process.waitFor();
+                return Result.err("timed out after " + spec.timeoutMs() / 1000 + "s: " + String.join(" ", argv));
+            }
+            return Result.ok(new SuiteProcessOut(
+                    process.exitValue(), Files.readAllBytes(stdoutFile), Files.readAllBytes(stderrFile)));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("test: interrupted", e);
+        } catch (IOException e) {
+            throw new RuntimeException("test: cannot read the output of " + argv.get(0), e);
+        } finally {
+            for (var lock : acquired) lock.release();
+        }
+    }
+
+    private static String mainShown(byte[] bytes) {
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        if (text.length() > SUITE_SHOWN_CHARS)
+            text = text.substring(0, SUITE_SHOWN_CHARS) + "... (" + bytes.length + " bytes)";
+        return text.isEmpty() || text.endsWith("\n") ? text : text + "\n";
     }
 }

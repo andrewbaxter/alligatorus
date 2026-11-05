@@ -13,7 +13,7 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectTuple;
@@ -32,46 +32,31 @@ public record TypeFunctionConst(
     }
 
     public static EResult<JavaMethodDescriptor> descriptorFor(
-            ExprContext xx, QExprId loc, Type arg, Opt<Type> ret, boolean needsEvalContext) {
+            ExprContext xx, Type arg, Opt<Type> ret, boolean needsEvalContext) {
         var argDescs = new TList<JavaDataDescriptor>();
         if (needsEvalContext) argDescs.add(JavaDataDescriptor.fromClass(EvalContext.class));
         var tupleOpt = GenAspectTuple.getMaybe(xx, arg);
         if (tupleOpt.optIsSome()) {
             for (var elem : tupleOpt.optUnwrap().aspectTupleElementTypes()) {
-                var elemDescRes = jvmDescOf(xx, loc, elem);
-                if (elemDescRes.hasErrors()) return elemDescRes.reerr();
-                argDescs.add(elemDescRes.requireValue("TypeFunctionConst::descriptor tuple elem"));
+                argDescs.add(JvmSort.descriptor(xx, elem));
             }
         } else {
             var recordOpt = GenAspectRecord.getMaybe(xx, arg);
             if (recordOpt.optIsSome()) {
                 for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
-                    var fieldDescRes = jvmDescOf(xx, loc, entry.getValue());
-                    if (fieldDescRes.hasErrors()) return fieldDescRes.reerr();
-                    argDescs.add(fieldDescRes.requireValue("TypeFunctionConst::descriptor record field"));
+                    argDescs.add(JvmSort.descriptor(xx, entry.getValue()));
                 }
             } else {
-                var argDescRes = jvmDescOf(xx, loc, arg);
-                if (argDescRes.hasErrors()) return argDescRes.reerr();
-                argDescs.add(argDescRes.requireValue("TypeFunctionConst::descriptor single arg"));
+                argDescs.add(JvmSort.descriptor(xx, arg));
             }
         }
         JavaDataDescriptor retDesc;
         if (ret.optIsSome()) {
-            var retDescRes = jvmDescOf(xx, loc, ret.optUnwrap());
-            if (retDescRes.hasErrors()) return retDescRes.reerr();
-            retDesc = retDescRes.requireValue("TypeFunctionConst::descriptor ret");
+            retDesc = JvmSort.descriptor(xx, ret.optUnwrap());
         } else {
             retDesc = JavaDataDescriptor.DESC_VOID;
         }
         return EResult.ok(JavaMethodDescriptor.fromParts(retDesc, argDescs));
-    }
-
-    private static EResult<JavaDataDescriptor> jvmDescOf(ExprContext xx, QExprId loc, Type t) {
-        var consumeRes = GenAspectConsumeDynamic.get(xx, loc, t);
-        if (consumeRes.hasErrors()) return consumeRes.reerr();
-        return EResult.ok(
-                consumeRes.requireValue("TypeFunctionConst::jvmDescOf consume").aspectConsumeDynamicJvmClass(xx));
     }
 
     @Override

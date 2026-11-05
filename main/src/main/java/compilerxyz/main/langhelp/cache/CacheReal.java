@@ -11,6 +11,7 @@ import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.LogEntry;
 import compilerxyz.main.eval.SourceId;
@@ -28,6 +29,7 @@ import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.ProcessSpawn;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
@@ -52,6 +54,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -65,7 +68,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, AutoCloseable {
-    private static final int SCHEMA_VERSION = 39;
+    private static final int SCHEMA_VERSION = 47;
 
     private final Connection conn;
     private final Object dbLock = new Object();
@@ -76,13 +79,14 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     private final ReentrantLock sourceMapLock = new ReentrantLock();
     private final Cache<ArtifactIdSource, ArtifactBody> artifactCache =
             Caffeine.newBuilder().softValues().build();
-    private final TMap<ArtifactIdSource, ArtifactBody> pendingArtifacts = new TMap<>();
+    private final TMap<CompileId, TMap<ArtifactIdSource, ArtifactBody>> pendingArtifacts = new TMap<>();
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
 
     private static final class CompileSlot {
         final ReentrantLock lock = new ReentrantLock();
         Opt<CompileRes> value = Opt.none();
+        TList<CompileId> deps = new TList<>();
     }
 
     private static final class SourceSlot {
@@ -162,7 +166,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, idx INTEGER NOT NULL,"
                         + " body TEXT NOT NULL, PRIMARY KEY (import_state, source, idx))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compiles ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
+                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT,"
                         + " local_path TEXT, local_mtime INTEGER,"
                         + " PRIMARY KEY (import_state, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_data ("
@@ -511,10 +515,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
 
     private static Result<byte[], String> gitOutput(Path dir, String... argv) {
         try {
-            var proc = new ProcessBuilder(argv)
-                    .directory(dir.toFile())
-                    .redirectError(ProcessBuilder.Redirect.PIPE)
-                    .start();
+            var proc = ProcessSpawn.spawnStart(
+                    new ProcessBuilder(argv).directory(dir.toFile()).redirectError(ProcessBuilder.Redirect.PIPE));
             var out = proc.getInputStream().readAllBytes();
             var err = new String(proc.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
             var code = proc.waitFor();
@@ -619,9 +621,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
 
     @Override
     public synchronized Opt<ArtifactBody> artifactsGet(ArtifactIdSource id) {
-        var pending = pendingArtifacts.getOpt(id);
-        if (pending.optIsSome()) {
-            return pending;
+        var pendingCompile = pendingArtifacts.getOpt(id.compileId());
+        if (pendingCompile.optIsSome()) {
+            var pending = pendingCompile.optUnwrap().getOpt(id);
+            if (pending.optIsSome()) {
+                return pending;
+            }
         }
         var cached = artifactCache.getIfPresent(id);
         if (cached != null) {
@@ -665,7 +670,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
 
     @Override
     public synchronized void artifactsSet(ArtifactIdSource id, ArtifactBody body) {
-        pendingArtifacts.put(id, body);
+        pendingArtifacts.computeIfAbsentT(id.compileId(), k -> new TMap<>()).put(id, body);
     }
 
     @Override
@@ -735,16 +740,21 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     }
 
     private void evictLocked(CompileId id) {
+        evictLocked(id, new HashSet<>());
+    }
+
+    private void evictLocked(CompileId id, Set<CompileId> visited) {
+        if (!visited.add(id)) return;
         compileMapLock.lock();
         try {
             compileMem.remove(id);
         } finally {
             compileMapLock.unlock();
         }
-        evictStoredLocked(id);
+        evictStoredLocked(id, visited);
     }
 
-    private void evictStoredLocked(CompileId id) {
+    private void evictStoredLocked(CompileId id, Set<CompileId> visited) {
         TList<CompileId> dependents;
         try (var ps = conn.prepareStatement(
                 "SELECT import_state, source FROM compile_deps WHERE dep_import_state = ? AND dep_source = ?")) {
@@ -772,7 +782,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
             throw new RuntimeException("CacheReal.deleteCompile", e);
         }
         artifactCache.asMap().keySet().removeIf(aid -> aid.compileId().equals(id));
-        for (var dependent : dependents) evictLocked(dependent);
+        for (var dependent : dependents) evictLocked(dependent, visited);
     }
 
     public TList<CompileId> compilesDependencies(CompileId id) {
@@ -849,7 +859,9 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                 ps.setLong(2, id.source().value());
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return Opt.none();
-                    var obj = (JsonValueObject) parseJson(rs.getString(1));
+                    var text = rs.getString(1);
+                    if (text == null) return Opt.none();
+                    var obj = (JsonValueObject) parseJson(text);
                     var startMs = ((JsonValueNumberInt) obj.get("start").optUnwrap()).value();
                     var endMs = ((JsonValueNumberInt) obj.get("end").optUnwrap()).value();
                     var logsArr = (JsonValueArray) obj.get("logs").optUnwrap();
@@ -943,7 +955,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                 return fromDb.optUnwrap();
             }
             synchronized (dbLock) {
-                evictStoredLocked(id);
+                evictStoredLocked(id, new HashSet<>());
             }
             var module = spec.sourceSpecAbsoluteSpecKey() + " (import state "
                     + id.importState().value() + ")";
@@ -958,71 +970,74 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                     + logTime(product.res().endMs())
                     + " (" + (product.res().endMs() - product.res().startMs()) + " ms)");
             slot.value = Opt.some(product.res());
+            slot.deps = product.deps();
             TMap<ArtifactIdSource, ArtifactBody> artifacts;
             synchronized (this) {
-                artifacts = new TMap<ArtifactIdSource, ArtifactBody>();
-                for (var e : pendingArtifacts.entrySet()) artifacts.put(e.getKey(), e.getValue());
-                pendingArtifacts.clear();
+                artifacts = pendingArtifacts.getOpt(id).optUnwrapOr(new TMap<>());
+                pendingArtifacts.remove(id);
             }
             synchronized (dbLock) {
                 try {
                     conn.setAutoCommit(false);
                     try {
-                        switch (product.res().result()) {
-                            case CompileResResult.Err err -> {}
-                            case CompileResResult.Ok ok -> {
-                                try (var ps = conn.prepareStatement(
-                                        "INSERT OR REPLACE INTO artifacts (import_state, source, idx, body) VALUES (?, ?, ?, ?)")) {
-                                    for (var e : artifacts.entrySet()) {
-                                        var aid = e.getKey();
-                                        ps.setLong(
-                                                1, aid.compileId().importState().value());
-                                        ps.setLong(2, aid.compileId().source().value());
-                                        ps.setLong(3, aid.index());
-                                        ps.setString(
-                                                4, JsonValues.serialize(ArtifactJson.encodeArtifactBody(e.getValue())));
-                                        ps.addBatch();
-                                        artifactCache.put(aid, e.getValue());
-                                    }
-                                    ps.executeBatch();
+                        Opt<Opt<Artifact>> okArtifact =
+                                switch (product.res().result()) {
+                                    case CompileResResult.Err err -> Opt.none();
+                                    case CompileResResult.Ok ok -> Opt.some(ok.artifact());
+                                };
+                        if (okArtifact.optIsSome()) {
+                            try (var ps = conn.prepareStatement(
+                                    "INSERT OR REPLACE INTO artifacts (import_state, source, idx, body) VALUES (?, ?, ?, ?)")) {
+                                for (var e : artifacts.entrySet()) {
+                                    var aid = e.getKey();
+                                    ps.setLong(1, aid.compileId().importState().value());
+                                    ps.setLong(2, aid.compileId().source().value());
+                                    ps.setLong(3, aid.index());
+                                    ps.setString(
+                                            4, JsonValues.serialize(ArtifactJson.encodeArtifactBody(e.getValue())));
+                                    ps.addBatch();
+                                    artifactCache.put(aid, e.getValue());
                                 }
-                                try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compiles"
-                                        + " (import_state, source, result, local_path, local_mtime)"
-                                        + " VALUES (?, ?, ?, ?, ?)")) {
-                                    ps.setLong(1, id.importState().value());
-                                    ps.setLong(2, id.source().value());
-                                    {
-                                        var res = product.res();
-                                        var obj = new TOrderedMap<String, JsonValue>();
-                                        obj.put("start", new JsonValueNumberInt(res.startMs()));
-                                        obj.put("end", new JsonValueNumberInt(res.endMs()));
-                                        var logsArr = new TList<JsonValue>();
-                                        for (var log : res.logs()) {
-                                            var lm = new TOrderedMap<String, JsonValue>();
-                                            lm.put("t", new JsonValueNumberInt(log.timestampMs()));
-                                            lm.put("m", new JsonValueString(log.message()));
-                                            logsArr.add(new JsonValueObject(lm));
-                                        }
-                                        obj.put("logs", new JsonValueArray(logsArr));
-                                        if (ok.artifact().optIsSome()) {
-                                            obj.put(
-                                                    "artifact",
-                                                    ArtifactJson.encodeArtifact(
-                                                            ok.artifact().optUnwrap()));
-                                        }
-                                        ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
-                                    }
-                                    if (product.local().optIsSome()) {
-                                        var localMeta = product.local().optUnwrap();
-                                        ps.setString(4, localMeta.path());
-                                        ps.setLong(5, localMeta.timestampMs());
-                                    } else {
-                                        ps.setNull(4, Types.VARCHAR);
-                                        ps.setNull(5, Types.INTEGER);
-                                    }
-                                    ps.executeUpdate();
-                                }
+                                ps.executeBatch();
                             }
+                        }
+                        try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compiles"
+                                + " (import_state, source, result, local_path, local_mtime)"
+                                + " VALUES (?, ?, ?, ?, ?)")) {
+                            ps.setLong(1, id.importState().value());
+                            ps.setLong(2, id.source().value());
+                            if (okArtifact.optIsNone()) {
+                                ps.setNull(3, Types.VARCHAR);
+                            } else {
+                                var res = product.res();
+                                var obj = new TOrderedMap<String, JsonValue>();
+                                obj.put("start", new JsonValueNumberInt(res.startMs()));
+                                obj.put("end", new JsonValueNumberInt(res.endMs()));
+                                var logsArr = new TList<JsonValue>();
+                                for (var log : res.logs()) {
+                                    var lm = new TOrderedMap<String, JsonValue>();
+                                    lm.put("t", new JsonValueNumberInt(log.timestampMs()));
+                                    lm.put("m", new JsonValueString(log.message()));
+                                    logsArr.add(new JsonValueObject(lm));
+                                }
+                                obj.put("logs", new JsonValueArray(logsArr));
+                                if (okArtifact.optUnwrap().optIsSome()) {
+                                    obj.put(
+                                            "artifact",
+                                            ArtifactJson.encodeArtifact(
+                                                    okArtifact.optUnwrap().optUnwrap()));
+                                }
+                                ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
+                            }
+                            if (product.local().optIsSome()) {
+                                var localMeta = product.local().optUnwrap();
+                                ps.setString(4, localMeta.path());
+                                ps.setLong(5, localMeta.timestampMs());
+                            } else {
+                                ps.setNull(4, Types.VARCHAR);
+                                ps.setNull(5, Types.INTEGER);
+                            }
+                            ps.executeUpdate();
                         }
                         for (var table : new String[] {"compile_deps", "compile_data"}) {
                             try (var ps = conn.prepareStatement(
@@ -1072,17 +1087,38 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     }
 
     @Override
-    public TList<CompileRes> compilesResults() {
-        compileMapLock.lock();
-        try {
-            var out = new TList<CompileRes>();
-            for (var slot : compileMem.values()) {
-                if (slot.value.optIsSome()) out.add(slot.value.optUnwrap());
+    public TList<ExprErr> compilesErrors(CompileId root) {
+        var out = new TList<ExprErr>();
+        var visited = new HashSet<CompileId>();
+        var pending = new ArrayDeque<CompileId>();
+        pending.add(root);
+        while (!pending.isEmpty()) {
+            var id = pending.poll();
+            if (!visited.add(id)) continue;
+            CompileSlot slot;
+            compileMapLock.lock();
+            try {
+                var found = compileMem.getOpt(id);
+                if (found.optIsNone()) continue;
+                slot = found.optUnwrap();
+            } finally {
+                compileMapLock.unlock();
             }
-            return out;
-        } finally {
-            compileMapLock.unlock();
+            slot.lock.lock();
+            try {
+                if (slot.value.optIsNone()) continue;
+                switch (slot.value.optUnwrap().result()) {
+                    case CompileResResult.Err err -> {
+                        out.addAll(err.errors());
+                        for (var dep : slot.deps) pending.add(dep);
+                    }
+                    case CompileResResult.Ok ignored -> {}
+                }
+            } finally {
+                slot.lock.unlock();
+            }
         }
+        return out;
     }
 
     @Override

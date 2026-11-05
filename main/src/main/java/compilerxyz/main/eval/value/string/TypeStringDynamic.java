@@ -17,9 +17,11 @@ import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.jvm_object.TypeJvmObjectDynamic;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -82,6 +84,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicStringDynamic.INSTANCE);
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicStringDynamic.INSTANCE);
+        }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
         }
@@ -116,7 +121,10 @@ public record TypeStringDynamic() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return GenAspectStringDynamic.getMaybe(xx, destType).optIsSome() || StringCastBytes.canCast(xx, destType);
+        return GenAspectStringDynamic.getMaybe(xx, destType).optIsSome()
+                || StringCastBytes.canCast(xx, destType)
+                || destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
+                        .optIsSome();
     }
 
     @Override
@@ -142,6 +150,13 @@ public record TypeStringDynamic() implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (StringCastBytes.canCast(xx, destType)) {
             return StringCastBytes.cast(xx, loc, cv, destType);
+        }
+        if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
+                .optIsSome()) {
+            var objectRegRes = DynUtil.valueReg(xx, loc, cv);
+            if (objectRegRes.hasErrors()) return objectRegRes.reerr();
+            return EResult.ok(
+                    DynUtil.regToValue(objectRegRes.requireValue("object source"), new TypeJvmObjectDynamic()));
         }
         return EResult.ok(cv);
     }

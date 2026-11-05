@@ -29,7 +29,7 @@ public record AspectIterableArrayConst<T extends Type>(TypeArrayConst<T> type, T
     @Override
     public EResult<CodeValue> aspectIterableForeach(
             ExprContext xx, QExprId loc, CodeValue base, Binding loop, Code elementBind, CodeValue body) {
-        var dynRes = new AspectConsumeDynamicArrayConst<>(type).aspectConsumeDynamicToDynamic(xx, loc, base);
+        var dynRes = new ConvertArrayConst<>(type).convertToDynamic(xx, loc, base);
         if (dynRes.hasErrors()) return dynRes.reerr();
         return dynamicIterable()
                 .aspectIterableForeach(

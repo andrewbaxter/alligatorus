@@ -9,8 +9,9 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectTuple;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.Value;
@@ -71,9 +72,9 @@ record ReinterpretArgs(CodeDynamicReg value, Type targetType, JavaDataDescriptor
         var sourceRegOpt = erb.mustEr(DynUtil.materialize(xx, loc, valueCv));
         if (sourceRegOpt.optIsNone()) return EResult.errs(erb.errors());
 
-        var targetConsumeOpt = erb.mustEr(GenAspectConsumeDynamic.get(xx, loc, targetType));
+        var targetConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, targetType)));
         if (targetConsumeOpt.optIsNone()) return EResult.errs(erb.errors());
-        var targetJvmClass = targetConsumeOpt.optUnwrap().aspectConsumeDynamicJvmClass(xx);
+        var targetJvmClass = targetConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
         if (!targetJvmClass.isObject()) {
             return EResult.err(
                     loc,

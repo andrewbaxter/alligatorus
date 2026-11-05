@@ -9,7 +9,6 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprArtifacts;
 import compilerxyz.main.eval.ExprContext;
@@ -20,11 +19,13 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.object.TypeObjectDynamic;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -70,6 +71,24 @@ public record TypeExpr() implements Aspect, Type, Value {
         }
     };
 
+    public static final ExporterRootDelegate DATA_DELEGATE = new ExporterRootDelegate() {
+        @Override
+        public EResult<Artifact> exporterRootDelegateSelfExport(
+                ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
+            var cell = MustCast.mustCast(StagedExprCell.class, self);
+            return DELEGATE.exporterRootDelegateSelfExport(xx, loc, cell.value(), makeBody);
+        }
+
+        @Override
+        public EResult<Object> exporterRootDelegateSelfFromArtifactData(
+                ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
+            var exprRes = DELEGATE.exporterRootDelegateSelfFromArtifactData(xx, loc, id, data);
+            if (exprRes.hasErrors()) return exprRes.reerr();
+            return EResult.ok(new StagedExprCell(
+                    MustCast.mustCast(Expr.class, exprRes.requireValue("TypeExpr::import data expr"))));
+        }
+    };
+
     @Override
     public String typeDesc() {
         return "expr";
@@ -92,6 +111,9 @@ public record TypeExpr() implements Aspect, Type, Value {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicExpr(this));
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicExpr(this));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -123,6 +145,9 @@ public record TypeExpr() implements Aspect, Type, Value {
                         .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
                         .optIsSome()
                 || sourceType
+                        .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
+                        .optIsSome()
+                || sourceType
                         .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_STAGED_PLACEHOLDER_IDENTITY)
                         .optIsSome();
     }
@@ -130,17 +155,19 @@ public record TypeExpr() implements Aspect, Type, Value {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
-            return EResult.ok(cv);
+            return EResult.err(loc, "expr::typeCastFrom: CodeValue has no value");
         }
         var sourceValue = cv.value().optUnwrap();
         var sourceType = sourceValue.valueType();
         if (sourceType
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
                 .optIsSome()) {
-            if (sourceValue instanceof Expr expr) {
-                return EResult.ok(new CodeValue(cv.code(), EvalOutcome.ofValue(expr)));
-            }
             return EResult.ok(cv);
+        }
+        if (sourceType
+                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
+                .optIsSome()) {
+            return new ConvertExprConst(new TypeExprConst()).convertToDynamic(loc, cv);
         }
         if (sourceType
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_STAGED_PLACEHOLDER_IDENTITY)

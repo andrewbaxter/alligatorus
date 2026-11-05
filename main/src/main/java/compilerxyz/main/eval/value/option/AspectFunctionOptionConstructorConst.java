@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenAspectType;
@@ -26,16 +27,12 @@ public final class AspectFunctionOptionConstructorConst implements AspectFunctio
             return EResult.err(loc, "TypeOptionConstructorConst::call: argument must have a compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        if (DynUtil.valueIsRuntime(argValue)) {
+        var aspectTypeOpt = GenAspectType.getMaybe(xx, argValue.valueType());
+        if (aspectTypeOpt.optIsNone()) {
             return DynUtil.typeConstructRuntime(xx, loc, self, argument, GenCodegenDescriptors.DYN_RUNTIME_OPTION_TYPE);
         }
-        var argMeta = argValue.valueType();
-        var aspectTypeRes = GenAspectType.get(xx, loc, argMeta);
-        if (aspectTypeRes.hasErrors()) return aspectTypeRes.reerr();
-        var elementType = aspectTypeRes
-                .requireValue("TypeOptionConstructorConst::call AspectType")
-                .aspectTypeType(argValue);
-        var optType = GenOptions.optionDynamic(xx, elementType);
+        var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
+        var optType = GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
         var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
         if (concatRes.hasErrors()) return concatRes.reerr();
         return EResult.ok(new CodeValue(

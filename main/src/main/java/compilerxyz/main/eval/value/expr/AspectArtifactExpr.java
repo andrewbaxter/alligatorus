@@ -11,6 +11,6 @@ public final class AspectArtifactExpr implements AspectArtifact {
 
     @Override
     public ArtifactExporter aspectArtifactExporter() {
-        return ExporterRoot.EXPR_VALUE;
+        return ExporterRoot.EXPR_DATA;
     }
 }

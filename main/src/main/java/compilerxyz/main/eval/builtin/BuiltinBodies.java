@@ -30,12 +30,18 @@ import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeUtils;
+import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.ExprRecordEntry;
 import compilerxyz.main.eval.expr.StagedExprCell;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
+import compilerxyz.main.eval.value.composite.CompositeKind;
+import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
+import compilerxyz.main.eval.value.lower_empty.LowerEmpty;
 import compilerxyz.main.eval.value.object.ArtifactExporterObjectConstPayload;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
@@ -48,6 +54,7 @@ import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.DefinitionSetBuilder;
 import compilerxyz.main.gen.GenAspectNumericConst;
+import compilerxyz.main.gen.GenLowerEmpty;
 import compilerxyz.main.gen.ListStoreByte;
 import compilerxyz.main.gen.ListStoreInt;
 import compilerxyz.main.gen.Target;
@@ -67,12 +74,15 @@ import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.IOrderedMap;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.ProcessSpawn;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -99,8 +109,9 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.value_dynamic", scopeId = 5040L)
-    public static ValueDynamic valueDynamic(ValueDynamicSource source, Type type) {
-        return new ValueDynamic(source, type);
+    @BuiltinEvalContext
+    public static ValueDynamic valueDynamic(EvalContext vx, ValueDynamicSource source, Type type) {
+        return new ValueDynamic(source, TypeHostedConst.of(DefinitionSetBuilder.builderContext(vx), type));
     }
 
     @BuiltinPath(value = "eval.exporter_object_const", scopeId = 5041L)
@@ -127,6 +138,29 @@ public final class BuiltinBodies {
             out.put(entry.getKey(), new RecordField.Dynamic(entry.getValue()));
         }
         return new Record(IOrderedMap.from(out));
+    }
+
+    @BuiltinPath(value = "eval.record_value", scopeId = 5082L)
+    public static Value recordValue(TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
+        return TypeCompositeDynamic.hostValue(CompositeKind.RECORD, fields);
+    }
+
+    @BuiltinPath(value = "eval.tuple_value", scopeId = 5083L)
+    public static Value tupleValue(TList<EResult<CodeValue>> elements) {
+        return TypeCompositeDynamic.hostValue(CompositeKind.TUPLE, TypeCompositeDynamic.indexed(elements));
+    }
+
+    @BuiltinPath(value = "eval.constkey_uint", scopeId = 5084L)
+    public static ConstKey constkeyUint(long index) {
+        return new ConstKey.Uint(index);
+    }
+
+    @BuiltinPath(value = "eval.constkeys_canonical", scopeId = 5085L)
+    public static TList<ConstKey> constkeysCanonical(TList<ConstKey> keys) {
+        var out = new TList<ConstKey>(keys.size());
+        out.addAll(keys);
+        out.sort(ConstKey.CANONICAL_ORDER);
+        return out;
     }
 
     @BuiltinPath(value = "types.tuple", scopeId = 5043L)
@@ -263,7 +297,7 @@ public final class BuiltinBodies {
         for (var entry : env.entrySet()) pb.environment().put(entry.getKey(), entry.getValue());
         Process process;
         try {
-            process = pb.start();
+            process = ProcessSpawn.spawnStart(pb);
         } catch (IOException e) {
             throw new DynPanic("exec: cannot start " + command + ": " + e.getMessage());
         }
@@ -316,22 +350,14 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "eval.const_eval", scopeId = 5008L)
     public static EResult<CodeValue> constEval(ExprContext xx, QExprId loc, StagedExprCell staged) {
-        Object exprValue = staged.value();
-        if (!(exprValue instanceof Expr exprAst)) {
-            throw new AssertionError(
-                    "builtin 5008 (const_eval): staged payload is not Expr, got " + exprValue.getClass());
-        }
+        var exprAst = MustCast.mustCast(Expr.class, staged.value());
         var sited = new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, Opt.some(loc));
         return constEvalResult(ConstEval.constEvalAt(sited, exprAst.loc().withSite(sited.site), exprAst));
     }
 
     @BuiltinPath(value = "eval.const_eval_function", scopeId = 5055L)
     public static EResult<CodeValue> constEvalFunction(ExprContext xx, StagedExprCell staged) {
-        Object exprValue = staged.value();
-        if (!(exprValue instanceof Expr exprAst)) {
-            throw new AssertionError(
-                    "builtin 5055 (const_eval_function): staged payload is not Expr, got " + exprValue.getClass());
-        }
+        var exprAst = MustCast.mustCast(Expr.class, staged.value());
         return constEvalResult(ConstEval.constEval(xx, exprAst));
     }
 
@@ -346,6 +372,11 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.expr_context", scopeId = 5017L)
     public static ExprContext exprContext(Scope scope, Target target, EvalContext vx, Opt<Type> exceptionType) {
         return new ExprContext(scope, target, vx, vx.ix.importState, exceptionType, Opt.none());
+    }
+
+    @BuiltinPath(value = "eval.target_dynamic", scopeId = 5081L)
+    public static Target targetDynamic() {
+        return new TargetDynamic(Opt.none());
     }
 
     @BuiltinPath(value = "eval.code_none", scopeId = 5018L)
@@ -391,6 +422,13 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.binding_dynamic", scopeId = 5045L)
     public static Binding bindingDynamic(BindingId dynamicKey, Type type) {
         return new BindingDynamicBinding(dynamicKey, type);
+    }
+
+    @BuiltinPath(value = "eval.lower_empty", scopeId = 5080L)
+    @BuiltinEvalContext
+    public static Value lowerEmpty(EvalContext vx, Type type) {
+        var xx = DefinitionSetBuilder.builderContext(vx);
+        return new ValueObjectConst(TypeForms.constForm(xx, GenLowerEmpty.dynamicType()), new LowerEmpty(type));
     }
 
     @BuiltinPath(value = "eval.exit_value", scopeId = 5053L)
@@ -500,31 +538,30 @@ public final class BuiltinBodies {
             throw new IllegalStateException("const_numeric_to_double: value type "
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
-        return aspOpt.optUnwrap().aspectNumericConstGet(value).doubleValue();
+        var asp = aspOpt.optUnwrap();
+        var n = asp.aspectNumericConstGet(value);
+        return switch (asp.aspectNumericConstKind()) {
+            case UBYTE -> Byte.toUnsignedInt(n.byteValue());
+            case USHORT -> Short.toUnsignedInt(n.shortValue());
+            case UINT -> Integer.toUnsignedLong(n.intValue());
+            case ULONG -> new BigInteger(Long.toUnsignedString(n.longValue())).doubleValue();
+            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.doubleValue();
+        };
     }
 
     @BuiltinPath(value = "eval.expr_loc", scopeId = 5037L)
     public static QExprId exprLoc(StagedExprCell staged) {
-        Object exprValue = staged.value();
-        if (!(exprValue instanceof Expr exprAst)) {
-            throw new AssertionError(
-                    "builtin 5037 (expr_loc): staged payload is not Expr, got " + exprValue.getClass());
-        }
+        var exprAst = MustCast.mustCast(Expr.class, staged.value());
         return exprAst.loc();
     }
 
-    private static Expr exprOf(long scopeId, StagedExprCell staged) {
-        Object exprValue = staged.value();
-        if (!(exprValue instanceof Expr exprAst)) {
-            throw new AssertionError(
-                    "builtin " + scopeId + ": staged payload is not Expr, got " + exprValue.getClass());
-        }
-        return exprAst;
+    private static Expr exprOf(StagedExprCell staged) {
+        return MustCast.mustCast(Expr.class, staged.value());
     }
 
-    private static TList<Expr> exprsOf(long scopeId, TList<StagedExprCell> staged) {
+    private static TList<Expr> exprsOf(TList<StagedExprCell> staged) {
         var out = new TList<Expr>(staged.size());
-        for (var cell : staged) out.add(exprOf(scopeId, cell));
+        for (var cell : staged) out.add(exprOf(cell));
         return out;
     }
 
@@ -537,18 +574,18 @@ public final class BuiltinBodies {
     public static StagedExprCell exprRecord(QExprId loc, TList<ExprRecordEntry> entries) {
         var out = new TList<Expr.RecordEntry>(entries.size());
         for (var entry : entries) {
-            out.add(new Expr.RecordEntry(exprOf(5056L, entry.key()), exprOf(5056L, entry.value())));
+            out.add(new Expr.RecordEntry(exprOf(entry.key()), exprOf(entry.value())));
         }
         return new StagedExprCell(new Expr(loc, new Expr.Record(out)));
     }
 
     @BuiltinPath(value = "eval.expr_tuple", scopeId = 5057L)
     public static StagedExprCell exprTuple(QExprId loc, TList<StagedExprCell> elements) {
-        return new StagedExprCell(new Expr(loc, new Expr.Tuple(exprsOf(5057L, elements))));
+        return new StagedExprCell(new Expr(loc, new Expr.Tuple(exprsOf(elements))));
     }
 
     @BuiltinPath(value = "eval.expr_seq", scopeId = 5058L)
     public static StagedExprCell exprSeq(QExprId loc, TList<StagedExprCell> exprs) {
-        return new StagedExprCell(new Expr(loc, new Expr.Seq(exprsOf(5058L, exprs))));
+        return new StagedExprCell(new Expr(loc, new Expr.Seq(exprsOf(exprs))));
     }
 }

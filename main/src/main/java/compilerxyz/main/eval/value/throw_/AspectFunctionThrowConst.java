@@ -18,7 +18,10 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeGuarded;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -31,7 +34,7 @@ public record AspectFunctionThrowConst(TypeThrowConst type) implements AspectFun
             return EResult.err(loc, "throw not allowed: enclosing function did not declare an exception type");
         }
         var excType = xx.currentExceptionType.optUnwrap();
-        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, excType, argument));
+        var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, excType), argument));
         if (convertedOpt.optIsNone()) {
             return EResult.errs(erb.errors());
         }
@@ -39,8 +42,10 @@ public record AspectFunctionThrowConst(TypeThrowConst type) implements AspectFun
         var payloadRes = DynUtil.materialize(xx, loc, converted);
         if (payloadRes.hasErrors()) return payloadRes.reerr();
         var excInternal = JavaInternalName.fromClass(DynException.class);
+        var errsType = TypeListDynamic.ofObject(GenExprErr.dynamicType());
+        var ctorParam = errsType.typeIsEqual(xx, excType) ? TList.class : Object.class;
         var ctorDesc = JavaMethodDescriptor.fromParts(
-                JavaDataDescriptor.DESC_VOID, TList.of(JavaDataDescriptor.fromClass(Object.class)));
+                JavaDataDescriptor.DESC_VOID, TList.of(JavaDataDescriptor.fromClass(ctorParam)));
         var b = new JavaBytecodeBuilder(loc);
         var exc = b.newInstance(excInternal, ctorDesc, b.reg(payloadRes.requireValue("throw payload")));
         b.athrow(exc);

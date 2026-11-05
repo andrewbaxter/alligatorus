@@ -21,17 +21,18 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.dynamic.JvmConstants;
+import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.argrecord.ArgumentEntry;
 import compilerxyz.main.eval.value.argrecord.ArgumentRecordBinding;
 import compilerxyz.main.eval.value.argrecord.ArgumentTuple;
 import compilerxyz.main.eval.value.argrecord.ArgumentTupleBinding;
 import compilerxyz.main.gen.Binding;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -104,9 +105,7 @@ public final class SourceFunctionData {
         }
         var implExprValue = implExpr.optUnwrap();
         implExpr = Opt.none();
-        if (!(implExprValue instanceof Expr implExprAst)) {
-            throw new AssertionError("Definition set function '" + nameStr + "' impl is not an Expr: " + implExprValue);
-        }
+        var implExprAst = MustCast.mustCast(Expr.class, implExprValue);
         var bodyLoc = implExprAst.loc();
         var argT = argType.optUnwrap();
         var retT = retType;
@@ -167,7 +166,7 @@ public final class SourceFunctionData {
         var implEv = implResult.requireValue("SourceFunctionData::compile constEval");
         var implCv = implEv.cv();
         var convertedResult = retT.optIsSome()
-                ? Eval.typecheckConvert(funcXx, bodyLoc, retT.optUnwrap(), implCv)
+                ? Eval.typecheckConvert(funcXx, bodyLoc, TypeForms.registerForm(funcXx, retT.optUnwrap()), implCv)
                 : EResult.ok(implCv);
         if (convertedResult.hasErrors()) {
             return convertedResult.errorsOpt();
@@ -199,27 +198,13 @@ public final class SourceFunctionData {
             bodyResult = Opt.none();
         }
 
-        JavaDataDescriptor retDesc;
-        if (retT.optIsNone()) {
-            retDesc = JavaDataDescriptor.DESC_VOID;
-        } else {
-            var rdConsume = GenAspectConsumeDynamic.getMaybe(xx, retT.optUnwrap());
-            if (rdConsume.optIsSome()) {
-                retDesc = rdConsume.optUnwrap().aspectConsumeDynamicJvmClass(xx);
-            } else {
-                retDesc = JavaDataDescriptor.fromInternalName(JvmConstants.INTNAME_OBJECT);
-            }
-        }
+        var retDesc = retT.optIsNone() ? JavaDataDescriptor.DESC_VOID : jvmDescFor(xx, retT.optUnwrap());
         functionSpec = Opt.some(
                 new DefSetFunctionsEmitter.FunctionSpec(jvmMethodName, argSlots, retDesc, bodyCode, bodyResult));
         return Opt.none();
     }
 
     private static JavaDataDescriptor jvmDescFor(ExprContext xx, Type t) {
-        var consumeOpt = GenAspectConsumeDynamic.getMaybe(xx, t);
-        if (consumeOpt.optIsSome()) {
-            return consumeOpt.optUnwrap().aspectConsumeDynamicJvmClass(xx);
-        }
-        return JavaDataDescriptor.fromInternalName(JvmConstants.INTNAME_OBJECT);
+        return JvmSort.descriptor(xx, t);
     }
 }

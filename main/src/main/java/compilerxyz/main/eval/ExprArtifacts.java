@@ -139,16 +139,16 @@ public final class ExprArtifacts {
                 }
                 return EResult.ok(new Expr(loc, new Expr.Return(rt.label(), value)));
             }
-            case ArtifactExpr.Variant.Literal l -> {
+            case ArtifactExpr.Variant.Lowered l -> {
                 var errors = new TList<ExprErr>();
                 var imported = ArtifactSupport.importArtifact(xx, loc, l.value());
                 if (imported.hasErrors()) {
                     imported.drainInto(errors);
                     return EResult.errs(errors);
                 }
-                var exporterAny = imported.requireValue("ExprArtifacts::exprFromArtifact Literal imported");
+                var exporterAny = imported.requireValue("ExprArtifacts::exprFromArtifact Lowered imported");
                 var litVal = MustCast.mustCast(Value.class, exporterAny);
-                var expr = new Expr(loc, new Expr.Literal(new Expr.LitValue(litVal)));
+                var expr = new Expr(loc, new Expr.Lowered(new Expr.LoweredValue(litVal)));
                 return EResult.ok(expr);
             }
             case ArtifactExpr.Variant.Lower lo -> {
@@ -436,16 +436,16 @@ public final class ExprArtifacts {
                 }
                 return EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Return(rt.label(), value)));
             }
-            case Expr.Literal l -> {
-                var value = l.value().litValueValue();
+            case Expr.Lowered l -> {
+                var value = l.value().loweredValueValue();
                 var errors = new TList<ExprErr>();
                 var artRes = Exporters.exportValue(xx, expr.loc(), value);
                 if (artRes.hasErrors()) {
                     artRes.drainInto(errors);
                     return EResult.errs(errors);
                 }
-                var art = artRes.requireValue("ExprArtifacts::exprToArtifact Literal artifact");
-                var result = new ArtifactExpr(loc, new ArtifactExpr.Variant.Literal(art));
+                var art = artRes.requireValue("ExprArtifacts::exprToArtifact Lowered artifact");
+                var result = new ArtifactExpr(loc, new ArtifactExpr.Variant.Lowered(art));
                 return EResult.ok(result);
             }
             case Expr.Lower lo -> {

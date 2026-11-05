@@ -12,9 +12,10 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.gen.AspectField;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -43,15 +44,15 @@ public record AspectFieldOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
                     JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Opt.Some.class)),
                     b.reg(selfRes.requireValue("selfDyn")));
             var value = b.invokeVirtual(GenCodegenDescriptors.SOME_VALUE, some);
-            var elemConsumeRes = GenAspectConsumeDynamic.get(xx, loc, type.elementType);
+            var elemConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType));
             if (elemConsumeRes.hasErrors()) return elemConsumeRes.reerr();
             var elemDesc = elemConsumeRes
-                    .requireValue("TypeOptionDynamic::field value AspectConsumeDynamic")
-                    .aspectConsumeDynamicJvmClass(xx);
+                    .requireValue("TypeOptionDynamic::field value AspectDynamic")
+                    .aspectDynamicJvmClass(xx);
             if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
                 value = b.checkcast(elemDesc, value);
             }
-            return EResult.ok(DynUtil.regToValue(b.code(), value, type.elementType));
+            return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType)));
         }
         if (ckStr.optIsSome() && ckStr.optUnwrap().value().equals("is_some")) {
             var selfRes = DynUtil.valueReg(xx, loc, self);

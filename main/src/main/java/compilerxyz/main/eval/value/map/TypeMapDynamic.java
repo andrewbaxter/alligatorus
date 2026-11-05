@@ -26,21 +26,22 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.long_.TypeLongConst;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.eval.value.record.Record;
-import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
@@ -96,6 +97,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicMapDynamic<>(this));
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicMapDynamic<>(this));
+        }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
         }
@@ -112,8 +116,8 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             return Opt.some(new AspectFieldUseDynamicMapDynamic<>(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            var keyLift = GenAspectLift.getMaybe(xx, keyType);
-            var valueLift = GenAspectLift.getMaybe(xx, valueType);
+            var keyLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, keyType));
+            var valueLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, valueType));
             if (keyLift.optIsNone() || valueLift.optIsNone()) return Opt.none();
             return Opt.some(new AspectLiftMapDynamic<>(this));
         }
@@ -175,11 +179,7 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         if (typeIsEqual(xx, sourceType)) {
             return true;
         }
-        if (sourceType instanceof Record
-                && GenAspectConsumeDynamic.getMaybe(xx, sourceType).optIsSome()) {
-            return true;
-        }
-        return false;
+        return GenAspectRecord.getMaybe(xx, sourceType).optIsSome();
     }
 
     @Override
@@ -192,9 +192,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         if (typeIsEqual(xx, sourceType)) {
             return EResult.ok(cv);
         }
-        if (!(cvVal instanceof Record record)) {
-            return EResult.err(loc, "TypeMapDynamic::typeCastFrom: expected Record source, got " + cvVal.getClass());
-        }
+        var fieldCvs = GenAspectRecord.get(xx, loc, sourceType)
+                .requireValue("TypeMapDynamic::typeCastFrom record source")
+                .aspectRecordTakeFields(xx, loc, cvVal);
         var erb = new Erb(loc);
         var torderedMapIntname = JavaInternalName.fromClass(TOrderedMap.class);
         var descObject = JavaDataDescriptor.fromClass(Object.class);
@@ -203,9 +203,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var map = b.newInstance(torderedMapIntname, JavaMethodDescriptor.fromConstructorParts(TList.of()));
-        for (var entry : record.fields()) {
+        for (var entry : fieldCvs.entrySet()) {
             var fieldKey = entry.getKey();
-            var fieldVal = entry.getValue();
+            var inner = entry.getValue();
             CodeValue keyCv;
             switch (fieldKey) {
                 case ConstKey.Str s ->
@@ -219,24 +219,12 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             }
             var keyRes = DynUtil.materialize(xx, loc, keyType, keyCv);
             if (keyRes.hasErrors()) return keyRes.reerr();
-            CodeValue entryCv;
-            switch (fieldVal) {
-                case RecordField.EvalRes er -> {
-                    var inner = er.result();
-                    if (inner.hasErrors()) {
-                        inner.drainInto(erb.errors());
-                        erb.errPush("Record entry '" + fieldKey.constKeyToCanonical() + "' failed to evaluate");
-                        return EResult.errs(erb.errors());
-                    }
-                    entryCv = inner.requireValue("TypeMapDynamic::construct record entry");
-                }
-                case RecordField.Dynamic d -> {
-                    erb.errPush("Record entry '"
-                            + fieldKey.constKeyToCanonical()
-                            + "' is dynamic-only, cannot consume directly to dynamic");
-                    return EResult.errs(erb.errors());
-                }
+            if (inner.hasErrors()) {
+                inner.drainInto(erb.errors());
+                erb.errPush("Record entry '" + fieldKey.constKeyToCanonical() + "' failed to evaluate");
+                return EResult.errs(erb.errors());
             }
+            var entryCv = inner.requireValue("TypeMapDynamic::construct record entry");
             var valRes = DynUtil.materialize(xx, loc, valueType, entryCv);
             if (valRes.hasErrors()) return valRes.reerr();
             var k = b.reg(keyRes.requireValue("map key"));

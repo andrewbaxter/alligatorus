@@ -23,9 +23,9 @@ public final class AspectOperatorEqStringDynamic implements AspectOperatorEq {
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "string eq: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, new TypeStringDynamic(), base);
         if (baseRes.hasErrors()) return baseRes.reerr();
-        var refRes = DynUtil.materialize(xx, loc, reference);
+        var refRes = DynUtil.materialize(xx, loc, new TypeStringDynamic(), reference);
         if (refRes.hasErrors()) return refRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("eq base"));

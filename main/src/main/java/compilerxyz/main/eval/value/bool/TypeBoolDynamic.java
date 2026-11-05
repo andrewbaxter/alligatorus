@@ -21,6 +21,7 @@ import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectBoolConst;
 import compilerxyz.main.gen.GenAspectBoolDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -72,6 +73,9 @@ public record TypeBoolDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicBoolDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicBoolDynamic.INSTANCE);
         }
         if (key.equals(GenAspectBoolDynamic.AspectId)) {
             return Opt.some(AspectBoolDynamicBoolDynamic.INSTANCE);

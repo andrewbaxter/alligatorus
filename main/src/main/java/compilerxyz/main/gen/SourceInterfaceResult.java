@@ -54,8 +54,8 @@ public final class SourceInterfaceResult {
             throw new IllegalStateException(
                     what + ": arg record field 'self' is reserved for the receiver of a method ref call");
         }
-        building.methods.add(new InterfaceMethodBuilding(
-                name, arg, ret, InterfaceMethodData.deriveDescriptor(builderXx, arg, ret, what)));
+        building.methods.add(
+                new InterfaceMethodBuilding(name, arg, ret, InterfaceMethodData.deriveDescriptor(builderXx, arg, ret)));
     }
 
     public Unique aspectId() {

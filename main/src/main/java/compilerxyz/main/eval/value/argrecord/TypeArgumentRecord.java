@@ -7,7 +7,6 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
-import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -15,12 +14,10 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.record.Record;
-import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
-import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -109,7 +106,7 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
         var destFieldTypes = GenAspectRecord.getMaybe(xx, dest).optUnwrap().aspectRecordFieldTypes();
         var record = MustCast.mustCast(ArgumentRecord.class, cv.value().optUnwrap());
         var erb = new Erb(loc);
-        var convertedFields = new TOrderedMap<ConstKey, RecordField>();
+        var convertedFields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
         for (var destEntry : destFieldTypes.entrySet()) {
             var key = destEntry.getKey();
             var srcEntryOpt = record.fields().getOpt(key);
@@ -124,11 +121,11 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
                             loc,
                             new BindingSetterArgumentField(record.fields(), key, record.setter()),
                             Code.none(loc));
-            var convOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, destEntry.getValue(), srcCv));
+            var convOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, destEntry.getValue(), srcCv));
             if (convOpt.optIsNone()) return EResult.errs(erb.errors());
-            convertedFields.put(key, new RecordField.EvalRes(EResult.ok(convOpt.optUnwrap())));
+            convertedFields.put(key, EResult.ok(convOpt.optUnwrap()));
         }
-        return EResult.ok(new CodeValue(cv.code(), EvalOutcome.ofValue(new Record(IOrderedMap.from(convertedFields)))));
+        return EResult.ok(xx.target.targetRecord(xx, loc, cv.code(), convertedFields));
     }
 
     @Override

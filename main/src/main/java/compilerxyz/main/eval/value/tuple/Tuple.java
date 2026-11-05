@@ -11,41 +11,35 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
-import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
-import compilerxyz.main.eval.dynamic.CompositeSlotSort;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.dynamic.JavaBytecodeSequence;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.value.ValueDynamic;
-import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.composite.CompositeField;
+import compilerxyz.main.eval.value.composite.CompositeKind;
+import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.eval.value.record.Record;
-import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.AspectTuple;
 import compilerxyz.main.gen.AspectType;
-import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectElementUseConst;
 import compilerxyz.main.gen.GenAspectField;
-import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
-import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
@@ -62,12 +56,12 @@ import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.IList;
+import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.lang.reflect.Field;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6147L)
@@ -110,8 +104,9 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                             && cv.optUnwrap().value().optIsNone()) {
                         yield EResult.err(
                                 loc,
-                                "Tuple element " + i + " does not fall through (contains an unreachable"
-                                        + " control jump like throw/panic); this expression is not valid in a"
+                                "Tuple element " + i
+                                        + " yields no value (a statement, a block falling through without a return, or"
+                                        + " one never falling through: throw/panic); this expression is not valid in a"
                                         + " tuple element position");
                     }
                     var elemCv = res.requireValue("Tuple::accessOrIndexSourceless element");
@@ -155,103 +150,8 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                 if (b.isEmpty()) yield EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
                 yield EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
             }
-            case ValueDynamic vd -> {
-                var tuple = MustCast.mustCast(Tuple.class, vd.type());
-                var baseSource = vd.source();
-                var dynamicTypes = new TList<Type>();
-                var dynamicIndexOfElement = new TList<Integer>(tuple.elements().size());
-                for (int i = 0; i < tuple.elements().size(); i++) {
-                    var e = tuple.elements().get(i);
-                    switch (e) {
-                        case TupleElement.Dynamic d -> {
-                            dynamicIndexOfElement.add(dynamicTypes.size());
-                            dynamicTypes.add(d.type());
-                        }
-                        case TupleElement.EvalRes r -> dynamicIndexOfElement.add(-1);
-                    }
-                }
-                var slotInfo = sortTupleSlots(xx, dynamicTypes);
-                var sortedTypes = slotInfo.sortedTypes();
-                var klass = JavaInternalName.of(CompositeClassEmitter.internalNameFor(xx, sortedTypes));
-                if (accessIndex.optIsNone()) {
-                    var out = new JavaBytecodeBuilder(loc);
-                    for (int i = tuple.elements().size() - 1; i >= 0; i--) {
-                        int dynIdx = dynamicIndexOfElement.get(i);
-                        if (dynIdx < 0) {
-                            var heldRes =
-                                    ((TupleElement.EvalRes) tuple.elements().get(i)).result();
-                            if (heldRes.hasErrors()) yield heldRes.reerr();
-                            var heldCv = heldRes.requireValue("Tuple::drop held element");
-                            var heldDrop = Eval.dropValue(xx, loc, heldCv);
-                            if (heldDrop.hasErrors()) yield heldDrop.reerr();
-                            var heldCodeAdd = out.addCode(loc, heldCv.code());
-                            if (heldCodeAdd.optIsSome()) yield EResult.errs(heldCodeAdd.optUnwrap());
-                            var heldAdd = out.addCode(loc, heldDrop.requireValue("Tuple::drop held code"));
-                            if (heldAdd.optIsSome()) yield EResult.errs(heldAdd.optUnwrap());
-                            continue;
-                        }
-                        var t = dynamicTypes.get(dynIdx);
-                        int slotIdx = slotInfo.slotOfKey().getOpt(dynIdx).optUnwrap();
-                        var tcFullDropOpt = GenAspectDropDynamic.getMaybe(xx, t);
-                        if (tcFullDropOpt.optIsSome()) {
-                            var access = new JavaBytecodeBuilder(loc);
-                            var child = access.getField(
-                                    klass,
-                                    CompositeClassEmitter.slotFieldName(slotIdx),
-                                    CompositeClassEmitter.slotDescriptor(xx, t),
-                                    DynUtil.sourceReg(access, baseSource, JavaDataDescriptor.fromInternalName(klass)));
-                            var childCv = DynUtil.regToValue(access.code(), child, t);
-                            var tcDropRes = tcFullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv);
-                            if (tcDropRes.hasErrors()) yield tcDropRes.reerr();
-                            out.add(access.code());
-                            var dropAdd = out.addCode(loc, tcDropRes.requireValue("Tuple::tupleChildDropCode drop"));
-                            if (dropAdd.optIsSome()) yield EResult.errs(dropAdd.optUnwrap());
-                        }
-                    }
-                    if (out.isEmpty()) yield EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
-                    yield EResult.ok(new CodeValue(Code.target(out.code()), EvalOutcome.NO_VALUE));
-                } else {
-                    int accessedIdx = accessIndex.optUnwrap();
-                    if (accessedIdx < 0 || accessedIdx >= tuple.elements().size()) {
-                        yield EResult.err(loc, "Tuple element index " + accessedIdx + " out of range");
-                    }
-                    int isDynIdx = dynamicIndexOfElement.get(accessedIdx);
-                    switch (tuple.elements().get(accessedIdx)) {
-                        case TupleElement.Dynamic d -> {}
-                        case TupleElement.EvalRes held -> {
-                            if (held.result().hasErrors()) yield held.result().reerr();
-                            var heldCv = held.result().requireValue("Tuple::indexSourced held element");
-                            var heldCombined = Eval.codeConcat(xx, loc, selfCv.code(), heldCv.code());
-                            if (heldCombined.hasErrors()) yield heldCombined.reerr();
-                            yield EResult.ok(new CodeValue(
-                                    heldCombined.requireValue("Tuple::indexSourced held code"), heldCv.outcome()));
-                        }
-                    }
-                    var accessedType = dynamicTypes.get(isDynIdx);
-                    int accessedSlot = slotInfo.slotOfKey().getOpt(isDynIdx).optUnwrap();
-                    var useDynOpt = GenAspectFieldUseDynamic.getMaybe(xx, accessedType);
-                    if (useDynOpt.optIsNone()) {
-                        yield EResult.err(
-                                loc,
-                                "Tuple element " + accessedIdx + " type (" + accessedType.typeDesc()
-                                        + ") does not implement AspectFieldUseDynamic");
-                    }
-                    var access = new JavaBytecodeBuilder(loc);
-                    var selfAdd = access.addCode(loc, selfCv.code());
-                    if (selfAdd.optIsSome()) yield EResult.errs(selfAdd.optUnwrap());
-                    var fieldName = CompositeClassEmitter.slotFieldName(accessedSlot);
-                    var fieldDesc = CompositeClassEmitter.slotDescriptor(xx, accessedType);
-                    var childSource = new ValueDynamicSource.Field(baseSource, klass, fieldName, fieldDesc);
-                    var useRes = useDynOpt.optUnwrap().aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource);
-                    if (useRes.hasErrors()) yield useRes.reerr();
-                    var useCv = useRes.requireValue("Tuple::indexSourced element use");
-                    var combined = Eval.codeConcat(xx, loc, Code.target(access.code()), useCv.code());
-                    if (combined.hasErrors()) yield combined.reerr();
-                    yield EResult.ok(new CodeValue(combined.requireValue("Tuple::indexSourced code"), useCv.outcome()));
-                }
-            }
             default ->
-                throw new IllegalStateException("Tuple::accessOrIndex: expected Tuple or ValueDynamic value, got "
+                throw new IllegalStateException("Tuple::accessOrIndex: expected a tuple value, got "
                         + selfValue.optUnwrap().getClass());
         };
     }
@@ -268,7 +168,9 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                 case TupleElement.EvalRes held -> {}
             }
         }
-        var slotInfo = sortTupleSlots(xx, slotTypes);
+        var keyed = new TOrderedMap<ConstKey, Type>();
+        for (int j = 0; j < slotTypes.size(); j++) keyed.put(new ConstKey.Uint(slotIndices.get(j)), slotTypes.get(j));
+        var slotInfo = TypeCompositeDynamic.slotSort(xx, CompositeKind.TUPLE, keyed);
         var args = new Object[slotTypes.size()];
         for (int j = 0; j < slotTypes.size(); j++) {
             var index = slotIndices.get(j);
@@ -283,7 +185,8 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                             throw new IllegalStateException(
                                     "Tuple::compositeOf: imported tuple element " + index + " has no value");
                     };
-            args[slotInfo.slotOfKey().getOpt(j).optUnwrap()] = Record.hostOf(xx, slotTypes.get(j), elementValue);
+            args[slotInfo.slotOfKey().getOpt(new ConstKey.Uint(index)).optUnwrap()] =
+                    Record.hostOf(xx, slotTypes.get(j), elementValue);
         }
         return CompositeClassEmitter.construct(xx, slotInfo.sortedTypes(), args);
     }
@@ -315,23 +218,6 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
         }
     };
 
-    private static CompositeSlotSort.Result<Integer> sortTupleSlots(ExprContext xx, TList<Type> types) {
-        var entries = new TOrderedMap<Integer, Type>();
-        for (int i = 0; i < types.size(); i++) entries.put(i, types.get(i));
-        return CompositeSlotSort.sort(xx, entries, Integer::compare);
-    }
-
-    static TList<Type> sortTupleTypes(ExprContext xx, TList<Type> types) {
-        return sortTupleSlots(xx, types).sortedTypes();
-    }
-
-    static TList<Integer> slotOfIndex(ExprContext xx, TList<Type> types) {
-        var slotOf = sortTupleSlots(xx, types).slotOfKey();
-        var out = new TList<Integer>(types.size());
-        for (int i = 0; i < types.size(); i++) out.add(slotOf.getOpt(i).optUnwrap());
-        return out;
-    }
-
     @Override
     public String typeDesc() {
         var parts = new TList<String>(elements.size());
@@ -339,40 +225,46 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
             parts.add(
                     switch (e) {
                         case TupleElement.Dynamic d -> d.type().typeDesc();
-                        case TupleElement.EvalRes r -> "?";
+                        case TupleElement.EvalRes r ->
+                            tupleElementType(r).optMap(Type::typeDesc).optUnwrapOr("?");
                     });
         }
         return "tuple(" + String.join(", ", parts) + ")";
     }
 
     public Type valueType() {
-
-        var slotTypes = new TList<TupleElement>(elements.size());
         for (var e : elements) {
-            Type slot =
-                    switch (e) {
-                        case TupleElement.Dynamic d -> d.type();
-                        case TupleElement.EvalRes r -> {
-                            var elemOpt = r.result().valueOpt();
-                            if (elemOpt.optIsSome()
-                                    && elemOpt.optUnwrap().value().optIsSome()) {
-                                yield elemOpt.optUnwrap().value().optUnwrap().valueType();
-                            }
-                            throw new IllegalStateException("Tuple::valueType: element has no value");
-                        }
-                    };
-            slotTypes.add(new TupleElement.Dynamic(slot));
+            switch (e) {
+                case TupleElement.Dynamic d -> {}
+                case TupleElement.EvalRes r -> {
+                    var elemOpt = r.result().valueOpt();
+                    if (elemOpt.optIsNone() || elemOpt.optUnwrap().value().optIsNone()) {
+                        throw new IllegalStateException("Tuple::valueType: element has no value");
+                    }
+                }
+            }
         }
-        return new Tuple(IList.from(slotTypes));
+        return this;
+    }
+
+    public TypeCompositeDynamic dynamicForm(ExprContext xx) {
+        var out = new TOrderedMap<ConstKey, CompositeField>();
+        for (int i = 0; i < elements.size(); i++) {
+            out.put(
+                    new ConstKey.Uint(i),
+                    switch (elements.get(i)) {
+                        case TupleElement.Dynamic d -> new CompositeField.Slot(TypeHostedConst.of(xx, d.type()));
+                        case TupleElement.EvalRes er -> new CompositeField.Held(er.result());
+                    });
+        }
+        return new TypeCompositeDynamic(CompositeKind.TUPLE, IOrderedMap.from(out));
     }
 
     @CodegenDescriptor
     public static Tuple newDynamic(Object[] elems) {
         var out = new TList<TupleElement>(elems.length);
         for (var raw : elems) {
-            if (!(raw instanceof Type t)) {
-                throw new IllegalStateException("Tuple::newDynamic: element value is not a Type: " + raw.getClass());
-            }
+            var t = MustCast.mustCast(Type.class, raw);
             out.add(new TupleElement.Dynamic(t));
         }
         return new Tuple(IList.from(out));
@@ -380,9 +272,6 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
-        if (key.equals(GenAspectInitialBind.AspectId)) {
-            return Opt.some(new AspectInitialBindTuple(this));
-        }
         if (key.equals(GenTrivialIdentityAspects.TUPLE_IDENTITY)) {
             return Opt.some(this);
         }
@@ -406,48 +295,14 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
         if (key.equals(GenAspectDropDynamic.AspectId)) {
             return Opt.some(new AspectDropDynamicTuple(this));
         }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicTuple(this));
-        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindTuple(this));
         }
-        if (key.equals(GenAspectArtifact.AspectId)) {
-            return Opt.some(new AspectArtifactTuple(this));
+        if (key.equals(GenAspectConstDynamic.AspectId)) {
+            return Opt.some(new AspectConstDynamicOf(dynamicForm(xx)));
         }
-        if (key.equals(GenAspectField.AspectId)) {
-            return Opt.some(this);
-        }
-        if (key.equals(GenAspectLift.AspectId)) {
-            var elementLifts = new TList<AspectLift>(elements.size());
-            var elementTypes = new TList<Type>(elements.size());
-            var held = new TList<Opt<Value>>(elements.size());
-            for (var e : elements) {
-                TupleElement.Dynamic d;
-                switch (e) {
-                    case TupleElement.Dynamic dyn -> d = dyn;
-                    case TupleElement.EvalRes r -> {
-                        var inner = r.result();
-                        if (inner.hasErrors() || inner.valueOpt().optIsNone()) return Opt.none();
-                        var cv = inner.requireValue("Tuple::typeAspect lift element");
-                        if (cv.value().optIsNone()) return Opt.none();
-                        var fv = cv.value().optUnwrap();
-                        if (!(fv instanceof ValueDynamic)) {
-                            held.add(Opt.some(fv));
-                            continue;
-                        }
-                        d = new TupleElement.Dynamic(fv.valueType());
-                    }
-                }
-                var elemLiftOpt = GenAspectLift.getMaybe(xx, d.type());
-                if (elemLiftOpt.optIsNone()) {
-                    return Opt.none();
-                }
-                held.add(Opt.none());
-                elementLifts.add(elemLiftOpt.optUnwrap());
-                elementTypes.add(d.type());
-            }
-            return Opt.some(new TupleLift(elementLifts, elementTypes, held));
+        if (key.equals(GenAspectInitialBind.AspectId)) {
+            return GenAspectInitialBind.getMaybe(xx, dynamicForm(xx)).optMap(a -> a);
         }
         return Opt.none();
     }
@@ -482,18 +337,8 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                     }
                 }
             }
-            case ValueDynamic vd -> {
-                var runtimeTuple = MustCast.mustCast(Tuple.class, vd.type());
-                var baseCv = new CodeValue(
-                        Code.none(loc),
-                        EvalOutcome.ofValue(
-                                new ValueDynamic(new ValueDynamicSource.Reg(DynUtil.sourceReg(xx, b, vd)), vd.type())));
-                for (int i = 0; i < runtimeTuple.elements().size(); i++) {
-                    elementResults.add(runtimeTuple.accessOrIndex(xx, loc, baseCv, Opt.some(i)));
-                }
-            }
             default ->
-                throw new IllegalStateException("Tuple::typeCastTo: expected Tuple or ValueDynamic value, got "
+                throw new IllegalStateException("Tuple::typeCastTo: expected a tuple value, got "
                         + cv.value().optUnwrap().getClass());
         }
         var elems = new TList<JavaBytecodeReg>(elementResults.size());
@@ -542,7 +387,7 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                 == elements.size();
     }
 
-    private static Opt<Type> tupleElementType(TupleElement e) {
+    static Opt<Type> tupleElementType(TupleElement e) {
         return switch (e) {
             case TupleElement.Dynamic d -> Opt.some(d.type());
             case TupleElement.EvalRes er -> {
@@ -556,146 +401,41 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        if (cv.value().optIsNone()) {
-            throw new IllegalStateException("Tuple::typeCastFrom: CodeValue has no value");
+        var srcValue = cv.value().optUnwrap();
+        var srcType = srcValue.valueType();
+        if (AspectLookup.getMaybe(
+                        xx,
+                        srcType,
+                        GenTrivialIdentityAspects.TYPE_COMPOSITE_DYNAMIC_IDENTITY,
+                        TypeCompositeDynamic.class)
+                .optIsSome()) {
+            return dynamicForm(xx).typeCastFrom(xx, loc, cv);
         }
-        var cvValue = cv.value().optUnwrap();
-        if (cvValue instanceof ValueDynamic srcDyn) {
-            var srcTuple = MustCast.mustCast(Tuple.class, srcDyn.type());
-            if (srcTuple.elements().size() != elements.size()) {
-                return EResult.err(loc, "Tuple::typeCastFrom: element count mismatch");
-            }
-            var destTypes = new TList<Type>(elements.size());
-            var destElements = new TList<TupleElement>(elements.size());
-            for (var e : elements) {
-                var t = tupleElementType(e).optUnwrap();
-                destTypes.add(t);
-                destElements.add(new TupleElement.Dynamic(t));
-            }
-            var destTuple = new Tuple(IList.from(destElements));
-            var srcDynTypes = new TList<Type>();
-            var srcDynIndex = new TList<Integer>(elements.size());
-            boolean sameLayout = true;
-            for (int i = 0; i < srcTuple.elements().size(); i++) {
-                switch (srcTuple.elements().get(i)) {
-                    case TupleElement.Dynamic d -> {
-                        srcDynIndex.add(srcDynTypes.size());
-                        srcDynTypes.add(d.type());
-                        if (!d.type().typeIsEqual(xx, destTypes.get(i))) sameLayout = false;
-                    }
-                    case TupleElement.EvalRes held -> {
-                        srcDynIndex.add(-1);
-                        sameLayout = false;
-                    }
-                }
-            }
-            if (sameLayout) {
-                return EResult.ok(
-                        new CodeValue(cv.code(), EvalOutcome.ofValue(new ValueDynamic(srcDyn.source(), destTuple))));
-            }
-            var b = new JavaBytecodeBuilder(loc);
-            var carryRes = b.addCode(loc, cv.code());
-            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var srcReg = DynUtil.sourceReg(xx, b, srcDyn);
-            var srcKlass =
-                    JavaInternalName.of(CompositeClassEmitter.internalNameFor(xx, sortTupleTypes(xx, srcDynTypes)));
-            var srcSlotOf = slotOfIndex(xx, srcDynTypes);
-            var destSlotOf = slotOfIndex(xx, destTypes);
-            var destIndexAtSlot = new TList<Integer>(destTypes.size());
-            for (int i = 0; i < destTypes.size(); i++) destIndexAtSlot.add(i);
-            for (int i = 0; i < destTypes.size(); i++) destIndexAtSlot.set(destSlotOf.get(i), i);
-            var erb = new Erb(loc);
-            var destRegs = new TList<JavaBytecodeReg>(destTypes.size());
-            for (int slot = 0; slot < destTypes.size(); slot++) {
-                int i = destIndexAtSlot.get(slot);
-                CodeValue srcElementCv;
-                switch (srcTuple.elements().get(i)) {
-                    case TupleElement.Dynamic d -> {
-                        var load = b.getField(
-                                srcKlass,
-                                CompositeClassEmitter.slotFieldName(srcSlotOf.get(srcDynIndex.get(i))),
-                                CompositeClassEmitter.slotDescriptor(xx, d.type()),
-                                srcReg);
-                        srcElementCv =
-                                DynUtil.regToValue(new CodeDynamic(loc, new JavaBytecodeSequence()), load, d.type());
-                    }
-                    case TupleElement.EvalRes held -> {
-                        if (held.result().hasErrors()) return held.result().reerr();
-                        srcElementCv = held.result().requireValue("Tuple::typeCastFrom held element");
-                    }
-                }
-                var convOpt = erb.mustEr(DynUtil.materialize(xx, loc, destTypes.get(i), srcElementCv));
-                if (convOpt.optIsNone()) return EResult.errs(erb.errors());
-                destRegs.add(b.reg(convOpt.optUnwrap()));
-            }
-            var destSorted = sortTupleTypes(xx, destTypes);
-            var newObj = b.newInstance(
-                    JavaInternalName.of(CompositeClassEmitter.internalNameFor(xx, destSorted)),
-                    CompositeClassEmitter.constructorDesc(xx, destSorted),
-                    destRegs);
-            return EResult.ok(new CodeValue(
-                    Code.target(b.code()),
-                    EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(newObj), destTuple))));
-        }
-        var tuple = MustCast.mustCast(Tuple.class, cvValue);
+        var srcElements = GenAspectTuple.getMaybe(xx, srcType).optUnwrap().aspectTupleTakeElements(xx, loc, srcValue);
         var erb = new Erb(loc);
-        var convertedElements = new TList<TupleElement>(tuple.elements().size());
-        for (int i = 0; i < tuple.elements().size(); i++) {
-            var elem = tuple.elements().get(i);
-            var destSlot = elements.get(i);
-            Type destElemType;
-            switch (destSlot) {
-                case TupleElement.Dynamic d -> destElemType = d.type();
-                case TupleElement.EvalRes er -> {
-                    var destRes = er.result();
-                    if (destRes.hasErrors()) {
-                        return EResult.err(loc, "Tuple::typeCastFrom: dest element " + i + " missing");
-                    }
-                    var destCv = destRes.requireValue("Tuple::typeCastFrom dest element");
-                    if (destCv.value().optIsNone()) {
-                        return EResult.err(loc, "Tuple::typeCastFrom: dest element " + i + " missing");
-                    }
-                    destElemType = destCv.value().optUnwrap().valueType();
-                }
-                default -> throw new IllegalStateException();
+        var converted = new TList<EResult<CodeValue>>(elements.size());
+        for (int i = 0; i < elements.size(); i++) {
+            var srcElement = srcElements.get(i);
+            if (srcElement.hasErrors()) {
+                converted.add(srcElement);
+                continue;
             }
-            TupleElement converted;
-            switch (elem) {
-                case TupleElement.EvalRes elemRes -> {
-                    var innerRes = elemRes.result();
-                    if (innerRes.hasErrors()) {
-                        converted = new TupleElement.EvalRes(
-                                EResult.errs(innerRes.errorsOpt().optUnwrapOr(new TList<>())));
-                    } else {
-                        var elemCv = innerRes.requireValue("Tuple::typeCastFrom source element");
-                        var convOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, destElemType, elemCv));
-                        if (convOpt.optIsNone()) {
-                            return EResult.errs(erb.errors());
-                        }
-                        converted = new TupleElement.EvalRes(EResult.ok(convOpt.optUnwrap()));
-                    }
-                }
-                case TupleElement.Dynamic d -> converted = new TupleElement.Dynamic(destElemType);
-                default -> throw new IllegalStateException();
-            }
-            convertedElements.add(converted);
+            var destType = tupleElementType(elements.get(i));
+            if (destType.optIsNone()) return EResult.err(loc, "Tuple::typeCastFrom: dest element " + i + " missing");
+            var convOpt = erb.mustErCv(Eval.typecheckConvert(
+                    xx, loc, destType.optUnwrap(), srcElement.requireValue("Tuple::typeCastFrom source element")));
+            if (convOpt.optIsNone()) continue;
+            converted.add(EResult.ok(convOpt.optUnwrap()));
         }
-        if (!erb.errors().isEmpty()) {
-            return EResult.errs(erb.errors());
-        }
-        return EResult.ok(new CodeValue(cv.code(), EvalOutcome.ofValue(new Tuple(IList.from(convertedElements)))));
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        return EResult.ok(xx.target.targetTuple(xx, loc, cv.code(), converted));
     }
 
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof Tuple tuple)) {
-                return EResult.err(
-                        loc,
-                        "Tuple::exporterRootDelegateSelfExport: expected Tuple, got "
-                                + self.getClass().getName());
-            }
+            var tuple = MustCast.mustCast(Tuple.class, self);
             var cell = tuple.artifactIdCell();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 var erb = new Erb(loc);
@@ -791,83 +531,6 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
                     });
         }
     };
-
-    public static final class TupleLift implements AspectLift {
-        private final TList<AspectLift> elementLifts;
-        private final TList<Type> elementTypes;
-
-        private final TList<Opt<Value>> held;
-
-        private volatile Opt<Field[]> cachedFields = Opt.none();
-
-        public TupleLift(TList<AspectLift> elementLifts, TList<Type> elementTypes, TList<Opt<Value>> held) {
-            this.elementLifts = elementLifts;
-            this.elementTypes = elementTypes;
-            this.held = held;
-        }
-
-        @Override
-        public EResult<Value> aspectLiftLift(ExprContext xx, QExprId loc, Object externalHostValue) {
-            var expectedClass = CompositeClassEmitter.getOrEmit(xx, sortTupleTypes(xx, elementTypes));
-            if (!expectedClass.isInstance(externalHostValue)) {
-                return EResult.err(
-                        loc,
-                        "Tuple TupleLift::lift: expected "
-                                + expectedClass.getName()
-                                + ", got "
-                                + externalHostValue.getClass().getName());
-            }
-
-            Field[] fields;
-            if (cachedFields.optIsSome()) {
-                fields = cachedFields.optUnwrap();
-            } else {
-                fields = new Field[elementLifts.size()];
-                var slotOf = slotOfIndex(xx, elementTypes);
-                for (int i = 0; i < fields.length; i++) {
-                    int slot = slotOf.get(i);
-                    try {
-                        fields[i] = expectedClass.getField(CompositeClassEmitter.slotFieldName(slot));
-                    } catch (NoSuchFieldException e) {
-                        throw new AssertionError(
-                                "Tuple TupleLift::lift: generated class missing slot field _" + slot, e);
-                    }
-                }
-                cachedFields = Opt.some(fields);
-            }
-            var out = new TList<TupleElement>(held.size());
-            var errors = new TList<ExprErr>();
-            int dynamicIndex = 0;
-            for (int hi = 0; hi < held.size(); hi++) {
-                if (held.get(hi).optIsSome()) {
-                    out.add(new TupleElement.EvalRes(EResult.ok(new CodeValue(
-                            Code.none(loc), EvalOutcome.ofValue(held.get(hi).optUnwrap())))));
-                    continue;
-                }
-                int i = dynamicIndex;
-                dynamicIndex += 1;
-                var elemLift = elementLifts.get(i);
-                Object slotValue;
-                try {
-                    slotValue = fields[i].get(externalHostValue);
-                } catch (IllegalAccessException e) {
-                    throw new AssertionError("Tuple TupleLift::lift: cannot read slot field _" + i, e);
-                }
-                var lifted = elemLift.aspectLiftLift(xx, loc, slotValue);
-                if (lifted.hasErrors()) {
-                    lifted.drainInto(errors);
-                    continue;
-                }
-                var liftedValue = lifted.requireValue("Tuple TupleLift::lift element value");
-                out.add(new TupleElement.EvalRes(
-                        EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(liftedValue)))));
-            }
-            if (!errors.isEmpty()) {
-                return EResult.errs(errors);
-            }
-            return EResult.ok(new Tuple(IList.from(out)));
-        }
-    }
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {

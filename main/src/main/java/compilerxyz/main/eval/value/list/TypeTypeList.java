@@ -37,7 +37,7 @@ import compilerxyz.prelude.util.Opt;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6480L)
-public record TypeTypeList(TypeListDynamic type) implements Aspect, Type {
+public record TypeTypeList(TypeListDynamic<?> type) implements Aspect, Type {
 
     @Override
     public String typeDesc() {

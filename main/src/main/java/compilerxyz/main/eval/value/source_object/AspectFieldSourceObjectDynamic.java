@@ -13,12 +13,12 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.function.FunctionParam;
 import compilerxyz.main.eval.value.function.TypeSourceMethodDynamic;
 import compilerxyz.main.eval.value.tuple.Tuple;
 import compilerxyz.main.gen.AspectField;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -70,22 +70,19 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         var retType = found.retType;
         var argType = found.argType.optUnwrapOr(new Tuple(IList.of()));
         var fieldName = found.jvmMethodName;
-        if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic selfVd)) {
+        var selfMethodVdOpt = DynUtil.runtimeValue(self);
+        if (selfMethodVdOpt.optIsNone()) {
             return EResult.err(loc, "TypeSourceObjectDynamic::field: receiver is not a ValueDynamic");
         }
+        var selfMethodVd = selfMethodVdOpt.optUnwrap();
 
         JavaDataDescriptor retJvmDesc;
         if (retType.optIsSome()) {
-            var retConsume = GenAspectConsumeDynamic.getMaybe(xx, retType.optUnwrap());
-            if (retConsume.optIsNone()) {
-                return EResult.err(
-                        loc, "TypeSourceObjectDynamic::field: retType does not implement AspectConsumeDynamic");
-            }
-            retJvmDesc = retConsume.optUnwrap().aspectConsumeDynamicJvmClass(xx);
+            retJvmDesc = JvmSort.descriptor(xx, retType.optUnwrap());
         } else {
             retJvmDesc = JavaDataDescriptor.DESC_VOID;
         }
-        var slotsRes = DynUtil.argSignatureSlots(xx, loc, argType);
+        var slotsRes = DynUtil.argSignatureSlots(xx, argType);
         if (slotsRes.hasErrors()) return slotsRes.reerr();
         var slots = slotsRes.requireValue("TypeSourceObjectDynamic::field argSignatureSlots");
         var argDescs = new TList<JavaDataDescriptor>(slots.size());
@@ -102,9 +99,6 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
                 false,
                 false,
                 type.set != null ? Opt.some(type.set) : Opt.none());
-        if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic selfMethodVd)) {
-            return EResult.err(loc, "TypeSourceObjectDynamic::field: method receiver has no dynamic source");
-        }
         return EResult.ok(
                 new CodeValue(self.code(), EvalOutcome.ofValue(new ValueDynamic(selfMethodVd.source(), fieldType))));
     }

@@ -22,7 +22,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
@@ -69,9 +68,6 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
             return Opt.some(new AspectIterableMapConst<>(
                     this,
                     new TypeMapDynamic<>(TypeForms.dynamicForm(xx, keyType), TypeForms.dynamicForm(xx, valueType))));
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicMapConst<>(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindMapConst<>(this));
@@ -177,10 +173,9 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
     @Override
     public boolean typeIsEqual(ExprContext xx, Type other) {
         var someOpt = other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_MAP_CONST_IDENTITY);
-        return someOpt.optIsSome()
-                && someOpt.optUnwrap() instanceof TypeMapConst<?, ?> o
-                && keyType.typeIsEqual(xx, o.keyType)
-                && valueType.typeIsEqual(xx, o.valueType);
+        if (someOpt.optIsNone()) return false;
+        var o = MustCast.mustCast(TypeMapConst.class, someOpt.optUnwrap());
+        return keyType.typeIsEqual(xx, o.keyType) && valueType.typeIsEqual(xx, o.valueType);
     }
 
     @Override
@@ -202,7 +197,7 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        return new AspectConsumeDynamicMapConst<>(this).aspectConsumeDynamicToDynamic(xx, loc, cv);
+        return new ConvertMapConst<>(this).convertToDynamic(xx, loc, cv);
     }
 
     @Override

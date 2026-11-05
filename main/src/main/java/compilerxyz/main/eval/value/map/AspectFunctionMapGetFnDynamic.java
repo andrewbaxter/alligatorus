@@ -8,8 +8,9 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.Opt;
 
@@ -28,14 +29,13 @@ public record AspectFunctionMapGetFnDynamic(TypeMapGetFnDynamic type) implements
         var selfReg = b.reg(selfRes.requireValue("selfDyn"));
         var k = b.reg(keyRes.requireValue("toDynamic key"));
         var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_MAP_GET, selfReg, k);
-        var valueConsumeRes = GenAspectConsumeDynamic.get(xx, loc, type.valueType());
+        var valueConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.valueType()));
         if (valueConsumeRes.hasErrors()) return valueConsumeRes.reerr();
-        var valueDesc =
-                valueConsumeRes.requireValue("AspectConsumeDynamic.get value").aspectConsumeDynamicJvmClass(xx);
+        var valueDesc = valueConsumeRes.requireValue("AspectDynamic.get value").aspectDynamicJvmClass(xx);
         if (valueDesc.value().startsWith("L") && !valueDesc.value().equals("Ljava/lang/Object;")) {
             out = b.checkcast(valueDesc, out);
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), out, type.valueType()));
+        return EResult.ok(DynUtil.regToValue(b.code(), out, TypeForms.registerForm(xx, type.valueType())));
     }
 
     @Override

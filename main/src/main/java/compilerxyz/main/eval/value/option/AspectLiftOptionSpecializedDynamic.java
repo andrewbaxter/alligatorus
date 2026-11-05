@@ -16,6 +16,7 @@ public record AspectLiftOptionSpecializedDynamic<T extends Type>(TypeOptionSpeci
     @Override
     public EResult<Value> aspectLiftLift(ExprContext xx, QExprId loc, Object externalHostValue) {
         var host = MustCast.mustCast(OptionStore.class, externalHostValue);
-        return EResult.ok(new ValueObjectConst(new TypeOptionConst<>(TypeForms.constForm(xx, type.elementType)), host));
+        return EResult.ok(new ValueObjectConst(
+                new TypeOptionConst<>(TypeForms.constForm(xx, type.elementType)), host.optionStoreBoxed()));
     }
 }

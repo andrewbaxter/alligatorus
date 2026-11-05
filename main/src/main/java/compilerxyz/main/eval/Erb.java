@@ -26,13 +26,17 @@ public final class Erb {
             r.drainInto(this.errors);
             return Opt.none();
         }
-        var value = r.requireValue("Erb::mustEr value");
-        if (value instanceof CodeValue cv && cv.value().optIsNone()) {
-            errPush("Expression does not fall through (contains an unreachable control jump like"
-                    + " throw/panic); not valid in this position");
+        return Opt.some(r.requireValue("Erb::mustEr value"));
+    }
+
+    public Opt<CodeValue> mustErCv(EResult<CodeValue> r) {
+        var cvOpt = mustEr(r);
+        if (cvOpt.optIsSome() && cvOpt.optUnwrap().value().optIsNone()) {
+            errPush("Expression yields no value (a statement, a block falling through without a return, or one"
+                    + " never falling through: throw/panic); not valid in this position");
             return Opt.none();
         }
-        return Opt.some(value);
+        return cvOpt;
     }
 
     public <T> Opt<T> mustErMaybeUnreachable(EResult<T> r) {
@@ -51,8 +55,8 @@ public final class Erb {
         var res = r.requireValue("Erb::mustCv value");
         xx.scope.adopt(res.scope());
         if (res.cv().value().optIsNone()) {
-            errPush("Expression does not fall through (contains an unreachable control jump like"
-                    + " throw/panic); not valid in this position");
+            errPush("Expression yields no value (a statement, a block falling through without a return, or one"
+                    + " never falling through: throw/panic); not valid in this position");
             return Opt.none();
         }
         return Opt.some(res.cv());

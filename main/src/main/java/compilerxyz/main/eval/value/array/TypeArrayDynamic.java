@@ -26,12 +26,14 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.int_.TypeIntDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -92,6 +94,9 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicArrayDynamic<>(this));
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicArrayDynamic<>(this));
+        }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
         }
@@ -99,7 +104,7 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectBindDynamicArrayDynamic<>(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            return switch (GenAspectLift.getMaybe(xx, elementType)) {
+            return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftArrayDynamic<>(this));
                 case Opt.None<AspectLift> none -> Opt.none();
             };

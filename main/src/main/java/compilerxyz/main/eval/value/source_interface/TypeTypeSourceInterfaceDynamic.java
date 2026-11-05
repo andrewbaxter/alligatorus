@@ -3,33 +3,38 @@ package compilerxyz.main.eval.value.source_interface;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactExporter;
-import compilerxyz.main.artifact.ArtifactExporterHostType;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
-import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
+import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.gen.GenAspectArtifact;
+import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectField;
+import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
-import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataSourceInterfaceTypeCodec;
@@ -44,12 +49,6 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
 
     public static final TypeTypeSourceInterfaceDynamic GENERIC = new TypeTypeSourceInterfaceDynamic(Opt.none());
 
-    TypeSourceInterfaceDynamic require(String op) {
-        if (type.optIsSome()) return type.optUnwrap();
-        throw new IllegalStateException(
-                "TypeTypeSourceInterfaceDynamic::" + op + " on the generic (interface-agnostic) descriptor");
-    }
-
     @Override
     public String typeDesc() {
         if (type.optIsSome()) return type.optUnwrap().typeDesc();
@@ -61,27 +60,26 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindTypeSourceInterfaceDynamic(this));
         }
-        if (key.equals(GenAspectType.AspectId)) {
-            return Opt.some(new AspectTypeTypeSourceInterfaceDynamic(this));
-        }
         if (key.equals(GenAspectLift.AspectId)) {
             return Opt.some(AspectLiftTypeSourceInterfaceDynamic.INSTANCE);
         }
-        if (key.equals(GenAspectField.AspectId)) {
-            return Opt.some(new AspectFieldTypeSourceInterfaceDynamic(this));
+        if (key.equals(GenAspectField.AspectId) && type.optIsSome()) {
+            return Opt.some(new AspectFieldTypeSourceInterfaceDynamic(type.optUnwrap()));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicTypeSourceInterfaceDynamic(this));
+            return Opt.some(AspectConsumeDynamicObject.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicTypeSourceInterfaceDynamic(this));
+        }
+        if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
+            return Opt.some(new AspectFieldUseDynamicDefault(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
         }
-        if (key.equals(GenAspectArtifact.AspectId)) {
-            return Opt.some(new AspectArtifactObjectConst(ArtifactExporterHostType.INSTANCE));
-        }
         if (key.equals(GenTrivialIdentityAspects.TYPE_TYPE_SOURCE_INTERFACE_DYNAMIC_IDENTITY)
-                || key.equals(GenTrivialIdentityAspects.TYPE_IDENTITY)
-                || key.equals(GenAspectArtifact.AspectId)) {
+                || key.equals(GenTrivialIdentityAspects.TYPE_IDENTITY)) {
             return Opt.some(this);
         }
         if (type.optIsSome() && key.equals(type.optUnwrap().cell().identity)) {
@@ -104,7 +102,7 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IDENTITY).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+            return DynUtil.consumeThenRestamp(xx, loc, cv, destType);
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.INTERFACE_CELL_IDENTITY)
                 .optIsSome()) {
@@ -121,8 +119,20 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+        if (cv.value().optIsNone()) {
+            return EResult.err(loc, typeDesc() + "::typeCastFrom: no compile-time value");
+        }
+        var host = MustCast.mustCast(
+                TypeSourceInterfaceDynamic.class,
+                MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
+                        .data());
+        var entry = new EvalContext.ExternalEntry(
+                new BindingId(), this, new External(new ExternalHost.HostType(TypeSourceInterfaceDynamic.class, host)));
+        var b = new JavaBytecodeBuilder(loc);
+        var carryRes = b.addCode(loc, cv.code());
+        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+        var loaded = b.external(entry);
+        return EResult.ok(DynUtil.regToValue(b.code(), loaded, this));
     }
 
     @Override
@@ -143,7 +153,14 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return false;
+        var constOpt = AspectLookup.getMaybe(
+                xx,
+                sourceType,
+                GenTrivialIdentityAspects.TYPE_TYPE_SOURCE_INTERFACE_CONST_IDENTITY,
+                TypeTypeSourceInterfaceConst.class);
+        if (constOpt.optIsNone()) return false;
+        return type.optIsNone()
+                || type.optUnwrap().typeIsEqual(xx, constOpt.optUnwrap().type());
     }
 
     @Override

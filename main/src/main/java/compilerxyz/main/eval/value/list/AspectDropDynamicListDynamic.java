@@ -12,7 +12,6 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
-import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.prelude.util.Opt;
@@ -24,9 +23,11 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var elemDropRes = GenAspectDropDynamic.get(xx, loc, type.elementType);
         if (elemDropRes.hasErrors()) return elemDropRes.reerr();
         var elemDrop = elemDropRes.requireValue("TypeListDynamic::drop element AspectDropDynamic");
-        if (cv.value().optIsNone() || !(cv.value().optUnwrap() instanceof ValueDynamic vd)) {
+        var vdOpt = DynUtil.runtimeValue(cv);
+        if (vdOpt.optIsNone()) {
             return EResult.ok(Code.none(loc));
         }
+        var vd = vdOpt.optUnwrap();
         var elementSlot = new BindingId();
         var slots = new BindingIteratorIndexed(new BindingId(), new BindingId());
         var elementLoad = new JavaBytecodeBuilder(loc);
@@ -49,9 +50,9 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         bind.store(elementSlot, type.elementDecode(xx, bind, raw));
         var b = new JavaBytecodeBuilder(loc);
         b.store(slots.baseSlot(), DynUtil.sourceReg(xx, b, vd));
-        var loopRes = AspectIterableListDynamic.indexLoop(
+        var loopErrs = AspectIterableListDynamic.indexLoop(
                 loc, type, slots, b, Opt.some(bind.code()), bodyRes.requireValue("body"));
-        if (loopRes.hasErrors()) return loopRes.reerr();
+        if (loopErrs.optIsSome()) return EResult.errs(loopErrs.optUnwrap());
         return EResult.ok(Code.target(b.code()));
     }
 }

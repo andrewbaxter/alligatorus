@@ -46,6 +46,7 @@ import spoon.reflect.path.CtRole;
 import spoon.reflect.reference.CtExecutableReference;
 import spoon.reflect.reference.CtTypeParameterReference;
 import spoon.reflect.reference.CtTypeReference;
+import spoon.reflect.reference.CtWildcardReference;
 import spoon.reflect.visitor.filter.TypeFilter;
 
 public final class ReachabilityMain {
@@ -499,17 +500,54 @@ public final class ReachabilityMain {
         }
     }
 
+    private final Map<String, Set<String>> supertypeNames = new HashMap<>();
     private final Map<String, Boolean> subtypeCache = new HashMap<>();
 
     private boolean subtypeOf(CtExecutable<?> cex, CtTypeReference<?> superRef) {
         if (superRef == null) return false;
         if (!(cex instanceof CtTypeMember tm) || tm.getDeclaringType() == null) return false;
-        CtTypeReference<?> declaring = tm.getDeclaringType().getReference();
+        CtType<?> declaringType = tm.getDeclaringType();
         if (superRef instanceof CtTypeParameterReference) {
-            return declaring.isSubtypeOf(superRef);
+            return declaringType.getReference().isSubtypeOf(superRef);
         }
+        String superQn = superRef.getQualifiedName();
+        boolean erasureSubtype = superQn.equals(Object.class.getName())
+                || supertypeNames
+                        .computeIfAbsent(declaringType.getQualifiedName(), k -> {
+                            Set<String> names = new HashSet<>();
+                            Deque<CtTypeReference<?>> pending = new ArrayDeque<>();
+                            pending.add(declaringType.getReference());
+                            while (!pending.isEmpty()) {
+                                CtTypeReference<?> ref = pending.poll();
+                                if (!names.add(ref.getQualifiedName())) continue;
+                                CtTypeReference<?> superclass = ref.getSuperclass();
+                                if (superclass != null) pending.add(superclass);
+                                pending.addAll(ref.getSuperInterfaces());
+                            }
+                            return names;
+                        })
+                        .contains(superQn);
+        if (!erasureSubtype || superRef.getActualTypeArguments().isEmpty()) return erasureSubtype;
+        StringBuilder sb = new StringBuilder(declaringType.getQualifiedName()).append("<:");
+        typeKey(superRef, sb);
         return subtypeCache.computeIfAbsent(
-                declaring.getQualifiedName() + "<:" + superRef.toString(), k -> declaring.isSubtypeOf(superRef));
+                sb.toString(), k -> declaringType.getReference().isSubtypeOf(superRef));
+    }
+
+    private static void typeKey(CtTypeReference<?> ref, StringBuilder sb) {
+        sb.append(ref.getQualifiedName());
+        if (ref instanceof CtWildcardReference w) {
+            sb.append(w.isUpper() ? " extends " : " super ");
+            typeKey(w.getBoundingType(), sb);
+        }
+        List<CtTypeReference<?>> args = ref.getActualTypeArguments();
+        if (args.isEmpty()) return;
+        sb.append('<');
+        for (CtTypeReference<?> a : args) {
+            typeKey(a, sb);
+            sb.append(',');
+        }
+        sb.append('>');
     }
 
     private boolean isRoot(CtExecutable<?> ex) {

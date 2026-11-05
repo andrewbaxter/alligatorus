@@ -21,8 +21,11 @@ import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
+import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
@@ -54,16 +57,13 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldSourceObjectConst(this));
         }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicSourceObjectConst(this));
-        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(new AspectArtifactSourceObjectConst(this));
         }
-        if (key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_CONST_IDENTITY) || key.equals(dynamic.identity)) {
+        if (key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_CONST_IDENTITY)) {
             return Opt.some(this);
         }
         if (key.equals(GenAspectType.AspectId)) {
@@ -76,6 +76,14 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
         }
         if (key.equals(GenAspectPostDeserialize.AspectId)) {
             return Opt.some(PostDeserializeIdentity.INSTANCE);
+        }
+        if (key.equals(GenAspectConsumeDynamic.AspectId)
+                || key.equals(GenAspectDynamic.AspectId)
+                || key.equals(GenAspectBindDynamic.AspectId)
+                || key.equals(GenAspectDropDynamic.AspectId)
+                || key.equals(dynamic.identity)
+                || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_DYNAMIC_IDENTITY)) {
+            return Opt.none();
         }
         return dynamic.typeAspect(xx, key);
     }
@@ -104,7 +112,7 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        var dynRes = new AspectConsumeDynamicSourceObjectConst(this).aspectConsumeDynamicToDynamic(xx, loc, cv);
+        var dynRes = new ConvertSourceObjectConst(this).convertToDynamic(loc, cv);
         if (dynRes.hasErrors()) return dynRes.reerr();
         return dynamic.typeCastTo(xx, loc, dynRes.requireValue(typeDesc() + "::typeCastTo materialize"), destType);
     }

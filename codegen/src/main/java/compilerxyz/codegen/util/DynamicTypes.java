@@ -86,6 +86,7 @@ public final class DynamicTypes {
                 ClassName.get("compilerxyz.main.eval.expr", "StagedExprCell"));
         nullary(nullary, "compilerxyz.main.eval.value.throw_", "TypeThrowConst");
         nullary(nullary, "compilerxyz.main.eval.value.panic", "TypePanicConst");
+        nullary(nullary, "compilerxyz.main.eval.value.compile_errors", "TypeCompileErrorsConst");
         nullary(nullary, "compilerxyz.main.eval.value.function", "TypeFunctionAspectConst");
         nullary(nullary, "compilerxyz.main.eval.value.function", "TypeFunctionMustReinterpretConst");
         nullary(nullary, "compilerxyz.main.eval.value.function", "TypeFunctionReinterpretConst");

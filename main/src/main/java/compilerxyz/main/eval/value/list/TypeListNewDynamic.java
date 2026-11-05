@@ -18,7 +18,7 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinLight(uniqueId = 6198L)
-public record TypeListNewDynamic(TypeListDynamic listType) implements Aspect, Type {
+public record TypeListNewDynamic(TypeListDynamic<?> listType) implements Aspect, Type {
 
     @Override
     public String typeDesc() {

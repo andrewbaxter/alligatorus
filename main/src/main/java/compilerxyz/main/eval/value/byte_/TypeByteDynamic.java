@@ -17,6 +17,7 @@ import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
 import compilerxyz.main.eval.value.numeric.AspectConsumeDynamicJvmByte;
+import compilerxyz.main.eval.value.numeric.AspectDynamicJvmByte;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAddNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAndNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorBitNotNumeric;
@@ -40,6 +41,7 @@ import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
@@ -172,6 +174,9 @@ public record TypeByteDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicJvmByte.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicJvmByte.INSTANCE);
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);

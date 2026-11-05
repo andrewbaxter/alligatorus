@@ -7,6 +7,7 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
+import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
@@ -39,6 +40,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.objectweb.asm.ClassReader;
@@ -262,6 +265,7 @@ public final class Helpers {
         private static final class Entry {
             final ReentrantLock lock = new ReentrantLock();
             Opt<CompileRes> value = Opt.none();
+            TList<CompileId> deps = new TList<>();
         }
 
         @Override
@@ -282,6 +286,7 @@ public final class Helpers {
                 if (e.value.optIsSome()) return e.value.optUnwrap();
                 var product = compute.get();
                 e.value = Opt.some(product.res());
+                e.deps = product.deps();
                 return product.res();
             } finally {
                 e.lock.unlock();
@@ -289,17 +294,38 @@ public final class Helpers {
         }
 
         @Override
-        public TList<CompileRes> compilesResults() {
-            mapLock.lock();
-            try {
-                var out = new TList<CompileRes>();
-                for (var e : entries.values()) {
-                    if (e.value.optIsSome()) out.add(e.value.optUnwrap());
+        public TList<ExprErr> compilesErrors(CompileId root) {
+            var out = new TList<ExprErr>();
+            var visited = new HashSet<CompileId>();
+            var pending = new ArrayDeque<CompileId>();
+            pending.add(root);
+            while (!pending.isEmpty()) {
+                var id = pending.poll();
+                if (!visited.add(id)) continue;
+                Entry e;
+                mapLock.lock();
+                try {
+                    var found = entries.getOpt(id);
+                    if (found.optIsNone()) continue;
+                    e = found.optUnwrap();
+                } finally {
+                    mapLock.unlock();
                 }
-                return out;
-            } finally {
-                mapLock.unlock();
+                e.lock.lock();
+                try {
+                    if (e.value.optIsNone()) continue;
+                    switch (e.value.optUnwrap().result()) {
+                        case CompileResResult.Err err -> {
+                            out.addAll(err.errors());
+                            for (var dep : e.deps) pending.add(dep);
+                        }
+                        case CompileResResult.Ok ignored -> {}
+                    }
+                } finally {
+                    e.lock.unlock();
+                }
             }
+            return out;
         }
     }
 

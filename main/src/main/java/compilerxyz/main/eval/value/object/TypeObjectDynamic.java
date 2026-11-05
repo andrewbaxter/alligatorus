@@ -28,6 +28,7 @@ import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -49,6 +50,7 @@ import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.IList;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import java.util.function.Function;
 
@@ -141,6 +143,10 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         return meta.trivialIdentityAspects();
     }
 
+    public TypeObjectMeta meta() {
+        return meta;
+    }
+
     public IList<TypeObjectCastRule> castRules() {
         return meta.castRules();
     }
@@ -187,13 +193,7 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof TypeObjectDynamic obj)) {
-                return EResult.err(
-                        loc,
-                        "TypeObjectDynamic::exporterRootDelegateSelfExport: expected TypeObjectDynamic,"
-                                + " got "
-                                + self.getClass());
-            }
+            var obj = MustCast.mustCast(TypeObjectDynamic.class, self);
             return EResult.ok(new Artifact.Inline(makeBody.apply(new JsonValueString(obj.hostClass.getName()))));
         }
 
@@ -261,6 +261,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicObjectDynamic(this));
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicObjectDynamic(this));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicObjectDynamic(this));

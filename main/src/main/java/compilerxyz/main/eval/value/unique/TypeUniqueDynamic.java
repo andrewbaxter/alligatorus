@@ -14,12 +14,14 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
@@ -37,6 +39,7 @@ import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -71,6 +74,9 @@ public record TypeUniqueDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicUniqueDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(AspectDynamicUniqueDynamic.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
@@ -247,12 +253,11 @@ public record TypeUniqueDynamic() implements Aspect, Type {
     }
 
     static Opt<Unique> extractUnique(CodeValue cv) {
-        if (cv.value().optIsSome()
-                && cv.value().optUnwrap() instanceof ValueObjectConst v
-                && v.data() instanceof Unique u) {
-            return Opt.some(u);
-        }
-        return Opt.none();
+        if (cv.value().optIsNone() || DynUtil.runtimeValue(cv).optIsSome()) return Opt.none();
+        return Opt.some(MustCast.mustCast(
+                Unique.class,
+                MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
+                        .data()));
     }
 
     @Override
@@ -264,22 +269,27 @@ public record TypeUniqueDynamic() implements Aspect, Type {
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
         return sourceType
-                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_DYNAMIC_IDENTITY)
-                .optIsSome();
+                        .typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_DYNAMIC_IDENTITY)
+                        .optIsSome()
+                || sourceType
+                        .typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)
+                        .optIsSome();
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        if (DynUtil.dynamicHasCode(cv)) return EResult.ok(cv);
-        if (cv.value().optIsNone()) return EResult.ok(cv);
+        if (cv.value().optIsNone()) {
+            return EResult.err(loc, "unique::typeCastFrom: CodeValue has no value");
+        }
         var srcType = cv.value().optUnwrap().valueType();
-        if (srcType instanceof TypeUniqueDynamic) return EResult.ok(cv);
-        var asp = GenAspectConsumeDynamic.getMaybe(xx, srcType);
-        if (asp.optIsNone()) return EResult.ok(cv);
-        var dynRes = asp.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv);
-        if (dynRes.hasErrors()) return dynRes.reerr();
-        return EResult.ok(new CodeValue(
-                dynRes.requireValue("TypeUniqueDynamic::typeCastFrom").code(), cv.outcome()));
+        if (srcType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_DYNAMIC_IDENTITY)
+                .optIsSome()) {
+            return EResult.ok(cv);
+        }
+        var constType = AspectLookup.getMaybe(
+                        xx, srcType, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY, TypeUniqueConst.class)
+                .optUnwrap();
+        return new ConvertUniqueConst(constType).convertToDynamic(loc, cv);
     }
 
     @Override

@@ -38,6 +38,7 @@ import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -86,7 +87,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     }
 
     public JavaDataDescriptor elementDescriptor(ExprContext xx) {
-        return GenAspectConsumeDynamic.getMaybe(xx, elementType).optUnwrap().aspectConsumeDynamicJvmClass(xx);
+        return GenAspectDynamic.getMaybe(xx, TypeForms.registerForm(xx, elementType))
+                .optUnwrap()
+                .aspectDynamicJvmClass(xx);
     }
 
     public JavaDataDescriptor slotDescriptor(ExprContext xx) {
@@ -164,7 +167,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectLift.AspectId)) {
-            return switch (GenAspectLift.getMaybe(xx, elementType)) {
+            return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftListDynamic<>(this));
                 case Opt.None<AspectLift> none -> Opt.none();
             };
@@ -188,6 +191,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicListDynamic<>(this));
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicListDynamic<>(this));
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
@@ -339,12 +345,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof TypeListDynamic<?> list)) {
-                return EResult.err(
-                        loc,
-                        "TypeListDynamic::exporterRootDelegateSelfExport: expected a dynamic list type, got "
-                                + self.getClass());
-            }
+            var list = MustCast.mustCast(TypeListDynamic.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, list.artifactIdCell, () -> {
                 var elementArtRes = Exporters.exportType(xx, loc, list.elementType);
                 if (elementArtRes.hasErrors()) return elementArtRes.reerr();

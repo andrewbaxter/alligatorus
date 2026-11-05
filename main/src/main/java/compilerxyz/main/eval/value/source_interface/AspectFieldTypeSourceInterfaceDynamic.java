@@ -15,11 +15,10 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 
-public record AspectFieldTypeSourceInterfaceDynamic(TypeTypeSourceInterfaceDynamic type) implements AspectField {
+public record AspectFieldTypeSourceInterfaceDynamic(TypeSourceInterfaceDynamic iface) implements AspectField {
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var iface = type.require("aspectFieldField");
         if (key.value().optIsNone()) {
             return EResult.err(loc, "TypeTypeSourceInterfaceDynamic::field: key has no compile-time value");
         }
@@ -61,9 +60,6 @@ public record AspectFieldTypeSourceInterfaceDynamic(TypeTypeSourceInterfaceDynam
 
     @Override
     public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        if (type.type().optIsNone()) {
-            return Opt.none();
-        }
         ConstKey.Str s;
         switch (key) {
             case ConstKey.Str ks -> s = ks;
@@ -71,10 +67,9 @@ public record AspectFieldTypeSourceInterfaceDynamic(TypeTypeSourceInterfaceDynam
                 return Opt.none();
             }
         }
-        for (var m : type.type().optUnwrap().cell().frozen().methods) {
+        for (var m : iface.cell().frozen().methods) {
             if (m.name.equals(s.value())) {
-                return Opt.some(
-                        new TypeInterfaceMethodDynamic(type.type().optUnwrap().cell(), m));
+                return Opt.some(new TypeInterfaceMethodDynamic(iface.cell(), m));
             }
         }
         return Opt.none();

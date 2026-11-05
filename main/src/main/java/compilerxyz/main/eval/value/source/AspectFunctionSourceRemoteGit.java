@@ -7,11 +7,14 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.tuple.Tuple;
 import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.syntax.RemoteOrigin;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -22,9 +25,13 @@ public record AspectFunctionSourceRemoteGit(TypeSourceRemoteGit type) implements
         var argRes = SourceSpecs.argValue(loc, argument, "source.remote.git");
         if (argRes.hasErrors()) return argRes.reerr();
         var val = argRes.requireValue("source.remote.git arg");
-        if (!(val instanceof Tuple tuple)) {
+        if (val.valueType()
+                        .typeAspect(xx, GenTrivialIdentityAspects.TUPLE_IDENTITY)
+                        .optIsNone()
+                || DynUtil.runtimeValue(val).optIsSome()) {
             return EResult.err(loc, "source.remote.git: expected a const tuple");
         }
+        var tuple = MustCast.mustCast(Tuple.class, val);
         var elements = new TList<Value>(tuple.elements().size());
         for (var elem : tuple.elements()) {
             TupleElement.EvalRes er;

@@ -31,14 +31,14 @@ public final class SourceModuleToModule {
         var variant =
                 switch (e.variant()) {
                     case SourceExpr.Literal lit ->
-                        new Expr.Literal(
+                        new Expr.Lowered(
                                 switch (lit.value()) {
                                     case SourceLiteral.Str s ->
-                                        new Expr.LitValue(new ValueObjectConst(new TypeStringConst(), s.value()));
+                                        new Expr.LoweredValue(new ValueObjectConst(new TypeStringConst(), s.value()));
                                     case SourceLiteral.Number n ->
-                                        new Expr.LitValue(new ValueObjectConst(new TypeDoubleConst(), n.value()));
+                                        new Expr.LoweredValue(new ValueObjectConst(new TypeDoubleConst(), n.value()));
                                     case SourceLiteral.Bool b ->
-                                        new Expr.LitValue(new ValueObjectConst(new TypeBoolConst(), b.value()));
+                                        new Expr.LoweredValue(new ValueObjectConst(new TypeBoolConst(), b.value()));
                                 });
                     case SourceExpr.ScopeUse u -> new Expr.ScopeUse(sourceExprToExpr(sourceId, u.key()));
                     case SourceExpr.Call c ->

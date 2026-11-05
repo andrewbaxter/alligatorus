@@ -11,6 +11,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.BindingDynamicSlot;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
@@ -26,7 +27,7 @@ public record BindingDynamicBinding(BindingId dynamicKey, Type type) implements 
 
     @Override
     public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
-        Value value = new ValueDynamic(new ValueDynamicSource.Slot(dynamicKey, setter), type);
+        Value value = new ValueDynamic(new ValueDynamicSource.Slot(dynamicKey, setter), TypeHostedConst.of(xx, type));
         return new CodeValue(code, EvalOutcome.ofValue(value));
     }
 

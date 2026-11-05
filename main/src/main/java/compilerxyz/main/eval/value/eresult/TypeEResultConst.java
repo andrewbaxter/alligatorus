@@ -22,7 +22,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
@@ -66,9 +65,6 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldEResultConst<>(this));
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicEResultConst<>(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindEResultConst<>(this));
@@ -174,9 +170,9 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
     @Override
     public boolean typeIsEqual(ExprContext xx, Type other) {
         var someOpt = other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY);
-        return someOpt.optIsSome()
-                && someOpt.optUnwrap() instanceof TypeEResultConst<?> o
-                && elementType.typeIsEqual(xx, o.elementType);
+        if (someOpt.optIsNone()) return false;
+        var o = MustCast.mustCast(TypeEResultConst.class, someOpt.optUnwrap());
+        return elementType.typeIsEqual(xx, o.elementType);
     }
 
     @Override
@@ -197,7 +193,7 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        return new AspectConsumeDynamicEResultConst<>(this).aspectConsumeDynamicToDynamic(xx, loc, cv);
+        return new ConvertEResultConst<>(this).convertToDynamic(xx, loc, cv);
     }
 
     @Override

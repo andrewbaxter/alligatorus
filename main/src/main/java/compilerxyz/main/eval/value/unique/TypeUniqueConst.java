@@ -19,7 +19,6 @@ import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.safejson.JsonValue;
@@ -87,28 +86,21 @@ public record TypeUniqueConst() implements Aspect, Type {
         if (key.equals(GenAspectOperatorEq.AspectId)) {
             return Opt.some(AspectOperatorEqUniqueConst.INSTANCE);
         }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicUniqueConst(this));
-        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(AspectArtifactUniqueConst.INSTANCE);
         }
-        if (key.equals(GenTrivialIdentityAspects.TYPE_UNIQUE_DYNAMIC_IDENTITY)) {
-            return Opt.some(this);
-        }
         return Opt.none();
     }
 
     static Opt<Unique> extractUnique(CodeValue cv) {
-        if (cv.value().optIsSome()
-                && cv.value().optUnwrap() instanceof ValueObjectConst v
-                && v.data() instanceof Unique u) {
-            return Opt.some(u);
-        }
-        return Opt.none();
+        if (cv.value().optIsNone()) return Opt.none();
+        return Opt.some(MustCast.mustCast(
+                Unique.class,
+                MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
+                        .data()));
     }
 
     @Override
@@ -119,14 +111,12 @@ public record TypeUniqueConst() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return sourceType
-                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_DYNAMIC_IDENTITY)
-                .optIsSome();
+        return false;
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
+        throw new UnsupportedOperationException("TypeUniqueConst::typeCastFrom unreachable");
     }
 
     @Override

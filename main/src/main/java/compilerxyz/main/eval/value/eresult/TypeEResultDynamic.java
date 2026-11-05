@@ -17,9 +17,11 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -32,6 +34,7 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactEResultTypeCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -77,6 +80,9 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicEResultDynamic<>(this));
         }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicEResultDynamic<>(this));
+        }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
         }
@@ -93,7 +99,7 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectFieldUseDynamicEResultDynamic<>(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            var elementLift = GenAspectLift.getMaybe(xx, elementType);
+            var elementLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType));
             var errLift = GenAspectLift.getMaybe(xx, GenExprErr.dynamicType());
             if (elementLift.optIsNone() || errLift.optIsNone()) return Opt.none();
             return Opt.some(new AspectLiftEResultDynamic<>(this));
@@ -138,12 +144,7 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof TypeEResultDynamic<?> eresult)) {
-                return EResult.err(
-                        loc,
-                        "TypeEResultDynamic::exporterRootDelegateSelfExport: expected TypeEResultDynamic, got "
-                                + self.getClass());
-            }
+            var eresult = MustCast.mustCast(TypeEResultDynamic.class, self);
             var cell = eresult.artifactIdCell();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 var elementArtRes = Exporters.exportType(xx, loc, eresult.elementType());

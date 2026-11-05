@@ -6,7 +6,6 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.Value;
-import compilerxyz.prelude.util.Opt;
 
 public final class AspectLiftTypeSourceInterfaceDynamic implements AspectLift {
     public static final AspectLiftTypeSourceInterfaceDynamic INSTANCE = new AspectLiftTypeSourceInterfaceDynamic();
@@ -16,6 +15,6 @@ public final class AspectLiftTypeSourceInterfaceDynamic implements AspectLift {
     @Override
     public EResult<Value> aspectLiftLift(ExprContext xx, QExprId loc, Object externalHostValue) {
         var host = (TypeSourceInterfaceDynamic) externalHostValue;
-        return EResult.ok(new ValueObjectConst(new TypeTypeSourceInterfaceDynamic(Opt.some(host)), host));
+        return EResult.ok(new ValueObjectConst(new TypeTypeSourceInterfaceConst(host), host));
     }
 }

@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.string;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectStringConst;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectStringConstStringConst implements AspectStringConst {
     public static final AspectStringConstStringConst INSTANCE = new AspectStringConstStringConst();
@@ -11,8 +12,7 @@ public final class AspectStringConstStringConst implements AspectStringConst {
 
     @Override
     public String aspectStringConstGet(Value value) {
-        if (value instanceof ValueObjectConst v && v.data() instanceof String s) return s;
-        throw new IllegalArgumentException(
-                "TypeStringConst::get: expected string ValueObjectConst, got " + value.getClass());
+        return MustCast.mustCast(
+                String.class, MustCast.mustCast(ValueObjectConst.class, value).data());
     }
 }

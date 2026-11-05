@@ -22,6 +22,7 @@ import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -130,6 +131,10 @@ public final class JavaBytecodeBuilder {
 
     public JavaBytecodeReg constString(String value) {
         return node(new LdcInsnNode(value), JvmConstants.DESC_STRING);
+    }
+
+    public JavaBytecodeReg constClass(JavaDataDescriptor desc) {
+        return node(new LdcInsnNode(Type.getType(desc.value)), JavaDataDescriptor.fromClass(Class.class));
     }
 
     public JavaBytecodeReg load(BindingId slot, JavaDataDescriptor desc) {

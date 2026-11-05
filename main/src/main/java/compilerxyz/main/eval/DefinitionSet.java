@@ -13,7 +13,6 @@ import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.definition_set.ArtifactDataDefSet;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeLoc;
-import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
@@ -31,6 +30,7 @@ import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.dynamic.SourceObjectEmitter;
 import compilerxyz.main.eval.dynamic.SourceUnionEmitter;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.source_function.TypeSourceFunctionConst;
@@ -42,7 +42,6 @@ import compilerxyz.main.eval.value.source_object.SourceObjectConstructor;
 import compilerxyz.main.eval.value.source_object.SourceObjectExport;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
@@ -92,7 +91,7 @@ public final class DefinitionSet {
             var depLoader = depResult.requireValue("DefinitionSet::install dependency loader");
             depLoaders.add(depLoader);
         }
-        var loader = CompileImportContextDynamic.of(xx.vx.ix.dynamic).classLoaderOrCreate(depLoaders);
+        var loader = DynUtil.classLoaderOrCreate(xx.vx.ix, depLoaders);
         if (!xx.vx.ix.installedDefSets.add(defSetId)) {
             return EResult.ok(loader);
         }
@@ -451,12 +450,7 @@ public final class DefinitionSet {
                         var emmPrefix = methodName + "_";
                         JavaDataDescriptor retDesc;
                         if (method.retType.optIsSome()) {
-                            var retConsume = GenAspectConsumeDynamic.getMaybe(xx, method.retType.optUnwrap());
-                            if (retConsume.optIsNone()) {
-                                throw new IllegalStateException("SourceObjectEmitter.emitMethodMethod: method '"
-                                        + method.name + "' retType does not implement AspectConsumeDynamic");
-                            }
-                            retDesc = retConsume.optUnwrap().aspectConsumeDynamicJvmClass(xx);
+                            retDesc = JvmSort.descriptor(xx, method.retType.optUnwrap());
                         } else {
                             retDesc = JavaDataDescriptor.DESC_VOID;
                         }
@@ -556,14 +550,7 @@ public final class DefinitionSet {
                             var argParamTypes = m.compiledArgParamTypes.optUnwrap();
                             for (int eimI = 0; eimI < argParamIds.size(); eimI++) {
                                 var eimArgType = argParamTypes.get(eimI);
-                                var argConsumeOpt = GenAspectConsumeDynamic.getMaybe(xx, eimArgType);
-                                if (argConsumeOpt.optIsNone()) {
-                                    throw new IllegalStateException(
-                                            "SourceObjectEmitter.emitInterfaceMethodMethod: arg type "
-                                                    + eimArgType.typeDesc()
-                                                    + " does not implement AspectConsumeDynamic");
-                                }
-                                var argDesc = argConsumeOpt.optUnwrap().aspectConsumeDynamicJvmClass(xx);
+                                var argDesc = JvmSort.descriptor(xx, eimArgType);
                                 jvmParamKeys.add(argParamIds.get(eimI));
                                 jvmParamWides.add(argDesc.isWide());
                             }
@@ -697,7 +684,7 @@ public final class DefinitionSet {
                                     var calleeCv = DynUtil.regToValue(
                                             new CodeDynamic(ehaLoc, new JavaBytecodeSequence()),
                                             calleeRet.optUnwrap(),
-                                            calleeRetType);
+                                            TypeHostedConst.of(xx, calleeRetType));
                                     var hostDyn = DynUtil.materialize(
                                                     xx, ehiM.compiledBodyLoc.optUnwrap(), hostRetType, calleeCv)
                                             .requireValue("SourceObjectEmitter.emitHostAdapter: ret convert");

@@ -4,6 +4,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.Value;
 
@@ -31,7 +32,7 @@ public final class Exporters {
     }
 
     public static EResult<ArtifactExporter> exporterOfType(ExprContext xx, QExprId loc, Type type) {
-        var asp = GenAspectArtifact.get(xx, loc, type);
+        var asp = GenAspectArtifact.get(xx, loc, TypeForms.registerForm(xx, type));
         if (asp.hasErrors()) return asp.reerr();
         return EResult.ok(asp.requireValue("Exporters::exporterOfType aspect").aspectArtifactExporter());
     }

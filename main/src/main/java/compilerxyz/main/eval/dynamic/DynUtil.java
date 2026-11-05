@@ -4,27 +4,31 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.BindingSlotDynamic;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.CompileImportContext;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingValue;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
-import compilerxyz.main.eval.value.record.Record;
-import compilerxyz.main.eval.value.record.RecordField;
-import compilerxyz.main.eval.value.tuple.Tuple;
-import compilerxyz.main.eval.value.tuple.TupleElement;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectDynamicBoxed;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectBindDynamic;
+import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectInitialBind;
@@ -32,11 +36,11 @@ import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
-import compilerxyz.prelude.util.IList;
-import compilerxyz.prelude.util.IOrderedMap;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
+import java.lang.reflect.Array;
 import java.util.Iterator;
 import org.objectweb.asm.Opcodes;
 
@@ -53,15 +57,13 @@ public final class DynUtil {
                 .aspectInitialBindInitialBind(xx, loc, new BindingSlotDynamic(id));
     }
 
-    public static EResult<TList<ArgSignatureSlot>> argSignatureSlots(ExprContext xx, QExprId loc, Type argType) {
+    public static EResult<TList<ArgSignatureSlot>> argSignatureSlots(ExprContext xx, Type argType) {
         var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
         if (tupleOpt.optIsSome()) {
             var elemTypes = tupleOpt.optUnwrap().aspectTupleElementTypes();
             var out = new TList<ArgSignatureSlot>(elemTypes.size());
             for (var et : elemTypes) {
-                var descRes = jvmDescFor(xx, loc, et);
-                if (descRes.hasErrors()) return descRes.reerr();
-                out.add(new ArgSignatureSlot(et, descRes.requireValue("DynUtil::argSignatureSlots tuple element")));
+                out.add(new ArgSignatureSlot(et, JvmSort.descriptor(xx, et)));
             }
             return EResult.ok(out);
         }
@@ -71,22 +73,11 @@ public final class DynUtil {
             var out = new TList<ArgSignatureSlot>(fieldTypes.size());
             for (var entry : fieldTypes.entrySet()) {
                 var et = entry.getValue();
-                var descRes = jvmDescFor(xx, loc, et);
-                if (descRes.hasErrors()) return descRes.reerr();
-                out.add(new ArgSignatureSlot(et, descRes.requireValue("DynUtil::argSignatureSlots record field")));
+                out.add(new ArgSignatureSlot(et, JvmSort.descriptor(xx, et)));
             }
             return EResult.ok(out);
         }
-        var descRes = jvmDescFor(xx, loc, argType);
-        if (descRes.hasErrors()) return descRes.reerr();
-        return EResult.ok(
-                TList.of(new ArgSignatureSlot(argType, descRes.requireValue("DynUtil::argSignatureSlots scalar"))));
-    }
-
-    private static EResult<JavaDataDescriptor> jvmDescFor(ExprContext xx, QExprId loc, Type t) {
-        var consumeRes = GenAspectConsumeDynamic.get(xx, loc, t);
-        if (consumeRes.hasErrors()) return consumeRes.reerr();
-        return EResult.ok(consumeRes.requireValue("DynUtil::jvmDescFor").aspectConsumeDynamicJvmClass(xx));
+        return EResult.ok(TList.of(new ArgSignatureSlot(argType, JvmSort.descriptor(xx, argType))));
     }
 
     public interface ElementDecode {
@@ -144,9 +135,43 @@ public final class DynUtil {
         return b.invoke(Opcodes.INVOKESTATIC, klass, methodName, desc, false, regs);
     }
 
+    public static Class<?> hostClass(ExprContext xx, JavaDataDescriptor desc) {
+        var d = desc.value;
+        return switch (d.charAt(0)) {
+            case 'I' -> int.class;
+            case 'J' -> long.class;
+            case 'S' -> short.class;
+            case 'B' -> byte.class;
+            case 'F' -> float.class;
+            case 'D' -> double.class;
+            case 'Z' -> boolean.class;
+            case 'C' -> char.class;
+            case '[' ->
+                Array.newInstance(hostClass(xx, new JavaDataDescriptor(d.substring(1))), 0)
+                        .getClass();
+            default -> {
+                var name = d.substring(1, d.length() - 1).replace('/', '.');
+                var loaderOpt = xx.vx.ix.dynamic.classLoader;
+                ClassLoader loader = loaderOpt.optIsSome() ? loaderOpt.optUnwrap() : DynRuntime.class.getClassLoader();
+                try {
+                    yield Class.forName(name, false, loader);
+                } catch (ClassNotFoundException e) {
+                    throw new AssertionError("ConstHost: host class " + name + " not found", e);
+                }
+            }
+        };
+    }
+
+    public static DefinitionSetClassLoader classLoaderOrCreate(
+            CompileImportContext ix, TList<DefinitionSetClassLoader> dependencies) {
+        return ix.dynamic.classLoaderOrCreate(dependencies);
+    }
+
     public static EResult<TargetDynamic> jvmTarget(ExprContext xx, QExprId loc) {
-        if (xx.target instanceof TargetDynamic t) return EResult.ok(t);
-        return EResult.err(loc, "Value with a JVM representation is being bound under a non-JVM target");
+        return switch (xx.target) {
+            case TargetDynamic t -> EResult.ok(t);
+            default -> EResult.err(loc, "Value with a JVM representation is being bound under a non-JVM target");
+        };
     }
 
     public static EResult<AspectBind.BindResult> bindViaTarget(ExprContext xx, QExprId loc, CodeValue cv) {
@@ -179,26 +204,6 @@ public final class DynUtil {
         return EResult.ok(new AspectBind.BindResult(wrappingCode, binding));
     }
 
-    public static EResult<BindSubDynamic> bindSubWithHeldCodes(
-            ExprContext xx, QExprId loc, BindSubDynamic sub, TList<Code> codes, boolean before) {
-        if (codes.isEmpty()) return EResult.ok(sub);
-        var parts = new TList<Code>();
-        if (!before) parts.add(Code.target(sub.value().code()));
-        parts.addAll(codes);
-        if (before) parts.add(Code.target(sub.value().code()));
-        codes.clear();
-        var seqRes = xx.target.targetSeq(loc, parts);
-        if (seqRes.hasErrors()) return seqRes.reerr();
-        var dynRes = CodeDynamic.castRequired(
-                loc, seqRes.requireValue("bindSubWithHeldCodes seq"), "bindSubWithHeldCodes: codes are not dynamic");
-        if (dynRes.hasErrors()) return dynRes.reerr();
-        return EResult.ok(new BindSubDynamic(
-                new CodeDynamicReg(
-                        dynRes.requireValue("bindSubWithHeldCodes dyn"),
-                        sub.value().reg()),
-                sub.type()));
-    }
-
     public static EResult<Opt<BindSubDynamic>> bindDynamicDefault(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
             throw new IllegalStateException("bind_dynamic_default called with absent value in CodeValue");
@@ -215,11 +220,20 @@ public final class DynUtil {
         return EResult.ok(Opt.some(new BindSubDynamic(dyn, vtype)));
     }
 
-    public static Opt<ValueDynamicSource> sourceOf(Value value) {
+    public static Opt<ValueDynamic> runtimeValue(Value value) {
         return switch (value) {
-            case ValueDynamic vd -> Opt.some(vd.source());
+            case ValueDynamic vd -> Opt.some(vd);
             default -> Opt.none();
         };
+    }
+
+    public static Opt<ValueDynamic> runtimeValue(CodeValue cv) {
+        if (cv.value().optIsNone()) return Opt.none();
+        return runtimeValue(cv.value().optUnwrap());
+    }
+
+    public static Opt<ValueDynamicSource> sourceOf(Value value) {
+        return runtimeValue(value).optMap(ValueDynamic::source);
     }
 
     public static JavaBytecodeReg sourceReg(JavaBytecodeBuilder b, ValueDynamicSource source, JavaDataDescriptor desc) {
@@ -252,10 +266,13 @@ public final class DynUtil {
             throw new IllegalStateException("DynUtil::valueReg: CodeValue has no value");
         }
         var value = cv.value().optUnwrap();
-        if (!(value instanceof ValueDynamic vd)) {
-            throw new IllegalStateException("DynUtil::valueReg: value has no JVM source: "
-                    + value.getClass().getName() + " at " + loc);
+        var vdOpt = runtimeValue(value);
+        if (vdOpt.optIsNone()) {
+            return EResult.err(
+                    loc,
+                    "value of type " + value.valueType().typeDesc() + " has no runtime representation on this target");
         }
+        var vd = vdOpt.optUnwrap();
         var b = new JavaBytecodeBuilder(loc);
         var codeRes = b.addCode(loc, cv.code());
         if (codeRes.optIsSome()) return EResult.errs(codeRes.optUnwrap());
@@ -266,17 +283,26 @@ public final class DynUtil {
         if (cv.value().optIsNone()) {
             return EResult.err(loc, "expression has no value to materialize");
         }
-        var vtype = cv.value().optUnwrap().valueType();
-        var consumeRes = GenAspectConsumeDynamic.get(xx, loc, vtype);
-        if (consumeRes.hasErrors()) return consumeRes.reerr();
-        var consumed =
-                consumeRes.requireValue("DynUtil::materialize consume").aspectConsumeDynamicToDynamic(xx, loc, cv);
+        var value = cv.value().optUnwrap();
+        var vtype = value.valueType();
+        var consumeOpt = GenAspectConsumeDynamic.getMaybe(xx, vtype);
+        if (consumeOpt.optIsNone()) {
+            var entry = new EvalContext.ExternalEntry(
+                    new BindingId(),
+                    new TypeHostedConst(vtype),
+                    new External(new ExternalHost.HostValue(Value.class, value)));
+            var b = new JavaBytecodeBuilder(loc);
+            var carryRes = b.addCode(loc, cv.code());
+            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+            return EResult.ok(b.code(b.external(entry)));
+        }
+        var consumed = consumeOpt.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv);
         if (consumed.hasErrors()) return consumed.reerr();
         return valueReg(xx, loc, consumed.requireValue("DynUtil::materialize consumed"));
     }
 
     public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, Type as, CodeValue cv) {
-        var converted = Eval.typecheckConvert(xx, loc, as, cv);
+        var converted = Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, as), cv);
         if (converted.hasErrors()) return converted.reerr();
         return materialize(xx, loc, converted.requireValue("DynUtil::materialize convert"));
     }
@@ -291,12 +317,15 @@ public final class DynUtil {
 
     public static EResult<CodeValue> consumeThenRestamp(ExprContext xx, QExprId loc, CodeValue cv, Type type) {
         if (cv.value().optIsSome() && sourceOf(cv.value().optUnwrap()).optIsSome()) {
-            return EResult.ok(dynamicCastKeepingSource(cv, type));
+            return EResult.ok(dynamicCastKeepingSource(cv, TypeHostedConst.of(xx, type)));
         }
-        var consumedRes = materialize(xx, loc, cv);
+        var valueType = cv.value().optUnwrap().valueType();
+        var consumedRes = GenAspectConstDynamic.getMaybe(xx, valueType).optIsSome()
+                ? materialize(xx, loc, TypeForms.dynamicForm(xx, valueType), cv)
+                : materialize(xx, loc, cv);
         if (consumedRes.hasErrors()) return consumedRes.reerr();
         var consumed = consumedRes.requireValue("DynUtil::consumeThenRestamp consumed");
-        return EResult.ok(regToValue(consumed.code(), consumed.reg(), type));
+        return EResult.ok(regToValue(consumed.code(), consumed.reg(), TypeHostedConst.of(xx, type)));
     }
 
     public static CodeValue dynamicCastKeepingSource(CodeValue cv, Type type) {
@@ -309,12 +338,12 @@ public final class DynUtil {
 
     public static boolean dynamicHasCode(CodeValue cv) {
         if (!cv.code().codeIsNone()) return true;
-        return cv.value().optIsSome() && cv.value().optUnwrap() instanceof ValueDynamic;
+        return runtimeValue(cv).optIsSome();
     }
 
     public static EResult<CodeValue> typeConstructRuntime(
             ExprContext xx, QExprId loc, CodeValue self, CodeValue argument, JavaStaticMethodRef construct) {
-        var argRes = materialize(xx, loc, argument);
+        var argRes = materialize(xx, loc, GenType.dynamicType(), argument);
         if (argRes.hasErrors()) return argRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, self.code());
@@ -324,42 +353,6 @@ public final class DynUtil {
                 TargetDynamic.evalRootOf(xx), EvalRootEmitter.EXPR_CONTEXT_FIELD, EvalRootEmitter.DESC_EXPR_CONTEXT);
         var out = b.invokeStatic(construct, xxReg, element);
         return EResult.ok(regToValue(b.code(), out, GenType.dynamicType()));
-    }
-
-    public static boolean valueIsRuntime(Value value) {
-        return switch (value) {
-            case ValueDynamic vd -> true;
-            case Record r -> {
-                for (var entry : r.fields()) {
-                    switch (entry.getValue()) {
-                        case RecordField.Dynamic d -> {}
-                        case RecordField.EvalRes er -> {
-                            if (codeValueIsRuntime(er.result())) yield true;
-                        }
-                    }
-                }
-                yield false;
-            }
-            case Tuple t -> {
-                for (var element : t.elements()) {
-                    switch (element) {
-                        case TupleElement.Dynamic d -> {}
-                        case TupleElement.EvalRes er -> {
-                            if (codeValueIsRuntime(er.result())) yield true;
-                        }
-                    }
-                }
-                yield false;
-            }
-            default -> false;
-        };
-    }
-
-    private static boolean codeValueIsRuntime(EResult<CodeValue> result) {
-        var cvOpt = result.valueOpt();
-        if (cvOpt.optIsNone()) return false;
-        var valueOpt = cvOpt.optUnwrap().value();
-        return valueOpt.optIsSome() && valueIsRuntime(valueOpt.optUnwrap());
     }
 
     public static EResult<Type> requireBoxedTypeArgument(ExprContext xx, QExprId loc, String what, Type type) {
@@ -392,11 +385,7 @@ public final class DynUtil {
         if (self.value().optIsNone()) {
             throw new IllegalStateException("dynamicSet called with absent value in self_");
         }
-        if (!(self.value().optUnwrap() instanceof ValueDynamic selfDyn)) {
-            throw new IllegalStateException("dynamicSet: self_ value is not a ValueDynamic (got "
-                    + self.value().optUnwrap().getClass().getName()
-                    + ")");
-        }
+        var selfDyn = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
         var valueRes = materialize(xx, loc, selfDyn.type(), value);
         if (valueRes.hasErrors()) return valueRes.reerr();
         var valueDyn = valueRes.requireValue("DynUtil::dynamicSet value");
@@ -441,8 +430,10 @@ public final class DynUtil {
                 return EResult.err(loc, "DynUtil::destructurePositional: arg has no compile-time value");
             }
             var elementTypes = tupleOpt.optUnwrap().aspectTupleElementTypes();
-            var elemCvs = tupleOpt.optUnwrap()
-                    .aspectTupleTakeElements(xx, loc, converted.value().optUnwrap());
+            var convertedValue = converted.value().optUnwrap();
+            var elemCvs = GenAspectTuple.get(xx, loc, convertedValue.valueType())
+                    .requireValue("DynUtil::destructurePositional tuple value")
+                    .aspectTupleTakeElements(xx, loc, convertedValue);
             if (elementTypes.size() != elemCvs.size()) {
                 throw new IllegalStateException(
                         "DynUtil::destructurePositional: elementTypes/takeElements size mismatch");
@@ -457,9 +448,10 @@ public final class DynUtil {
                 return EResult.err(loc, "DynUtil::destructurePositional: arg has no compile-time value");
             }
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
-            var fieldCvs = recordOpt
-                    .optUnwrap()
-                    .aspectRecordTakeFields(xx, loc, converted.value().optUnwrap());
+            var convertedValue = converted.value().optUnwrap();
+            var fieldCvs = GenAspectRecord.get(xx, loc, convertedValue.valueType())
+                    .requireValue("DynUtil::destructurePositional record value")
+                    .aspectRecordTakeFields(xx, loc, convertedValue);
             if (fieldTypes.size() != fieldCvs.size()) {
                 throw new IllegalStateException(
                         "DynUtil::destructurePositional: record fieldTypes/takeFields size mismatch");
@@ -516,12 +508,12 @@ public final class DynUtil {
                                 + argVal.valueType().typeDesc());
             }
             receiverRes = selfOpt.optUnwrap();
-            var rest = new TOrderedMap<ConstKey, RecordField>();
+            var rest = new TOrderedMap<ConstKey, EResult<CodeValue>>();
             for (var entry : fieldCvs.entrySet()) {
                 if (entry.getKey().equals(ConstEval.PIPE_SELF_KEY)) continue;
-                rest.put(entry.getKey(), new RecordField.EvalRes(entry.getValue()));
+                rest.put(entry.getKey(), entry.getValue());
             }
-            methodArgs = new CodeValue(Code.none(loc), EvalOutcome.ofValue(new Record(IOrderedMap.from(rest))));
+            methodArgs = xx.target.targetRecord(xx, loc, Code.none(loc), rest);
         } else {
             var paramTupleOpt = GenAspectTuple.getMaybe(xx, argType);
             int expected = paramTupleOpt.optIsSome()
@@ -541,9 +533,9 @@ public final class DynUtil {
             }
             receiverRes = elemCvs.get(0);
             if (paramTupleOpt.optIsSome()) {
-                var rest = new TList<TupleElement>(elemCvs.size() - 1);
-                for (int i = 1; i < elemCvs.size(); i++) rest.add(new TupleElement.EvalRes(elemCvs.get(i)));
-                methodArgs = new CodeValue(Code.none(loc), EvalOutcome.ofValue(new Tuple(IList.from(rest))));
+                var rest = new TList<EResult<CodeValue>>(elemCvs.size() - 1);
+                for (int i = 1; i < elemCvs.size(); i++) rest.add(elemCvs.get(i));
+                methodArgs = xx.target.targetTuple(xx, loc, Code.none(loc), rest);
             } else {
                 if (elemCvs.get(1).hasErrors()) return elemCvs.get(1).reerr();
                 methodArgs = elemCvs.get(1).requireValue("DynUtil::methodRefSplitArgument arg");

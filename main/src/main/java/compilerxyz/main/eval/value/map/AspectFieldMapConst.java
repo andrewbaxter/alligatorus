@@ -15,7 +15,7 @@ public record AspectFieldMapConst<K extends Type, V extends Type>(TypeMapConst<K
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var dynRes = new AspectConsumeDynamicMapConst<>(type).aspectConsumeDynamicToDynamic(xx, loc, self);
+        var dynRes = new ConvertMapConst<>(type).convertToDynamic(xx, loc, self);
         if (dynRes.hasErrors()) return dynRes.reerr();
         return new AspectFieldMapDynamic<>(new TypeMapDynamic<>(
                         TypeForms.dynamicForm(xx, type.keyType), TypeForms.dynamicForm(xx, type.valueType)))

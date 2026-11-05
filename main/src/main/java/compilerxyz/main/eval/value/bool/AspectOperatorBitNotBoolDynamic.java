@@ -17,7 +17,7 @@ public final class AspectOperatorBitNotBoolDynamic implements AspectOperatorBitN
 
     @Override
     public EResult<CodeValue> aspectOperatorBitNotBitNot(ExprContext xx, QExprId loc, CodeValue base) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var out = b.op(

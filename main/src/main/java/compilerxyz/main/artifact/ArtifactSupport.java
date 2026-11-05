@@ -1,6 +1,5 @@
 package compilerxyz.main.artifact;
 
-import compilerxyz.main.eval.ArtifactImportScope;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
@@ -22,7 +21,7 @@ public final class ArtifactSupport {
 
     @BuiltinPath(value = "eval.artifact_import", scopeId = 5064L)
     public static EResult<Object> importArtifact(ExprContext xx, QExprId loc, Artifact artifact) {
-        var scope = ArtifactImportScope.of(xx.vx.ix);
+        var scope = xx.vx.ix.artifactImportScope;
         scope.depth++;
         try {
             Opt<ArtifactIdSource> id;
@@ -56,7 +55,7 @@ public final class ArtifactSupport {
 
     @BuiltinPath(value = "eval.artifact_import_early", scopeId = 5078L)
     public static void artifactImportEarly(ExprContext xx, ArtifactIdSource id, Object value) {
-        var scope = ArtifactImportScope.of(xx.vx.ix);
+        var scope = xx.vx.ix.artifactImportScope;
         if (scope.depth == 0) {
             throw new IllegalStateException("artifact_import_early: no artifact import is running");
         }
@@ -89,7 +88,7 @@ public final class ArtifactSupport {
             }
             case ArtifactBodyExporter.SourceRef sr -> {
                 Object exporterAny;
-                var imported = ArtifactImportScope.of(xx.vx.ix).imported.getOpt(sr.id());
+                var imported = xx.vx.ix.artifactImportScope.imported.getOpt(sr.id());
                 if (imported.optIsSome()) {
                     exporterAny = imported.optUnwrap();
                 } else {
@@ -115,7 +114,10 @@ public final class ArtifactSupport {
         var id = artifacts.artifactsReserveId(xx.vx.ix.compileId());
         cell.set(id);
         var bodyRes = produce.get();
-        if (bodyRes.hasErrors()) return bodyRes.reerr();
+        if (bodyRes.hasErrors()) {
+            cell.clear();
+            return bodyRes.reerr();
+        }
         artifacts.artifactsSet(id, bodyRes.requireValue("ArtifactSupport::implExportIndependentArtifact body"));
         return EResult.ok(new Artifact.Ref(id));
     }
@@ -144,7 +146,7 @@ public final class ArtifactSupport {
             case Result.Ok<ImportIndependentResult, String> ok -> triple = ok.value();
         }
         if (triple.early().optIsSome()) {
-            ArtifactImportScope.of(xx.vx.ix).imported.put(id, triple.early().optUnwrap());
+            xx.vx.ix.artifactImportScope.imported.put(id, triple.early().optUnwrap());
         }
         var errors = new TList<ExprErr>();
         for (var dep : triple.dependencies()) {
@@ -152,7 +154,7 @@ public final class ArtifactSupport {
             depRes.drainInto(errors);
         }
         var value = triple.finalizer().finalizerRun(xx, loc);
-        ArtifactImportScope.of(xx.vx.ix).imported.put(id, value);
+        xx.vx.ix.artifactImportScope.imported.put(id, value);
         return errors.isEmpty() ? EResult.ok(value) : EResult.mixed(value, errors);
     }
 
@@ -175,7 +177,7 @@ public final class ArtifactSupport {
     }
 
     private static Object lookupRef(ExprContext xx, ArtifactIdSource id) {
-        var imported = ArtifactImportScope.of(xx.vx.ix).imported.getOpt(id);
+        var imported = xx.vx.ix.artifactImportScope.imported.getOpt(id);
         if (imported.optIsNone()) {
             throw new IllegalStateException(
                     "independentFinalizeImportArtifact: artifact " + id + " was not imported as a dependency");
@@ -226,6 +228,10 @@ public final class ArtifactSupport {
 
         public void set(ArtifactIdSource id) {
             this.id = Opt.some(id);
+        }
+
+        public void clear() {
+            this.id = Opt.none();
         }
     }
 

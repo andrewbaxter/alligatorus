@@ -12,38 +12,34 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
 import compilerxyz.main.eval.expr.StagedExprCell;
-import compilerxyz.main.eval.value.ValueDynamic;
-import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.composite.CompositeKind;
+import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
+import compilerxyz.main.eval.value.composite.ValueCompositeDynamic;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
-import compilerxyz.main.eval.value.record.Record;
-import compilerxyz.main.eval.value.record.RecordField;
-import compilerxyz.main.eval.value.tuple.Tuple;
-import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectDynamicBoxed;
 import compilerxyz.main.gen.Binding;
-import compilerxyz.main.gen.GenAspectBindDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenCodegenDescriptors;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
-import compilerxyz.prelude.util.IList;
-import compilerxyz.prelude.util.IOrderedMap;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
-import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.util.Comparator;
 import org.objectweb.asm.Opcodes;
 
 public final class TargetDynamic implements Target {
@@ -57,7 +53,8 @@ public final class TargetDynamic implements Target {
     }
 
     public static JavaInternalName evalRootOf(ExprContext xx) {
-        if (xx.target instanceof TargetDynamic t && t.evalRoot.optIsSome()) return t.evalRoot.optUnwrap();
+        var t = MustCast.mustCast(TargetDynamic.class, xx.target);
+        if (t.evalRoot.optIsSome()) return t.evalRoot.optUnwrap();
         throw new AssertionError("JVM eval root requested outside a JVM eval root");
     }
 
@@ -75,8 +72,8 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public CodeValue targetReturn(ExprContext xx, QExprId loc, CodeValue cv) {
-        return cv;
+    public EResult<CodeValue> targetReturn(ExprContext xx, QExprId loc, CodeValue cv) {
+        return EResult.ok(cv);
     }
 
     @Override
@@ -85,111 +82,28 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public boolean targetValueIsRuntime(ExprContext xx, Value value) {
-        return DynUtil.sourceOf(value).optIsSome();
+    public EResult<CodeValue> targetLower(ExprContext xx, QExprId loc, Value value) {
+        return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(value)));
+    }
+
+    @Override
+    public CodeValue targetRecord(
+            ExprContext xx, QExprId loc, Code code, TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
+        return TypeCompositeDynamic.compose(xx, code, CompositeKind.RECORD, fields);
+    }
+
+    @Override
+    public CodeValue targetTuple(ExprContext xx, QExprId loc, Code code, TList<EResult<CodeValue>> elements) {
+        return TypeCompositeDynamic.compose(xx, code, CompositeKind.TUPLE, TypeCompositeDynamic.indexed(elements));
     }
 
     @Override
     public EResult<CodeValue> targetSourceValue(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) return EResult.ok(cv);
         return switch (cv.value().optUnwrap()) {
-            case Record record -> {
-                var b = new JavaBytecodeBuilder(loc);
-                var carryRes = b.addCode(loc, cv.code());
-                if (carryRes.optIsSome()) yield EResult.errs(carryRes.optUnwrap());
-                var fields = new TOrderedMap<ConstKey, RecordField>();
-                var dynamicTypes = new TOrderedMap<ConstKey, Type>();
-                var regs = new TMap<ConstKey, JavaBytecodeReg>();
-                for (var entry : record.fields()) {
-                    var held =
-                            switch (entry.getValue()) {
-                                case RecordField.Dynamic d ->
-                                    throw new IllegalStateException(
-                                            "targetSourceValue: record value has a dynamic-only field");
-                                case RecordField.EvalRes er -> er;
-                            };
-                    if (held.result().hasErrors()) yield held.result().reerr();
-                    var partRes = sourcePart(xx, loc, b, held.result().requireValue("targetSourceValue field"));
-                    if (partRes.hasErrors()) yield partRes.reerr();
-                    var part = partRes.requireValue("targetSourceValue field part");
-                    if (part.reg().optIsSome()) {
-                        var type = part.cv().value().optUnwrap().valueType();
-                        dynamicTypes.put(entry.getKey(), type);
-                        regs.put(entry.getKey(), part.reg().optUnwrap());
-                        fields.put(entry.getKey(), new RecordField.Dynamic(type));
-                    } else {
-                        fields.put(entry.getKey(), new RecordField.EvalRes(EResult.ok(part.cv())));
-                    }
-                }
-                if (dynamicTypes.isEmpty()) yield EResult.ok(cv);
-                var slotInfo = CompositeSlotSort.sort(xx, dynamicTypes, ConstKey.CANONICAL_ORDER);
-                var ctorRegs = new JavaBytecodeReg[slotInfo.sortedTypes().size()];
-                for (var entry : regs.entrySet()) {
-                    ctorRegs[slotInfo.slotOfKey().getOpt(entry.getKey()).optUnwrap()] = entry.getValue();
-                }
-                var klass = JavaInternalName.of(CompositeClassEmitter.internalNameFor(xx, slotInfo.sortedTypes()));
-                var obj = b.newInstance(
-                        klass, CompositeClassEmitter.constructorDesc(xx, slotInfo.sortedTypes()), ctorRegs);
-                Value result = new ValueDynamic(new ValueDynamicSource.Reg(obj), new Record(IOrderedMap.from(fields)));
-                yield EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(result)));
-            }
-            case Tuple tuple -> {
-                var b = new JavaBytecodeBuilder(loc);
-                var carryRes = b.addCode(loc, cv.code());
-                if (carryRes.optIsSome()) yield EResult.errs(carryRes.optUnwrap());
-                var elements = new TList<TupleElement>(tuple.elements().size());
-                var dynamicTypes = new TOrderedMap<Integer, Type>();
-                var regs = new TMap<Integer, JavaBytecodeReg>();
-                for (int i = 0; i < tuple.elements().size(); i++) {
-                    var held =
-                            switch (tuple.elements().get(i)) {
-                                case TupleElement.Dynamic d ->
-                                    throw new IllegalStateException(
-                                            "targetSourceValue: tuple value has a dynamic-only element");
-                                case TupleElement.EvalRes er -> er;
-                            };
-                    if (held.result().hasErrors()) yield held.result().reerr();
-                    var partRes = sourcePart(xx, loc, b, held.result().requireValue("targetSourceValue element"));
-                    if (partRes.hasErrors()) yield partRes.reerr();
-                    var part = partRes.requireValue("targetSourceValue element part");
-                    if (part.reg().optIsSome()) {
-                        var type = part.cv().value().optUnwrap().valueType();
-                        dynamicTypes.put(dynamicTypes.size(), type);
-                        regs.put(regs.size(), part.reg().optUnwrap());
-                        elements.add(new TupleElement.Dynamic(type));
-                    } else {
-                        elements.add(new TupleElement.EvalRes(EResult.ok(part.cv())));
-                    }
-                }
-                if (dynamicTypes.isEmpty()) yield EResult.ok(cv);
-                var slotInfo = CompositeSlotSort.sort(xx, dynamicTypes, Integer::compare);
-                var ctorRegs = new JavaBytecodeReg[slotInfo.sortedTypes().size()];
-                for (var entry : regs.entrySet()) {
-                    ctorRegs[slotInfo.slotOfKey().getOpt(entry.getKey()).optUnwrap()] = entry.getValue();
-                }
-                var klass = JavaInternalName.of(CompositeClassEmitter.internalNameFor(xx, slotInfo.sortedTypes()));
-                var obj = b.newInstance(
-                        klass, CompositeClassEmitter.constructorDesc(xx, slotInfo.sortedTypes()), ctorRegs);
-                Value result = new ValueDynamic(new ValueDynamicSource.Reg(obj), new Tuple(IList.from(elements)));
-                yield EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(result)));
-            }
+            case ValueCompositeDynamic components -> components.type().instantiate(xx, loc, cv);
             default -> EResult.ok(cv);
         };
-    }
-
-    private record SourcedPart(Opt<JavaBytecodeReg> reg, CodeValue cv) {}
-
-    private EResult<SourcedPart> sourcePart(ExprContext xx, QExprId loc, JavaBytecodeBuilder b, CodeValue part) {
-        var sourcedRes = targetSourceValue(xx, loc, part);
-        if (sourcedRes.hasErrors()) return sourcedRes.reerr();
-        var sourced = sourcedRes.requireValue("targetSourceValue part");
-        if (sourced.value().optIsNone()
-                || DynUtil.sourceOf(sourced.value().optUnwrap()).optIsNone()) {
-            return EResult.ok(new SourcedPart(Opt.none(), sourced));
-        }
-        var regRes = DynUtil.valueReg(xx, loc, sourced);
-        if (regRes.hasErrors()) return regRes.reerr();
-        return EResult.ok(new SourcedPart(Opt.some(b.reg(regRes.requireValue("targetSourceValue part reg"))), sourced));
     }
 
     @Override
@@ -231,10 +145,7 @@ public final class TargetDynamic implements Target {
     }
 
     private static BindingId initialBindSlot(Binding binding) {
-        if (!(binding instanceof BindingDynamicSlot slot)) {
-            throw new IllegalStateException("binding was not made by targetInitialBind: " + binding.getClass());
-        }
-        return slot.bindingDynamicSlotKey();
+        return MustCast.mustCast(BindingDynamicSlot.class, binding).bindingDynamicSlotKey();
     }
 
     public BindResultSlot bindSlot(QExprId loc, BindSubDynamic sub) {
@@ -276,11 +187,11 @@ public final class TargetDynamic implements Target {
             b.land(isExcKey);
             var dynExc = b.checkcast(JavaDataDescriptor.fromInternalName(INTNAME_DYN_EXCEPTION), exc);
             var payload = b.getField(INTNAME_DYN_EXCEPTION, "payload", JvmConstants.DESC_OBJECT, dynExc);
-            var payloadConsumeRes = GenAspectConsumeDynamic.get(xx, loc, clause.excType);
+            var payloadConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, clause.excType));
             if (payloadConsumeRes.hasErrors()) return payloadConsumeRes.reerr();
             var payloadDesc = payloadConsumeRes
-                    .requireValue("try/catch payload AspectConsumeDynamic")
-                    .aspectConsumeDynamicJvmClass(xx);
+                    .requireValue("try/catch payload AspectDynamic")
+                    .aspectDynamicJvmClass(xx);
             if (payloadDesc.value().startsWith("L") && !payloadDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
                 payload = b.checkcast(payloadDesc, payload);
             }
@@ -628,30 +539,45 @@ public final class TargetDynamic implements Target {
             StagedExprCell treeCell,
             TList<CodeValue> lowerValues,
             TList<CodeValue> graftValues) {
+        if (graftValues.isEmpty()) {
+            var constLowers = new TList<Value>(lowerValues.size());
+            for (var cv : lowerValues) {
+                if (DynUtil.dynamicHasCode(cv)
+                        || cv.value().optIsNone()
+                        || TypeCompositeDynamic.register(xx, cv.value().optUnwrap())) break;
+                constLowers.add(cv.value().optUnwrap());
+            }
+            if (constLowers.size() == lowerValues.size()) {
+                return EResult.<CodeValue>ok(DynRuntime.stageConst(loc, treeCell, constLowers));
+            }
+        }
         var treeEntry = new EvalContext.ExternalEntry(
-                new BindingId(), new TypeExpr(), new External(StagedExprCell.class, treeCell));
+                new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(treeCell)));
         var b = new JavaBytecodeBuilder(loc);
         var treeReg = b.external(treeEntry);
         var restElements = new TList<JavaBytecodeReg>();
-        for (var cv : lowerValues) {
-            if (!DynUtil.dynamicHasCode(cv)) {
-                if (cv.value().optIsNone()) {
-                    return EResult.err(loc, "TargetDynamic::stage: lower CodeValue has no value");
-                }
+        for (var lowerCv : lowerValues) {
+            if (lowerCv.value().optIsNone()) {
+                return EResult.err(loc, "TargetDynamic::stage: lower CodeValue has no value");
+            }
+            var sourcedRes = targetSourceValue(xx, loc, lowerCv);
+            if (sourcedRes.hasErrors()) return sourcedRes.reerr();
+            var cv = sourcedRes.requireValue("TargetDynamic::stage lower sourced");
+            if (GenAspectDynamic.getMaybe(xx, cv.value().optUnwrap().valueType())
+                    .optIsNone()) {
+                var carryRes = b.addCode(loc, cv.code());
+                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
                 var cell = new StagedExprCell(cv.value().optUnwrap());
                 var entry = new EvalContext.ExternalEntry(
-                        new BindingId(), new TypeExpr(), new External(StagedExprCell.class, cell));
+                        new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
                 restElements.add(b.constNull());
                 restElements.add(b.external(entry));
             } else {
-                if (cv.value().optIsNone()) {
-                    return EResult.err(loc, "TargetDynamic::stage: dynamic lower CodeValue has no value");
-                }
                 var vtype = cv.value().optUnwrap().valueType();
                 var liftCell =
                         new StageLiftCell(loc, xx.vx, xx.importState, xx.scope, vtype, xx.currentExceptionType, this);
                 var liftEntry = new EvalContext.ExternalEntry(
-                        new BindingId(), vtype, new External(StageLiftCell.class, liftCell));
+                        new BindingId(), vtype, new External(new ExternalHost.Lift(liftCell)));
                 CodeValue hostCv;
                 switch (GenAspectDynamicBoxed.getMaybe(xx, vtype)) {
                     case Opt.Some<AspectDynamicBoxed> boxed -> {
@@ -673,7 +599,7 @@ public final class TargetDynamic implements Target {
                 var graftCv = new CodeValue(Code.none(loc), cv.outcome());
                 var graftType = cv.value().optUnwrap().valueType();
                 var entry = new EvalContext.ExternalEntry(
-                        new BindingId(), graftType, new External(CodeValue.class, graftCv));
+                        new BindingId(), graftType, new External(new ExternalHost.Graft(graftCv)));
                 restElements.add(b.external(entry));
             } else {
                 if (cv.value().optIsNone()) {
@@ -681,56 +607,21 @@ public final class TargetDynamic implements Target {
                 }
                 var innerRes = DynUtil.materialize(xx, loc, cv);
                 if (innerRes.hasErrors()) return innerRes.reerr();
-                restElements.add(b.reg(innerRes.requireValue("stage graft value")));
+                var graftReg = b.reg(innerRes.requireValue("stage graft value"));
+                var graftType = cv.value().optUnwrap().valueType();
+                if (graftType
+                        .typeAspect(xx, GenTrivialIdentityAspects.CODE_VALUE_IDENTITY)
+                        .optIsSome()) {
+                    restElements.add(graftReg);
+                } else {
+                    restElements.add(b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_GRAFT_CODE, graftReg));
+                }
             }
         }
         var countReg = b.constInt(lowerValues.size());
         var arrayReg = b.newObjectArray(restElements);
         var staged = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE, treeReg, countReg, arrayReg);
         return EResult.ok(DynUtil.regToValue(b.code(), staged, new TypeExprStagedPlaceholder()));
-    }
-
-    public EResult<Opt<BindSubDynamic>> maybeBindSub(ExprContext xx, QExprId loc, CodeValue cv) {
-        if (cv.value().optIsNone()) {
-            throw new IllegalStateException("Target::maybeBindSub: CodeValue has no value");
-        }
-        var vtype = cv.value().optUnwrap().valueType();
-        var bindDynOpt = GenAspectBindDynamic.getMaybe(xx, vtype);
-        if (bindDynOpt.optIsNone()) {
-            return EResult.ok(Opt.none());
-        }
-        return bindDynOpt.optUnwrap().aspectBindDynamicBindDynamic(xx, loc, cv);
-    }
-
-    public EResult<BindSubDynamic> bindSubRecord(
-            ExprContext xx, QExprId loc, Code carry, TList<RecordBindField> fields) {
-        var entries = new TOrderedMap<ConstKey, BindSubDynamic>();
-        for (var f : fields) entries.put(f.key, f.sub);
-        var sortedSubs = sortBindSubs(xx, entries, ConstKey.CANONICAL_ORDER);
-        var dynamicFields = new TOrderedMap<ConstKey, RecordField>();
-        for (var f : fields) {
-            dynamicFields.put(f.key, new RecordField.Dynamic(f.sub.type()));
-        }
-        Type recordType = new Record(IOrderedMap.from(dynamicFields));
-        var dynamicCode = emitCompositeInstantiation(xx, loc, carry, sortedSubs);
-        if (dynamicCode.hasErrors()) return dynamicCode.reerr();
-        var composite = dynamicCode.requireValue("record composite");
-        return EResult.ok(new BindSubDynamic(composite, recordType));
-    }
-
-    public EResult<BindSubDynamic> bindSubTuple(ExprContext xx, QExprId loc, Code carry, TList<TupleBindSlot> slots) {
-        var entries = new TOrderedMap<Integer, BindSubDynamic>();
-        for (int i = 0; i < slots.size(); i++) entries.put(i, slots.get(i).sub);
-        var sortedSubs = sortBindSubs(xx, entries, Integer::compare);
-        var dynamicElements = new TList<TupleElement>(slots.size());
-        for (var slot : slots) {
-            dynamicElements.add(new TupleElement.Dynamic(slot.sub.type()));
-        }
-        Type tupleType = new Tuple(IList.from(dynamicElements));
-        var dynamicCode = emitCompositeInstantiation(xx, loc, carry, sortedSubs);
-        if (dynamicCode.hasErrors()) return dynamicCode.reerr();
-        var composite = dynamicCode.requireValue("tuple composite");
-        return EResult.ok(new BindSubDynamic(composite, tupleType));
     }
 
     @Override
@@ -741,7 +632,7 @@ public final class TargetDynamic implements Target {
         if (bindingOpt.optIsNone()) return EResult.errs(erb.errors());
         var binding = bindingOpt.optUnwrap();
         var boundCv = binding.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc));
-        var castCvOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, callerExc, boundCv));
+        var castCvOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, callerExc, boundCv));
         if (castCvOpt.optIsNone()) return EResult.errs(erb.errors());
         var castCv = castCvOpt.optUnwrap();
         if (castCv.code().codeIsNone()) {
@@ -760,38 +651,5 @@ public final class TargetDynamic implements Target {
             b.athrow(casted);
         }
         return EResult.ok(Opt.some(Code.target(b.code())));
-    }
-
-    private static <K> TList<BindSubDynamic> sortBindSubs(
-            ExprContext xx, TOrderedMap<K, BindSubDynamic> entries, Comparator<K> tiebreaker) {
-        var typeEntries = new TOrderedMap<K, Type>();
-        for (var e : entries.entrySet())
-            typeEntries.put(e.getKey(), e.getValue().type());
-        var sort = CompositeSlotSort.sort(xx, typeEntries, tiebreaker);
-        var bySlot = new TMap<Integer, BindSubDynamic>();
-        for (var e : entries.entrySet()) {
-            bySlot.put(sort.slotOfKey().getOpt(e.getKey()).optUnwrap(), e.getValue());
-        }
-        var out = new TList<BindSubDynamic>(entries.size());
-        for (int i = 0; i < entries.size(); i++) out.add(bySlot.getOpt(i).optUnwrap());
-        return out;
-    }
-
-    private static EResult<CodeDynamicReg> emitCompositeInstantiation(
-            ExprContext xx, QExprId loc, Code carry, TList<BindSubDynamic> sortedSubs) {
-        var b = new JavaBytecodeBuilder(loc);
-        var carryRes = b.addCode(loc, carry);
-        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        var sortedTypes = new TList<Type>(sortedSubs.size());
-        var regs = new TList<JavaBytecodeReg>(sortedSubs.size());
-        for (var sub : sortedSubs) {
-            sortedTypes.add(sub.type());
-            b.add(sub.value().code());
-            regs.add(sub.value().reg());
-        }
-        var klass = JavaInternalName.of(CompositeClassEmitter.internalNameFor(xx, sortedTypes));
-        var ctorDesc = CompositeClassEmitter.constructorDesc(xx, sortedTypes);
-        var obj = b.newInstance(klass, ctorDesc, regs);
-        return EResult.ok(b.code(obj));
     }
 }

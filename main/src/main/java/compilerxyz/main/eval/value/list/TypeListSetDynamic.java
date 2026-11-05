@@ -8,10 +8,14 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.function.AspectConsumeDynamicMethod;
+import compilerxyz.main.eval.value.function.AspectDynamicMethod;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -19,7 +23,7 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinLight(uniqueId = 6476L)
-public record TypeListSetDynamic(TypeListDynamic listType) implements Aspect, Type {
+public record TypeListSetDynamic(TypeListDynamic<?> listType) implements Aspect, Type {
 
     @Override
     public String typeDesc() {
@@ -39,6 +43,12 @@ public record TypeListSetDynamic(TypeListDynamic listType) implements Aspect, Ty
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicMethod(JvmSort.descriptor(xx, listType)));
+        }
+        if (key.equals(GenAspectDynamic.AspectId)) {
+            return Opt.some(new AspectDynamicMethod(JvmSort.descriptor(xx, listType)));
+        }
+        if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
+            return Opt.some(new AspectFieldUseDynamicDefault(this));
         }
         return Opt.none();
     }

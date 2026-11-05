@@ -70,12 +70,7 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            if (!(self instanceof TypeSourceMacroConst mc)) {
-                return EResult.err(
-                        loc,
-                        "TypeSourceMacroConst::exporterRootDelegateSelfExport: expected TypeSourceMacroConst, got "
-                                + self.getClass());
-            }
+            var mc = MustCast.mustCast(TypeSourceMacroConst.class, self);
             var data = mc.data;
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);

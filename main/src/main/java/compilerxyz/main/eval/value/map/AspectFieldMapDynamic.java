@@ -9,7 +9,6 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.map.TypeMapDynamic.FieldSpec;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.prelude.util.Opt;
@@ -31,19 +30,19 @@ public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynam
             var spec = specOpt.optUnwrap();
             return switch (spec) {
                 case FieldSpec.GetFn g -> {
-                    if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic fnSelfVdg)) {
+                    if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
                     yield EResult.ok(DynUtil.methodRefOn(self, g.type()));
                 }
                 case FieldSpec.HasFn h -> {
-                    if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic fnSelfVdh)) {
+                    if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
                     yield EResult.ok(DynUtil.methodRefOn(self, h.type()));
                 }
                 case FieldSpec.PutFn p -> {
-                    if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic fnSelfVdp)) {
+                    if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
                     yield EResult.ok(DynUtil.methodRefOn(self, p.type()));
@@ -56,7 +55,7 @@ public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynam
             }
             case ConstKey.Str s -> {}
         }
-        if (self.value().optIsNone() || !(self.value().optUnwrap() instanceof ValueDynamic selfVd)) {
+        if (DynUtil.runtimeValue(self).optIsNone()) {
             return EResult.err(loc, "TypeMapDynamic::field: receiver is not a ValueDynamic");
         }
         return EResult.err(

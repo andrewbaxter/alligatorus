@@ -4,6 +4,7 @@ import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectNumericConst;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectNumericConstLongConst implements AspectNumericConst {
     public static final AspectNumericConstLongConst INSTANCE = new AspectNumericConstLongConst();
@@ -12,9 +13,8 @@ public final class AspectNumericConstLongConst implements AspectNumericConst {
 
     @Override
     public Number aspectNumericConstGet(Value value) {
-        if (value instanceof ValueObjectConst v && v.data() instanceof Number dv) return dv;
-        throw new IllegalArgumentException(
-                "TypeLongConst::get: expected long ValueObjectConst, got " + value.getClass());
+        return MustCast.mustCast(
+                Number.class, MustCast.mustCast(ValueObjectConst.class, value).data());
     }
 
     @Override

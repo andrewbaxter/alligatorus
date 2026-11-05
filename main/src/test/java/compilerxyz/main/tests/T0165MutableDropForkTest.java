@@ -359,14 +359,25 @@ public final class T0165MutableDropForkTest {
                                                                                                         mb.typesLong(),
                                                                                                         mb
                                                                                                                 .evalAspectConsumeDynamic(),
-                                                                                                        "to_dynamic")),
+                                                                                                        "to_dynamic")))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        ifaceMethods(
+                                                                                mb,
+                                                                                TList.of(
                                                                                         new TestMb.RecordPair(
                                                                                                 "jvm_class",
                                                                                                 delegateNullXxOnly(
                                                                                                         mb,
                                                                                                         mb.typesLong(),
                                                                                                         mb
-                                                                                                                .evalAspectConsumeDynamic(),
+                                                                                                                .evalAspectDynamic(),
                                                                                                         "jvm_class")))))))),
                                         mb.bind(
                                                 "bb",
@@ -474,14 +485,25 @@ public final class T0165MutableDropForkTest {
                                                                                                         mb.typesLong(),
                                                                                                         mb
                                                                                                                 .evalAspectConsumeDynamic(),
-                                                                                                        "to_dynamic")),
+                                                                                                        "to_dynamic")))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        ifaceMethods(
+                                                                                mb,
+                                                                                TList.of(
                                                                                         new TestMb.RecordPair(
                                                                                                 "jvm_class",
                                                                                                 delegateNullXxOnly(
                                                                                                         mb,
                                                                                                         mb.typesLong(),
                                                                                                         mb
-                                                                                                                .evalAspectConsumeDynamic(),
+                                                                                                                .evalAspectDynamic(),
                                                                                                         "jvm_class")))))))),
                                         mb.bind("even_binding_new", mb.field(mb.scopeUse("bb"), mb.str("new"))),
                                         mb.bind(
@@ -1591,6 +1613,36 @@ public final class T0165MutableDropForkTest {
                                                                                                                                                                 .str(
                                                                                                                                                                         "key")),
                                                                                                                                         mb
+                                                                                                                                                .evalAspectDynamicId()),
+                                                                                                                        mb
+                                                                                                                                .call(
+                                                                                                                                        mb
+                                                                                                                                                .field(
+                                                                                                                                                        mb
+                                                                                                                                                                .call(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .typesOption(),
+                                                                                                                                                                        mb
+                                                                                                                                                                                .typesAspect()),
+                                                                                                                                                        mb
+                                                                                                                                                                .str(
+                                                                                                                                                                        "some")),
+                                                                                                                                        mb
+                                                                                                                                                .scopeUse(
+                                                                                                                                                        "outer"))),
+                                                                                                                new TestMb
+                                                                                                                        .Branch(
+                                                                                                                        mb
+                                                                                                                                .operatorEq(
+                                                                                                                                        mb
+                                                                                                                                                .field(
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "arg"),
+                                                                                                                                                        mb
+                                                                                                                                                                .str(
+                                                                                                                                                                        "key")),
+                                                                                                                                        mb
                                                                                                                                                 .evalAspectDropDynamicId()),
                                                                                                                         mb
                                                                                                                                 .call(
@@ -2139,14 +2191,25 @@ public final class T0165MutableDropForkTest {
                                                                                                                                                                                                                                         .str(
                                                                                                                                                                                                                                                 "get_wrapped")),
                                                                                                                                                                                                                 mb
-                                                                                                                                                                                                                        .tupleOf())))))))))),
+                                                                                                                                                                                                                        .tupleOf())))))))))))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        ifaceMethods(
+                                                                                mb,
+                                                                                TList.of(
                                                                                         new TestMb.RecordPair(
                                                                                                 "jvm_class",
                                                                                                 delegateNullXxOnly(
                                                                                                         mb,
                                                                                                         mb.typesLong(),
                                                                                                         mb
-                                                                                                                .evalAspectConsumeDynamic(),
+                                                                                                                .evalAspectDynamic(),
                                                                                                         "jvm_class")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),

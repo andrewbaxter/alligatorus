@@ -11,6 +11,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -35,7 +36,7 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
         for (var c : positional.args()) {
             argList.add(c);
         }
-        var descRes = TypeFunctionConst.descriptorFor(xx, loc, type.arg(), type.ret(), type.needsEvalContext());
+        var descRes = TypeFunctionConst.descriptorFor(xx, type.arg(), type.ret(), type.needsEvalContext());
         if (descRes.hasErrors()) return descRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var carryAdd = b.addCode(loc, positional.carry());
@@ -52,8 +53,10 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
         if (type.ret().optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }
-        return EResult.ok(
-                DynUtil.regToValue(b.code(), invocation.optUnwrap(), type.ret().optUnwrap()));
+        return EResult.ok(DynUtil.regToValue(
+                b.code(),
+                invocation.optUnwrap(),
+                TypeHostedConst.of(xx, type.ret().optUnwrap())));
     }
 
     @Override

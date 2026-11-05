@@ -42,7 +42,7 @@ public record AspectIterableMapDynamic<K extends Type, V extends Type>(TypeMapDy
     @Override
     public EResult<CodeValue> aspectIterableForeach(
             ExprContext xx, QExprId loc, CodeValue base, Binding loop, Code elementBind, CodeValue body) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
+        var baseRes = DynUtil.materialize(xx, loc, type, base);
         if (baseRes.hasErrors()) return baseRes.reerr();
         var mapName = JavaInternalName.fromClass(TOrderedMap.class);
         var setName = JavaInternalName.fromClass(Set.class);

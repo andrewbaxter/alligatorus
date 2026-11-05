@@ -21,7 +21,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectListConst;
@@ -74,9 +73,6 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldListConst<>(this));
-        }
-        if (key.equals(GenAspectConsumeDynamic.AspectId)) {
-            return Opt.some(new AspectConsumeDynamicListConst<>(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindListConst<>(this));
@@ -187,15 +183,15 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
     };
 
     EResult<CodeValue> dynamicCv(ExprContext xx, QExprId loc, CodeValue self) {
-        return new AspectConsumeDynamicListConst<>(this).aspectConsumeDynamicToDynamic(xx, loc, self);
+        return new ConvertListConst<>(this).convertToDynamic(xx, loc, self);
     }
 
     @Override
     public boolean typeIsEqual(ExprContext xx, Type other) {
         var someOpt = other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_LIST_CONST_IDENTITY);
-        return someOpt.optIsSome()
-                && someOpt.optUnwrap() instanceof TypeListConst<?> o
-                && elementType.typeIsEqual(xx, o.elementType);
+        if (someOpt.optIsNone()) return false;
+        var o = MustCast.mustCast(TypeListConst.class, someOpt.optUnwrap());
+        return elementType.typeIsEqual(xx, o.elementType);
     }
 
     @Override

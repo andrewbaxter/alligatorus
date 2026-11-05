@@ -8,11 +8,14 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.function.TypeMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodBuiltin;
 import compilerxyz.main.gen.AspectField;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -33,8 +36,7 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
                             .optIsSome()) {
                         CodeValue selfLifted = self;
                         if (!DynUtil.dynamicHasCode(self)) {
-                            var liftRes = new AspectConsumeDynamicObjectConst(type)
-                                    .aspectConsumeDynamicToDynamic(xx, loc, self);
+                            var liftRes = new ConvertObjectConst(type).convertToDynamic(loc, self);
                             if (liftRes.hasErrors()) return liftRes.reerr();
                             selfLifted = liftRes.requireValue(type.typeDesc() + "::field lift");
                         }
@@ -45,7 +47,10 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
                 case Result.Err<ConstKey, String> ignored -> {}
             }
         }
-        if (inner instanceof TypeObjectDynamic tod && tod.interfaceRepresented().optIsSome()) {
+        var todOpt = AspectLookup.getMaybe(
+                xx, inner, GenTrivialIdentityAspects.TYPE_OBJECT_DYNAMIC_IDENTITY, TypeObjectDynamic.class);
+        if (todOpt.optIsSome() && todOpt.optUnwrap().interfaceRepresented().optIsSome()) {
+            var tod = todOpt.optUnwrap();
             if (key.value().optIsNone()) {
                 return EResult.err(loc, type.typeDesc() + "::field: key has no compile-time value");
             }
@@ -67,12 +72,7 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
             var keyName = keyStr.value();
             for (var m : tod.methods()) {
                 if (m.langName().equals(keyName)) {
-                    if (!(m.funcType() instanceof TypeMethodDynamic mt)) {
-                        return EResult.err(
-                                loc,
-                                type.typeDesc() + "::field: interface method '" + keyName
-                                        + "' funcType is not TypeMethodDynamic");
-                    }
+                    var mt = MustCast.mustCast(TypeMethodDynamic.class, m.funcType());
                     var refType = new TypeInterfaceMethodBuiltin(tod, keyName, mt);
                     return EResult.ok(
                             new CodeValue(self.code(), EvalOutcome.ofValue(new ValueObjectConst(refType, refType))));

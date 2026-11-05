@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.ImportStateId;
+import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.builtin.Zbase32;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -333,6 +334,78 @@ public final class T0180ImportRealTest {
         try (var cache = new CacheReal(cacheDir)) {
             var ok = expectOk(Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(mainFile.toString())));
             assertEquals("fixed", ok.logs().get(0).message());
+        }
+    }
+
+    @Test
+    public void test00385FailedCompileGoesStaleInSession(@TempDir Path tmp) throws IOException {
+        var mb = new TestMb();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var cacheDir = tmp.resolve("cache");
+        var mainFile = src.resolve("main.at");
+        writeModule(mainFile, TList.of(mb.call(mb.log(), importField(mb, "v", mb.sourceLocal(mb.str("missing.at"))))));
+        try (var cache = new CacheReal(cacheDir)) {
+            var entry = new SourceSpecAbsolute.Local(mainFile.toString());
+            var res = Helpers.compile(gxFor(cache), entry);
+            assertTrue(
+                    switch (res) {
+                        case Result.Ok<?, ?> o -> false;
+                        case Result.Err<?, ?> e -> true;
+                    },
+                    () -> "expected failure, got " + res);
+            writeModule(mainFile, TList.of(mb.call(mb.log(), mb.str("fixed"))));
+            Files.setLastModifiedTime(
+                    mainFile,
+                    FileTime.fromMillis(Files.getLastModifiedTime(mainFile).toMillis() + 100000));
+            var ok = expectOk(Helpers.compile(gxFor(cache), entry));
+            assertEquals("fixed", ok.logs().get(0).message(), "the fixed file replaces the session's failed result");
+        }
+    }
+
+    @Test
+    public void test00385bMissingImportAppearingEvictsTheFailure(@TempDir Path tmp) throws IOException {
+        var mb = new TestMb();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var cacheDir = tmp.resolve("cache");
+        var mainFile = src.resolve("main.at");
+        writeModule(mainFile, TList.of(mb.call(mb.log(), importField(mb, "v", mb.sourceLocal(mb.str("dep.at"))))));
+        try (var cache = new CacheReal(cacheDir)) {
+            var entry = new SourceSpecAbsolute.Local(mainFile.toString());
+            var res = Helpers.compile(gxFor(cache), entry);
+            assertTrue(
+                    switch (res) {
+                        case Result.Ok<?, ?> o -> false;
+                        case Result.Err<?, ?> e -> true;
+                    },
+                    () -> "expected failure, got " + res);
+            writeModule(src.resolve("dep.at"), TList.of(mb.return_(mb.str("appeared"))));
+            var ok = expectOk(Helpers.compile(gxFor(cache), entry));
+            assertEquals("appeared", ok.logs().get(0).message(), "the import's file appearing replaces the failure");
+        }
+    }
+
+    @Test
+    public void test00386EvictionThroughADependencyCycleEnds(@TempDir Path tmp) throws Exception {
+        var cacheDir = tmp.resolve("cache");
+        try (var cache = new CacheReal(cacheDir)) {
+            cache.compilesGet(new CompileId(new ImportStateId(0), new SourceId(1)));
+        }
+        try (var conn = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
+                var st = conn.createStatement()) {
+            st.executeUpdate("INSERT INTO compiles (import_state, source, result) VALUES (0, 1, NULL), (0, 2, NULL)");
+            st.executeUpdate("INSERT INTO compile_deps (import_state, source, dep_import_state, dep_source)"
+                    + " VALUES (0, 1, 0, 2), (0, 2, 0, 1)");
+        }
+        try (var cache = new CacheReal(cacheDir)) {
+            cache.compilesEvict(new CompileId(new ImportStateId(0), new SourceId(1)));
+        }
+        try (var conn = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
+                var st = conn.createStatement();
+                var rs = st.executeQuery("SELECT count(*) FROM compiles")) {
+            rs.next();
+            assertEquals(0, rs.getLong(1), "both units of the cycle are evicted");
         }
     }
 

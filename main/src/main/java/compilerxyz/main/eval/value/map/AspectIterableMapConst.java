@@ -29,7 +29,7 @@ public record AspectIterableMapConst<K extends Type, V extends Type>(
     @Override
     public EResult<CodeValue> aspectIterableForeach(
             ExprContext xx, QExprId loc, CodeValue base, Binding loop, Code elementBind, CodeValue body) {
-        var dynRes = new AspectConsumeDynamicMapConst<>(type).aspectConsumeDynamicToDynamic(xx, loc, base);
+        var dynRes = new ConvertMapConst<>(type).convertToDynamic(xx, loc, base);
         if (dynRes.hasErrors()) return dynRes.reerr();
         return dynamicIterable()
                 .aspectIterableForeach(

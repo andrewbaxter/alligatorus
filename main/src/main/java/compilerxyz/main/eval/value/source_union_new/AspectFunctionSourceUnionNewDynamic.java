@@ -2,8 +2,6 @@ package compilerxyz.main.eval.value.source_union_new;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Erb;
-import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -33,13 +31,7 @@ public record AspectFunctionSourceUnionNewDynamic(TypeSourceUnionNewDynamic type
         }
         var variantBinaryName =
                 SourceUnionEmitter.variantBinaryNameFor(type.type().baseBinaryName, type.variantIndex());
-        var erb = new Erb(loc);
-        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, underlyingType, argument));
-        if (convertedOpt.optIsNone()) {
-            return EResult.errs(erb.errors());
-        }
-        var converted = convertedOpt.optUnwrap();
-        var underlyingRes = DynUtil.materialize(xx, loc, converted);
+        var underlyingRes = DynUtil.materialize(xx, loc, underlyingType, argument);
         if (underlyingRes.hasErrors()) return underlyingRes.reerr();
         Type resultType = type.type().withActiveVariants(TList.of(type.variantIndex()));
         var variantInternal = JavaInternalName.of(variantBinaryName.replace('.', '/'));
