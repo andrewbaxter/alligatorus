@@ -1,6 +1,7 @@
 package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.langhelp.Compile;
@@ -94,7 +95,7 @@ public final class T0161ReinterpretTest {
 
     @Test
     public void test00100ReinterpretMatchIsOk() {
-        assertEquals(TList.of("hi"), reinterpretLogs("a_t"));
+        assertIterableEquals(TList.of("hi"), reinterpretLogs("a_t"));
     }
 
     @Test

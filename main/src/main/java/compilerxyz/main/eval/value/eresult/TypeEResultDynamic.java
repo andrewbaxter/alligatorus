@@ -15,9 +15,13 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -32,6 +36,8 @@ import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactEResultTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -81,7 +87,8 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectConsumeDynamicEResultDynamic<>(this));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicEResultDynamic<>(this));
+            return Opt.some(new AspectDynamicFixed(
+                    JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(EResult.class))));
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
@@ -97,6 +104,9 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicEResultDynamic<>(this));
+        }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
             var elementLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType));
@@ -170,8 +180,8 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
                         ArtifactEResultType body;
                         try {
                             body = ArtifactEResultTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeEResultDynamic data: failed to parse ArtifactEResultType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

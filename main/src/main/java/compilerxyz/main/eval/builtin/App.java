@@ -8,6 +8,8 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.codec.ArtifactAppCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -42,8 +44,8 @@ public record App(Opt<String> executor, byte[] bytes) {
             ArtifactApp body;
             try {
                 body = ArtifactAppCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "App data: failed to parse ArtifactApp: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("App data: failed to parse ArtifactApp: " + e.getMessage());
             }
             return EResult.ok(fromArtifactApp(body));
         }

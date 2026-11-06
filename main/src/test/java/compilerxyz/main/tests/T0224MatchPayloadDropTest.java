@@ -1,7 +1,7 @@
 package compilerxyz.main.tests;
 
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryInstance;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.prelude.util.Opt;
@@ -34,6 +34,6 @@ public final class T0224MatchPayloadDropTest {
         var res = T0130DropThrowTest.compileOk(modules);
         var messages = new TList<String>();
         for (var l : res.logs()) messages.add(l.message());
-        assertEquals(TList.of("in", "dropped", "after"), messages);
+        assertIterableEquals(TList.of("in", "dropped", "after"), messages);
     }
 }

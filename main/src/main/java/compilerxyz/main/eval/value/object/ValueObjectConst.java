@@ -16,6 +16,8 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactValueObjectConstCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -59,9 +61,9 @@ public record ValueObjectConst(Type type, Object data) implements Value {
             ArtifactValueObjectConst body;
             try {
                 body = ArtifactValueObjectConstCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc, "ValueObjectConst data: failed to parse ArtifactValueObjectConst: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged(
+                        "ValueObjectConst data: failed to parse ArtifactValueObjectConst: " + e.getMessage());
             }
             var errors = new TList<ExprErr>();
             var typeRes = ArtifactSupport.importArtifact(xx, loc, body.type());

@@ -4,7 +4,6 @@ import static compilerxyz.prelude.util.MustCast.mustCast;
 
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
-import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.Expr;
@@ -13,11 +12,8 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.expr.StagedExprCell;
-import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.eval.value.option.OptionStore;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenLists;
@@ -25,12 +21,9 @@ import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
-import compilerxyz.prelude.util.ListStore;
-import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.lang.reflect.Array;
 import java.util.Iterator;
 
 public final class DynRuntime {
@@ -135,69 +128,6 @@ public final class DynRuntime {
     @CodegenDescriptor
     public static CodeValue graftCode(Code code) {
         return new CodeValue(code, EvalOutcome.NO_VALUE);
-    }
-
-    @CodegenDescriptor
-    public static Object constHost(StagedExprCell cell) {
-        return copyHost(MustCast.mustCast(ValueObjectConst.class, cell.value()).data());
-    }
-
-    @CodegenDescriptor
-    public static Object constHostAs(StagedExprCell cell, Class<?> as) {
-        var host = constHost(cell);
-        if (as.isInstance(host)) return host;
-        try {
-            return switch (host) {
-                case Opt<?> opt
-                when OptionStore.class.isAssignableFrom(as) ->
-                    as.getMethod("fromOpt", Opt.class).invoke(null, opt);
-                case TList<?> list
-                when ListStore.class.isAssignableFrom(as) -> {
-                    var store = (ListStore) as.getConstructor().newInstance();
-                    for (var element : list) store.listStoreAddBoxed(element);
-                    yield store;
-                }
-                default -> host;
-            };
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(
-                    "DynRuntime::constHostAs: store " + as.getName() + " without its host conversion", e);
-        }
-    }
-
-    private static Object copyHost(Object host) {
-        return switch (host) {
-            case TList<?> list -> {
-                var out = new TList<Object>(list.size());
-                for (var element : list) out.add(copyHost(element));
-                yield out;
-            }
-            case TOrderedMap<?, ?> map -> {
-                var keys = new TList<Object>(map.size());
-                var values = new TList<Object>(map.size());
-                for (var entry : map.entrySet()) {
-                    keys.add(entry.getKey());
-                    values.add(copyHost(entry.getValue()));
-                }
-                yield ConstHost.hostMap(keys, values);
-            }
-            case ListStore store -> store.listStoreCopy();
-            case Opt.Some<?> some -> Opt.some(copyHost(some.value()));
-            case EResult<?> result ->
-                result.hasErrors() ? result : EResult.ok(copyHost(result.requireValue("DynRuntime::constHost ok")));
-            default -> {
-                if (!host.getClass().isArray()) yield host;
-                var n = Array.getLength(host);
-                var component = host.getClass().getComponentType();
-                var out = Array.newInstance(component, n);
-                if (component.isPrimitive()) {
-                    System.arraycopy(host, 0, out, 0, n);
-                } else {
-                    for (int i = 0; i < n; i++) Array.set(out, i, copyHost(Array.get(host, i)));
-                }
-                yield out;
-            }
-        };
     }
 
     @CodegenDescriptor

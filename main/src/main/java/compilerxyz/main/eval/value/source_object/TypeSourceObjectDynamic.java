@@ -28,12 +28,14 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.eval.dynamic.SourceObjectEmitter;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.code.TypeCodeDynamic;
 import compilerxyz.main.eval.value.jvm_object.TypeJvmObjectDynamic;
 import compilerxyz.main.eval.value.source_function.ExternalCodec;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.gen.GenAspect;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -47,6 +49,8 @@ import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetObjectCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -149,7 +153,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
-        return Opt.some(ExporterRoot.SOURCE_OBJECT_CONST);
+        return Opt.some(ExporterRoot.SOURCE_OBJECT_DYNAMIC);
     }
 
     @Override
@@ -182,6 +186,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             return Opt.some(AspectBindViaTarget.INSTANCE);
         }
 
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             return Opt.some(new AspectLiftSourceObjectDynamic(this));
         }
@@ -313,7 +320,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         var constOpt = constFormOf(xx, cv.value().optUnwrap().valueType());
         if (constOpt.optIsNone()) return EResult.ok(cv);
-        return new ConvertSourceObjectConst(constOpt.optUnwrap()).convertToDynamic(loc, cv);
+        return new ConvertSourceObjectConst(constOpt.optUnwrap()).convertToDynamic(xx, loc, cv);
     }
 
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
@@ -417,8 +424,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         ArtifactDataDefSetObject body;
                         try {
                             body = ArtifactDataDefSetObjectCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>("TypeTypeSourceObjectConst type_: failed to parse "
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged("TypeTypeSourceObjectConst type_: failed to parse "
                                     + "ArtifactDataDefSetObject: "
                                     + e.getMessage());
                         }

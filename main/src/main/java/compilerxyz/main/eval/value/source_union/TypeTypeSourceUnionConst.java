@@ -25,6 +25,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataSourceUnionTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -47,8 +49,7 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(new AspectArtifactObjectConst(ArtifactExporterHostType.INSTANCE));
         }
-        if (key.equals(GenTrivialIdentityAspects.TYPE_TYPE_SOURCE_UNION_CONST_IDENTITY)
-                || key.equals(GenAspectArtifact.AspectId)) {
+        if (key.equals(GenTrivialIdentityAspects.TYPE_TYPE_SOURCE_UNION_CONST_IDENTITY)) {
             return Opt.some(this);
         }
         if (key.equals(GenAspectPostDeserialize.AspectId)) {
@@ -111,11 +112,9 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
             ArtifactDataSourceUnionType body;
             try {
                 body = ArtifactDataSourceUnionTypeCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc,
-                        "TypeTypeSourceUnionConst data: failed to parse ArtifactDataSourceUnionType: "
-                                + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeTypeSourceUnionConst data: failed to parse ArtifactDataSourceUnionType: "
+                        + e.getMessage());
             }
             var uRes = ArtifactSupport.importArtifact(xx, loc, body.union());
             if (uRes.hasErrors()) return uRes.reerr();

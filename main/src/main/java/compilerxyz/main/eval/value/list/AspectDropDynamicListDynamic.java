@@ -25,7 +25,7 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var elemDrop = elemDropRes.requireValue("TypeListDynamic::drop element AspectDropDynamic");
         var vdOpt = DynUtil.runtimeValue(cv);
         if (vdOpt.optIsNone()) {
-            return EResult.ok(Code.none(loc));
+            throw new IllegalStateException("TypeListDynamic::drop: a list register has no runtime value");
         }
         var vd = vdOpt.optUnwrap();
         var elementSlot = new BindingId();

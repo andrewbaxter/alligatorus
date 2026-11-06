@@ -551,8 +551,8 @@ public final class TargetDynamic implements Target {
                 return EResult.<CodeValue>ok(DynRuntime.stageConst(loc, treeCell, constLowers));
             }
         }
-        var treeEntry = new EvalContext.ExternalEntry(
-                new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(treeCell)));
+        var treeEntry = EvalContext.ExternalEntry.of(
+                xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(treeCell)));
         var b = new JavaBytecodeBuilder(loc);
         var treeReg = b.external(treeEntry);
         var restElements = new TList<JavaBytecodeReg>();
@@ -568,16 +568,16 @@ public final class TargetDynamic implements Target {
                 var carryRes = b.addCode(loc, cv.code());
                 if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
                 var cell = new StagedExprCell(cv.value().optUnwrap());
-                var entry = new EvalContext.ExternalEntry(
-                        new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
+                var entry = EvalContext.ExternalEntry.of(
+                        xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
                 restElements.add(b.constNull());
                 restElements.add(b.external(entry));
             } else {
                 var vtype = cv.value().optUnwrap().valueType();
                 var liftCell =
                         new StageLiftCell(loc, xx.vx, xx.importState, xx.scope, vtype, xx.currentExceptionType, this);
-                var liftEntry = new EvalContext.ExternalEntry(
-                        new BindingId(), vtype, new External(new ExternalHost.Lift(liftCell)));
+                var liftEntry = EvalContext.ExternalEntry.of(
+                        xx, new BindingId(), vtype, new External(new ExternalHost.Lift(liftCell)));
                 CodeValue hostCv;
                 switch (GenAspectDynamicBoxed.getMaybe(xx, vtype)) {
                     case Opt.Some<AspectDynamicBoxed> boxed -> {
@@ -598,8 +598,8 @@ public final class TargetDynamic implements Target {
             if (!DynUtil.dynamicHasCode(cv)) {
                 var graftCv = new CodeValue(Code.none(loc), cv.outcome());
                 var graftType = cv.value().optUnwrap().valueType();
-                var entry = new EvalContext.ExternalEntry(
-                        new BindingId(), graftType, new External(new ExternalHost.Graft(graftCv)));
+                var entry = EvalContext.ExternalEntry.of(
+                        xx, new BindingId(), graftType, new External(new ExternalHost.Graft(graftCv)));
                 restElements.add(b.external(entry));
             } else {
                 if (cv.value().optIsNone()) {

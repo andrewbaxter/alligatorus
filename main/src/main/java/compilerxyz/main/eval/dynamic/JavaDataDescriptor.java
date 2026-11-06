@@ -7,7 +7,7 @@ import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 @BuiltinFull(uniqueId = 6014L)
-public final class JavaDataDescriptor {
+public record JavaDataDescriptor(String value) {
     public static final JavaDataDescriptor DESC_VOID = new JavaDataDescriptor("V");
     public static final JavaDataDescriptor DESC_INT = new JavaDataDescriptor("I");
     public static final JavaDataDescriptor DESC_BYTE = new JavaDataDescriptor("B");
@@ -18,22 +18,12 @@ public final class JavaDataDescriptor {
     public static final JavaDataDescriptor DESC_FLOAT = new JavaDataDescriptor("F");
     public static final JavaDataDescriptor DESC_DOUBLE = new JavaDataDescriptor("D");
 
-    public final String value;
-
-    public String value() {
-        return value;
-    }
-
-    public JavaDataDescriptor(String value) {
-        this.value = value;
-    }
-
     public static JavaDataDescriptor create(String value) {
         return new JavaDataDescriptor(value);
     }
 
     public static JavaDataDescriptor fromJVMName(JavaInternalName name) {
-        return new JavaDataDescriptor("L" + name.value + ";");
+        return new JavaDataDescriptor("L" + name.value() + ";");
     }
 
     public static JavaDataDescriptor fromInternalName(JavaInternalName name) {
@@ -178,15 +168,5 @@ public final class JavaDataDescriptor {
     @Override
     public String toString() {
         return value;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof JavaDataDescriptor other && other.value.equals(this.value);
-    }
-
-    @Override
-    public int hashCode() {
-        return value.hashCode();
     }
 }

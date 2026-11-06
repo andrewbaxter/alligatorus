@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
@@ -51,7 +51,7 @@ public final class T0075LoopTest {
                         mb.call(mb.log(), intToString(mb, mb.scopeUse("i"))),
                         mb.set(mb.scopeUse("i"), mb.operatorAdd(mb.scopeUse("i"), mb.num(1)))))));
         exprs.add(mb.call(mb.log(), mb.str("after")));
-        assertEquals(TList.of("0", "1", "2", "after"), run(exprs));
+        assertIterableEquals(TList.of("0", "1", "2", "after"), run(exprs));
     }
 
     @Test
@@ -82,6 +82,6 @@ public final class T0075LoopTest {
                                         mb.set(mb.scopeUse("j"), mb.operatorAdd(mb.scopeUse("j"), mb.num(1)))))),
                         mb.set(mb.scopeUse("i"), mb.operatorAdd(mb.scopeUse("i"), mb.num(1)))))));
         exprs.add(mb.call(mb.log(), intToString(mb, mb.scopeUse("n"))));
-        assertEquals(TList.of("6"), run(exprs));
+        assertIterableEquals(TList.of("6"), run(exprs));
     }
 }

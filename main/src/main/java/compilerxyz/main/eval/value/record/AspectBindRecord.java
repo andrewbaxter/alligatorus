@@ -29,21 +29,11 @@ public record AspectBindRecord(Record type) implements AspectBind {
                             throw new IllegalStateException("Record::bind: field '" + key.constKeyToCanonical()
                                     + "' of a record value has no value");
                     };
-            if (result.hasErrors()) {
-                scope.put(key, new RecordScopeField.Error(result.errorsOpt().optUnwrap()));
-                continue;
-            }
             var fieldCv = result.requireValue("Record::bind field");
             var bindRes = GenAspectBind.get(xx, loc, fieldCv.value().optUnwrap().valueType());
-            if (bindRes.hasErrors()) {
-                scope.put(key, new RecordScopeField.Error(bindRes.errorsOpt().optUnwrap()));
-                continue;
-            }
+            if (bindRes.hasErrors()) return bindRes.reerr();
             var bound = bindRes.requireValue("Record::bind field aspect").aspectBindBind(xx, loc, fieldCv);
-            if (bound.hasErrors()) {
-                scope.put(key, new RecordScopeField.Error(bound.errorsOpt().optUnwrap()));
-                continue;
-            }
+            if (bound.hasErrors()) return bound.reerr();
             var binding = bound.requireValue("Record::bind field binding");
             codes.add(binding.code());
             scope.put(key, new RecordScopeField.Scope(binding.binding()));

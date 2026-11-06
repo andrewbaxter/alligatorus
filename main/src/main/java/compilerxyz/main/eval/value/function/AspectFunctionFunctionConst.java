@@ -11,7 +11,6 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -53,10 +52,8 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
         if (type.ret().optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }
-        return EResult.ok(DynUtil.regToValue(
-                b.code(),
-                invocation.optUnwrap(),
-                TypeHostedConst.of(xx, type.ret().optUnwrap())));
+        return DynUtil.registerValue(
+                xx, loc, b.code(), invocation.optUnwrap(), type.ret().optUnwrap());
     }
 
     @Override

@@ -66,16 +66,6 @@ public final class TOrderedMap<K, V> {
     }
 
     @Override
-    public boolean equals(Object o) {
-        return o instanceof TOrderedMap<?, ?> other && backing.equals(other.backing);
-    }
-
-    @Override
-    public int hashCode() {
-        return backing.hashCode();
-    }
-
-    @Override
     public String toString() {
         return backing.toString();
     }

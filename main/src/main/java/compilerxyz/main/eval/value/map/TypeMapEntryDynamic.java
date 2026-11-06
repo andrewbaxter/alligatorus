@@ -11,6 +11,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -100,7 +101,8 @@ public record TypeMapEntryDynamic(Type keyType, Type valueType) implements Aspec
             return Opt.some(new AspectConsumeDynamicMapEntryDynamic(this));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicMapEntryDynamic(this));
+            return Opt.some(new AspectDynamicFixed(
+                    JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Map.Entry.class))));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));

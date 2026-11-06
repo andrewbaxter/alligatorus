@@ -6,6 +6,4 @@ public interface ListStore {
     Object listStoreBoxed(int index);
 
     void listStoreAddBoxed(Object value);
-
-    ListStore listStoreCopy();
 }

@@ -14,6 +14,8 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.value_source_object.ValueSourceObjectConst;
 import compilerxyz.main.gen.codec.ValueSourceObjectConstArtifactValueSourceObjectCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.MustCast;
@@ -61,9 +63,9 @@ public final class SourceObjectExport {
         ValueSourceObjectConst.ArtifactValueSourceObject body;
         try {
             body = ValueSourceObjectConstArtifactValueSourceObjectCodec.fromValue(data);
-        } catch (RuntimeException e) {
-            return EResult.err(
-                    loc, "source object instance data: failed to parse ArtifactValueSourceObject: " + e.getMessage());
+        } catch (Json.DeserializationException e) {
+            throw new CacheDamaged(
+                    "source object instance data: failed to parse ArtifactValueSourceObject: " + e.getMessage());
         }
         var underlyingRes = ArtifactSupport.importArtifact(xx, loc, body.underlying());
         if (underlyingRes.hasErrors()) return underlyingRes.reerr();

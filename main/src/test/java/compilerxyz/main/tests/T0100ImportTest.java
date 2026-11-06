@@ -14,6 +14,7 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueNull;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
@@ -311,13 +312,13 @@ public final class T0100ImportTest {
         assertEquals(
                 new ArtifactBodyExporter.Body(new ArtifactBody(jsonStr("tuple"), new ArtifactBodyExporter.Root())),
                 tupleArt.exporter());
-        assertEquals(jsonObj(jsonField("elements", jsonArr())), tupleArt.data());
-        var objArt = Helpers.artifactByTag(gxa.artifacts(), "source_object_const");
+        assertJsonEquals(jsonObj(jsonField("elements", jsonArr())), tupleArt.data());
+        var objArt = Helpers.artifactByTag(gxa.artifacts(), "source_object_dynamic");
         assertEquals(
                 new ArtifactBodyExporter.Body(
-                        new ArtifactBody(jsonStr("source_object_const"), new ArtifactBodyExporter.Root())),
+                        new ArtifactBody(jsonStr("source_object_dynamic"), new ArtifactBodyExporter.Root())),
                 objArt.exporter());
-        assertEquals(
+        assertJsonEquals(
                 jsonObj(
                         jsonField("def_set", artifactRef(1)),
                         jsonField("def_set_id", defSetIdJson()),
@@ -409,7 +410,7 @@ public final class T0100ImportTest {
                 new ArtifactBodyExporter.Body(
                         new ArtifactBody(jsonStr("definition_set"), new ArtifactBodyExporter.Root())),
                 defSetArt.exporter());
-        assertEquals(
+        assertJsonEquals(
                 jsonObj(
                         jsonField("def_set_id", defSetIdJson()),
                         jsonField("dependencies", jsonArr()),
@@ -452,7 +453,39 @@ public final class T0100ImportTest {
     }
 
     private static JsonValue externalType() {
-        return jsonObj(jsonField("host_type", typeArtifact("string_dynamic")));
+        return jsonObj(
+                jsonField(
+                        "host_type",
+                        jsonObj(
+                                jsonField("artifact", typeArtifact("string_dynamic")),
+                                jsonField(
+                                        "entry_type",
+                                        jsonObj(
+                                                jsonField(
+                                                        "body",
+                                                        jsonObj(
+                                                                jsonField(
+                                                                        "data", jsonStr("compilerxyz.main.eval.Type")),
+                                                                jsonField(
+                                                                        "exporter",
+                                                                        jsonObj(
+                                                                                jsonField(
+                                                                                        "body",
+                                                                                        jsonObj(
+                                                                                                jsonField(
+                                                                                                        "data",
+                                                                                                        jsonStr(
+                                                                                                                "object_dynamic")),
+                                                                                                jsonField(
+                                                                                                        "exporter",
+                                                                                                        jsonObj(
+                                                                                                                jsonField(
+                                                                                                                        "root",
+                                                                                                                        jsonObj()))))))))))))));
+    }
+
+    private static void assertJsonEquals(JsonValue expected, JsonValue actual) {
+        assertTrue(JsonValues.equal(expected, actual), () -> "expected: " + expected + " but was: " + actual);
     }
 
     private static JsonValue externalUnique(long builtinId) {

@@ -23,6 +23,8 @@ import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceMethodCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -126,9 +128,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
             ArtifactDataDefSetInterfaceMethod body;
             try {
                 body = ArtifactDataDefSetInterfaceMethodCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc,
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged(
                         "TypeInterfaceMethodDynamic data: failed to parse ArtifactDataDefSetInterfaceMethod: "
                                 + e.getMessage());
             }

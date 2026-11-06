@@ -1,6 +1,7 @@
 package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
@@ -78,7 +79,7 @@ public final class T0040ListsTest {
         for (var entry : resOk.value().logs()) {
             messages.add(entry.message());
         }
-        assertEquals(
+        assertIterableEquals(
                 TList.of("a_b", "1", "2", "3", "104", "195", "169", "104", "195", "169", "104", "-61", "-87"),
                 messages);
     }

@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.prelude.util.TList;
@@ -107,7 +107,7 @@ public final class T0037ConstHostTest {
         var first = Helpers.compileOk(src.resolve("main.at"), tmp.resolve("cache"));
         var firstLogs = new TList<String>();
         for (var entry : first.logs()) firstLogs.add(entry.message());
-        assertEquals(expected, firstLogs, "lowered collections must round trip through export and import");
+        assertIterableEquals(expected, firstLogs, "lowered collections must round trip through export and import");
 
         var e2 = new TestMbShorthand();
         Helpers.writeModule(src.resolve("main2.at"), mainModule(e2, e2.call(e2.mb.log(), e2.s("again"))));
@@ -117,6 +117,7 @@ public final class T0037ConstHostTest {
         var expectedAgain = new TList<String>();
         expectedAgain.addAll(expected);
         expectedAgain.add("again");
-        assertEquals(expectedAgain, secondLogs, "the cached library must import its collections from artifacts");
+        assertIterableEquals(
+                expectedAgain, secondLogs, "the cached library must import its collections from artifacts");
     }
 }

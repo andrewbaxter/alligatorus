@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
@@ -50,7 +50,7 @@ public final class T0041ListIndexTest {
         exprs.add(mb.call(
                 mb.log(), intToString(mb, mb.call(mb.field(mb.scopeUse("l"), mb.str("get")), mb.scopeUse("i")))));
         exprs.add(mb.call(mb.log(), intToString(mb, mb.call(mb.field(mb.scopeUse("l"), mb.str("get")), mb.num(0)))));
-        assertEquals(TList.of("3", "6", "9", "5"), run(exprs));
+        assertIterableEquals(TList.of("3", "6", "9", "5"), run(exprs));
     }
 
     @Test
@@ -66,6 +66,6 @@ public final class T0041ListIndexTest {
         exprs.add(mb.call(mb.field(mb.scopeUse("l"), mb.str("set")), mb.tupleOf(mb.num(0), mb.str("c"))));
         exprs.add(mb.call(mb.log(), mb.call(mb.field(mb.scopeUse("l"), mb.str("get")), mb.num(0))));
         exprs.add(mb.call(mb.log(), mb.call(mb.field(mb.scopeUse("l"), mb.str("join")), mb.str("_"))));
-        assertEquals(TList.of("2", "c", "c_b"), run(exprs));
+        assertIterableEquals(TList.of("2", "c", "c_b"), run(exprs));
     }
 }

@@ -32,16 +32,6 @@ public final class TSet<T> implements Iterable<T> {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof TSet<?> o && backing.equals(o.backing);
-    }
-
-    @Override
-    public int hashCode() {
-        return backing.hashCode();
-    }
-
-    @Override
     public String toString() {
         return backing.toString();
     }

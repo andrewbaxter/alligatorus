@@ -10,6 +10,8 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.util.MustCast;
@@ -22,8 +24,15 @@ public record ArtifactExporterOptionConst<T extends Type>(TypeOptionConst<T> typ
         var erb = new Erb(loc);
         var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType));
         Opt<Artifact> payloadArt = Opt.none();
-        var opt = MustCast.mustCast(Opt.class, self);
-        Opt<Object> payload = opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
+        Opt<Object> payload =
+                switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType))) {
+                    case TypeOptionSpecializedDynamic<?> spec ->
+                        MustCast.mustCast(OptionStore.class, self).optionStoreBoxed();
+                    case TypeOptionDynamic<?> boxed -> {
+                        var opt = MustCast.mustCast(Opt.class, self);
+                        yield opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
+                    }
+                };
         if (payload.optIsSome()) {
             var art = erb.mustErMaybeUnreachable(Exporters.exportData(xx, loc, type.elementType, payload.optUnwrap()));
             if (art.optIsSome()) payloadArt = Opt.some(art.optUnwrap());

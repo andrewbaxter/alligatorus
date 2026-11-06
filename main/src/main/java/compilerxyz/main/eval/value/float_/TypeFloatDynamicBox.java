@@ -12,13 +12,18 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.numeric.Numerics;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -56,6 +61,9 @@ public record TypeFloatDynamicBox() implements Aspect, Type {
         if (key.equals(GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_BOX_IDENTITY)) {
             return Opt.some(this);
         }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             return Opt.some(AspectLiftFloatDynamic.INSTANCE);
         }
@@ -72,7 +80,8 @@ public record TypeFloatDynamicBox() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicFloatDynamicBox.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicFloatDynamicBox.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(
+                    JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Float.class))));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));
@@ -102,7 +111,9 @@ public record TypeFloatDynamicBox() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return destType.typeIsEqual(xx, this) || Numerics.isNumeric(xx, destType);
+        return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_BOX_IDENTITY)
+                        .optIsSome()
+                || Numerics.isNumeric(xx, destType);
     }
 
     @Override
@@ -118,7 +129,8 @@ public record TypeFloatDynamicBox() implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        if (destType.typeIsEqual(xx, this)) return EResult.ok(cv);
+        if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_BOX_IDENTITY)
+                .optIsSome()) return EResult.ok(cv);
         var selfRes = DynUtil.valueReg(xx, loc, cv);
         if (selfRes.hasErrors()) return selfRes.reerr();
         var b = new JavaBytecodeBuilder(loc);

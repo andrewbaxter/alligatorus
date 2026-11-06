@@ -15,7 +15,6 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
-import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -23,21 +22,14 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
-import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.composite.CompositeField;
 import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
-import compilerxyz.main.eval.value.object.ObjectLiftKind;
-import compilerxyz.main.eval.value.object.TypeObjectConst;
-import compilerxyz.main.eval.value.object.TypeObjectDynamic;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.eval.value.tuple.Tuple;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
@@ -51,8 +43,9 @@ import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
-import compilerxyz.main.gen.codec.ArtifactRecordDataCodec;
 import compilerxyz.main.gen.codec.ArtifactRecordTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
@@ -211,7 +204,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             out.put(
                     entry.getKey(),
                     switch (entry.getValue()) {
-                        case RecordField.Dynamic d -> new CompositeField.Slot(TypeHostedConst.of(xx, d.type()));
+                        case RecordField.Dynamic d -> new CompositeField.Slot(TypeForms.registerForm(xx, d.type()));
                         case RecordField.EvalRes er -> new CompositeField.Held(er.result());
                     });
         }
@@ -310,8 +303,8 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                         ArtifactRecordType body;
                         try {
                             body = ArtifactRecordTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "Record data: failed to parse ArtifactRecordType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);
@@ -432,84 +425,6 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         return EResult.ok(xx.target.targetRecord(xx, loc, cv.code(), converted));
     }
-
-    public static Object hostOf(ExprContext xx, Type declared, Value value) {
-        var selfConst = AspectLookup.getMaybe(
-                xx, declared, GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY, TypeObjectConst.class);
-        if (selfConst.optIsSome() && selfConst.optUnwrap().meta().lift() == ObjectLiftKind.SELF) return value;
-        var selfDynamic = AspectLookup.getMaybe(
-                xx, declared, GenTrivialIdentityAspects.TYPE_OBJECT_DYNAMIC_IDENTITY, TypeObjectDynamic.class);
-        if (selfDynamic.optIsSome() && selfDynamic.optUnwrap().meta().lift() == ObjectLiftKind.SELF) return value;
-        return switch (value) {
-            case ValueObjectConst voc -> voc.data();
-            case Expr expr -> new StagedExprCell(expr);
-            case Record r -> compositeOf(xx, MustCast.mustCast(Record.class, declared), r);
-            case Tuple t -> Tuple.compositeOf(xx, MustCast.mustCast(Tuple.class, declared), t);
-            default ->
-                throw new IllegalStateException(
-                        "imported " + value.getClass().getName() + " has no host form for " + declared.typeDesc());
-        };
-    }
-
-    public static Object compositeOf(ExprContext xx, Record declared, Record value) {
-        var slotTypes = new TOrderedMap<ConstKey, Type>();
-        for (var e : declared.fields()) {
-            switch (e.getValue()) {
-                case RecordField.Dynamic d -> slotTypes.put(e.getKey(), d.type());
-                case RecordField.EvalRes held -> {}
-            }
-        }
-        var slotInfo = TypeCompositeDynamic.slotSort(xx, CompositeKind.RECORD, slotTypes);
-        var args = new Object[slotInfo.sortedTypes().size()];
-        for (var entry : slotInfo.slotOfKey().entrySet()) {
-            var key = entry.getKey();
-            var field = value.fields().getOpt(key);
-            if (field.optIsNone()) {
-                throw new IllegalStateException(
-                        "Record::compositeOf: imported record has no field '" + key.constKeyToCanonical() + "'");
-            }
-            var fieldValue =
-                    switch (field.optUnwrap()) {
-                        case RecordField.EvalRes held ->
-                            held.result()
-                                    .requireValue("Record::compositeOf field result")
-                                    .value()
-                                    .optUnwrap();
-                        case RecordField.Dynamic d ->
-                            throw new IllegalStateException("Record::compositeOf: imported record field '"
-                                    + key.constKeyToCanonical() + "' has no value");
-                    };
-            args[entry.getValue()] = hostOf(xx, slotTypes.getOpt(key).optUnwrap(), fieldValue);
-        }
-        return CompositeClassEmitter.construct(xx, slotInfo.sortedTypes(), args);
-    }
-
-    public static final ExporterRootDelegate DATA_DELEGATE = new ExporterRootDelegate() {
-        @Override
-        public EResult<Artifact> exporterRootDelegateSelfExport(
-                ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            return EResult.err(loc, "record data is exported through its type");
-        }
-
-        @Override
-        public EResult<Object> exporterRootDelegateSelfFromArtifactData(
-                ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            ArtifactRecordData body;
-            try {
-                body = ArtifactRecordDataCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "record data: failed to parse ArtifactRecordData: " + e.getMessage());
-            }
-            var erb = new Erb(loc);
-            var declared = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.type()));
-            var value = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.value()));
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            return EResult.ok(compositeOf(
-                    xx,
-                    MustCast.mustCast(Record.class, declared.optUnwrap()),
-                    MustCast.mustCast(Record.class, value.optUnwrap())));
-        }
-    };
 
     static Type recordFieldType(RecordField f) {
         return switch (f) {

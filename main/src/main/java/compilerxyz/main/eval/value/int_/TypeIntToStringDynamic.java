@@ -8,10 +8,10 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.function.AspectConsumeDynamicMethod;
-import compilerxyz.main.eval.value.function.AspectDynamicMethod;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -44,7 +44,7 @@ public record TypeIntToStringDynamic() implements Aspect, Type {
             return Opt.some(new AspectConsumeDynamicMethod(JvmSort.descriptor(xx, new TypeIntDynamic())));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicMethod(JvmSort.descriptor(xx, new TypeIntDynamic())));
+            return Opt.some(new AspectDynamicFixed(JvmSort.descriptor(xx, new TypeIntDynamic())));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));

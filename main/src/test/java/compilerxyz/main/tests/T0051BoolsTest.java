@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
@@ -36,7 +36,7 @@ public final class T0051BoolsTest {
     @Test
     public void test00000NotConst() {
         var mb = new TestMb();
-        assertEquals(
+        assertIterableEquals(
                 TList.of("not-false", "not-true"),
                 compileLogs(TList.of(
                         logIf(mb, mb.operatorBitNot(mb.bool(false)), "not-false", "wrong"),
@@ -46,7 +46,7 @@ public final class T0051BoolsTest {
     @Test
     public void test00100NotDynamic() {
         var mb = new TestMb();
-        assertEquals(
+        assertIterableEquals(
                 TList.of("not-false", "not-true"),
                 compileLogs(TList.of(
                         mb.bind("f", mb.as(mb.bool(false), mb.typesBool())),

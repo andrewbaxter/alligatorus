@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.prelude.util.TList;
@@ -60,6 +60,6 @@ public final class T0017DefineConstFuncTest {
         for (var entry : ok.logs()) {
             messages.add(entry.message());
         }
-        assertEquals(TList.of("direct", "nested"), messages, "const funcs must expand at the call site");
+        assertIterableEquals(TList.of("direct", "nested"), messages, "const funcs must expand at the call site");
     }
 }

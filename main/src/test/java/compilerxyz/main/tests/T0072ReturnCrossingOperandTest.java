@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.GlobalContext;
@@ -73,7 +73,7 @@ public final class T0072ReturnCrossingOperandTest {
             }
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
-            assertEquals(TList.of("a+late", "early"), messages);
+            assertIterableEquals(TList.of("a+late", "early"), messages);
         }
     }
 }

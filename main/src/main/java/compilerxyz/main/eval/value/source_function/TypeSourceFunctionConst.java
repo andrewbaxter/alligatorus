@@ -35,6 +35,8 @@ import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetFunctionCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -147,8 +149,8 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         ArtifactDataDefSetFunction body;
                         try {
                             body = ArtifactDataDefSetFunctionCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>("TypeSourceFunctionConst data: failed to parse "
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged("TypeSourceFunctionConst data: failed to parse "
                                     + "ArtifactDataDefSetFunction: "
                                     + e.getMessage());
                         }

@@ -15,15 +15,18 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectLift;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -39,6 +42,8 @@ import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -102,7 +107,8 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
             return Opt.some(new AspectConsumeDynamicOptionDynamic<>(this));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicOptionDynamic<>(this));
+            return Opt.some(
+                    new AspectDynamicFixed(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Opt.class))));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(new AspectBindDynamicOptionDynamic(this));
@@ -115,6 +121,9 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(new AspectSetOptionDynamic(this));
+        }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
@@ -180,8 +189,8 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
                         ArtifactOptionType body;
                         try {
                             body = ArtifactOptionTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeOptionDynamic data: failed to parse ArtifactOptionType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

@@ -35,24 +35,6 @@ public final class JsonValueObject implements JsonValue {
     }
 
     @Override
-    public boolean equals(Object other) {
-        if (!(other instanceof JsonValueObject o) || o.entries.size() != entries.size()) return false;
-        for (var entry : entries) {
-            var theirs = o.entries.getOpt(entry.getKey());
-            if (theirs.optIsNone() || !theirs.optUnwrap().equals(entry.getValue())) return false;
-        }
-        return true;
-    }
-
-    @Override
-    public int hashCode() {
-        var hash = 0;
-        for (var entry : entries)
-            hash += entry.getKey().hashCode() ^ entry.getValue().hashCode();
-        return hash;
-    }
-
-    @Override
     public String toString() {
         return JsonValues.serialize(this);
     }

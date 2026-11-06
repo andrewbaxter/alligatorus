@@ -10,7 +10,14 @@ public final class SourceUnionEmitter {
         return baseBinaryName + "$V" + variantIndex;
     }
 
+    public static String constructorBinaryNameFor(String baseBinaryName) {
+        return baseBinaryName + "$Constructor";
+    }
+
     public static final String PAYLOAD_FIELD = "payload";
+    public static final String VARIANT_INDEX_METHOD = "sourceUnionInstanceVariantIndex";
+    public static final String PAYLOAD_METHOD = "sourceUnionInstancePayload";
+    public static final String CONSTRUCTOR_METHOD = "sourceUnionConstructorNew";
 
     public static JavaDataDescriptor payloadDescriptor(ExprContext xx, Type type) {
         return JvmSort.descriptor(xx, type);

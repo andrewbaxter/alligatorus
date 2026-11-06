@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
@@ -50,7 +50,7 @@ public final class T0107CompositeRuntimeTest {
     public void test00000TupleElementOfBoundTuple() {
         var e = new TestMbShorthand();
         var main = e.seq(e.let("t", e.tup(e.dstr("t0"), e.dstr("t1"))), e.call(e.mb.log(), elem(e, e.v("t"), 1)));
-        assertEquals(TList.of("t1"), compileLogs(main));
+        assertIterableEquals(TList.of("t1"), compileLogs(main));
     }
 
     @Test
@@ -64,7 +64,7 @@ public final class T0107CompositeRuntimeTest {
                         elem(e, e.v("arg"), 1)),
                 e.let("t", e.tup(e.dstr("tu"), e.dstr("ple"))),
                 e.call(e.mb.log(), e.call(e.v("g"), e.v("t"))));
-        assertEquals(TList.of("tuple"), compileLogs(main));
+        assertIterableEquals(TList.of("tuple"), compileLogs(main));
     }
 
     @Test
@@ -78,7 +78,7 @@ public final class T0107CompositeRuntimeTest {
                         e.fld(e.v("arg"), "b")),
                 e.let("r", e.rec(e.p("a", e.dstr("re")), e.p("b", e.dstr("cord")))),
                 e.call(e.mb.log(), e.call(e.v("g"), e.v("r"))));
-        assertEquals(TList.of("record"), compileLogs(main));
+        assertIterableEquals(TList.of("record"), compileLogs(main));
     }
 
     @Test
@@ -88,7 +88,7 @@ public final class T0107CompositeRuntimeTest {
         var main = e.seq(
                 e.let("o", e.optSome(recT, e.rec(e.p("a", e.dstr("via-value"))))),
                 e.ifOnly(e.fld(e.v("o"), "is_some"), e.call(e.mb.log(), e.fld(e.v("o"), "value", "a"))));
-        assertEquals(TList.of("via-value"), compileLogs(main));
+        assertIterableEquals(TList.of("via-value"), compileLogs(main));
     }
 
     @Test
@@ -98,7 +98,7 @@ public final class T0107CompositeRuntimeTest {
         var main = e.seq(
                 e.let("l", e.listNew(recT, e.rec(e.p("a", e.dstr("x"))), e.rec(e.p("a", e.dstr("y"))))),
                 e.foreach(e.v("l"), "it", e.call(e.mb.log(), e.fld(e.v("it"), "a"))));
-        assertEquals(TList.of("x", "y"), compileLogs(main));
+        assertIterableEquals(TList.of("x", "y"), compileLogs(main));
     }
 
     @Test
@@ -111,7 +111,7 @@ public final class T0107CompositeRuntimeTest {
                         "x",
                         e.p("some", e.call(e.mb.log(), e.v("x"))),
                         e.p("none", e.call(e.mb.log(), e.s("none")))));
-        assertEquals(TList.of("some-s"), compileLogs(main));
+        assertIterableEquals(TList.of("some-s"), compileLogs(main));
     }
 
     @Test
@@ -125,7 +125,7 @@ public final class T0107CompositeRuntimeTest {
                         "x",
                         e.p("some", e.call(e.mb.log(), e.fld(e.v("x"), "a"))),
                         e.p("none", e.call(e.mb.log(), e.s("none")))));
-        assertEquals(TList.of("none"), compileLogs(main));
+        assertIterableEquals(TList.of("none"), compileLogs(main));
     }
 
     @Test
@@ -136,6 +136,6 @@ public final class T0107CompositeRuntimeTest {
             e.p("some", e.call(e.mb.log(), e.toStr(e.v("x")))), e.p("none", e.call(e.mb.log(), e.s("none")))
         };
         var main = e.seq(e.matchOf(e.optSome(intT, e.intOf(7)), "x", arms), e.matchOf(e.optNone(intT), "x", arms));
-        assertEquals(TList.of("7", "none"), compileLogs(main));
+        assertIterableEquals(TList.of("7", "none"), compileLogs(main));
     }
 }

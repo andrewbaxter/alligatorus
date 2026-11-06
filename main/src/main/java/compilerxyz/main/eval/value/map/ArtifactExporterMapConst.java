@@ -10,6 +10,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.codec.ArtifactMapValueCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.util.MustCast;
@@ -30,8 +31,10 @@ public record ArtifactExporterMapConst<K extends Type, V extends Type>(TypeMapCo
         var entryArts = new TList<ArtifactMapEntry>();
         for (var raw : host.entrySet()) {
             var entry = MustCast.mustCast(Map.Entry.class, raw);
-            var keyArt = erb.mustErMaybeUnreachable(Exporters.exportData(xx, loc, type.keyType, entry.getKey()));
-            var valueArt = erb.mustErMaybeUnreachable(Exporters.exportData(xx, loc, type.valueType, entry.getValue()));
+            var keyArt = erb.mustErMaybeUnreachable(
+                    Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.keyType), entry.getKey()));
+            var valueArt = erb.mustErMaybeUnreachable(
+                    Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.valueType), entry.getValue()));
             if (keyArt.optIsSome() && valueArt.optIsSome()) {
                 entryArts.add(new ArtifactMapEntry(keyArt.optUnwrap(), valueArt.optUnwrap()));
             }

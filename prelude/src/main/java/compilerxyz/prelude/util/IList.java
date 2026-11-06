@@ -46,14 +46,4 @@ public final class IList<T> implements Iterable<T> {
     public Iterator<T> iterator() {
         return backing.iterator();
     }
-
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof IList<?> other && other.backing.equals(this.backing);
-    }
-
-    @Override
-    public int hashCode() {
-        return backing.hashCode();
-    }
 }

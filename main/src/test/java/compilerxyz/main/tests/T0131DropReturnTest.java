@@ -5,7 +5,7 @@ import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.dynTrue;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryInstance;
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -62,7 +62,7 @@ public final class T0131DropReturnTest {
                                                 returnOr(mb, Opt.none(), dynStr(mb, "c")))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "after"), logs);
+        assertIterableEquals(TList.of("dropped_a", "after"), logs);
     }
 
     @Test
@@ -81,7 +81,7 @@ public final class T0131DropReturnTest {
                                                         "b", returnOr(mb, Opt.none(), dynStr(mb, "c")))))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "after"), logs);
+        assertIterableEquals(TList.of("dropped_a", "after"), logs);
     }
 
     @Test
@@ -102,7 +102,7 @@ public final class T0131DropReturnTest {
                                                         returnOr(mb, Opt.none(), dynStr(mb, "c"))))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_b", "dropped_a", "after"), logs);
+        assertIterableEquals(TList.of("dropped_b", "dropped_a", "after"), logs);
     }
 
     @Test
@@ -122,7 +122,7 @@ public final class T0131DropReturnTest {
                                                 returnOr(mb, Opt.none(), dynStr(mb, "c")))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "dropped_x", "after"), logs);
+        assertIterableEquals(TList.of("dropped_a", "dropped_x", "after"), logs);
     }
 
     @Test
@@ -146,7 +146,7 @@ public final class T0131DropReturnTest {
                                                                 dynStr(mb, "C")))),
                                         mb.return_("m", canaryInstance(mb, "cr", "Z"))))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "after", "dropped_r"), logs);
+        assertIterableEquals(TList.of("dropped_a", "after", "dropped_r"), logs);
     }
 
     @Test
@@ -161,7 +161,7 @@ public final class T0131DropReturnTest {
                                 canaryInstance(mb, "ca", "a"),
                                 mb.tupleOf(canaryInstance(mb, "cb", "b"), dynStr(mb, "x")))),
                 mb.call(mb.log(), mb.str("mid"))));
-        assertEquals(TList.of("mid", "dropped_b", "dropped_a"), logs);
+        assertIterableEquals(TList.of("mid", "dropped_b", "dropped_a"), logs);
     }
 
     @Test
@@ -177,7 +177,7 @@ public final class T0131DropReturnTest {
                                         TList.of(new TestMb.Branch(dynTrue(mb), dynStr(mb, "x"))),
                                         Opt.some(dynStr(mb, "c"))))),
                 mb.call(mb.log(), mb.str("mid"))));
-        assertEquals(TList.of("mid"), logs);
+        assertIterableEquals(TList.of("mid"), logs);
     }
 
     @Test
@@ -192,7 +192,7 @@ public final class T0131DropReturnTest {
                                 mb.bind("t", mb.tupleOf(mb.scopeUse("a"), returnOr(mb, Opt.none(), dynStr(mb, "c")))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "dropped_a", "after"), logs);
+        assertIterableEquals(TList.of("dropped_a", "dropped_a", "after"), logs);
     }
 
     @Test
@@ -207,7 +207,7 @@ public final class T0131DropReturnTest {
                                 mb.bind("t", mb.tupleOf(mb.scopeUse("a"), throwOr(mb, dynStr(mb, "c")))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "dropped_a", "caught", "after"), logs);
+        assertIterableEquals(TList.of("dropped_a", "dropped_a", "caught", "after"), logs);
     }
 
     @Test
@@ -218,7 +218,7 @@ public final class T0131DropReturnTest {
                 mb.bind("a", canaryInstance(mb, "ca", "a")),
                 mb.bind("t", mb.tupleOf(mb.scopeUse("a"), dynStr(mb, "c"))),
                 mb.call(mb.log(), mb.str("mid"))));
-        assertEquals(TList.of("mid", "dropped_a", "dropped_a"), logs);
+        assertIterableEquals(TList.of("mid", "dropped_a", "dropped_a"), logs);
     }
 
     @Test
@@ -232,7 +232,7 @@ public final class T0131DropReturnTest {
                                 mb.bind("t", mb.tupleOf(canaryInstance(mb, "ca", "a"), throwOr(mb, dynStr(mb, "c")))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_a", "caught", "after"), logs);
+        assertIterableEquals(TList.of("dropped_a", "caught", "after"), logs);
     }
 
     @Test
@@ -252,6 +252,6 @@ public final class T0131DropReturnTest {
                                                         canaryInstance(mb, "cb", "b"), throwOr(mb, dynStr(mb, "c"))))),
                                 mb.call(mb.log(), mb.str("unreached")))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertEquals(TList.of("dropped_b", "dropped_a", "caught", "after"), logs);
+        assertIterableEquals(TList.of("dropped_b", "dropped_a", "caught", "after"), logs);
     }
 }

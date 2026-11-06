@@ -28,6 +28,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactMapValueCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -94,8 +96,8 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
             ArtifactMapValue body;
             try {
                 body = ArtifactMapValueCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "TypeMapConst data: failed to parse ArtifactMapValue: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeMapConst data: failed to parse ArtifactMapValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
             var keys = new TList<Object>(body.entries().size());
@@ -144,8 +146,8 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
                         ArtifactMapType body;
                         try {
                             body = ArtifactMapTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeMapConst data: failed to parse ArtifactMapType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

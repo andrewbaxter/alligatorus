@@ -1,19 +1,21 @@
 package compilerxyz.main.eval.value;
 
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
+import compilerxyz.main.eval.EvalOutcome;
+import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.expr.StagedExprCell;
-import compilerxyz.main.eval.value.expr.TypeExpr;
-import compilerxyz.main.gen.GenCodegenDescriptors;
+import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -26,21 +28,27 @@ public final class ConstHost {
         return out;
     }
 
-    public static EResult<CodeValue> loadDynamic(
-            QExprId loc, CodeValue cv, JavaDataDescriptor hostDesc, Type dynamicType) {
+    public static EResult<CodeValue> loadExternal(
+            ExprContext xx, QExprId loc, CodeValue cv, Type dynamicType, ExternalHost host) {
         if (cv.value().optIsNone()) {
             return EResult.err(loc, dynamicType.typeDesc() + "::toDynamic: CodeValue has no compile-time value");
         }
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        var cell = new StagedExprCell(cv.value().optUnwrap());
-        var entry = new EvalContext.ExternalEntry(
-                new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
-        var host = hostDesc.isReference()
-                ? b.invokeStatic(
-                        GenCodegenDescriptors.DYN_RUNTIME_CONST_HOST_AS, b.external(entry), b.constClass(hostDesc))
-                : b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_CONST_HOST, b.external(entry));
-        return EResult.ok(DynUtil.regToValue(b.code(), b.checkcast(hostDesc, host), dynamicType));
+        var loaded = b.external(EvalContext.ExternalEntry.of(xx, new BindingId(), dynamicType, new External(host)));
+        return EResult.ok(DynUtil.regToValue(b.code(), loaded, dynamicType));
+    }
+
+    public static EResult<CodeDynamicReg> elementRegister(ExprContext xx, QExprId loc, Type dynamicType, Object data) {
+        var liftRes = GenAspectLift.get(xx, loc, dynamicType);
+        if (liftRes.hasErrors()) return liftRes.reerr();
+        var constRes = liftRes.requireValue("ConstHost::elementRegister lift").aspectLiftLift(xx, loc, data);
+        if (constRes.hasErrors()) return constRes.reerr();
+        var constCv = new CodeValue(
+                Code.none(loc), EvalOutcome.ofValue(constRes.requireValue("ConstHost::elementRegister constant")));
+        var converted = Eval.typecheckConvert(xx, loc, dynamicType, constCv);
+        if (converted.hasErrors()) return converted.reerr();
+        return DynUtil.materialize(xx, loc, converted.requireValue("ConstHost::elementRegister converted"));
     }
 }

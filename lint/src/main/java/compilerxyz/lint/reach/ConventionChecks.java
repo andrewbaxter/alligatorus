@@ -66,17 +66,6 @@ public final class ConventionChecks {
         }
         for (CtBinaryOperator<?> op : index.binaryOperators) {
             if (op.getKind() == BinaryOperatorKind.INSTANCEOF && !op.isImplicit()) {
-                CtMethod<?> inEquals = op.getParent(CtMethod.class);
-                if (inEquals != null
-                        && inEquals.getSimpleName().equals("equals")
-                        && inEquals.getParameters().size() == 1
-                        && inEquals.getParameters()
-                                .get(0)
-                                .getType()
-                                .getQualifiedName()
-                                .equals("java.lang.Object")) {
-                    continue;
-                }
                 CtTypeReference<?> operandType = op.getLeftHandOperand().getType();
                 if (operandType != null) {
                     CtType<?> decl = operandType.getTypeDeclaration();

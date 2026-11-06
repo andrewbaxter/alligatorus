@@ -718,11 +718,10 @@ public final class GenMain {
 
                 _buildLink:
                 {
-                    var b = MethodSpec.methodBuilder("link").addModifiers(Modifier.PUBLIC, Modifier.STATIC);
+                    var b = MethodSpec.methodBuilder("link")
+                            .addModifiers(Modifier.PRIVATE, Modifier.STATIC)
+                            .returns(BuiltinInterfacesGen.TYPE_OBJECT_DYNAMIC);
                     b.addStatement("var instance = Holder.INSTANCE");
-                    b.beginControlFlow("if (instance.isLinked())");
-                    b.addStatement("return");
-                    b.endControlFlow();
                     b.addStatement(
                             "var methods = new $T<$T>()",
                             BuiltinInterfacesGen.TLIST,
@@ -940,13 +939,34 @@ public final class GenMain {
                         }
                         b.addStatement("instance.linkUnion($T.from(variants))", BuiltinInterfacesGen.ILIST);
                     }
+                    b.addStatement("return instance");
                     {
                         buildLink = b.build();
                         break _buildLink;
                     }
                 }
 
-                cls.addMethod(buildLink);
+                cls.addMethod(MethodSpec.methodBuilder("link")
+                        .addJavadoc("The type with its methods and fields linked in; linking runs once, on class"
+                                + " initialisation.\n")
+                        .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                        .returns(BuiltinInterfacesGen.TYPE_OBJECT_DYNAMIC)
+                        .addStatement("return Linked.INSTANCE")
+                        .build());
+                cls.addType(TypeSpec.classBuilder("Linked")
+                        .addModifiers(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
+                        .addField(FieldSpec.builder(
+                                        BuiltinInterfacesGen.TYPE_OBJECT_DYNAMIC,
+                                        "INSTANCE",
+                                        Modifier.STATIC,
+                                        Modifier.FINAL)
+                                .initializer("link()")
+                                .build())
+                        .addMethod(MethodSpec.constructorBuilder()
+                                .addModifiers(Modifier.PRIVATE)
+                                .build())
+                        .addMethod(buildLink)
+                        .build());
                 if (spec.isInterface()) {
                     cls.addMethod(MethodSpec.methodBuilder("interfaceData")
                             .addJavadoc(
@@ -971,9 +991,7 @@ public final class GenMain {
                     ifaceHolder.addMethod(MethodSpec.methodBuilder("build")
                             .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                             .returns(BuiltinInterfacesGen.INTERFACE_DATA)
-                            .addStatement("link()")
-                            .addStatement(
-                                    "return $T.ofBuiltinType(Holder.INSTANCE)", BuiltinInterfacesGen.INTERFACE_DATA)
+                            .addStatement("return $T.ofBuiltinType(link())", BuiltinInterfacesGen.INTERFACE_DATA)
                             .build());
                     cls.addType(ifaceHolder.build());
                 }
@@ -1231,15 +1249,6 @@ public final class GenMain {
                                                         ? "(Boolean) value"
                                                         : "((Number) value)." + store.javaPrim() + "Value()")
                                         .build())
-                                .addMethod(MethodSpec.methodBuilder("listStoreCopy")
-                                        .addAnnotation(Override.class)
-                                        .addModifiers(Modifier.PUBLIC)
-                                        .returns(ClassName.get("compilerxyz.prelude.util", "ListStore"))
-                                        .addStatement("var out = new $L()", store.simple())
-                                        .addStatement("out.data = $T.copyOf(data, size)", Arrays.class)
-                                        .addStatement("out.size = size")
-                                        .addStatement("return out")
-                                        .build())
                                 .build();
                         break _storeClass;
                     }
@@ -1247,6 +1256,29 @@ public final class GenMain {
                 GenMain.write(
                         outRoot,
                         JavaFile.builder(ListsGen.GEN_PACKAGE, storeClass).build(),
+                        formatter);
+            }
+            {
+                var kind = TypeSpec.enumBuilder("GenListStoreKind").addModifiers(Modifier.PUBLIC);
+                var newStore = MethodSpec.methodBuilder("newStore")
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(ClassName.get("compilerxyz.prelude.util", "ListStore"));
+                newStore.addCode("return switch (this) {\n");
+                for (var store : ListsGen.STORES) {
+                    kind.addEnumConstant(ListsGen.storeKindName(store.simple()));
+                    newStore.addCode(
+                            "    case $L -> new $T();\n",
+                            ListsGen.storeKindName(store.simple()),
+                            ClassName.get(ListsGen.GEN_PACKAGE, store.simple()));
+                }
+                kind.addEnumConstant("OBJECT");
+                newStore.addCode(
+                        "    case OBJECT -> new $T<>();\n", ClassName.get("compilerxyz.prelude.util", "TList"));
+                newStore.addCode("};\n");
+                kind.addMethod(newStore.build());
+                GenMain.write(
+                        outRoot,
+                        JavaFile.builder(ListsGen.GEN_PACKAGE, kind.build()).build(),
                         formatter);
             }
             TypeSpec factoryClass;
@@ -1264,13 +1296,15 @@ public final class GenMain {
                             ListsGen.constantName(
                                     ListsGen.snake(prim.elementClass().simpleName())));
                     method.addStatement(
-                            "return new $T(new $T(), $T.fromClass($T.class), $T.$L, false)",
+                            "return new $T<>(new $T(), $T.fromClass($T.class), $T.$L, false, $T.$L)",
                             ListsGen.LIST_DYNAMIC,
                             prim.elementClass(),
                             ListsGen.JAVA_INTERNAL_NAME,
                             ClassName.get(ListsGen.GEN_PACKAGE, prim.storeSimple()),
                             ListsGen.GEN_IDENTITIES,
-                            ListsGen.constantName(ListsGen.snake(ListsGen.typeSimple(prim))));
+                            ListsGen.constantName(ListsGen.snake(ListsGen.typeSimple(prim))),
+                            ClassName.get(ListsGen.GEN_PACKAGE, "GenListStoreKind"),
+                            ListsGen.storeKindName(prim.storeSimple()));
                     method.endControlFlow();
                 }
                 method.addStatement("return $T.ofObject(elementType)", ListsGen.LIST_DYNAMIC);
@@ -1342,6 +1376,13 @@ public final class GenMain {
                                 .addParameter(optOfBoxed, "opt")
                                 .addStatement("return opt.optIsSome() ? some(opt.optUnwrap()) : NONE")
                                 .build())
+                        .addMethod(MethodSpec.methodBuilder("fromBoxed")
+                                .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                                .returns(self)
+                                .addParameter(
+                                        ParameterizedTypeName.get(OptionsGen.OPT, ClassName.get(Object.class)), "opt")
+                                .addStatement("return opt.optIsSome() ? some(($T) opt.optUnwrap()) : NONE", boxed)
+                                .build())
                         .addMethod(MethodSpec.methodBuilder("toOpt")
                                 .addModifiers(Modifier.PUBLIC)
                                 .returns(optOfBoxed)
@@ -1361,6 +1402,27 @@ public final class GenMain {
                         JavaFile.builder(ListsGen.GEN_PACKAGE, storeClass).build(),
                         formatter);
             }
+            {
+                var kind = TypeSpec.enumBuilder("GenOptionStoreKind").addModifiers(Modifier.PUBLIC);
+                var fromBoxed = MethodSpec.methodBuilder("fromBoxed")
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(ClassName.get("compilerxyz.main.eval.value.option", "OptionStore"))
+                        .addParameter(ParameterizedTypeName.get(OptionsGen.OPT, ClassName.get(Object.class)), "opt");
+                fromBoxed.addCode("return switch (this) {\n");
+                for (var store : OptionsGen.STORES) {
+                    kind.addEnumConstant(ListsGen.storeKindName(store.simple()));
+                    fromBoxed.addCode(
+                            "    case $L -> $T.fromBoxed(opt);\n",
+                            ListsGen.storeKindName(store.simple()),
+                            ClassName.get(ListsGen.GEN_PACKAGE, store.simple()));
+                }
+                fromBoxed.addCode("};\n");
+                kind.addMethod(fromBoxed.build());
+                GenMain.write(
+                        outRoot,
+                        JavaFile.builder(ListsGen.GEN_PACKAGE, kind.build()).build(),
+                        formatter);
+            }
             var method = MethodSpec.methodBuilder("optionDynamic")
                     .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                     .returns(OptionsGen.OPTION_DYNAMIC)
@@ -1372,13 +1434,15 @@ public final class GenMain {
                         ListsGen.GEN_IDENTITIES,
                         ListsGen.constantName(ListsGen.snake(prim.elementClass().simpleName())));
                 method.addStatement(
-                        "return new $T(new $T(), $T.fromClass($T.class), $T.$L)",
+                        "return new $T<>(new $T(), $T.fromClass($T.class), $T.$L, $T.$L)",
                         OptionsGen.OPTION_SPECIALIZED,
                         prim.elementClass(),
                         ListsGen.JAVA_INTERNAL_NAME,
                         ClassName.get(ListsGen.GEN_PACKAGE, prim.storeSimple()),
                         ListsGen.GEN_IDENTITIES,
-                        ListsGen.constantName(ListsGen.snake(OptionsGen.typeSimple(prim))));
+                        ListsGen.constantName(ListsGen.snake(OptionsGen.typeSimple(prim))),
+                        ClassName.get(ListsGen.GEN_PACKAGE, "GenOptionStoreKind"),
+                        ListsGen.storeKindName(prim.storeSimple()));
                 method.endControlFlow();
             }
             method.addStatement("return new $T(elementType)", OptionsGen.OPTION_BOXED);
@@ -1486,6 +1550,17 @@ public final class GenMain {
                         "eval.aspect_dynamic",
                         CodeBlock.of("$T.dynamicType()", ClassName.get("compilerxyz.main.gen", "GenAspectDynamic")),
                         BuiltinTreeGen.TYPE_OF_TYPES_EXPR);
+                BuiltinTreeGen.addSpecial(
+                        pathToLeaf,
+                        "eval.aspect_numeric_dynamic",
+                        CodeBlock.of(
+                                "$T.dynamicType()", ClassName.get("compilerxyz.main.gen", "GenAspectNumericDynamic")),
+                        BuiltinTreeGen.TYPE_OF_TYPES_EXPR);
+                BuiltinTreeGen.addSpecial(
+                        pathToLeaf,
+                        "eval.aspect_numeric_dynamic_id",
+                        CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectNumericDynamic")),
+                        BuiltinTreeGen.TUC_TYPE_EXPR);
                 BuiltinTreeGen.addSpecial(
                         pathToLeaf,
                         "eval.aspect_string_dynamic",
@@ -1750,12 +1825,9 @@ public final class GenMain {
                         .addParameter(ParameterSpec.builder(BuiltinTreeGen.IMPORT_STATE_ID, "importState")
                                 .build());
 
-                m.beginControlFlow(
-                        "synchronized ($T.class)", ClassName.get(BuiltinTreeGen.GEN_PACKAGE, "GenBuiltinTree"));
                 for (var linkName : linkClassNames) {
                     m.addStatement("$T.link()", ClassName.get(BuiltinTreeGen.GEN_PACKAGE, linkName));
                 }
-                m.endControlFlow();
                 var st = new BuiltinTreeGen.EmitState();
                 var vars = BuiltinTreeGen.emitNode(root, st);
                 m.addCode(st.body.build());

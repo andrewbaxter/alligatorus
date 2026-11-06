@@ -40,7 +40,7 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
-import compilerxyz.main.gen.GenAspectInt;
+import compilerxyz.main.gen.GenAspectFloatConst;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectOperatorAdd;
@@ -144,8 +144,8 @@ public record TypeFloatConst() implements Aspect, Type {
         if (key.equals(GenAspectOperatorAdd.AspectId)) {
             return Opt.some(AspectOperatorAddNumeric.INSTANCE);
         }
-        if (key.equals(GenAspectInt.AspectId)) {
-            return Opt.some(AspectIntFloatConst.INSTANCE);
+        if (key.equals(GenAspectFloatConst.AspectId)) {
+            return Opt.some(AspectFloatConstFloatConst.INSTANCE);
         }
         if (key.equals(GenAspectNumericConst.AspectId)) {
             return Opt.some(AspectNumericConstFloatConst.INSTANCE);

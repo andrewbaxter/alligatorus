@@ -30,6 +30,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactTypeOfTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -89,8 +91,8 @@ public record TypeTypeList(TypeListDynamic<?> type) implements Aspect, Type {
             ArtifactTypeOfType body;
             try {
                 body = ArtifactTypeOfTypeCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "TypeTypeList data: failed to parse ArtifactTypeOfType: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeTypeList data: failed to parse ArtifactTypeOfType: " + e.getMessage());
             }
             var heldRes = ArtifactSupport.importArtifact(xx, loc, body.type());
             if (heldRes.hasErrors()) return heldRes.reerr();

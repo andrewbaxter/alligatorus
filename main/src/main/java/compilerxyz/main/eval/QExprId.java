@@ -5,6 +5,8 @@ import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.gen.codec.ArtifactExprArtifactQExprIdCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -30,8 +32,8 @@ public record QExprId(SourceId source, Opt<Long> expr, Opt<QExprId> site) {
             ArtifactExpr.ArtifactQExprId body;
             try {
                 body = ArtifactExprArtifactQExprIdCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "QExprId data: failed to parse ArtifactQExprId: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("QExprId data: failed to parse ArtifactQExprId: " + e.getMessage());
             }
             return EResult.ok(body.toQExprId());
         }

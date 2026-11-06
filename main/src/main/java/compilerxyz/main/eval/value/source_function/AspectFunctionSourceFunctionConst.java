@@ -13,7 +13,6 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.function.TypeFunctionConst;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 
@@ -57,8 +56,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         if (retType.optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }
-        return EResult.ok(
-                DynUtil.regToValue(b.code(), invocation.optUnwrap(), TypeHostedConst.of(xx, retType.optUnwrap())));
+        return DynUtil.registerValue(xx, loc, b.code(), invocation.optUnwrap(), retType.optUnwrap());
     }
 
     @Override

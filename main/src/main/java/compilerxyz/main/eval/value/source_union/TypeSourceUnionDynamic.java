@@ -22,12 +22,15 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
-import compilerxyz.main.eval.aspect.AspectDynamicObject;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
+import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.SourceUnionEmitter;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -41,6 +44,8 @@ import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.codec.ArtifactDataSourceUnionCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -94,6 +99,26 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         this.compiled = base.compiled;
     }
 
+    private Opt<SourceUnionConstructor> constructorInstance = Opt.none();
+
+    public EResult<SourceUnionConstructor> constructor(ExprContext xx, QExprId loc) {
+        if (constructorInstance.optIsSome()) return EResult.ok(constructorInstance.optUnwrap());
+        var loaderRes = set.install(xx, loc);
+        if (loaderRes.hasErrors()) return loaderRes.reerr();
+        var loader = loaderRes.requireValue("TypeSourceUnionDynamic::constructor loader");
+        Object instance;
+        try {
+            var cls = Class.forName(SourceUnionEmitter.constructorBinaryNameFor(baseBinaryName), true, loader);
+            instance = cls.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(
+                    "TypeSourceUnionDynamic::constructor: emitted constructor of " + baseBinaryName + " failed to load",
+                    e);
+        }
+        constructorInstance = Opt.some(MustCast.mustCast(SourceUnionConstructor.class, instance));
+        return EResult.ok(constructorInstance.optUnwrap());
+    }
+
     public TypeSourceUnionDynamic withActiveVariants(TList<Integer> newActive) {
         var normalized = new TList<Integer>(newActive.size());
         for (var i : newActive) {
@@ -138,7 +163,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
-        return Opt.some(ExporterRoot.SOURCE_UNION_CONST);
+        return Opt.some(ExporterRoot.SOURCE_UNION_DYNAMIC);
     }
 
     @Override
@@ -156,7 +181,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicObject.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicObject.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromInternalName(JvmConstants.INTNAME_OBJECT)));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -170,6 +195,9 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         if (key.equals(GenAspectDynamicConst.AspectId)) {
             return Opt.some(new AspectDynamicConstSourceUnionDynamic(this));
         }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             for (var v : variants) {
                 if (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, v.type))
@@ -177,9 +205,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             }
             return Opt.some(new AspectLiftSourceUnionDynamic(this));
         }
-        if (key.equals(identity)
-                || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY)
-                || key.equals(GenAspectFieldUseDynamic.AspectId)) {
+        if (key.equals(identity) || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY)) {
             return Opt.some(this);
         }
         return Opt.none();
@@ -229,7 +255,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             if (set == null) {
                 return EResult.err(
                         loc,
-                        "TypeTypeSourceUnionConst::exporterRootDelegateSelfExport: union not attached to a"
+                        "TypeSourceUnionDynamic::exporterRootDelegateSelfExport: union not attached to a"
                                 + " definition set");
             }
             return ArtifactSupport.implExportIndependentArtifact(xx, tu.artifactIdCell, () -> {
@@ -251,7 +277,8 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         variantsOut,
                         tu.baseBinaryName,
                         tu.compiled.baseBytecode,
-                        tu.compiled.variantBytecode);
+                        tu.compiled.variantBytecode,
+                        tu.compiled.constructorBytecode);
                 return EResult.ok(makeBody.apply(ArtifactDataSourceUnionCodec.toValue(body)));
             });
         }
@@ -260,7 +287,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             if (id.optIsNone()) {
-                return EResult.err(loc, "TypeTypeSourceUnionConst requires an artifact id to deserialize");
+                return EResult.err(loc, "TypeSourceUnionDynamic requires an artifact id to deserialize");
             }
             var idValue = id.optUnwrap();
             return ArtifactSupport.implImportIndependentArtifact(
@@ -272,8 +299,8 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         ArtifactDataSourceUnion body;
                         try {
                             body = ArtifactDataSourceUnionCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>("TypeTypeSourceUnionConst data: failed to parse "
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged("TypeSourceUnionDynamic data: failed to parse "
                                     + "ArtifactDataSourceUnion: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);
@@ -283,6 +310,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         tu.artifactIdCell.set(idValue);
                         tu.compiled.baseBytecode = body.compiledBaseBytecode();
                         tu.compiled.variantBytecode = body.compiledVariantBytecode();
+                        tu.compiled.constructorBytecode = body.compiledConstructorBytecode();
                         for (var v : body.variants()) {
                             tu.active.add(tu.variants.size());
                             tu.variants.add(new SourceUnionVariant(v.tag(), GenType.dynamicType()));
@@ -292,8 +320,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         for (var v : body.variants()) deps.add(v.type());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
-                            var defSetVal =
-                                    defSetAny.requireValue("TypeTypeSourceUnionConst::finalizer defSet artifact");
+                            var defSetVal = defSetAny.requireValue("TypeSourceUnionDynamic::finalizer defSet artifact");
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             tu.initSetReflectively(set);
                             var variantsIt = body.variants().iterator();
@@ -302,7 +329,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                                 var artV = variantsIt.next();
                                 var tRes =
                                         ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, artV.type());
-                                var tVal = tRes.requireValue("TypeTypeSourceUnionConst::finalizer variant type");
+                                var tVal = tRes.requireValue("TypeSourceUnionDynamic::finalizer variant type");
                                 tu.variants.set(i, new SourceUnionVariant(v.tag, tVal));
                             }
                             return tu;

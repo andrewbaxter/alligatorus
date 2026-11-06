@@ -36,7 +36,7 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
                             .optIsSome()) {
                         CodeValue selfLifted = self;
                         if (!DynUtil.dynamicHasCode(self)) {
-                            var liftRes = new ConvertObjectConst(type).convertToDynamic(loc, self);
+                            var liftRes = new ConvertObjectConst(type).convertToDynamic(xx, loc, self);
                             if (liftRes.hasErrors()) return liftRes.reerr();
                             selfLifted = liftRes.requireValue(type.typeDesc() + "::field lift");
                         }

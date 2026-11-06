@@ -18,6 +18,11 @@ public final class ListsGen {
 
     public record Store(String simple, TypeName javaPrim) {}
 
+    public static String storeKindName(String storeSimple) {
+        var prefix = storeSimple.startsWith("ListStore") ? "ListStore" : "OptionStore";
+        return storeSimple.substring(prefix.length()).toUpperCase(Locale.ROOT);
+    }
+
     public record Prim(String name, String storeSimple, ClassName elementClass, long uniqueId) {}
 
     public static final IList<Store> STORES = IList.of(

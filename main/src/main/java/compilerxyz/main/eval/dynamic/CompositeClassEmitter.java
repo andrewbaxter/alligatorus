@@ -19,6 +19,15 @@ public final class CompositeClassEmitter {
         return JvmSort.descriptor(xx, t);
     }
 
+    public static Object slotGet(Class<?> klass, int slotIndex, Object host) {
+        try {
+            return klass.getField(slotFieldName(slotIndex)).get(host);
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            throw new AssertionError(
+                    "CompositeClassEmitter: cannot read slot " + slotIndex + " of " + klass.getName(), e);
+        }
+    }
+
     public static Object construct(ExprContext xx, TList<Type> sortedTypes, Object[] slotValues) {
         var klass = getOrEmit(xx, sortedTypes);
         for (var ctor : klass.getConstructors()) {

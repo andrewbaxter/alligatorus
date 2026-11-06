@@ -12,12 +12,17 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.jvm_object.TypeJvmObjectDynamic;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -75,6 +80,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
         }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             return Opt.some(AspectLiftStringDynamic.INSTANCE);
         }
@@ -85,7 +93,8 @@ public record TypeStringDynamic() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicStringDynamic.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicStringDynamic.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(
+                    JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(String.class))));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);

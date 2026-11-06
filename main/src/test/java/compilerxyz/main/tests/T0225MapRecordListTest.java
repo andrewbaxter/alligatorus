@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
@@ -61,7 +61,7 @@ public final class T0225MapRecordListTest {
                                 e.call(e.mb.log(), e.toStr(e.fld(e.fld(e.v("en"), "value"), "kind"))),
                                 e.foreach(
                                         e.fld(e.fld(e.v("en"), "value"), "path"), "s", e.call(e.mb.log(), e.v("s"))))));
-        assertEquals(TList.of("x", "1", "a", "b", "y", "2"), compileLogs(main));
+        assertIterableEquals(TList.of("x", "1", "a", "b", "y", "2"), compileLogs(main));
     }
 
     @Test
@@ -79,7 +79,7 @@ public final class T0225MapRecordListTest {
                         "en",
                         e.foreach(e.fld(e.fld(e.v("en"), "value"), "path"), "s2", e.push(e.v("l"), e.v("s2")))),
                 e.call(e.mb.log(), e.join(e.v("l"), ",")));
-        assertEquals(TList.of("3", "c", "c"), compileLogs(main));
+        assertIterableEquals(TList.of("3", "c", "c"), compileLogs(main));
     }
 
     private static SourceExpr borrow(TestMbShorthand e, double id, double kind, String... path) {
@@ -179,6 +179,6 @@ public final class T0225MapRecordListTest {
                                                 e.join(e.fld(e.v("b2"), "path"), "."))))),
                 e.let("got", e.callM(e.v("m"), "get", e.dstr("1/7"))),
                 e.foreach(e.fld(e.v("got"), "items"), "b3", e.call(e.mb.log(), e.toStr(e.fld(e.v("b3"), "id")))));
-        assertEquals(TList.of("10:0:a", "11:1:a.b", "10", "11"), compileLogs(main));
+        assertIterableEquals(TList.of("10:0:a", "11:1:a.b", "10", "11"), compileLogs(main));
     }
 }

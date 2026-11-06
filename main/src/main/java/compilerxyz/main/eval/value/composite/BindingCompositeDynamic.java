@@ -1,0 +1,187 @@
+package compilerxyz.main.eval.value.composite;
+
+import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.Code;
+import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.EvalOutcome;
+import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.ExprSubErr;
+import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.BindingDynamicSlot;
+import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
+import compilerxyz.main.eval.value.ValueDynamic;
+import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.gen.Binding;
+import compilerxyz.main.gen.BindingSetter;
+import compilerxyz.main.gen.GenAspectFieldUseDynamic;
+import compilerxyz.prelude.util.IOrderedMap;
+import compilerxyz.prelude.util.MustCast;
+import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
+
+public record BindingCompositeDynamic(
+        CompositeKind kind, TOrderedMap<ConstKey, CompositeScopeField> fields, BindingId slot)
+        implements Binding, BindingDynamicSlot {
+    @Override
+    public BindingId bindingDynamicSlotKey() {
+        return slot;
+    }
+
+    @Override
+    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+        var base = new ValueDynamicSource.Slot(slot, setter);
+        var held = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+        var typeFields = new TOrderedMap<ConstKey, CompositeField>();
+        var heldRuntime = false;
+        for (var entry : fields.entrySet()) {
+            switch (entry.getValue()) {
+                case CompositeScopeField.Slot s -> typeFields.put(entry.getKey(), new CompositeField.Slot(s.type()));
+                case CompositeScopeField.Scope s -> {
+                    var use = EResult.ok(s.binding()
+                            .bindingUse(
+                                    xx,
+                                    loc,
+                                    new BindingSetterCompositeField(kind, fields, entry.getKey(), slot, setter),
+                                    Code.none(loc)));
+                    var useValue =
+                            use.requireValue("BindingCompositeDynamic held use").value();
+                    if (useValue.optIsSome() && TypeCompositeDynamic.register(xx, useValue.optUnwrap())) {
+                        heldRuntime = true;
+                    }
+                    held.put(entry.getKey(), use);
+                    typeFields.put(entry.getKey(), new CompositeField.Held(use));
+                }
+            }
+        }
+        var type = new TypeCompositeDynamic(kind, IOrderedMap.from(typeFields));
+        if (!heldRuntime) return new CodeValue(code, EvalOutcome.ofValue(new ValueDynamic(base, type)));
+        var sort = type.slotSort(xx);
+        var klass = type.klass(xx);
+        var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+        for (var entry : fields.entrySet()) {
+            switch (entry.getValue()) {
+                case CompositeScopeField.Slot s -> {
+                    var childSource = new ValueDynamicSource.Field(
+                            base,
+                            klass,
+                            CompositeClassEmitter.slotFieldName(
+                                    sort.slotOfKey().getOpt(entry.getKey()).optUnwrap()),
+                            CompositeClassEmitter.slotDescriptor(xx, s.type()));
+                    parts.put(
+                            entry.getKey(),
+                            GenAspectFieldUseDynamic.get(xx, loc, s.type())
+                                    .requireValue("BindingCompositeDynamic slot field use")
+                                    .aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource));
+                }
+                case CompositeScopeField.Scope s ->
+                    parts.put(entry.getKey(), held.getOpt(entry.getKey()).optUnwrap());
+            }
+        }
+        return TypeCompositeDynamic.compose(xx, code, kind, parts);
+    }
+
+    @Override
+    public Binding bindingFork() {
+        var forked = new TOrderedMap<ConstKey, CompositeScopeField>();
+        for (var entry : fields.entrySet()) {
+            forked.put(
+                    entry.getKey(),
+                    switch (entry.getValue()) {
+                        case CompositeScopeField.Scope s ->
+                            new CompositeScopeField.Scope(s.binding().bindingFork());
+                        case CompositeScopeField.Slot s -> s;
+                    });
+        }
+        return new BindingCompositeDynamic(kind, forked, slot);
+    }
+
+    @Override
+    public EResult<Binding> bindingMerge(ExprContext xx, QExprId loc, TList<Binding> others) {
+        var errors = new TList<ExprErr>();
+        var merged = new TOrderedMap<ConstKey, CompositeScopeField>();
+        for (var entry : fields.entrySet()) {
+            var key = entry.getKey();
+            switch (entry.getValue()) {
+                case CompositeScopeField.Scope s -> {
+                    var otherBindings = new TList<Binding>(others.size());
+                    var sameShape = true;
+                    for (var other : others) {
+                        switch (MustCast.mustCast(BindingCompositeDynamic.class, other)
+                                .fields
+                                .getOpt(key)
+                                .optUnwrap()) {
+                            case CompositeScopeField.Scope os -> otherBindings.add(os.binding());
+                            case CompositeScopeField.Slot os -> sameShape = false;
+                        }
+                    }
+                    if (!sameShape) {
+                        errors.add(new ExprErr(
+                                loc,
+                                TList.of(new ExprSubErr.Opaque("cannot merge field " + key.constKeyToCanonical()
+                                        + ": it has a different form across branches"))));
+                        merged.put(key, s);
+                        continue;
+                    }
+                    var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
+                    mergedRes.drainInto(errors);
+                    merged.put(
+                            key,
+                            mergedRes.valueOpt().optIsSome()
+                                    ? new CompositeScopeField.Scope(
+                                            mergedRes.valueOpt().optUnwrap())
+                                    : s);
+                }
+                case CompositeScopeField.Slot s -> {
+                    for (var other : others) {
+                        var otherField = MustCast.mustCast(BindingCompositeDynamic.class, other)
+                                .fields
+                                .getOpt(key)
+                                .optUnwrap();
+                        var otherIsSlot =
+                                switch (otherField) {
+                                    case CompositeScopeField.Slot os -> true;
+                                    case CompositeScopeField.Scope os -> false;
+                                };
+                        if (!otherIsSlot) {
+                            errors.add(new ExprErr(
+                                    loc,
+                                    TList.of(new ExprSubErr.Opaque("cannot merge field " + key.constKeyToCanonical()
+                                            + ": it has a different form across branches"))));
+                            break;
+                        }
+                    }
+                    merged.put(key, s);
+                }
+            }
+        }
+        if (!errors.isEmpty()) return EResult.errs(errors);
+        return EResult.ok(new BindingCompositeDynamic(kind, merged, slot));
+    }
+
+    @Override
+    public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        return Binding.bindingDrop(xx, loc, this);
+    }
+
+    private record BindingSetterCompositeField(
+            CompositeKind kind,
+            TOrderedMap<ConstKey, CompositeScopeField> fields,
+            ConstKey key,
+            BindingId slot,
+            BindingSetter parent)
+            implements BindingSetter {
+        @Override
+        public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+            var replaced = new TOrderedMap<ConstKey, CompositeScopeField>();
+            for (var entry : fields.entrySet()) {
+                replaced.put(
+                        entry.getKey(),
+                        entry.getKey().equals(key) ? new CompositeScopeField.Scope(newBinding) : entry.getValue());
+            }
+            return parent.bindingSetterSet(xx, loc, new BindingCompositeDynamic(kind, replaced, slot), dropModified);
+        }
+    }
+}

@@ -215,8 +215,22 @@ public final class T0221ServeTest {
         };
     }
 
-    private static boolean has(List<Announce> announces, Announce wanted) {
-        return announces.stream().anyMatch(a -> a.equals(wanted));
+    private static boolean hasDirty(List<Announce> announces, String path) {
+        return announces.stream().anyMatch(a -> switch (a) {
+            case AnnounceDirty d -> d.path().equals(path);
+            case AnnounceSettled x -> false;
+            case AnnounceCompiled x -> false;
+            case AnnounceRemoved x -> false;
+        });
+    }
+
+    private static boolean hasSettled(List<Announce> announces, String path) {
+        return announces.stream().anyMatch(a -> switch (a) {
+            case AnnounceSettled x -> x.path().equals(path);
+            case AnnounceDirty x -> false;
+            case AnnounceCompiled x -> false;
+            case AnnounceRemoved x -> false;
+        });
     }
 
     @Test
@@ -238,17 +252,17 @@ public final class T0221ServeTest {
 
         try (var h = new Harness(src, tmp.resolve("cache"))) {
             var initial = h.readUntil(x -> settled(x, b));
-            assertTrue(has(initial, new AnnounceDirty(a)) && has(initial, new AnnounceDirty(b)));
+            assertTrue(hasDirty(initial, a) && hasDirty(initial, b));
             assertEquals(1, compiledOf(initial, a).size());
             assertEquals(1, compiledOf(initial, b).size());
             assertEquals("v1", compiledOf(initial, a).get(0).logs().get(0).message());
-            assertTrue(has(initial, new AnnounceSettled(a)));
+            assertTrue(hasSettled(initial, a));
 
             writeModule(Path.of(b), TList.of(mb.return_(mb.str("v2"))));
             var edited = h.readUntil(x -> settled(x, b));
-            assertTrue(has(edited, new AnnounceDirty(a)) && has(edited, new AnnounceDirty(b)));
+            assertTrue(hasDirty(edited, a) && hasDirty(edited, b));
             assertEquals("v2", compiledOf(edited, a).get(0).logs().get(0).message());
-            assertTrue(has(edited, new AnnounceSettled(a)));
+            assertTrue(hasSettled(edited, a));
 
             switch (h.request(new RequestFileState(a))) {
                 case ResponseFileState s -> {
@@ -261,7 +275,12 @@ public final class T0221ServeTest {
 
             Files.delete(Path.of(b));
             var deleted = h.readUntil(x -> settled(x, a));
-            assertTrue(has(deleted, new AnnounceRemoved(b)));
+            assertTrue(deleted.stream().anyMatch(ann -> switch (ann) {
+                case AnnounceRemoved x -> x.path().equals(b);
+                case AnnounceDirty x -> false;
+                case AnnounceSettled x -> false;
+                case AnnounceCompiled x -> false;
+            }));
             var aCompiled = compiledOf(deleted, a).get(0);
             assertEquals(1, aCompiled.errors().size());
             var error = aCompiled.errors().get(0);
@@ -272,10 +291,10 @@ public final class T0221ServeTest {
             assertEquals(new ResponsePause(), h.request(new RequestPause(true)));
             writeModule(Path.of(b), TList.of(mb.return_(mb.str("v3"))));
             var paused = h.readUntil(x -> dirty(x, a));
-            assertTrue(has(paused, new AnnounceDirty(b)) || has(paused, new AnnounceDirty(a)));
+            assertTrue(hasDirty(paused, b) || hasDirty(paused, a));
             var reply = new ArrayList<Response>();
             var flushed = h.requestAnnouncing(new RequestFlush(), reply);
-            assertTrue(has(flushed, new AnnounceSettled(a)) && has(flushed, new AnnounceSettled(b)));
+            assertTrue(hasSettled(flushed, a) && hasSettled(flushed, b));
             assertEquals("v3", compiledOf(flushed, a).get(0).logs().get(0).message());
             switch (reply.get(0)) {
                 case ResponseFlush f -> assertEquals(2, f.compiled().size());

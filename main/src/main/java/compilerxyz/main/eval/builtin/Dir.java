@@ -8,6 +8,8 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.codec.ArtifactDirCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -53,8 +55,8 @@ public record Dir(TOrderedMap<String, byte[]> files) {
             ArtifactDir body;
             try {
                 body = ArtifactDirCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "Dir data: failed to parse ArtifactDir: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("Dir data: failed to parse ArtifactDir: " + e.getMessage());
             }
             return EResult.ok(fromArtifactDir(body));
         }

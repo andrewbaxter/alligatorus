@@ -13,11 +13,13 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.numeric.AspectConsumeDynamicJvmByte;
-import compilerxyz.main.eval.value.numeric.AspectDynamicJvmByte;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAddNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAndNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorBitNotNumeric;
@@ -38,6 +40,7 @@ import compilerxyz.main.eval.value.numeric.AspectOperatorSubNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorUshrNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorXorNumeric;
 import compilerxyz.main.eval.value.numeric.Numerics;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -160,6 +163,9 @@ public record TypeByteDynamic() implements Aspect, Type {
         if (key.equals(GenAspectNumericDynamic.AspectId)) {
             return Opt.some(AspectNumericDynamicByteDynamic.INSTANCE);
         }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             return Opt.some(AspectLiftByteDynamic.INSTANCE);
         }
@@ -176,7 +182,7 @@ public record TypeByteDynamic() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicJvmByte.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicJvmByte.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.DESC_BYTE));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);

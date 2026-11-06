@@ -12,6 +12,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -51,7 +52,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicConstkeyDynamic.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicConstkeyDynamic.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromClass(compilerxyz.main.eval.ConstKey.class)));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));

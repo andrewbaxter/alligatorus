@@ -340,10 +340,10 @@ public enum ExporterRoot implements ArtifactExporter {
             return Record.DELEGATE;
         }
     },
-    RECORD_DATA("record_data") {
+    COMPOSITE_DATA("composite_data") {
         @Override
         ExporterRootDelegate delegate() {
-            return Record.DATA_DELEGATE;
+            return TypeCompositeDynamic.DATA_DELEGATE;
         }
     },
     STRING_CONST("string_const") {
@@ -356,12 +356,6 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return Tuple.DELEGATE;
-        }
-    },
-    TUPLE_DATA("tuple_data") {
-        @Override
-        ExporterRootDelegate delegate() {
-            return Tuple.DATA_DELEGATE;
         }
     },
     UNIQUE_CONST("unique_const") {
@@ -394,7 +388,7 @@ public enum ExporterRoot implements ArtifactExporter {
             return TypeInterfaceMethodDynamic.DELEGATE;
         }
     },
-    SOURCE_OBJECT_CONST("source_object_const") {
+    SOURCE_OBJECT_DYNAMIC("source_object_dynamic") {
         @Override
         ExporterRootDelegate delegate() {
             return TypeSourceObjectDynamic.DELEGATE;
@@ -418,7 +412,7 @@ public enum ExporterRoot implements ArtifactExporter {
             return TypeSourceObjectNewDynamic.DELEGATE;
         }
     },
-    SOURCE_UNION_CONST("source_union_const") {
+    SOURCE_UNION_DYNAMIC("source_union_dynamic") {
         @Override
         ExporterRootDelegate delegate() {
             return TypeSourceUnionDynamic.DELEGATE;

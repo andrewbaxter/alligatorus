@@ -14,7 +14,6 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
@@ -80,6 +79,6 @@ public final class TypeMethodShared {
         if (ret.optIsNone() || out.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), out.optUnwrap(), TypeHostedConst.of(xx, ret.optUnwrap())));
+        return DynUtil.registerValue(xx, loc, b.code(), out.optUnwrap(), ret.optUnwrap());
     }
 }

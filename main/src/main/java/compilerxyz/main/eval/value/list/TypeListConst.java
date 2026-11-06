@@ -29,6 +29,8 @@ import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactListValueCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.ListStore;
@@ -109,8 +111,8 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
             ArtifactListValue body;
             try {
                 body = ArtifactListValueCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "TypeListConst data: failed to parse ArtifactListValue: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeListConst data: failed to parse ArtifactListValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
             var elementTypeOpt =
@@ -160,8 +162,8 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                         ArtifactListType body;
                         try {
                             body = ArtifactListTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeListConst data: failed to parse ArtifactListType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

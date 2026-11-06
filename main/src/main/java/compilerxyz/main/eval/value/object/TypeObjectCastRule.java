@@ -44,7 +44,7 @@ public sealed interface TypeObjectCastRule {
                     JavaDataDescriptor.fromInternalName(method.owner), b.reg(sourceRes.requireValue("sourceCode")));
             var out = b.invokeVirtual(method, receiver);
             var retDesc = method.descriptor.returnDescriptor();
-            if (retDesc.value.charAt(0) == 'L' && !retDesc.value.equals("Ljava/lang/Object;")) {
+            if (retDesc.value().charAt(0) == 'L' && !retDesc.value().equals("Ljava/lang/Object;")) {
                 out = b.checkcast(retDesc, out);
             }
             return EResult.ok(DynUtil.regToValue(b.code(), out, destType));

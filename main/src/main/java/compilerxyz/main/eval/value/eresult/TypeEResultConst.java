@@ -28,6 +28,8 @@ import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactEResultTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactEResultValueCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -91,9 +93,9 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
             ArtifactEResultValue body;
             try {
                 body = ArtifactEResultValueCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc, "TypeEResultConst data: failed to parse ArtifactEResultValue: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged(
+                        "TypeEResultConst data: failed to parse ArtifactEResultValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
             EResult<Object> host;
@@ -145,8 +147,8 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
                         ArtifactEResultType body;
                         try {
                             body = ArtifactEResultTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeEResultConst data: failed to parse ArtifactEResultType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

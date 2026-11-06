@@ -107,21 +107,6 @@ public final class TList<T> implements Iterable<T>, ListStore {
     }
 
     @Override
-    public ListStore listStoreCopy() {
-        return TList.from(this);
-    }
-
-    @Override
-    public boolean equals(Object other) {
-        return other instanceof TList<?> o && backing.equals(o.backing);
-    }
-
-    @Override
-    public int hashCode() {
-        return backing.hashCode();
-    }
-
-    @Override
     public String toString() {
         return backing.toString();
     }

@@ -9,6 +9,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -40,7 +41,7 @@ public record TypeMethodDynamic(
 
     @Override
     public String toString() {
-        return "TypeMethodDynamic[" + klass.value + "." + methodName + descriptor.value() + "]";
+        return "TypeMethodDynamic[" + klass.value() + "." + methodName + descriptor.value() + "]";
     }
 
     public Type arg() {
@@ -67,7 +68,7 @@ public record TypeMethodDynamic(
             return Opt.some(new AspectConsumeDynamicMethod(JvmSort.descriptor(xx, receiver)));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicMethod(JvmSort.descriptor(xx, receiver)));
+            return Opt.some(new AspectDynamicFixed(JvmSort.descriptor(xx, receiver)));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));

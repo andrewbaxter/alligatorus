@@ -20,6 +20,7 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectLift;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -31,24 +32,28 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
+import compilerxyz.main.gen.GenOptionStoreKind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
-import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6516L)
 public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspect, OptionDynamic {
     public final T elementType;
+    private final GenOptionStoreKind storeKind;
+
     public final JavaInternalName storeName;
 
     public final Unique identity;
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
 
-    public TypeOptionSpecializedDynamic(T elementType, JavaInternalName storeName, Unique identity) {
+    public TypeOptionSpecializedDynamic(
+            T elementType, JavaInternalName storeName, Unique identity, GenOptionStoreKind storeKind) {
         this.elementType = elementType;
         this.storeName = storeName;
         this.identity = identity;
+        this.storeKind = storeKind;
     }
 
     @Override
@@ -72,15 +77,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
     }
 
     public OptionStore storeFromBoxed(Opt<Object> payload) {
-        try {
-            return MustCast.mustCast(
-                    OptionStore.class,
-                    Class.forName(storeName.value.replace('/', '.'))
-                            .getMethod("fromOpt", Opt.class)
-                            .invoke(null, payload));
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("option store " + storeName.value + " cannot be constructed", e);
-        }
+        return storeKind.fromBoxed(payload);
     }
 
     @Override
@@ -132,6 +129,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(new AspectSetOptionDynamic(this));
+        }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return Opt.some(new AspectArtifactOptionSpecializedDynamic<>(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {

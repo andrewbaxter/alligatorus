@@ -27,22 +27,12 @@ public record AspectBindTuple(Tuple type) implements AspectBind {
                             throw new IllegalStateException(
                                     "Tuple::bind: element " + index + " of a tuple value has no value");
                     };
-            if (result.hasErrors()) {
-                scope.add(new TupleScopeField.Error(result.errorsOpt().optUnwrap()));
-                continue;
-            }
             var elementCv = result.requireValue("Tuple::bind element");
             var bindRes =
                     GenAspectBind.get(xx, loc, elementCv.value().optUnwrap().valueType());
-            if (bindRes.hasErrors()) {
-                scope.add(new TupleScopeField.Error(bindRes.errorsOpt().optUnwrap()));
-                continue;
-            }
+            if (bindRes.hasErrors()) return bindRes.reerr();
             var bound = bindRes.requireValue("Tuple::bind element aspect").aspectBindBind(xx, loc, elementCv);
-            if (bound.hasErrors()) {
-                scope.add(new TupleScopeField.Error(bound.errorsOpt().optUnwrap()));
-                continue;
-            }
+            if (bound.hasErrors()) return bound.reerr();
             var binding = bound.requireValue("Tuple::bind element binding");
             codes.add(binding.code());
             scope.add(new TupleScopeField.Scope(binding.binding()));

@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.GlobalContext;
@@ -115,7 +115,8 @@ public final class T0071TryInForeachTest {
                         case Result.Err<Sources.SourceResolved, String> err ->
                             throw new AssertionError("main.at does not resolve: " + err.error());
                     };
-            assertEquals(TList.of("ok 1", "[" + sourceId + ":" + locExpr.id().value() + "] boom"), messages);
+            assertIterableEquals(
+                    TList.of("ok 1", "[" + sourceId + ":" + locExpr.id().value() + "] boom"), messages);
         }
     }
 

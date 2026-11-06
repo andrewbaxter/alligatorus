@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
@@ -36,7 +36,7 @@ public final class T0106TypeCompositeTest {
         var main = e.seq(
                 e.let("r", e.mb.as(e.rec(e.p("a", e.dstr("y"))), e.rec(e.p("a", e.mb.typesString())))),
                 e.call(e.mb.log(), e.fld(e.v("r"), "a")));
-        assertEquals(TList.of("y"), compileLogs(main));
+        assertIterableEquals(TList.of("y"), compileLogs(main));
     }
 
     @Test
@@ -49,7 +49,7 @@ public final class T0106TypeCompositeTest {
                                 e.rec(e.p("a", e.rec(e.p("b", e.dstr("nested"))))),
                                 e.rec(e.p("a", e.rec(e.p("b", e.mb.typesString())))))),
                 e.call(e.mb.log(), e.fld(e.v("r"), "a", "b")));
-        assertEquals(TList.of("nested"), compileLogs(main));
+        assertIterableEquals(TList.of("nested"), compileLogs(main));
     }
 
     @Test
@@ -70,7 +70,7 @@ public final class T0106TypeCompositeTest {
                                 e.finish(e.v("d")),
                                 e.ret(e.fld(e.v("fb"), "func"))))),
                 e.call(e.mb.log(), e.call(e.v("g"), e.rec(e.p("a", e.dstr("ar")), e.p("b", e.dstr("gs"))))));
-        assertEquals(TList.of("args"), compileLogs(main));
+        assertIterableEquals(TList.of("args"), compileLogs(main));
     }
 
     private static SourceExpr tupleConcatFn(TestMbShorthand e, SourceExpr argType) {
@@ -96,7 +96,7 @@ public final class T0106TypeCompositeTest {
         var main = e.seq(
                 tupleConcatFn(e, tupT),
                 e.call(e.mb.log(), e.call(e.v("g"), e.mb.as(e.tup(e.dstr("as-"), e.dstr("tuple")), tupT))));
-        assertEquals(TList.of("as-tuple"), compileLogs(main));
+        assertIterableEquals(TList.of("as-tuple"), compileLogs(main));
     }
 
     @Test
@@ -105,7 +105,7 @@ public final class T0106TypeCompositeTest {
         var main = e.seq(
                 tupleConcatFn(e, e.tup(e.mb.typesString(), e.mb.typesString())),
                 e.call(e.mb.log(), e.call(e.v("g"), e.tup(e.dstr("tu"), e.dstr("ple")))));
-        assertEquals(TList.of("tuple"), compileLogs(main));
+        assertIterableEquals(TList.of("tuple"), compileLogs(main));
     }
 
     @Test
@@ -114,7 +114,7 @@ public final class T0106TypeCompositeTest {
         var main = e.seq(
                 e.let("types_rec", e.rec(e.p("t", e.mb.typesInt()))),
                 e.call(e.mb.log(), e.toStr(e.mb.as(e.n(5.), e.fld(e.v("types_rec"), "t")))));
-        assertEquals(TList.of("5"), compileLogs(main));
+        assertIterableEquals(TList.of("5"), compileLogs(main));
     }
 
     @Test
@@ -135,7 +135,7 @@ public final class T0106TypeCompositeTest {
                 e.let("r", e.mb.as(e.rec(e.p("a", e.dstr("ay")), e.p("b", e.dstr("bee"))), e.v("t"))),
                 e.call(e.mb.log(), e.fld(e.v("r"), "a")),
                 e.call(e.mb.log(), e.fld(e.v("r"), "b")));
-        assertEquals(TList.of("ay", "bee"), compileLogs(main));
+        assertIterableEquals(TList.of("ay", "bee"), compileLogs(main));
     }
 
     @Test
@@ -151,6 +151,6 @@ public final class T0106TypeCompositeTest {
                 e.let("r", e.mb.as(e.tup(e.dstr("first"), e.dstr("second")), e.v("t"))),
                 e.call(e.mb.log(), elem(e, e.v("r"), 0)),
                 e.call(e.mb.log(), elem(e, e.v("r"), 1)));
-        assertEquals(TList.of("first", "second"), compileLogs(main));
+        assertIterableEquals(TList.of("first", "second"), compileLogs(main));
     }
 }

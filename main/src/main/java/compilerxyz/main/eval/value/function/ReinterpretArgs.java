@@ -82,7 +82,7 @@ record ReinterpretArgs(CodeDynamicReg value, Type targetType, JavaDataDescriptor
                             + ": target type "
                             + targetType.typeDesc()
                             + " has non-object runtime representation "
-                            + targetJvmClass.value
+                            + targetJvmClass.value()
                             + "; only object-shaped targets are supported");
         }
         return EResult.ok(new ReinterpretArgs(sourceRegOpt.optUnwrap(), targetType, targetJvmClass));

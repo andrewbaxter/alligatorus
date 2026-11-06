@@ -111,7 +111,8 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
             return Opt.some(this);
         }
         if (key.equals(GenAspectType.AspectId)) {
-            if (meta.lift() == ObjectLiftKind.SELF || Type.class.isAssignableFrom(externalHostClass)) {
+            if (meta.lift() == ObjectLiftKind.SELF
+                    || meta.trivialIdentityAspects().contains(GenTrivialIdentityAspects.TYPE_IDENTITY)) {
                 return Opt.some(new AspectTypeObjectConst(this));
             }
             return Opt.none();
@@ -169,7 +170,7 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
                 var codeCast = CodeDynamic.castOpt(loc, cv.code());
                 if (codeCast.hasErrors()) return codeCast.reerr();
                 if (codeCast.requireValue("code").optIsNone()) {
-                    var dynRes = new ConvertObjectConst(this).convertToDynamic(loc, cv);
+                    var dynRes = new ConvertObjectConst(this).convertToDynamic(xx, loc, cv);
                     if (dynRes.hasErrors()) return dynRes.reerr();
                     materialized = dynRes.requireValue(typeDesc() + "::typeCastTo materialize");
                 }

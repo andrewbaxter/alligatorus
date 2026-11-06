@@ -95,7 +95,8 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
         var xxDynRes = DynUtil.valueReg(xx, loc, xxCv);
         if (xxDynRes.hasErrors()) return xxDynRes.reerr();
 
-        var uniqueEntry = new EvalContext.ExternalEntry(new BindingId(), type, new External(new ExternalHost.Id(auq)));
+        var uniqueEntry =
+                EvalContext.ExternalEntry.of(xx, new BindingId(), type, new External(new ExternalHost.Id(auq)));
 
         var b = new JavaBytecodeBuilder(loc);
         var argumentAdd = b.addCode(loc, argument.code());

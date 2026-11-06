@@ -10,6 +10,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -63,7 +64,8 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicBoolDynamicBox.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicBoolDynamicBox.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(
+                    JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Boolean.class))));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));
@@ -97,7 +99,8 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return destType.typeIsEqual(xx, this)
+        return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_BOOL_DYNAMIC_BOX_IDENTITY)
+                        .optIsSome()
                 || GenAspectBoolDynamic.getMaybe(xx, destType).optIsSome();
     }
 
@@ -136,7 +139,8 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        if (destType.typeIsEqual(xx, this)) return EResult.ok(cv);
+        if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_BOOL_DYNAMIC_BOX_IDENTITY)
+                .optIsSome()) return EResult.ok(cv);
         var selfRes = DynUtil.valueReg(xx, loc, cv);
         if (selfRes.hasErrors()) return selfRes.reerr();
         var b = new JavaBytecodeBuilder(loc);

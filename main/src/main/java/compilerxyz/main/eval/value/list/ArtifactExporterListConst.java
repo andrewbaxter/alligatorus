@@ -10,6 +10,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.codec.ArtifactListValueCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.util.Opt;
@@ -23,7 +24,8 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
         var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType()));
         var elementArts = new TList<Artifact>();
         for (var host : TypeListConst.hostElements(self)) {
-            var elementArt = erb.mustErMaybeUnreachable(Exporters.exportData(xx, loc, type.elementType(), host));
+            var elementArt = erb.mustErMaybeUnreachable(
+                    Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
             if (elementArt.optIsSome()) elementArts.add(elementArt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

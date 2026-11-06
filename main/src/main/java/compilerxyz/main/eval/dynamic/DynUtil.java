@@ -10,11 +10,8 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
-import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.External;
-import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -23,13 +20,13 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectDynamicBoxed;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
@@ -40,7 +37,6 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.lang.reflect.Array;
 import java.util.Iterator;
 import org.objectweb.asm.Opcodes;
 
@@ -133,33 +129,6 @@ public final class DynUtil {
         }
         for (var arg : args) regs.add(b.reg(arg));
         return b.invoke(Opcodes.INVOKESTATIC, klass, methodName, desc, false, regs);
-    }
-
-    public static Class<?> hostClass(ExprContext xx, JavaDataDescriptor desc) {
-        var d = desc.value;
-        return switch (d.charAt(0)) {
-            case 'I' -> int.class;
-            case 'J' -> long.class;
-            case 'S' -> short.class;
-            case 'B' -> byte.class;
-            case 'F' -> float.class;
-            case 'D' -> double.class;
-            case 'Z' -> boolean.class;
-            case 'C' -> char.class;
-            case '[' ->
-                Array.newInstance(hostClass(xx, new JavaDataDescriptor(d.substring(1))), 0)
-                        .getClass();
-            default -> {
-                var name = d.substring(1, d.length() - 1).replace('/', '.');
-                var loaderOpt = xx.vx.ix.dynamic.classLoader;
-                ClassLoader loader = loaderOpt.optIsSome() ? loaderOpt.optUnwrap() : DynRuntime.class.getClassLoader();
-                try {
-                    yield Class.forName(name, false, loader);
-                } catch (ClassNotFoundException e) {
-                    throw new AssertionError("ConstHost: host class " + name + " not found", e);
-                }
-            }
-        };
     }
 
     public static DefinitionSetClassLoader classLoaderOrCreate(
@@ -287,14 +256,7 @@ public final class DynUtil {
         var vtype = value.valueType();
         var consumeOpt = GenAspectConsumeDynamic.getMaybe(xx, vtype);
         if (consumeOpt.optIsNone()) {
-            var entry = new EvalContext.ExternalEntry(
-                    new BindingId(),
-                    new TypeHostedConst(vtype),
-                    new External(new ExternalHost.HostValue(Value.class, value)));
-            var b = new JavaBytecodeBuilder(loc);
-            var carryRes = b.addCode(loc, cv.code());
-            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            return EResult.ok(b.code(b.external(entry)));
+            return EResult.err(loc, "value of type " + vtype.typeDesc() + " has no runtime form");
         }
         var consumed = consumeOpt.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv);
         if (consumed.hasErrors()) return consumed.reerr();
@@ -316,8 +278,11 @@ public final class DynUtil {
     }
 
     public static EResult<CodeValue> consumeThenRestamp(ExprContext xx, QExprId loc, CodeValue cv, Type type) {
+        var registerRes = registerType(xx, loc, type);
+        if (registerRes.hasErrors()) return registerRes.reerr();
+        var register = registerRes.requireValue("DynUtil::consumeThenRestamp register");
         if (cv.value().optIsSome() && sourceOf(cv.value().optUnwrap()).optIsSome()) {
-            return EResult.ok(dynamicCastKeepingSource(cv, TypeHostedConst.of(xx, type)));
+            return EResult.ok(dynamicCastKeepingSource(cv, register));
         }
         var valueType = cv.value().optUnwrap().valueType();
         var consumedRes = GenAspectConstDynamic.getMaybe(xx, valueType).optIsSome()
@@ -325,7 +290,22 @@ public final class DynUtil {
                 : materialize(xx, loc, cv);
         if (consumedRes.hasErrors()) return consumedRes.reerr();
         var consumed = consumedRes.requireValue("DynUtil::consumeThenRestamp consumed");
-        return EResult.ok(regToValue(consumed.code(), consumed.reg(), TypeHostedConst.of(xx, type)));
+        return EResult.ok(regToValue(consumed.code(), consumed.reg(), register));
+    }
+
+    public static EResult<Type> registerType(ExprContext xx, QExprId loc, Type declared) {
+        var register = TypeForms.registerForm(xx, declared);
+        if (GenAspectDynamic.getMaybe(xx, register).optIsNone()) {
+            return EResult.err(loc, "type " + declared.typeDesc() + " has no runtime form");
+        }
+        return EResult.ok(register);
+    }
+
+    public static EResult<CodeValue> registerValue(
+            ExprContext xx, QExprId loc, CodeDynamic code, JavaBytecodeReg reg, Type declared) {
+        var registerRes = registerType(xx, loc, declared);
+        if (registerRes.hasErrors()) return registerRes.reerr();
+        return EResult.ok(regToValue(code, reg, registerRes.requireValue("DynUtil::registerValue register")));
     }
 
     public static CodeValue dynamicCastKeepingSource(CodeValue cv, Type type) {

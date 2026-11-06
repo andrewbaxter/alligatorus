@@ -28,6 +28,8 @@ import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -92,8 +94,8 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
             ArtifactOptionValue body;
             try {
                 body = ArtifactOptionValueCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "TypeOptionConst data: failed to parse ArtifactOptionValue: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeOptionConst data: failed to parse ArtifactOptionValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
             var elementTypeOpt =
@@ -145,8 +147,8 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                         ArtifactOptionType body;
                         try {
                             body = ArtifactOptionTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeOptionConst data: failed to parse ArtifactOptionType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

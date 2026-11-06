@@ -831,7 +831,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
     }
 
     private static FieldInsnNode fieldInsn(int opcode, JavaStaticFieldRef field) {
-        return new FieldInsnNode(opcode, field.owner.value, field.name, field.descriptor.value());
+        return new FieldInsnNode(opcode, field.owner.value(), field.name, field.descriptor.value());
     }
 
     private static void pushLine(TList<Item> flat, int line) {
@@ -885,7 +885,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         if (desc.isReference() && !desc.equals(JvmConstants.DESC_OBJECT)) {
                             segs.get(argc)
                                     .add(new TypeInsnNode(
-                                            CHECKCAST, desc.isObject() ? desc.internalName().value : desc.value()));
+                                            CHECKCAST,
+                                            desc.isObject()
+                                                    ? desc.internalName().value()
+                                                    : desc.value()));
                         }
                     } else {
                         var desc = n.args.get(0).desc;
@@ -903,13 +906,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             case JavaBytecodeInsnBody.VarIndexed v -> segs.get(argc).add(new VarInsnNode(v.opcode(), v.index()));
             case JavaBytecodeInsnBody.External e -> {
                 var field = refs.external(e.entry());
-                segs.get(argc).add(new FieldInsnNode(GETSTATIC, field.owner.value, field.name, field.descriptor.value));
+                segs.get(argc)
+                        .add(new FieldInsnNode(GETSTATIC, field.owner.value(), field.name, field.descriptor.value()));
             }
             case JavaBytecodeInsnBody.New nw -> {
-                segs.get(0).add(new TypeInsnNode(NEW, nw.klass().value));
+                segs.get(0).add(new TypeInsnNode(NEW, nw.klass().value()));
                 segs.get(0).add(new InsnNode(DUP));
                 segs.get(argc)
-                        .add(new MethodInsnNode(INVOKESPECIAL, nw.klass().value, "<init>", nw.ctor().value, false));
+                        .add(new MethodInsnNode(
+                                INVOKESPECIAL,
+                                nw.klass().value(),
+                                "<init>",
+                                nw.ctor().value(),
+                                false));
             }
             case JavaBytecodeInsnBody.ArrayNew an -> {
                 segs.get(0).add(intConst(argc));
@@ -1006,13 +1015,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                                     "var " + v.opcode() + " #" + v.index();
                                                 case JavaBytecodeInsnBody.New nw -> "new " + nw.klass();
                                                 case JavaBytecodeInsnBody.ArrayNew an ->
-                                                    "newarray " + an.element().value;
+                                                    "newarray " + an.element().value();
                                                 case JavaBytecodeInsnBody.External e ->
                                                     "external "
                                                             + e.entry()
-                                                                    .external()
-                                                                    .externalHostClass()
-                                                                    .getSimpleName();
+                                                                    .descriptor()
+                                                                    .value();
                                             });
                                     sb.append('(');
                                     for (int i = 0; i < n.args.size(); i++) {
@@ -1054,7 +1062,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
     }
 
     private static String regName(JavaBytecodeReg r) {
-        return "r" + Integer.toHexString(System.identityHashCode(r)) + ":" + r.desc.value;
+        return "r" + Integer.toHexString(System.identityHashCode(r)) + ":" + r.desc.value();
     }
 
     private static RegInfo regInfo(IdentityHashMap<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {

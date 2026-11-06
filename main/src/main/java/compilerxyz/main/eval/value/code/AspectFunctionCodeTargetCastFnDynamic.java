@@ -48,8 +48,8 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         }
         var selfRes = DynUtil.valueReg(xx, loc, self);
         if (selfRes.hasErrors()) return selfRes.reerr();
-        var locEntry = new EvalContext.ExternalEntry(
-                new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
+        var locEntry = EvalContext.ExternalEntry.of(
+                xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
         var b = new JavaBytecodeBuilder(loc);
         var destObjectOpt = AspectLookup.getMaybe(
                 xx,

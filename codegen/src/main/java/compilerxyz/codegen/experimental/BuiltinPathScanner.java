@@ -268,13 +268,15 @@ public final class BuiltinPathScanner {
                 for (var prim : ListsGen.PRIMS) {
                     if (!prim.storeSimple().equals(cn.simpleName())) continue;
                     specialized = Opt.some(CodeBlock.of(
-                            "new $T(new $T(), $T.fromClass($T.class), $T.$L, false)",
+                            "new $T<>(new $T(), $T.fromClass($T.class), $T.$L, false, $T.$L)",
                             ListsGen.LIST_DYNAMIC,
                             prim.elementClass(),
                             ClassName.get("compilerxyz.main.eval.dynamic", "JavaInternalName"),
                             cn,
                             ListsGen.GEN_IDENTITIES,
-                            ListsGen.constantName(ListsGen.snake(ListsGen.typeSimple(prim)))));
+                            ListsGen.constantName(ListsGen.snake(ListsGen.typeSimple(prim))),
+                            ClassName.get(ListsGen.GEN_PACKAGE, "GenListStoreKind"),
+                            ListsGen.storeKindName(prim.storeSimple())));
                     break;
                 }
             }

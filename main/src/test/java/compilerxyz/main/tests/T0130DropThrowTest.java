@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ExprErr;
@@ -1020,7 +1020,7 @@ public final class T0130DropThrowTest {
                                 Opt.none()),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(TList.of("boom", "after"), messages(res));
+        assertIterableEquals(TList.of("boom", "after"), messages(res));
     }
 
     @Test
@@ -1034,7 +1034,7 @@ public final class T0130DropThrowTest {
                         Opt.none(),
                         Opt.some(mb.seqOf(mb.call(mb.log(), mb.str("finally")), mb.tupleOf()))))));
         var res = compileOk(modules);
-        assertEquals(TList.of("body", "finally"), messages(res));
+        assertIterableEquals(TList.of("body", "finally"), messages(res));
     }
 
     @Test
@@ -1051,7 +1051,7 @@ public final class T0130DropThrowTest {
                                 Opt.none()),
                         mb.call(mb.log(), mb.str("done")))));
         var res = compileOk(modules);
-        assertEquals(TList.of("boom", "done"), messages(res));
+        assertIterableEquals(TList.of("boom", "done"), messages(res));
     }
 
     @Test
@@ -1122,7 +1122,7 @@ public final class T0130DropThrowTest {
                                 "e", mb.builtin("types", "string"), mb.call(mb.log(), mb.scopeUse("e")))),
                         Opt.none()))));
         var res = compileOk(modules);
-        assertEquals(TList.of("boom"), messages(res));
+        assertIterableEquals(TList.of("boom"), messages(res));
     }
 
     @Test
@@ -1203,7 +1203,7 @@ public final class T0130DropThrowTest {
                                         mb.seqOf(mb.call(mb.log(), mb.scopeUse("e")), mb.tupleOf()))),
                                 Opt.none()))));
         var res = compileOk(modules);
-        assertEquals(TList.of("x"), messages(res));
+        assertIterableEquals(TList.of("x"), messages(res));
     }
 
     @Test
@@ -1220,7 +1220,7 @@ public final class T0130DropThrowTest {
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.some(mb.seqOf(mb.call(mb.log(), mb.str("always")), mb.tupleOf()))))));
         var res = compileOk(modules);
-        assertEquals(TList.of("caught", "always"), messages(res));
+        assertIterableEquals(TList.of("caught", "always"), messages(res));
     }
 
     @Test
@@ -1246,7 +1246,7 @@ public final class T0130DropThrowTest {
                                 mb.seqOf(mb.call(mb.log(), mb.str("outer")), mb.tupleOf()))),
                         Opt.none()))));
         var res = compileOk(modules);
-        assertEquals(TList.of("caught", "always", "outer"), messages(res));
+        assertIterableEquals(TList.of("caught", "always", "outer"), messages(res));
     }
 
     @Test
@@ -1261,7 +1261,7 @@ public final class T0130DropThrowTest {
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
         var messages = messages(res);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("after", "dropped"),
                 messages,
                 () -> "end-of-scope drop should run after body; got logs=" + messages);
@@ -1279,7 +1279,7 @@ public final class T0130DropThrowTest {
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
         var messages = messages(res);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("dropped", "after"),
                 messages,
                 () -> "discarded seq entry should be dropped before next entry; got logs=" + messages);
@@ -1419,7 +1419,7 @@ public final class T0130DropThrowTest {
                                 Opt.none()),
                         mb.seqOf(mb.call(mb.log(), mb.str("after")), mb.tupleOf()))));
         var res = compileOk(modules);
-        assertEquals(TList.of("body", "after"), messages(res));
+        assertIterableEquals(TList.of("body", "after"), messages(res));
     }
 
     @Test
@@ -1591,7 +1591,7 @@ public final class T0130DropThrowTest {
                         mb.tupleOf(canaryInstance(mb, "cA", "a"), mb.str("const_b"), canaryInstance(mb, "cC", "c")),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("drop_C", "drop_A", "after"),
                 messages(res),
                 () -> "sourceless tuple drop should reverse construction order; got " + messages(res));
@@ -1614,7 +1614,7 @@ public final class T0130DropThrowTest {
                                         canaryInstance(mb, "cC", "c"))),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("after", "drop_C", "drop_A"),
                 messages(res),
                 () -> "sourced tuple drop should reverse construction order at end of scope; got " + messages(res));
@@ -1635,7 +1635,7 @@ public final class T0130DropThrowTest {
                                 new TestMb.RecordPair("c", canaryInstance(mb, "cC", "c")))),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("drop_C", "drop_A", "after"),
                 messages(res),
                 () -> "sourceless record drop should reverse construction order (canonical: a,b,c); got "
@@ -1659,7 +1659,7 @@ public final class T0130DropThrowTest {
                                         new TestMb.RecordPair("c", canaryInstance(mb, "cC", "c"))))),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("after", "drop_C", "drop_A"),
                 messages(res),
                 () -> "sourced record drop should reverse construction order at end of scope; got " + messages(res));
@@ -1682,7 +1682,7 @@ public final class T0130DropThrowTest {
                         mb.as(sourceRecord, reorderedType),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("drop_A", "drop_B", "after"),
                 messages(res),
                 () -> "sourceless record cast should reorder to target (b, a); reverse-iterated drop"
@@ -1707,7 +1707,7 @@ public final class T0130DropThrowTest {
                         mb.bind("r", mb.as(mb.scopeUse("src"), reorderedType)),
                         mb.call(mb.log(), mb.str("after")))));
         var res = compileOk(modules);
-        assertEquals(
+        assertIterableEquals(
                 TList.of("after", "drop_A", "drop_B", "drop_B", "drop_A"),
                 messages(res),
                 () -> "record cast should reorder r's field layout to match target (b, a); reverse-drop"

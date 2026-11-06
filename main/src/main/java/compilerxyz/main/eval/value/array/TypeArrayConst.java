@@ -29,6 +29,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactArrayTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactArrayValueCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -94,8 +96,8 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             ArtifactArrayValue body;
             try {
                 body = ArtifactArrayValueCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "TypeArrayConst data: failed to parse ArtifactArrayValue: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeArrayConst data: failed to parse ArtifactArrayValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
             var elementTypeOpt =
@@ -109,7 +111,9 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var array = Array.newInstance(
-                    DynUtil.hostClass(xx, JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType))),
+                    JvmSort.hostClass(
+                            JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)),
+                            DynUtil.classLoaderOrCreate(xx.vx.ix, new TList<>())),
                     hosts.size());
             for (int i = 0; i < hosts.size(); i++) Array.set(array, i, hosts.get(i));
             return EResult.ok(array);
@@ -149,9 +153,8 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                     ArtifactArrayType body;
                     try {
                         body = ArtifactArrayTypeCodec.fromValue(raw);
-                    } catch (RuntimeException e) {
-                        return new Result.Err<>(
-                                "array type data: failed to parse ArtifactArrayType: " + e.getMessage());
+                    } catch (Json.DeserializationException e) {
+                        throw new CacheDamaged("array type data: failed to parse ArtifactArrayType: " + e.getMessage());
                     }
                     return new Result.Ok<>(body);
                 },

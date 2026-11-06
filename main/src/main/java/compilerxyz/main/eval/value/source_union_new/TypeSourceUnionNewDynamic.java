@@ -26,6 +26,8 @@ import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceUnionNewCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -100,8 +102,8 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
                         ArtifactDataSourceUnionNew body;
                         try {
                             body = ArtifactDataSourceUnionNewCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>("TypeSourceUnionNewDynamic data: failed to parse "
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged("TypeSourceUnionNewDynamic data: failed to parse "
                                     + "ArtifactDataSourceUnionNew: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

@@ -18,7 +18,10 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.object.TypeObjectDynamic;
 import compilerxyz.main.gen.GenAspectArtifact;
@@ -34,6 +37,8 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenTypeExpr;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactExprCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -62,8 +67,8 @@ public record TypeExpr() implements Aspect, Type, Value {
             ArtifactExpr body;
             try {
                 body = ArtifactExprCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "TypeExpr data: failed to parse ArtifactExpr: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeExpr data: failed to parse ArtifactExpr: " + e.getMessage());
             }
             var exprRes = ExprArtifacts.exprFromArtifact(xx, body);
             if (exprRes.hasErrors()) return exprRes.reerr();
@@ -113,7 +118,8 @@ public record TypeExpr() implements Aspect, Type, Value {
             return Opt.some(new AspectConsumeDynamicExpr(this));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicExpr(this));
+            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromInternalName(
+                    JavaInternalName.fromClass(compilerxyz.main.eval.expr.StagedExprCell.class))));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -167,7 +173,7 @@ public record TypeExpr() implements Aspect, Type, Value {
         if (sourceType
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
                 .optIsSome()) {
-            return new ConvertExprConst(new TypeExprConst()).convertToDynamic(loc, cv);
+            return new ConvertExprConst(new TypeExprConst()).convertToDynamic(xx, loc, cv);
         }
         if (sourceType
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_STAGED_PLACEHOLDER_IDENTITY)

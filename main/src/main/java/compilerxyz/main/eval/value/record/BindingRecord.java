@@ -6,7 +6,6 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
-import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
@@ -29,7 +28,6 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
                                             loc,
                                             new BindingSetterRecordField(fields, entry.getKey(), setter),
                                             Code.none(loc)));
-                        case RecordScopeField.Error e -> EResult.errs(e.errors());
                     });
         }
         return xx.target.targetRecord(xx, loc, code, parts);
@@ -44,7 +42,6 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
                     switch (entry.getValue()) {
                         case RecordScopeField.Scope s ->
                             new RecordScopeField.Scope(s.binding().bindingFork());
-                        case RecordScopeField.Error e -> e;
                     });
         }
         return new BindingRecord(forked);
@@ -61,38 +58,24 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
         var errors = new TList<ExprErr>();
         for (var entry : fields.entrySet()) {
             var key = entry.getKey();
-            switch (entry.getValue()) {
-                case RecordScopeField.Scope s -> {
-                    var otherBindings = new TList<Binding>(others.size());
-                    var sameShape = true;
-                    for (var other : others) {
-                        switch (MustCast.mustCast(BindingRecord.class, other)
-                                .fields
-                                .getOpt(key)
-                                .optUnwrap()) {
-                            case RecordScopeField.Scope os -> otherBindings.add(os.binding());
-                            case RecordScopeField.Error os -> sameShape = false;
-                        }
-                    }
-                    if (!sameShape) {
-                        errors.add(new ExprErr(
-                                loc,
-                                TList.of(new ExprSubErr.Opaque("cannot merge BindingRecord: field " + key
-                                        + " has a different variant across branches"))));
-                        merged.put(key, s);
-                        continue;
-                    }
-                    var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
-                    mergedRes.drainInto(errors);
-                    merged.put(
-                            key,
-                            mergedRes.valueOpt().optIsSome()
-                                    ? new RecordScopeField.Scope(
-                                            mergedRes.valueOpt().optUnwrap())
-                                    : s);
-                }
-                case RecordScopeField.Error e -> merged.put(key, e);
+            var s = MustCast.mustCast(RecordScopeField.Scope.class, entry.getValue());
+            var otherBindings = new TList<Binding>(others.size());
+            for (var other : others) {
+                otherBindings.add(MustCast.mustCast(
+                                RecordScopeField.Scope.class,
+                                MustCast.mustCast(BindingRecord.class, other)
+                                        .fields
+                                        .getOpt(key)
+                                        .optUnwrap())
+                        .binding());
             }
+            var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
+            mergedRes.drainInto(errors);
+            merged.put(
+                    key,
+                    mergedRes.valueOpt().optIsSome()
+                            ? new RecordScopeField.Scope(mergedRes.valueOpt().optUnwrap())
+                            : s);
         }
         if (!errors.isEmpty()) return EResult.errs(errors);
         return EResult.ok(new BindingRecord(merged));

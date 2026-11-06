@@ -10,6 +10,8 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.gen.codec.ValueSourceObjectConstArtifactValueSourceObjectCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.SafeJsonSerializable;
 import compilerxyz.prelude.util.MustCast;
@@ -41,12 +43,10 @@ public final class ValueSourceObjectConst {
         ArtifactValueSourceObject body;
         try {
             body = ValueSourceObjectConstArtifactValueSourceObjectCodec.fromValue(data);
-        } catch (RuntimeException e) {
-            return EResult.err(
-                    loc,
-                    "ValueSourceObjectConst::exporterRootDelegateSelfFromArtifactData: failed to parse "
-                            + "ArtifactValueSourceObject: "
-                            + e.getMessage());
+        } catch (Json.DeserializationException e) {
+            throw new CacheDamaged("ValueSourceObjectConst::exporterRootDelegateSelfFromArtifactData: failed to parse "
+                    + "ArtifactValueSourceObject: "
+                    + e.getMessage());
         }
         var typeRes = ArtifactSupport.importArtifact(xx, loc, body.typeArtifact());
         if (typeRes.hasErrors()) return typeRes.reerr();

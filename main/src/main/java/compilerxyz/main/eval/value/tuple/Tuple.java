@@ -22,16 +22,14 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
-import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.composite.CompositeField;
 import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
-import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectTuple;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectBind;
@@ -45,7 +43,6 @@ import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
-import compilerxyz.main.gen.codec.ArtifactTupleDataCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -156,68 +153,6 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
         };
     }
 
-    public static Object compositeOf(ExprContext xx, Tuple declared, Tuple value) {
-        var slotTypes = new TList<Type>();
-        var slotIndices = new TList<Integer>();
-        for (int i = 0; i < declared.elements().size(); i++) {
-            switch (declared.elements().get(i)) {
-                case TupleElement.Dynamic d -> {
-                    slotTypes.add(d.type());
-                    slotIndices.add(i);
-                }
-                case TupleElement.EvalRes held -> {}
-            }
-        }
-        var keyed = new TOrderedMap<ConstKey, Type>();
-        for (int j = 0; j < slotTypes.size(); j++) keyed.put(new ConstKey.Uint(slotIndices.get(j)), slotTypes.get(j));
-        var slotInfo = TypeCompositeDynamic.slotSort(xx, CompositeKind.TUPLE, keyed);
-        var args = new Object[slotTypes.size()];
-        for (int j = 0; j < slotTypes.size(); j++) {
-            var index = slotIndices.get(j);
-            var elementValue =
-                    switch (value.elements().get(index)) {
-                        case TupleElement.EvalRes held ->
-                            held.result()
-                                    .requireValue("Tuple::compositeOf element result")
-                                    .value()
-                                    .optUnwrap();
-                        case TupleElement.Dynamic d ->
-                            throw new IllegalStateException(
-                                    "Tuple::compositeOf: imported tuple element " + index + " has no value");
-                    };
-            args[slotInfo.slotOfKey().getOpt(new ConstKey.Uint(index)).optUnwrap()] =
-                    Record.hostOf(xx, slotTypes.get(j), elementValue);
-        }
-        return CompositeClassEmitter.construct(xx, slotInfo.sortedTypes(), args);
-    }
-
-    public static final ExporterRootDelegate DATA_DELEGATE = new ExporterRootDelegate() {
-        @Override
-        public EResult<Artifact> exporterRootDelegateSelfExport(
-                ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
-            return EResult.err(loc, "tuple data is exported through its type");
-        }
-
-        @Override
-        public EResult<Object> exporterRootDelegateSelfFromArtifactData(
-                ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            ArtifactTupleData body;
-            try {
-                body = ArtifactTupleDataCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "tuple data: failed to parse ArtifactTupleData: " + e.getMessage());
-            }
-            var erb = new Erb(loc);
-            var declared = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.type()));
-            var value = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.value()));
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            return EResult.ok(compositeOf(
-                    xx,
-                    MustCast.mustCast(Tuple.class, declared.optUnwrap()),
-                    MustCast.mustCast(Tuple.class, value.optUnwrap())));
-        }
-    };
-
     @Override
     public String typeDesc() {
         var parts = new TList<String>(elements.size());
@@ -253,7 +188,7 @@ public record Tuple(IList<TupleElement> elements, ArtifactSupport.ArtifactIdHold
             out.put(
                     new ConstKey.Uint(i),
                     switch (elements.get(i)) {
-                        case TupleElement.Dynamic d -> new CompositeField.Slot(TypeHostedConst.of(xx, d.type()));
+                        case TupleElement.Dynamic d -> new CompositeField.Slot(TypeForms.registerForm(xx, d.type()));
                         case TupleElement.EvalRes er -> new CompositeField.Held(er.result());
                     });
         }

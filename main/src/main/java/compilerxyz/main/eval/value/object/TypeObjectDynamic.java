@@ -17,12 +17,15 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.source_interface.InterfaceCell;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectAspect;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
@@ -35,6 +38,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectOperatorEq;
+import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
@@ -119,10 +123,6 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         return unionVariants.optUnwrap();
     }
 
-    public boolean isLinked() {
-        return methods.optIsSome();
-    }
-
     public IList<ObjectDataField> dataFields() {
         return dataFields.optUnwrap();
     }
@@ -141,10 +141,6 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
 
     public IList<Unique> trivialIdentityAspects() {
         return meta.trivialIdentityAspects();
-    }
-
-    public TypeObjectMeta meta() {
-        return meta;
     }
 
     public IList<TypeObjectCastRule> castRules() {
@@ -239,6 +235,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         if (key.equals(GenTrivialIdentityAspects.TYPE_OBJECT_DYNAMIC_IDENTITY)) {
             return Opt.some(this);
         }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             switch (meta.lift()) {
                 case OBJECT -> {
@@ -255,6 +254,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
+        }
+        if (key.equals(GenAspectSet.AspectId)) {
+            return Opt.some(AspectSetDynamicDefault.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);

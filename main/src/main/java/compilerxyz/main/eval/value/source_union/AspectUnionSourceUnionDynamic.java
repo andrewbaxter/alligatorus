@@ -9,7 +9,6 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.SourceUnionEmitter;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.prelude.util.TList;
 
@@ -46,6 +45,6 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var baseReg = b.reg(baseRes.requireValue("AspectUnionSourceUnionDynamic::extract base"));
         var variant = b.checkcast(JavaDataDescriptor.fromInternalName(internal), baseReg);
         var payload = b.getField(internal, SourceUnionEmitter.PAYLOAD_FIELD, payloadDesc, variant);
-        return EResult.ok(DynUtil.regToValue(b.code(), payload, TypeHostedConst.of(xx, variantType)));
+        return DynUtil.registerValue(xx, loc, b.code(), payload, variantType);
     }
 }

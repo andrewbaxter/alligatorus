@@ -34,6 +34,7 @@ import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
 import compilerxyz.main.eval.value.int_.TypeIntDynamic;
 import compilerxyz.main.gen.AspectLift;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -48,9 +49,12 @@ import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectStringDynamic;
 import compilerxyz.main.gen.GenAspectTuple;
+import compilerxyz.main.gen.GenListStoreKind;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.ListStore;
@@ -66,16 +70,23 @@ import org.objectweb.asm.Opcodes;
 public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     public final T elementType;
+    private final GenListStoreKind storeKind;
     public final JavaInternalName storeName;
     public final Unique identity;
     public final boolean boxedStore;
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
 
-    public TypeListDynamic(T elementType, JavaInternalName storeName, Unique identity, boolean boxedStore) {
+    public TypeListDynamic(
+            T elementType,
+            JavaInternalName storeName,
+            Unique identity,
+            boolean boxedStore,
+            GenListStoreKind storeKind) {
         this.elementType = elementType;
         this.storeName = storeName;
         this.identity = identity;
         this.boxedStore = boxedStore;
+        this.storeKind = storeKind;
     }
 
     public static <T extends Type> TypeListDynamic<T> ofObject(T elementType) {
@@ -83,7 +94,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 elementType,
                 JavaInternalName.fromClass(TList.class),
                 GenTrivialIdentityAspects.TYPE_LIST_DYNAMIC_IDENTITY,
-                true);
+                true,
+                GenListStoreKind.OBJECT);
     }
 
     public JavaDataDescriptor elementDescriptor(ExprContext xx) {
@@ -98,8 +110,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     public JavaBytecodeReg elementDecode(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg raw) {
         if (!boxedStore) return raw;
-        var elemDesc = JvmSort.descriptor(xx, elementType);
-        if (elemDesc.isReference() && !elemDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
+        var elemDesc = elementDescriptor(xx);
+        if (elemDesc.isReference() && !elemDesc.equals(JvmConstants.DESC_OBJECT)) {
             return b.checkcast(elemDesc, raw);
         }
         return raw;
@@ -117,15 +129,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_INT, TList.of());
 
     public ListStore newStore() {
-        try {
-            return MustCast.mustCast(
-                    ListStore.class,
-                    Class.forName(storeName.value.replace('/', '.'))
-                            .getDeclaredConstructor()
-                            .newInstance());
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("list store " + storeName.value + " cannot be constructed", e);
-        }
+        return storeKind.newStore();
     }
 
     public JavaDataDescriptor storeDescriptor() {
@@ -166,6 +170,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftListDynamic<>(this));
@@ -258,11 +265,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var regs = new TList<JavaBytecodeReg>(elements.size());
-            for (var element : elements) regs.add(b.reg(element));
-            var list = b.newInstance(storeName, storeCtor);
-            for (var reg : regs) b.invokeVirtualVoid(storeName, "add", addDesc, list, reg);
-            return EResult.ok(DynUtil.regToValue(b.code(), list, this));
+            var made = emitNew(xx, loc, elements);
+            return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
         var sourceElementDesc = JvmSort.descriptor(xx, sourceElementType);
@@ -370,8 +374,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         ArtifactListType body;
                         try {
                             body = ArtifactListTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeListDynamic data: failed to parse ArtifactListType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

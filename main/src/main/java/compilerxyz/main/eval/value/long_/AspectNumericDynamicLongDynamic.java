@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.long_;
 
+import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.gen.AspectNumericDynamic;
 
@@ -9,7 +10,7 @@ public final class AspectNumericDynamicLongDynamic implements AspectNumericDynam
     private AspectNumericDynamicLongDynamic() {}
 
     @Override
-    public NumericKind aspectNumericDynamicKind() {
+    public NumericKind aspectNumericDynamicKind(ExprContext xx) {
         return NumericKind.LONG;
     }
 }

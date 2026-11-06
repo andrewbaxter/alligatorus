@@ -14,10 +14,14 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -66,6 +70,9 @@ public record TypeUniqueDynamic() implements Aspect, Type {
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
         }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
         if (key.equals(GenAspectLift.AspectId)) {
             return Opt.some(AspectLiftUniqueDynamic.INSTANCE);
         }
@@ -76,7 +83,7 @@ public record TypeUniqueDynamic() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicUniqueDynamic.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(AspectDynamicUniqueDynamic.INSTANCE);
+            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromClass(compilerxyz.main.eval.Unique.class)));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
@@ -289,7 +296,7 @@ public record TypeUniqueDynamic() implements Aspect, Type {
         var constType = AspectLookup.getMaybe(
                         xx, srcType, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY, TypeUniqueConst.class)
                 .optUnwrap();
-        return new ConvertUniqueConst(constType).convertToDynamic(loc, cv);
+        return new ConvertUniqueConst(constType).convertToDynamic(xx, loc, cv);
     }
 
     @Override

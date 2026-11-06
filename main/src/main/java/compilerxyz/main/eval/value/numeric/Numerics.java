@@ -39,11 +39,11 @@ import compilerxyz.main.eval.value.ulong.TypeUlongConst;
 import compilerxyz.main.eval.value.ulong.TypeUlongDynamic;
 import compilerxyz.main.eval.value.ushort.TypeUshortConst;
 import compilerxyz.main.eval.value.ushort.TypeUshortDynamic;
-import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectInt;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectNumericDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -148,27 +148,10 @@ public final class Numerics {
         }
         var dynOpt = GenAspectNumericDynamic.getMaybe(xx, t);
         if (dynOpt.optIsSome()) {
-            return Opt.some(new Operand(dynOpt.optUnwrap().aspectNumericDynamicKind(), false, v));
+            return Opt.some(new Operand(dynOpt.optUnwrap().aspectNumericDynamicKind(xx), false, v));
         }
         if (GenAspectInt.getMaybe(xx, t).optIsSome()) {
             return Opt.some(new Operand(NumericKind.LONG, true, v));
-        }
-        var cdOpt = GenAspectDynamic.getMaybe(xx, t);
-        if (cdOpt.optIsSome()) {
-            var desc = cdOpt.optUnwrap().aspectDynamicJvmClass(xx).value();
-            if (!desc.isEmpty()) {
-                NumericKind k =
-                        switch (desc.charAt(0)) {
-                            case 'B' -> NumericKind.BYTE;
-                            case 'S' -> NumericKind.SHORT;
-                            case 'I', 'C' -> NumericKind.INT;
-                            case 'J' -> NumericKind.LONG;
-                            case 'F' -> NumericKind.FLOAT;
-                            case 'D' -> NumericKind.DOUBLE;
-                            default -> null;
-                        };
-                if (k != null) return Opt.some(new Operand(k, false, v));
-            }
         }
         return Opt.none();
     }
@@ -187,27 +170,8 @@ public final class Numerics {
 
     private static EResult<Operand> constAdopt(ExprContext xx, QExprId loc, Op op, Operand c, NumericKind kind) {
         var n = constNumber(xx, c.value());
-        var exact =
-                switch (c.kind()) {
-                    case BYTE, SHORT, INT, LONG -> Opt.some(BigInteger.valueOf(n.longValue()));
-                    case UBYTE, USHORT, UINT, ULONG ->
-                        Opt.some(new BigInteger(Long.toUnsignedString(ulongVal(c.kind(), n))));
-                    case FLOAT, DOUBLE -> {
-                        var d = n.doubleValue();
-                        yield Double.isFinite(d) && d == Math.rint(d)
-                                ? Opt.some(new BigDecimal(d).toBigIntegerExact())
-                                : Opt.<BigInteger>none();
-                    }
-                };
-        var w = kind.intWidth();
-        var min = kind.unsigned()
-                ? BigInteger.ZERO
-                : BigInteger.ONE.shiftLeft(w - 1).negate();
-        var max = (kind.unsigned() ? BigInteger.ONE.shiftLeft(w) : BigInteger.ONE.shiftLeft(w - 1))
-                .subtract(BigInteger.ONE);
-        if (exact.optIsNone()
-                || exact.optUnwrap().compareTo(min) < 0
-                || exact.optUnwrap().compareTo(max) > 0) {
+        var exact = exactInteger(c.kind(), n, kind);
+        if (exact.optIsNone()) {
             return EResult.err(
                     loc,
                     "Numerics::" + op.symbol() + ": constant " + n + " is not representable as "
@@ -215,6 +179,30 @@ public final class Numerics {
         }
         return EResult.ok(
                 new Operand(kind, true, constValue(kind, exact.optUnwrap().longValue())));
+    }
+
+    private static Opt<BigInteger> exactInteger(NumericKind from, Number n, NumericKind to) {
+        var exact =
+                switch (from) {
+                    case BYTE, SHORT, INT, LONG -> Opt.some(BigInteger.valueOf(n.longValue()));
+                    case UBYTE, USHORT, UINT, ULONG ->
+                        Opt.some(new BigInteger(Long.toUnsignedString(ulongVal(from, n))));
+                    case FLOAT, DOUBLE -> {
+                        var d = n.doubleValue();
+                        yield Double.isFinite(d) && d == Math.rint(d)
+                                ? Opt.some(new BigDecimal(d).toBigIntegerExact())
+                                : Opt.<BigInteger>none();
+                    }
+                };
+        if (exact.optIsNone()) return exact;
+        var w = to.intWidth();
+        var min = to.unsigned()
+                ? BigInteger.ZERO
+                : BigInteger.ONE.shiftLeft(w - 1).negate();
+        var max = (to.unsigned() ? BigInteger.ONE.shiftLeft(w) : BigInteger.ONE.shiftLeft(w - 1))
+                .subtract(BigInteger.ONE);
+        if (exact.optUnwrap().compareTo(min) < 0 || exact.optUnwrap().compareTo(max) > 0) return Opt.none();
+        return exact;
     }
 
     private static Opt<Value> valueOf(CodeValue cv) {
@@ -728,13 +716,26 @@ public final class Numerics {
     }
 
     public static boolean isDynamicNumeric(ExprContext xx, Type type) {
-        var kOpt = kindOf(xx, type);
-        return kOpt.optIsSome() && !type.typeIsEqual(xx, constType(kOpt.optUnwrap()));
+        var kind = GenAspectNumericDynamic.getMaybe(xx, type);
+        if (kind.optIsNone()) return false;
+        var identity =
+                switch (kind.optUnwrap().aspectNumericDynamicKind(xx)) {
+                    case BYTE -> GenTrivialIdentityAspects.TYPE_BYTE_DYNAMIC_IDENTITY;
+                    case SHORT -> GenTrivialIdentityAspects.TYPE_SHORT_DYNAMIC_IDENTITY;
+                    case INT -> GenTrivialIdentityAspects.TYPE_INT_DYNAMIC_IDENTITY;
+                    case LONG -> GenTrivialIdentityAspects.TYPE_LONG_DYNAMIC_IDENTITY;
+                    case FLOAT -> GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_IDENTITY;
+                    case DOUBLE -> GenTrivialIdentityAspects.TYPE_DOUBLE_DYNAMIC_IDENTITY;
+                    case UBYTE -> GenTrivialIdentityAspects.TYPE_UBYTE_DYNAMIC_IDENTITY;
+                    case USHORT -> GenTrivialIdentityAspects.TYPE_USHORT_DYNAMIC_IDENTITY;
+                    case UINT -> GenTrivialIdentityAspects.TYPE_UINT_DYNAMIC_IDENTITY;
+                    case ULONG -> GenTrivialIdentityAspects.TYPE_ULONG_DYNAMIC_IDENTITY;
+                };
+        return type.typeAspect(xx, identity).optIsSome();
     }
 
     public static boolean isNumeric(ExprContext xx, Type type) {
-        return GenAspectNumericConst.getMaybe(xx, type).optIsSome()
-                || GenAspectNumericDynamic.getMaybe(xx, type).optIsSome();
+        return GenAspectNumericConst.getMaybe(xx, type).optIsSome() || isDynamicNumeric(xx, type);
     }
 
     public static Opt<NumericKind> kindOf(ExprContext xx, Type type) {
@@ -744,7 +745,7 @@ public final class Numerics {
         }
         var dOpt = GenAspectNumericDynamic.getMaybe(xx, type);
         if (dOpt.optIsSome()) {
-            return Opt.some(dOpt.optUnwrap().aspectNumericDynamicKind());
+            return Opt.some(dOpt.optUnwrap().aspectNumericDynamicKind(xx));
         }
         return Opt.none();
     }
@@ -808,19 +809,25 @@ public final class Numerics {
         JavaBytecodeReg out;
         if (src.isConst()) {
             var n = constNumber(xx, src.value());
-            if (to != NumericKind.FLOAT && to != NumericKind.DOUBLE && n.doubleValue() != Math.rint(n.doubleValue())) {
-                return EResult.err(loc, "constant " + n + " is not an integer, for " + dest.typeDesc());
-            }
             var carriedRes = jb.addCode(loc, cv.code());
             if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
-            out = switch (to) {
-                case BYTE, UBYTE -> jb.constInt((byte) n.longValue());
-                case SHORT, USHORT -> jb.constInt((short) n.longValue());
-                case INT, UINT -> jb.constInt((int) n.longValue());
-                case LONG, ULONG -> jb.constLong(n.longValue());
-                case FLOAT -> jb.constFloat(n.floatValue());
-                case DOUBLE -> jb.constDouble(n.doubleValue());
-            };
+            if (to.integral()) {
+                var exact = exactInteger(src.kind(), n, to);
+                if (exact.optIsNone()) {
+                    return EResult.err(loc, "constant " + n + " is not representable as " + dest.typeDesc());
+                }
+                out = to.wide()
+                        ? jb.constLong(exact.optUnwrap().longValue())
+                        : jb.constInt(exact.optUnwrap().intValue());
+            } else {
+                var d =
+                        switch (src.kind()) {
+                            case UBYTE, USHORT, UINT, ULONG ->
+                                new BigInteger(Long.toUnsignedString(ulongVal(src.kind(), n))).doubleValue();
+                            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.doubleValue();
+                        };
+                out = to == NumericKind.FLOAT ? jb.constFloat((float) d) : jb.constDouble(d);
+            }
         } else {
             var consumed = DynUtil.materialize(xx, loc, cv);
             if (consumed.hasErrors()) return consumed.reerr();

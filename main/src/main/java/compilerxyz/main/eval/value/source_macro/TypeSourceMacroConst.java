@@ -27,6 +27,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetMacroCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -103,8 +105,8 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
                         ArtifactDataDefSetMacro body;
                         try {
                             body = ArtifactDataDefSetMacroCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>("TypeSourceMacroConst data: failed to parse "
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged("TypeSourceMacroConst data: failed to parse "
                                     + "ArtifactDataDefSetMacro: "
                                     + e.getMessage());
                         }

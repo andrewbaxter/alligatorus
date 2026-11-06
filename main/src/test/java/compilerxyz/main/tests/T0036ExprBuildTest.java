@@ -1,6 +1,6 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.prelude.util.TList;
@@ -97,7 +97,7 @@ public final class T0036ExprBuildTest {
         for (var entry : ok.logs()) {
             messages.add(entry.message());
         }
-        assertEquals(
+        assertIterableEquals(
                 TList.of("alpha", "beta", "t1", "in seq", "last"),
                 messages,
                 "expressions built from data must evaluate like written ones");

@@ -25,6 +25,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataSourceObjectTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -79,11 +81,9 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
             ArtifactDataSourceObjectType body;
             try {
                 body = ArtifactDataSourceObjectTypeCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc,
-                        "TypeTypeSourceObjectConst data: failed to parse ArtifactDataSourceObjectType: "
-                                + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeTypeSourceObjectConst data: failed to parse ArtifactDataSourceObjectType: "
+                        + e.getMessage());
             }
             var objRes = ArtifactSupport.importArtifact(xx, loc, body.object());
             if (objRes.hasErrors()) return objRes.reerr();

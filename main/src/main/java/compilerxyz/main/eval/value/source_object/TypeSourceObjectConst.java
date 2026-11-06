@@ -32,6 +32,8 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactSourceObjectConstTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -112,7 +114,7 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        var dynRes = new ConvertSourceObjectConst(this).convertToDynamic(loc, cv);
+        var dynRes = new ConvertSourceObjectConst(this).convertToDynamic(xx, loc, cv);
         if (dynRes.hasErrors()) return dynRes.reerr();
         return dynamic.typeCastTo(xx, loc, dynRes.requireValue(typeDesc() + "::typeCastTo materialize"), destType);
     }
@@ -140,9 +142,8 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
             ArtifactSourceObjectConstType body;
             try {
                 body = ArtifactSourceObjectConstTypeCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc,
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged(
                         "TypeSourceObjectConst data: failed to parse ArtifactSourceObjectConstType: " + e.getMessage());
             }
             var dynamicRes = ArtifactSupport.importArtifact(xx, loc, body.dynamic());

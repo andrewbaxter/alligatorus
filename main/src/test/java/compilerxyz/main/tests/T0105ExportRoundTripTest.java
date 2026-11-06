@@ -1,6 +1,7 @@
 package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
@@ -38,7 +39,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = e.rec(e.p("s", e.s("from-field")));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.fld(e.v("r"), "s")));
-        assertEquals(TList.of("from-field"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("from-field"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -49,7 +50,7 @@ public final class T0105ExportRoundTripTest {
                 e.push(e.v("x"), e.s("more")),
                 e.ret(e.rec(e.p("s", e.s("from-lowered"))))));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.fld(e.v("r"), "s")));
-        assertEquals(TList.of("from-lowered"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("from-lowered"), compileLogs(e, lib, main));
     }
 
     private static SourceExpr defsetLib(TestMbShorthand e, SourceExpr... extra) {
@@ -74,7 +75,7 @@ public final class T0105ExportRoundTripTest {
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("f", e.fld(e.v("fb"), "func"))))));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.call(e.fld(e.v("r"), "f"), e.tup())));
-        assertEquals(TList.of("from-func"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("from-func"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -103,7 +104,7 @@ public final class T0105ExportRoundTripTest {
                 importLib(e),
                 e.let("inst", e.call(e.fld(e.v("r"), "mk"), e.s("roundtrip"))),
                 e.call(e.mb.log(), e.callM(e.v("inst"), "name", e.tup())));
-        assertEquals(TList.of("roundtrip"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("roundtrip"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -128,7 +129,7 @@ public final class T0105ExportRoundTripTest {
                         e.s("x"),
                         TList.of(new TestMb.Branch(e.s("a"), e.call(e.mb.log(), e.v("x")))),
                         Opt.none()));
-        assertEquals(TList.of("in-union"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("in-union"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -178,7 +179,7 @@ public final class T0105ExportRoundTripTest {
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());
-        assertEquals(TList.of("lifted-payload"), out);
+        assertIterableEquals(TList.of("lifted-payload"), out);
     }
 
     @Test
@@ -197,7 +198,7 @@ public final class T0105ExportRoundTripTest {
                 e.ret(e.rec(e.p("uni_t", e.fld(e.v("uni"), "type"))))));
         var main = e.seq(
                 importLib(e), e.let("t", e.fld(e.v("r"), "uni_t")), e.call(e.mb.log(), e.s("union-type-imported")));
-        assertEquals(TList.of("union-type-imported"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("union-type-imported"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -218,7 +219,7 @@ public final class T0105ExportRoundTripTest {
                 e.ret(e.rec(e.p("iface_t", e.fld(e.v("iface"), "type"))))));
         var main = e.seq(
                 importLib(e), e.let("t", e.fld(e.v("r"), "iface_t")), e.call(e.mb.log(), e.s("iface-type-imported")));
-        assertEquals(TList.of("iface-type-imported"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("iface-type-imported"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -274,7 +275,7 @@ public final class T0105ExportRoundTripTest {
                         e.s("x"),
                         TList.of(new TestMb.Branch(e.s("a"), e.call(e.mb.log(), e.v("x")))),
                         Opt.none()));
-        assertEquals(TList.of("roundtrip", "in-union"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("roundtrip", "in-union"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -292,7 +293,7 @@ public final class T0105ExportRoundTripTest {
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("f", e.fld(e.v("fb"), "func"))))));
         var main = e.seq(importLib(e), e.let("f", e.fld(e.v("r"), "f")), e.call(e.mb.log(), e.s("imported-code-fn")));
-        assertEquals(TList.of("imported-code-fn"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("imported-code-fn"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -300,7 +301,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = e.rec(e.p("t", e.mb.typesInt()));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.toStr(e.mb.as(e.n(3.), e.fld(e.v("r"), "t")))));
-        assertEquals(TList.of("3"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("3"), compileLogs(e, lib, main));
     }
 
     private static SourceExpr thingDefs(TestMbShorthand e) {
@@ -333,7 +334,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = e.seq(e.let("k", thingDefs(e)), e.ret(e.rec(e.p("f", e.fld(e.v("k"), "f")))));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.call(e.fld(e.v("r"), "f"), e.tup())));
-        assertEquals(TList.of("from-func"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("from-func"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -342,7 +343,7 @@ public final class T0105ExportRoundTripTest {
         var lib = e.seq(e.let("k", thingDefs(e)), e.ret(e.rec(e.p("obj_t", e.fld(e.v("k"), "obj_t")))));
         var main =
                 e.seq(importLib(e), e.let("t", e.fld(e.v("r"), "obj_t")), e.call(e.mb.log(), e.s("obj-type-imported")));
-        assertEquals(TList.of("obj-type-imported"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("obj-type-imported"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -353,7 +354,7 @@ public final class T0105ExportRoundTripTest {
                 importLib(e),
                 e.let("inst", e.call(e.fld(e.v("r"), "obj_new"), e.rec(e.p("name", e.s("via-ctor"))))),
                 e.call(e.mb.log(), e.callM(e.v("inst"), "name", e.tup())));
-        assertEquals(TList.of("via-ctor"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("via-ctor"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -363,7 +364,7 @@ public final class T0105ExportRoundTripTest {
                 e.let("k", thingDefs(e)),
                 e.ret(e.rec(e.p("inst", e.call(e.fld(e.v("k"), "obj_new"), e.rec(e.p("name", e.s("inst-name"))))))));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.callM(e.fld(e.v("r"), "inst"), "name", e.tup())));
-        assertEquals(TList.of("inst-name"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("inst-name"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -381,7 +382,7 @@ public final class T0105ExportRoundTripTest {
                 e.call(
                         e.mb.log(),
                         e.callM(e.mb.as(e.fld(e.v("r"), "inst"), e.fld(e.v("r"), "obj_t")), "name", e.tup())));
-        assertEquals(TList.of("from-func", "inst-name"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("from-func", "inst-name"), compileLogs(e, lib, main));
     }
 
     private static SourceExpr cellDefs(TestMbShorthand e) {
@@ -450,7 +451,7 @@ public final class T0105ExportRoundTripTest {
                 e.call(e.mb.log(), e.callM(e.v("c"), "describe", e.tup())),
                 e.callM(e.v("c"), "reset", e.tup()),
                 e.call(e.mb.log(), e.callM(e.v("c"), "describe", e.tup())));
-        assertEquals(TList.of("off:a,b:1", "on:reset:7"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("off:a,b:1", "on:reset:7"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -467,7 +468,7 @@ public final class T0105ExportRoundTripTest {
                 e.call(e.mb.log(), e.callM(e.v("c"), "describe", e.tup())),
                 e.callM(e.v("c"), "reset", e.tup()),
                 e.call(e.mb.log(), e.callM(e.v("c"), "describe", e.tup())));
-        assertEquals(TList.of("off:a,b:1", "on:reset:7"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("off:a,b:1", "on:reset:7"), compileLogs(e, lib, main));
     }
 
     private static SourceExpr loweredLib(TestMbShorthand e, SourceExpr value) {
@@ -479,7 +480,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = loweredLib(e, e.listNew(e.mb.typesString(), e.dstr("a"), e.dstr("b")));
         var main = e.seq(importLib(e), e.foreach(e.fld(e.v("r"), "v"), "x", e.call(e.mb.log(), e.v("x"))));
-        assertEquals(TList.of("a", "b"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("a", "b"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -487,7 +488,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = loweredLib(e, e.mapNew(e.mb.typesString(), e.mb.typesString(), e.p("k", e.dstr("map-value"))));
         var main = e.seq(importLib(e), e.call(e.mb.log(), e.callM(e.fld(e.v("r"), "v"), "get", e.dstr("k"))));
-        assertEquals(TList.of("map-value"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("map-value"), compileLogs(e, lib, main));
     }
 
     private static SourceExpr optionArms(TestMbShorthand e, SourceExpr base) {
@@ -500,7 +501,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = loweredLib(e, e.optSome(e.mb.typesString(), e.dstr("opt-value")));
         var main = e.seq(importLib(e), optionArms(e, e.fld(e.v("r"), "v")));
-        assertEquals(TList.of("opt-value"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("opt-value"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -508,7 +509,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = loweredLib(e, e.optNone(e.mb.typesString()));
         var main = e.seq(importLib(e), optionArms(e, e.fld(e.v("r"), "v")));
-        assertEquals(TList.of("none"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("none"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -522,7 +523,7 @@ public final class T0105ExportRoundTripTest {
                         "x",
                         e.p("some", e.call(e.mb.log(), e.toStr(e.v("x")))),
                         e.p("none", e.call(e.mb.log(), e.s("none")))));
-        assertEquals(TList.of("7"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("7"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -536,7 +537,7 @@ public final class T0105ExportRoundTripTest {
                         "x",
                         e.p("ok", e.call(e.mb.log(), e.v("x"))),
                         e.p("errs", e.call(e.mb.log(), e.s("errs")))));
-        assertEquals(TList.of("ok-value"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("ok-value"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -573,7 +574,7 @@ public final class T0105ExportRoundTripTest {
                 importLib(e),
                 e.call(e.mb.log(), e.toStr(e.fld(e.v("r"), "v", "len"))),
                 e.foreach(e.fld(e.v("r"), "v"), "b", e.call(e.mb.log(), e.toStr(e.v("b")))));
-        assertEquals(TList.of("3", "104", "-61", "-87"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("3", "104", "-61", "-87"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -590,7 +591,7 @@ public final class T0105ExportRoundTripTest {
                                 e.mb.operatorEq(e.fld(e.v("r"), "u"), e.fld(e.v("r"), "w")),
                                 e.dstr("same"),
                                 e.dstr("different"))));
-        assertEquals(TList.of("same"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("same"), compileLogs(e, lib, main));
     }
 
     @Test
@@ -642,6 +643,6 @@ public final class T0105ExportRoundTripTest {
                 e.foreach(e.callM(inst, "l", e.tup()), "x", e.call(e.mb.log(), e.v("x"))),
                 e.call(e.mb.log(), e.callM(e.callM(inst, "m", e.tup()), "get", e.dstr("mk"))),
                 optionArms(e, e.callM(inst, "o", e.tup())));
-        assertEquals(TList.of("l0", "m0", "o0"), compileLogs(e, lib, main));
+        assertIterableEquals(TList.of("l0", "m0", "o0"), compileLogs(e, lib, main));
     }
 }

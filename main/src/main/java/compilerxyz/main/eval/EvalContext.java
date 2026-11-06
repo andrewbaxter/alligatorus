@@ -1,5 +1,6 @@
 package compilerxyz.main.eval;
 
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.TList;
 
@@ -30,5 +31,9 @@ public final class EvalContext {
         logs.add(new LogEntry(System.currentTimeMillis(), message));
     }
 
-    public record ExternalEntry(BindingId key, Type type, External external) {}
+    public record ExternalEntry(BindingId key, Type type, External external, JavaDataDescriptor descriptor) {
+        public static ExternalEntry of(ExprContext xx, BindingId key, Type type, External external) {
+            return new ExternalEntry(key, type, external, external.externalDescriptor(xx, type));
+        }
+    }
 }

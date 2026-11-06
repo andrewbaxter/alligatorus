@@ -33,16 +33,6 @@ public final class JsonValueArray implements JsonValue {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof JsonValueArray o && elements.equals(o.elements);
-    }
-
-    @Override
-    public int hashCode() {
-        return elements.hashCode();
-    }
-
-    @Override
     public String toString() {
         return JsonValues.serialize(this);
     }

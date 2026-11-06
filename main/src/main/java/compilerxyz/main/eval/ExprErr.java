@@ -5,6 +5,8 @@ import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.gen.codec.ArtifactExprErrCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinFull;
@@ -33,8 +35,8 @@ public record ExprErr(QExprId loc, TList<ExprSubErr> errors) {
             ArtifactExprErr body;
             try {
                 body = ArtifactExprErrCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "ExprErr data: failed to parse ArtifactExprErr: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("ExprErr data: failed to parse ArtifactExprErr: " + e.getMessage());
             }
             return EResult.ok(body.toExprErr());
         }

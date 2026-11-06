@@ -132,6 +132,39 @@ public final class JsonValues {
         };
     }
 
+    public static boolean equal(JsonValue a, JsonValue b) {
+        return switch (a) {
+            case JsonValueArray x ->
+                switch (b) {
+                    case JsonValueArray y -> {
+                        if (x.elements().size() != y.elements().size()) yield false;
+                        for (int i = 0; i < x.elements().size(); i++) {
+                            if (!equal(x.elements().get(i), y.elements().get(i))) yield false;
+                        }
+                        yield true;
+                    }
+                    default -> false;
+                };
+            case JsonValueObject x ->
+                switch (b) {
+                    case JsonValueObject y -> {
+                        if (x.keys().size() != y.keys().size()) yield false;
+                        for (var key : x.keys()) {
+                            var theirs = y.get(key);
+                            if (theirs.optIsNone() || !equal(x.get(key).optUnwrap(), theirs.optUnwrap())) yield false;
+                        }
+                        yield true;
+                    }
+                    default -> false;
+                };
+            case JsonValueString x -> x.equals(b);
+            case JsonValueNumberInt x -> x.equals(b);
+            case JsonValueNumberFloat x -> x.equals(b);
+            case JsonValueBoolean x -> x.equals(b);
+            case JsonValueNull x -> x.equals(b);
+        };
+    }
+
     public static String serialize(JsonValue value) {
         try {
             var writer = new StringWriter();

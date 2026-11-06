@@ -28,6 +28,8 @@ import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceObjectNewCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -148,8 +150,8 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
                         ArtifactDataSourceObjectNew body;
                         try {
                             body = ArtifactDataSourceObjectNewCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>("TypeSourceObjectNewDynamic data: failed to parse "
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged("TypeSourceObjectNewDynamic data: failed to parse "
                                     + "ArtifactDataSourceObjectNew: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);

@@ -22,7 +22,6 @@ import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
-import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -97,7 +96,7 @@ public final class JavaBytecodeBuilder {
 
     public JavaBytecodeReg constDefault(JavaDataDescriptor desc) {
         if (desc.isReference()) return constNull();
-        return switch (desc.value) {
+        return switch (desc.value()) {
             case "J" -> constLong(0L);
             case "D" -> constDouble(0.0);
             case "F" -> constFloat(0.0f);
@@ -133,10 +132,6 @@ public final class JavaBytecodeBuilder {
         return node(new LdcInsnNode(value), JvmConstants.DESC_STRING);
     }
 
-    public JavaBytecodeReg constClass(JavaDataDescriptor desc) {
-        return node(new LdcInsnNode(Type.getType(desc.value)), JavaDataDescriptor.fromClass(Class.class));
-    }
-
     public JavaBytecodeReg load(BindingId slot, JavaDataDescriptor desc) {
         return insn(new JavaBytecodeInsnBody.Var(desc.loadOpcode(), slot), desc);
     }
@@ -150,9 +145,7 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg external(EvalContext.ExternalEntry entry) {
-        return insn(
-                new JavaBytecodeInsnBody.External(entry),
-                JavaDataDescriptor.fromClass(entry.external().externalHostClass()));
+        return insn(new JavaBytecodeInsnBody.External(entry), entry.descriptor());
     }
 
     public JavaBytecodeReg loadIndexed(int index, JavaDataDescriptor desc) {
@@ -161,7 +154,7 @@ public final class JavaBytecodeBuilder {
 
     public JavaBytecodeReg getField(
             JavaInternalName klass, String field, JavaDataDescriptor fieldDesc, JavaBytecodeReg base) {
-        return node(new FieldInsnNode(GETFIELD, klass.value, field, fieldDesc.value), fieldDesc, base);
+        return node(new FieldInsnNode(GETFIELD, klass.value(), field, fieldDesc.value()), fieldDesc, base);
     }
 
     public void putField(
@@ -170,11 +163,11 @@ public final class JavaBytecodeBuilder {
             JavaDataDescriptor fieldDesc,
             JavaBytecodeReg base,
             JavaBytecodeReg value) {
-        nodeVoid(new FieldInsnNode(PUTFIELD, klass.value, field, fieldDesc.value), base, value);
+        nodeVoid(new FieldInsnNode(PUTFIELD, klass.value(), field, fieldDesc.value()), base, value);
     }
 
     public JavaBytecodeReg getStatic(JavaInternalName klass, String field, JavaDataDescriptor fieldDesc) {
-        return node(new FieldInsnNode(GETSTATIC, klass.value, field, fieldDesc.value), fieldDesc);
+        return node(new FieldInsnNode(GETSTATIC, klass.value(), field, fieldDesc.value()), fieldDesc);
     }
 
     public JavaBytecodeReg newInstance(JavaInternalName klass, JavaMethodDescriptor ctor, JavaBytecodeReg... args) {
@@ -200,9 +193,9 @@ public final class JavaBytecodeBuilder {
             JavaMethodDescriptor desc,
             boolean ownerIsInterface,
             TList<JavaBytecodeReg> args) {
-        var node = new MethodInsnNode(opcode, klass.value, method, desc.value, ownerIsInterface);
+        var node = new MethodInsnNode(opcode, klass.value(), method, desc.value(), ownerIsInterface);
         var ret = desc.returnDescriptor();
-        if (ret.value.equals(JavaDataDescriptor.DESC_VOID.value)) {
+        if (ret.value().equals(JavaDataDescriptor.DESC_VOID.value())) {
             addNode(new JavaBytecodeInsn(TList.from(args), Opt.none(), new JavaBytecodeInsnBody.Node(node)));
             return Opt.none();
         }
@@ -264,12 +257,13 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg checkcast(JavaDataDescriptor to, JavaBytecodeReg value) {
-        var internal = to.value.startsWith("L") ? to.value.substring(1, to.value.length() - 1) : to.value;
+        var internal =
+                to.value().startsWith("L") ? to.value().substring(1, to.value().length() - 1) : to.value();
         return node(new TypeInsnNode(CHECKCAST, internal), to, value);
     }
 
     public JavaBytecodeReg instanceOf(JavaInternalName klass, JavaBytecodeReg value) {
-        return node(new TypeInsnNode(INSTANCEOF, klass.value), JavaDataDescriptor.DESC_BOOL, value);
+        return node(new TypeInsnNode(INSTANCEOF, klass.value()), JavaDataDescriptor.DESC_BOOL, value);
     }
 
     public void land(JumpKey key, JavaBytecodeReg... params) {

@@ -2,7 +2,7 @@ package compilerxyz.main.tests;
 
 import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -41,6 +41,6 @@ public final class T0052OptionSpecializedTest {
                                         mb.tupleOf())),
                         mb.bind("n", mb.call(mb.field(optionInt(mb), mb.str("none")), mb.tupleOf())),
                         logIsSome(mb, "n"))));
-        assertEquals(TList.of("o some", "3", "n none"), messages(compileOk(modules)));
+        assertIterableEquals(TList.of("o some", "3", "n none"), messages(compileOk(modules)));
     }
 }

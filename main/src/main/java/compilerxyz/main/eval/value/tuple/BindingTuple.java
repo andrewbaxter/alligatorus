@@ -5,7 +5,6 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
-import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
@@ -26,7 +25,6 @@ public record BindingTuple(TList<TupleScopeField> elements) implements Binding {
                                             loc,
                                             new BindingSetterTupleElement(elements, i, setter),
                                             Code.none(loc)));
-                        case TupleScopeField.Error e -> EResult.errs(e.errors());
                     });
         }
         return xx.target.targetTuple(xx, loc, code, parts);
@@ -40,7 +38,6 @@ public record BindingTuple(TList<TupleScopeField> elements) implements Binding {
                     switch (e) {
                         case TupleScopeField.Scope s ->
                             new TupleScopeField.Scope(s.binding().bindingFork());
-                        case TupleScopeField.Error er -> er;
                     });
         }
         return new BindingTuple(forked);
@@ -56,36 +53,22 @@ public record BindingTuple(TList<TupleScopeField> elements) implements Binding {
         var merged = new TList<TupleScopeField>(elements.size());
         var errors = new TList<ExprErr>();
         for (int i = 0; i < elements.size(); i++) {
-            switch (elements.get(i)) {
-                case TupleScopeField.Scope s -> {
-                    var otherBindings = new TList<Binding>(others.size());
-                    var sameShape = true;
-                    for (var other : others) {
-                        switch (MustCast.mustCast(BindingTuple.class, other)
-                                .elements
-                                .get(i)) {
-                            case TupleScopeField.Scope os -> otherBindings.add(os.binding());
-                            case TupleScopeField.Error os -> sameShape = false;
-                        }
-                    }
-                    if (!sameShape) {
-                        errors.add(new ExprErr(
-                                loc,
-                                TList.of(new ExprSubErr.Opaque("cannot merge BindingTuple: element " + i
-                                        + " has a different variant across branches"))));
-                        merged.add(s);
-                        continue;
-                    }
-                    var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
-                    mergedRes.drainInto(errors);
-                    merged.add(
-                            mergedRes.valueOpt().optIsSome()
-                                    ? new TupleScopeField.Scope(
-                                            mergedRes.valueOpt().optUnwrap())
-                                    : s);
-                }
-                case TupleScopeField.Error e -> merged.add(e);
+            var s = MustCast.mustCast(TupleScopeField.Scope.class, elements.get(i));
+            var otherBindings = new TList<Binding>(others.size());
+            for (var other : others) {
+                otherBindings.add(MustCast.mustCast(
+                                TupleScopeField.Scope.class,
+                                MustCast.mustCast(BindingTuple.class, other)
+                                        .elements
+                                        .get(i))
+                        .binding());
             }
+            var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
+            mergedRes.drainInto(errors);
+            merged.add(
+                    mergedRes.valueOpt().optIsSome()
+                            ? new TupleScopeField.Scope(mergedRes.valueOpt().optUnwrap())
+                            : s);
         }
         if (!errors.isEmpty()) return EResult.errs(errors);
         return EResult.ok(new BindingTuple(merged));

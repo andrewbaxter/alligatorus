@@ -36,6 +36,8 @@ import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
@@ -154,11 +156,9 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
             ArtifactDataDefSetInterface body;
             try {
                 body = ArtifactDataDefSetInterfaceCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(
-                        loc,
-                        "TypeSourceInterfaceDynamic data: failed to parse ArtifactDataDefSetInterface: "
-                                + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeSourceInterfaceDynamic data: failed to parse ArtifactDataDefSetInterface: "
+                        + e.getMessage());
             }
             return switch (body) {
                 case ArtifactDataDefSetInterface.Builtin b -> {

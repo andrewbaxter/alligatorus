@@ -14,6 +14,8 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactValueEmptyCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -41,8 +43,8 @@ public record ValueEmpty(Type type) implements Value {
             ArtifactValueEmpty body;
             try {
                 body = ArtifactValueEmptyCodec.fromValue(data);
-            } catch (RuntimeException e) {
-                return EResult.err(loc, "ValueEmpty data: failed to parse ArtifactValueEmpty: " + e.getMessage());
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("ValueEmpty data: failed to parse ArtifactValueEmpty: " + e.getMessage());
             }
             var typeRes = ArtifactSupport.importArtifact(xx, loc, body.type());
             if (typeRes.hasErrors()) return typeRes.reerr();

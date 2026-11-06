@@ -40,7 +40,6 @@ import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
 import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
-import compilerxyz.main.eval.value.hosted.TypeHostedConst;
 import compilerxyz.main.eval.value.lower_empty.LowerEmpty;
 import compilerxyz.main.eval.value.object.ArtifactExporterObjectConstPayload;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
@@ -53,6 +52,7 @@ import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.DefinitionSetBuilder;
+import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenLowerEmpty;
 import compilerxyz.main.gen.ListStoreByte;
@@ -111,7 +111,12 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.value_dynamic", scopeId = 5040L)
     @BuiltinEvalContext
     public static ValueDynamic valueDynamic(EvalContext vx, ValueDynamicSource source, Type type) {
-        return new ValueDynamic(source, TypeHostedConst.of(DefinitionSetBuilder.builderContext(vx), type));
+        if (GenAspectDynamic.getMaybe(DefinitionSetBuilder.builderContext(vx), type)
+                .optIsNone()) {
+            throw new IllegalArgumentException("eval.value_dynamic: type " + type.typeDesc()
+                    + " has no runtime form; a register is typed by a dynamic type");
+        }
+        return new ValueDynamic(source, type);
     }
 
     @BuiltinPath(value = "eval.exporter_object_const", scopeId = 5041L)

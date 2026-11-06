@@ -1,6 +1,7 @@
 package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ExprErr;
@@ -375,7 +376,7 @@ public final class T0150ReturnTest {
         var ok = okRes348.value();
         var messages = new TList<String>(ok.logs().size());
         for (var l : ok.logs()) messages.add(l.message());
-        assertEquals(
+        assertIterableEquals(
                 TList.of("body", "finally", "after"),
                 messages,
                 () -> "labeled return out of a try body must run the finally; got logs=" + messages);
@@ -421,7 +422,7 @@ public final class T0150ReturnTest {
         var ok = okRes388.value();
         var messages = new TList<String>(ok.logs().size());
         for (var l : ok.logs()) messages.add(l.message());
-        assertEquals(
+        assertIterableEquals(
                 TList.of("body", "fin-then", "after"),
                 messages,
                 () -> "branchy finally must run once on the labeled-return path; got logs=" + messages);

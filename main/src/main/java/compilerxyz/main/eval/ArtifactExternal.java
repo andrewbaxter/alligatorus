@@ -10,9 +10,9 @@ public sealed interface ArtifactExternal extends SafeJsonSerializable {
 
     record Lowered(Artifact artifact) implements ArtifactExternal {}
 
-    record HostType(Artifact artifact) implements ArtifactExternal {}
+    record HostType(Artifact artifact, Artifact entryType) implements ArtifactExternal {}
 
-    record HostValue(Artifact artifact) implements ArtifactExternal {}
+    record HostValue(Artifact artifact, Artifact entryType) implements ArtifactExternal {}
 
     record ExportedData(Artifact artifact, Artifact type) implements ArtifactExternal {}
 

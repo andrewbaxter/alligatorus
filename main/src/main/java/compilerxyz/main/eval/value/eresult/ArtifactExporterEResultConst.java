@@ -35,7 +35,10 @@ public record ArtifactExporterEResultConst<T extends Type>(TypeEResultConst<T> t
             }
         } else {
             var art = erb.mustErMaybeUnreachable(Exporters.exportData(
-                    xx, loc, type.elementType, host.requireValue("TypeEResultConst::export ok host")));
+                    xx,
+                    loc,
+                    TypeForms.registerForm(xx, type.elementType),
+                    host.requireValue("TypeEResultConst::export ok host")));
             if (art.optIsSome()) okArt = Opt.some(art.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

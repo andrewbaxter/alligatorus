@@ -26,10 +26,8 @@ public final class JavaBytecodeRenderRefs {
     JavaStaticFieldRef external(EvalContext.ExternalEntry entry) {
         var existing = fields.getOpt(entry.key());
         if (existing.optIsSome()) return existing.optUnwrap();
-        var ref = new JavaStaticFieldRef(
-                owner,
-                prefix + Prefixes.EXTERNAL_PREFIX + externals.size(),
-                JavaDataDescriptor.fromClass(entry.external().externalHostClass()));
+        var ref =
+                new JavaStaticFieldRef(owner, prefix + Prefixes.EXTERNAL_PREFIX + externals.size(), entry.descriptor());
         fields.put(entry.key(), ref);
         fieldRefs.add(ref);
         externals.add(entry);

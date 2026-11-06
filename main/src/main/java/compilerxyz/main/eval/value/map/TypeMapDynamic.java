@@ -19,6 +19,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -30,6 +31,7 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.long_.TypeLongConst;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.string.TypeStringConst;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
@@ -45,6 +47,8 @@ import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -98,7 +102,8 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             return Opt.some(new AspectConsumeDynamicMapDynamic<>(this));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicMapDynamic<>(this));
+            return Opt.some(
+                    new AspectDynamicFixed(JavaDataDescriptor.fromClass(compilerxyz.prelude.util.TOrderedMap.class)));
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(AspectSetDynamicDefault.INSTANCE);
@@ -114,6 +119,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicMapDynamic<>(this));
+        }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
             var keyLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, keyType));
@@ -281,8 +289,8 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
                         ArtifactMapType body;
                         try {
                             body = ArtifactMapTypeCodec.fromValue(raw);
-                        } catch (RuntimeException e) {
-                            return new Result.Err<>(
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
                                     "TypeMapDynamic data: failed to parse ArtifactMapType: " + e.getMessage());
                         }
                         return new Result.Ok<>(body);
