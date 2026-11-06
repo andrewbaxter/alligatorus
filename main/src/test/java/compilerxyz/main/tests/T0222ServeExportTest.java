@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.serve.ServeExport;
 import compilerxyz.main.langserver.SourceLocal;
@@ -59,8 +58,7 @@ public final class T0222ServeExportTest {
                                                 e.p("main.wasm", T0048ExecTest.bytesOf(e, WASM)),
                                                 e.p("notes.txt", T0048ExecTest.bytesOf(e, "hi\n"))))))));
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
-            var res = Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache), new SourceSpecAbsolute.Local(main.toString()));
+            var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
             Compile.CompileResult out =
                     switch (res) {
                         case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();

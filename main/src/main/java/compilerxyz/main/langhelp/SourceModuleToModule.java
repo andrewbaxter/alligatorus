@@ -60,6 +60,8 @@ public final class SourceModuleToModule {
                     case SourceExpr.Bind b ->
                         new Expr.Bind(sourceExprToExpr(sourceId, b.name()), sourceExprToExpr(sourceId, b.value()));
                     case SourceExpr.Stage s -> new Expr.Stage(sourceExprToExpr(sourceId, s.expr()));
+                    case SourceExpr.Import i -> new Expr.Import(sourceExprToExpr(sourceId, i.arg()));
+                    case SourceExpr.ImportOverride o -> new Expr.ImportOverride(sourceExprToExpr(sourceId, o.body()));
                     case SourceExpr.Lower l -> new Expr.Lower(sourceExprToExpr(sourceId, l.expr()));
                     case SourceExpr.Graft g -> new Expr.Graft.Pending(sourceExprToExpr(sourceId, g.expr()));
                     case SourceExpr.Tuple t -> {

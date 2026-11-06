@@ -66,7 +66,7 @@ public final class T0180ImportRealTest {
     }
 
     private static GlobalContext gxFor(CacheReal cache) {
-        return GlobalContext.newContext(cache, cache, cache);
+        return Helpers.newGxReal(cache);
     }
 
     private static Compile.CompileResult expectOk(Result<Compile.CompileResult, ?> res) {
@@ -387,25 +387,30 @@ public final class T0180ImportRealTest {
     }
 
     @Test
-    public void test00386EvictionThroughADependencyCycleEnds(@TempDir Path tmp) throws Exception {
+    public void test00386InvalidationThroughADependencyCycleEnds(@TempDir Path tmp) throws Exception {
         var cacheDir = tmp.resolve("cache");
         try (var cache = new CacheReal(cacheDir)) {
             cache.compilesGet(new CompileId(new ImportStateId(0), new SourceId(1)));
         }
+        var first = new SourceSpecAbsolute.Local("/t/first.at").sourceSpecAbsoluteSpecKey();
+        var second = new SourceSpecAbsolute.Local("/t/second.at").sourceSpecAbsoluteSpecKey();
         try (var conn = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
                 var st = conn.createStatement()) {
-            st.executeUpdate("INSERT INTO compiles (import_state, source, result) VALUES (0, 1, NULL), (0, 2, NULL)");
+            st.executeUpdate(
+                    "INSERT INTO source_ids (id, spec_key) VALUES (1, '" + first + "'), (2, '" + second + "')");
+            st.executeUpdate("INSERT INTO compiles (import_state, source, result, local)"
+                    + " VALUES (0, 1, '{}', 1), (0, 2, '{}', 1)");
             st.executeUpdate("INSERT INTO compile_deps (import_state, source, dep_import_state, dep_source)"
                     + " VALUES (0, 1, 0, 2), (0, 2, 0, 1)");
         }
         try (var cache = new CacheReal(cacheDir)) {
-            cache.compilesEvict(new CompileId(new ImportStateId(0), new SourceId(1)));
+            cache.compilesInvalidatePaths(TList.of("/t/first.at"));
         }
         try (var conn = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
                 var st = conn.createStatement();
                 var rs = st.executeQuery("SELECT count(*) FROM compiles")) {
             rs.next();
-            assertEquals(0, rs.getLong(1), "both units of the cycle are evicted");
+            assertEquals(0, rs.getLong(1), "both units of the cycle are invalidated");
         }
     }
 

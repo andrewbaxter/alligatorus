@@ -4,7 +4,6 @@ import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.eval.value.source.SourceSpecValue;
 import compilerxyz.main.eval.value.source.TypeBundle;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
@@ -19,7 +18,6 @@ import compilerxyz.prelude.util.TList;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 
 public final class ImportRun {
     private ImportRun() {}
@@ -29,71 +27,14 @@ public final class ImportRun {
 
         record ModuleOut(CompileId compileId, SourceSpecAbsolute abs, CompileRes res) implements SpecOutcome {}
 
-        record FileOut(SourceSpecAbsolute abs) implements SpecOutcome {}
+        record FileOut(ImportRequest request) implements SpecOutcome {}
     }
 
-    public static EResult<SpecOutcome> compileOne(ExprContext xx, QExprId loc, SourceSpecValue specValue) {
-        var ix = xx.vx.ix;
-        Result<SourceSpecAbsolute, String> resolveRes =
-                switch (specValue) {
-                    case SourceSpecValue.Virtual v -> Result.ok(new SourceSpecAbsolute.Virtual(v.name()));
-                    case SourceSpecValue.Remote r -> Result.ok(new SourceSpecAbsolute.Remote(r.origin(), ""));
-                    case SourceSpecValue.Local l ->
-                        switch (ix.currentSpec) {
-                            case SourceSpecAbsolute.Virtual cv ->
-                                Result.err("relative path is not allowed from a virtual module");
-                            case SourceSpecAbsolute.Local cl -> {
-                                var dir = Path.of(cl.path()).getParent();
-                                var base = dir == null ? Path.of("") : dir;
-                                yield Result.ok(new SourceSpecAbsolute.Local(
-                                        base.resolve(l.path()).normalize().toString()));
-                            }
-                            case SourceSpecAbsolute.Remote cr -> {
-                                if (cr.subpath().isEmpty()) {
-                                    yield Result.err(
-                                            "relative path is only allowed from a bundle, not a single remote file");
-                                }
-                                var subpath = cr.subpath();
-                                var slashIdx = subpath.lastIndexOf('/');
-                                var baseDir = slashIdx < 0 ? "" : subpath.substring(0, slashIdx);
-                                var rel = l.path();
-                                var segs = new ArrayList<String>();
-                                if (!baseDir.isEmpty()) {
-                                    for (var s : baseDir.split("/")) {
-                                        if (!s.isEmpty() && !s.equals(".")) segs.add(s);
-                                    }
-                                }
-                                for (var s : rel.split("/")) {
-                                    if (s.isEmpty() || s.equals(".")) continue;
-                                    if (s.equals("..")) {
-                                        if (segs.isEmpty()) {
-                                            yield Result.err("path escapes bundle root: " + rel);
-                                        }
-                                        segs.remove(segs.size() - 1);
-                                    } else {
-                                        segs.add(s);
-                                    }
-                                }
-                                var resolvedPath = String.join("/", segs);
-                                yield Result.ok(new SourceSpecAbsolute.Remote(cr.origin(), resolvedPath));
-                            }
-                        };
-                };
-        Result.Ok<SourceSpecAbsolute, String> resolveResOk;
-        switch (resolveRes) {
-            case Result.Ok<SourceSpecAbsolute, String> ok -> resolveResOk = ok;
-            case Result.Err<SourceSpecAbsolute, String> err -> {
-                return EResult.err(loc, err.error());
-            }
-        }
-        var abs = resolveResOk.value();
-        return compileAbsolute(xx, loc, abs);
-    }
-
-    public static EResult<SpecOutcome> compileAbsolute(ExprContext xx, QExprId loc, SourceSpecAbsolute abs) {
+    public static EResult<SpecOutcome> compileRequest(ExprContext xx, QExprId loc, ImportRequest request) {
         var ix = xx.vx.ix;
         var gx = ix.gx;
-        var resolvedRes = gx.sources.sourcesGet(abs);
+        var abs = request.spec();
+        var resolvedRes = gx.sources.sourcesGet(request);
         Result.Ok<Sources.SourceResolved, String> resolvedResOk;
         switch (resolvedRes) {
             case Result.Ok<Sources.SourceResolved, String> ok -> resolvedResOk = ok;
@@ -109,7 +50,7 @@ public final class ImportRun {
                         } catch (IOException e) {
                             mtime = 0;
                         }
-                        ix.localData.add(new Compiles.LocalMeta(l.path(), mtime));
+                        ix.localDataAdd(new Compiles.LocalMeta(l.path(), mtime));
                     }
                     case SourceSpecAbsolute.Remote r -> {}
                     case SourceSpecAbsolute.Virtual v -> {}
@@ -118,11 +59,12 @@ public final class ImportRun {
             }
         }
         var resolved = resolvedResOk.value();
+        var importState = xx.importState;
         return switch (resolved) {
             case Sources.SourceResolved.Bundle b -> EResult.ok(new SpecOutcome.BundleOut(b.base()));
-            case Sources.SourceResolved.File f -> EResult.ok(new SpecOutcome.FileOut(abs));
+            case Sources.SourceResolved.File f -> EResult.ok(new SpecOutcome.FileOut(request));
             case Sources.SourceResolved.Module m -> {
-                var compileId = new CompileId(ix.importState, m.id());
+                var compileId = new CompileId(importState, m.id());
                 if (ix.compilePath.contains(compileId)) {
                     yield EResult.errs(TList.of(ExprErr.importFailed(loc, abs, "import cycle")));
                 }
@@ -130,7 +72,7 @@ public final class ImportRun {
                 newPath.addAll(ix.compilePath);
                 var compileRes = gx.compiles.compilesGetOrCompute(compileId, abs, () -> {
                     var module = SourceModuleToModule.sourceModuleToModule(m.id(), m.module());
-                    var cir = CompileModule.compileModuleId(gx, ix.importState, module, newPath, abs);
+                    var cir = CompileModule.compileModuleId(gx, importState, module, newPath, abs);
                     return new Compiles.CompileProduct(
                             cir.res(), m.local(), cir.deps(), cir.localDeps(), cir.localData());
                 });
@@ -145,12 +87,8 @@ public final class ImportRun {
                 EResult.ok(
                         new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ValueEmpty(new TypeBundle(b.base())))));
             case SpecOutcome.ModuleOut m -> {
-                xx.vx.ix.dependencies.add(m.compileId());
-                switch (m.abs()) {
-                    case SourceSpecAbsolute.Local ignored -> xx.vx.ix.localDependencies.add(m.compileId());
-                    case SourceSpecAbsolute.Virtual v -> {}
-                    case SourceSpecAbsolute.Remote r -> {}
-                }
+                xx.vx.ix.dependencyAdd(m.compileId());
+                if (m.res().local()) xx.vx.ix.localDependencyAdd(m.compileId());
                 var erb = new Erb(loc);
                 Artifact artifact;
                 switch (m.res().result()) {
@@ -178,6 +116,8 @@ public final class ImportRun {
                 yield EResult.ok(finalRes.optUnwrap());
             }
             case SpecOutcome.FileOut f -> {
+                var specKey = f.request().spec().sourceSpecAbsoluteSpecKey();
+                xx.vx.ix.fileImportRequestPut(specKey, f.request());
                 var scope = new Scope(xx.vx);
                 for (var entry : Eval.bodyBuiltinScope(xx).entrySet())
                     scope.pushNamed(entry.getKey(), entry.getValue());
@@ -191,8 +131,7 @@ public final class ImportRun {
                                                 new Expr(loc, new Expr.ScopeUse(constString(loc, Eval.KEY_BUILTINS))),
                                                 constString(loc, "eval"))),
                                 constString(loc, "import_file")));
-                var call =
-                        new Expr(loc, new Expr.Call(fn, constString(loc, f.abs().sourceSpecAbsoluteSpecKey())));
+                var call = new Expr(loc, new Expr.Call(fn, constString(loc, specKey)));
                 var res = ConstEval.constEval(sx, call);
                 if (res.hasErrors()) yield res.reerr();
                 yield EResult.ok(res.requireValue("import file").cv());

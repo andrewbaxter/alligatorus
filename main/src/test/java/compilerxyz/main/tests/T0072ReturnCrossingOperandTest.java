@@ -3,7 +3,6 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -64,7 +63,7 @@ public final class T0072ReturnCrossingOperandTest {
         Helpers.writeModule(src.resolve("main.at"), top);
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
             var res = Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache),
+                    Helpers.newGxReal(cache),
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {

@@ -1,22 +1,38 @@
 package compilerxyz.main.langhelp;
 
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.ImportOverrides;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public final class GlobalContext {
     public final Artifacts artifacts;
     public final Compiles compiles;
     public final Sources sources;
+    public final ImportStates importStates;
+    public final ImportOverrides importOverrides = new ImportOverrides();
+    public final ImportCredentials importCredentials;
     public boolean captureBytecode;
     public final TOrderedMap<String, byte[]> capturedBytecode = new TOrderedMap<>();
 
-    private GlobalContext(Sources sources, Artifacts artifacts, Compiles compiles) {
+    private GlobalContext(
+            Sources sources,
+            Artifacts artifacts,
+            Compiles compiles,
+            ImportStates importStates,
+            ImportCredentials importCredentials) {
         this.sources = sources;
         this.artifacts = artifacts;
         this.compiles = compiles;
+        this.importStates = importStates;
+        this.importCredentials = importCredentials;
     }
 
-    public static GlobalContext newContext(Sources sources, Artifacts artifacts, Compiles compiles) {
-        return new GlobalContext(sources, artifacts, compiles);
+    public static GlobalContext newContext(
+            Sources sources,
+            Artifacts artifacts,
+            Compiles compiles,
+            ImportStates importStates,
+            ImportCredentials importCredentials) {
+        return new GlobalContext(sources, artifacts, compiles, importStates, importCredentials);
     }
 }

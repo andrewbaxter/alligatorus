@@ -7,14 +7,16 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectStringConst;
 import compilerxyz.main.gen.GenAspectStringConst;
+import compilerxyz.main.gen.GenSourceSpecAbsolute;
 import compilerxyz.main.gen.Value;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 
 public final class SourceSpecs {
     private SourceSpecs() {}
 
-    public static Value spec(SourceSpecValue value) {
-        return new ValueObjectConst(new TypeSourceSpec(), value);
+    public static Value spec(SourceSpecAbsolute value) {
+        return new ValueObjectConst(GenSourceSpecAbsolute.dynamicType().pairedConst(), value);
     }
 
     public static EResult<Value> argValue(QExprId loc, CodeValue argument, String context) {

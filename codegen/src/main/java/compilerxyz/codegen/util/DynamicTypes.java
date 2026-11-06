@@ -96,12 +96,12 @@ public final class DynamicTypes {
         nullary(nullary, "compilerxyz.main.eval.value.option", "TypeOptionConstructorConst");
         nullary(nullary, "compilerxyz.main.eval.value.eresult", "TypeEResultConstructorConst");
         nullary(nullary, "compilerxyz.main.eval.value.zbase32", "TypeZbase32Decode");
-        nullary(nullary, "compilerxyz.main.eval.value.source", "TypeImport");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceVirtual");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceLocal");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceRemoteHttp");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceRemoteGit");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceSha256");
+        nullary(nullary, "compilerxyz.main.eval.value.source", "TypeImportCredentials");
         composites.put(
                 ClassName.get("compilerxyz.main.eval.value.list", "TypeListDynamic"),
                 new CompositeEntry(1, ClassName.get("compilerxyz.prelude.util", "TList"), "$T.ofObject($L)"));

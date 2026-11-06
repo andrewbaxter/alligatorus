@@ -14,6 +14,7 @@ import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TSet;
 
 @BuiltinFull(uniqueId = 6534L)
@@ -31,10 +32,11 @@ public final class CompileImportContext {
     final TSet<DefSetId> installedDefSets = new TSet<>();
 
     public final SourceId sourceId;
-    final SourceSpecAbsolute currentSpec;
+    public final SourceSpecAbsolute currentSpec;
     final TList<CompileId> dependencies = new TList<>();
     final TList<CompileId> localDependencies = new TList<>();
     final TList<Compiles.LocalMeta> localData = new TList<>();
+    private final TMap<String, ImportRequest> fileImportRequests = new TMap<>();
 
     public final CompileImportContextDynamic dynamic;
 
@@ -65,13 +67,47 @@ public final class CompileImportContext {
         return new Unique.Source(compileId(), uniqueCounter.next());
     }
 
-    public FileHandle importFile(SourceSpecAbsolute abs) {
+    synchronized void fileImportRequestPut(String specKey, ImportRequest request) {
+        fileImportRequests.put(specKey, request);
+    }
+
+    synchronized void dependencyAdd(CompileId id) {
+        dependencies.add(id);
+    }
+
+    synchronized void localDependencyAdd(CompileId id) {
+        localDependencies.add(id);
+    }
+
+    synchronized void localDataAdd(Compiles.LocalMeta meta) {
+        localData.add(meta);
+    }
+
+    synchronized boolean local() {
+        var own =
+                switch (currentSpec) {
+                    case SourceSpecAbsolute.Local l -> true;
+                    case SourceSpecAbsolute.Remote r -> false;
+                    case SourceSpecAbsolute.Virtual v -> false;
+                };
+        return own || !localDependencies.isEmpty() || !localData.isEmpty();
+    }
+
+    public FileHandle importFile(String specKey) {
+        ImportRequest request;
+        synchronized (this) {
+            var found = fileImportRequests.getOpt(specKey);
+            if (found.optIsNone()) {
+                throw new IllegalStateException("import_file: no resolved request for " + specKey);
+            }
+            request = found.optUnwrap();
+        }
         Sources.SourceData data;
-        switch (gx.sources.sourcesGetData(abs)) {
+        switch (gx.sources.sourcesGetData(request)) {
             case Result.Ok<Sources.SourceData, String> ok -> data = ok.value();
             case Result.Err<Sources.SourceData, String> err -> throw new DynPanic("import: " + err.error());
         }
-        if (data.local().optIsSome()) localData.add(data.local().optUnwrap());
+        if (data.local().optIsSome()) localDataAdd(data.local().optUnwrap());
         return new FileHandle(data.bytes());
     }
 }

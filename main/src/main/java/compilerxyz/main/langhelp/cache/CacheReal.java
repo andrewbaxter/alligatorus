@@ -12,11 +12,13 @@ import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.LogEntry;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compiles;
+import compilerxyz.main.langhelp.ImportStates;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
@@ -28,12 +30,14 @@ import compilerxyz.main.syntax.HashValue;
 import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.ProcessSpawn;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
+import compilerxyz.prelude.util.TSet;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -50,25 +54,21 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-public final class CacheReal implements Sources, Artifacts, Compiles, AutoCloseable {
-    private static final int SCHEMA_VERSION = 51;
+public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
+    private static final int SCHEMA_VERSION = 52;
 
     private final Connection conn;
     private final Object dbLock = new Object();
@@ -141,11 +141,14 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
             st.executeUpdate("DROP TABLE IF EXISTS sources");
             st.executeUpdate("DROP TABLE IF EXISTS artifact_ids");
             st.executeUpdate("DROP TABLE IF EXISTS source_ids");
+            st.executeUpdate("DROP TABLE IF EXISTS import_states");
             st.executeUpdate("DROP TABLE IF EXISTS remote_bytes");
             st.executeUpdate("DROP TABLE IF EXISTS artifacts");
             st.executeUpdate("DROP TABLE IF EXISTS compiles");
             st.executeUpdate("DROP TABLE IF EXISTS compile_deps");
             st.executeUpdate("DROP TABLE IF EXISTS compile_data");
+            st.executeUpdate("DROP TABLE IF EXISTS local_sources");
+            st.executeUpdate("DROP TABLE IF EXISTS import_state_sources");
             st.executeUpdate("VACUUM");
         }
     }
@@ -161,18 +164,26 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                         "CREATE INDEX IF NOT EXISTS artifact_ids_by_compile ON artifact_ids (import_state, source)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS source_ids ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, spec_key TEXT NOT NULL UNIQUE)");
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS import_states ("
+                        + "id INTEGER PRIMARY KEY AUTOINCREMENT, parent INTEGER NOT NULL, override_key TEXT NOT NULL,"
+                        + " UNIQUE (parent, override_key))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS remote_bytes (url TEXT PRIMARY KEY, bytes BLOB NOT NULL)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS artifacts ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, idx INTEGER NOT NULL,"
                         + " body TEXT NOT NULL, PRIMARY KEY (import_state, source, idx))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compiles ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT,"
-                        + " local_path TEXT, local_mtime INTEGER,"
-                        + " PRIMARY KEY (import_state, source))");
+                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
+                        + " local INTEGER NOT NULL, PRIMARY KEY (import_state, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_data ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL,"
-                        + " path TEXT NOT NULL, mtime INTEGER NOT NULL,"
+                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, path TEXT NOT NULL,"
                         + " PRIMARY KEY (import_state, source, path))");
+                st.executeUpdate(
+                        "CREATE TABLE IF NOT EXISTS local_sources (path TEXT PRIMARY KEY, mtime INTEGER NOT NULL)");
+                st.executeUpdate(
+                        "CREATE TABLE IF NOT EXISTS import_state_sources ("
+                                + "source INTEGER NOT NULL, import_state INTEGER NOT NULL, PRIMARY KEY (source, import_state))");
+                st.executeUpdate("CREATE INDEX IF NOT EXISTS import_state_sources_by_state"
+                        + " ON import_state_sources (import_state)");
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_data_by_path ON compile_data (path)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_deps ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL,"
@@ -246,6 +257,39 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
         }
     }
 
+    @Override
+    public ImportStateId importStatesIntern(ImportStateId parent, String key, SourceId minting) {
+        synchronized (dbLock) {
+            try {
+                try (var ps = conn.prepareStatement(
+                        "INSERT OR IGNORE INTO import_states (parent, override_key) VALUES (?, ?)")) {
+                    ps.setLong(1, parent.value());
+                    ps.setString(2, key);
+                    ps.executeUpdate();
+                }
+                long id;
+                try (var ps =
+                        conn.prepareStatement("SELECT id FROM import_states WHERE parent = ? AND override_key = ?")) {
+                    ps.setLong(1, parent.value());
+                    ps.setString(2, key);
+                    try (var rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException("import state missing after insert: " + key);
+                        id = rs.getLong(1);
+                    }
+                }
+                try (var ps = conn.prepareStatement(
+                        "INSERT OR IGNORE INTO import_state_sources (source, import_state) VALUES (?, ?)")) {
+                    ps.setLong(1, minting.value());
+                    ps.setLong(2, id);
+                    ps.executeUpdate();
+                }
+                return new ImportStateId(id);
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.importStatesIntern", e);
+            }
+        }
+    }
+
     private Result<SourceResolved.Module, String> sourceShared(
             String specKey, Opt<Long> mtime, Supplier<Result<SourceResolved.Module, String>> parse) {
         SourceSlot slot;
@@ -282,7 +326,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     }
 
     @Override
-    public Result<SourceResolved, String> sourcesGet(SourceSpecAbsolute spec) {
+    public Result<SourceResolved, String> sourcesGet(ImportRequest request) {
+        var rejected = ImportRequest.headersRejected(request);
+        if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
+        var spec = request.spec();
         switch (spec) {
             case SourceSpecAbsolute.Virtual v -> {
                 return Result.err("virtual sources are not supported by the real cache: " + v.name());
@@ -325,7 +372,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
             }
             case SourceSpecAbsolute.Remote r -> {
                 byte[] bytes;
-                switch (remoteBytes(r.origin())) {
+                switch (remoteBytes(r.origin(), request.headers())) {
                     case Result.Ok<byte[], String> ok -> bytes = ok.value();
                     case Result.Err<byte[], String> err -> {
                         return Result.err(err.error());
@@ -402,7 +449,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
         return path.endsWith(".at") || path.endsWith(".atz");
     }
 
-    private Result<byte[], String> remoteBytes(RemoteOrigin origin) {
+    private Result<byte[], String> remoteBytes(RemoteOrigin origin, TOrderedMap<String, String> headers) {
         var key = origin.remoteOriginKey();
         byte[] cached;
         synchronized (dbLock) {
@@ -428,11 +475,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                     case RemoteOrigin.Http h -> {
                         var url = h.url();
                         try {
-                            var response = http.send(
-                                    HttpRequest.newBuilder(URI.create(url))
-                                            .GET()
-                                            .build(),
-                                    HttpResponse.BodyHandlers.ofByteArray());
+                            var builder =
+                                    HttpRequest.newBuilder(URI.create(url)).GET();
+                            for (var header : headers.entrySet()) {
+                                builder = builder.header(header.getKey(), header.getValue());
+                            }
+                            var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
                             if (response.statusCode() != 200) {
                                 yield Result.err("remote fetch failed (" + response.statusCode() + "): " + url);
                             }
@@ -561,7 +609,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     }
 
     @Override
-    public Result<SourceData, String> sourcesGetData(SourceSpecAbsolute spec) {
+    public Result<SourceData, String> sourcesGetData(ImportRequest request) {
+        var rejected = ImportRequest.headersRejected(request);
+        if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
+        var spec = request.spec();
         switch (spec) {
             case SourceSpecAbsolute.Virtual v -> {
                 return Result.err("virtual sources are not supported by the real cache: " + v.name());
@@ -581,7 +632,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
             }
             case SourceSpecAbsolute.Remote r -> {
                 byte[] bytes;
-                switch (remoteBytes(r.origin())) {
+                switch (remoteBytes(r.origin(), request.headers())) {
                     case Result.Ok<byte[], String> ok -> bytes = ok.value();
                     case Result.Err<byte[], String> err -> {
                         return Result.err(err.error());
@@ -674,115 +725,150 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     }
 
     @Override
-    public void compilesPrepare(CompileId root) {
-        evictIfStale(root);
-    }
-
-    private boolean evictIfStale(CompileId id) {
+    public void compilesPrepare() {
+        var dirty = new TList<String>();
         synchronized (dbLock) {
-            return staleWalk(id, new HashMap<>(), new HashSet<>());
+            try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
+                    var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    var path = rs.getString(1);
+                    var recorded = rs.getLong(2);
+                    var file = Path.of(path);
+                    boolean changed;
+                    if (recorded == Compiles.LocalMeta.ABSENT) {
+                        changed = Files.exists(file);
+                    } else if (!Files.isRegularFile(file)) {
+                        changed = true;
+                    } else {
+                        try {
+                            changed = Files.getLastModifiedTime(file).toMillis() != recorded;
+                        } catch (IOException e) {
+                            changed = true;
+                        }
+                    }
+                    if (changed) dirty.add(path);
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.compilesPrepare", e);
+            }
+        }
+        if (!dirty.isEmpty()) compilesInvalidatePaths(dirty);
+    }
+
+    private static final IList<String> COMPILE_TABLES =
+            IList.of("compiles", "artifacts", "artifact_ids", "compile_deps", "compile_data", "import_state_sources");
+
+    private TList<Long> longColumn(String sql, long arg) throws SQLException {
+        var out = new TList<Long>();
+        try (var ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, arg);
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) out.add(rs.getLong(1));
+            }
+        }
+        return out;
+    }
+
+    private void deleteWhere(String table, String column, long value) throws SQLException {
+        try (var ps = conn.prepareStatement("DELETE FROM " + table + " WHERE " + column + " = ?")) {
+            ps.setLong(1, value);
+            ps.executeUpdate();
         }
     }
 
-    private boolean staleWalk(CompileId id, Map<CompileId, Boolean> memo, Set<CompileId> visiting) {
-        var cached = memo.get(id);
-        if (cached != null) return cached;
-        if (!visiting.add(id)) return false;
-        CompileRow row;
-        try (var ps = conn.prepareStatement(
-                "SELECT local_path, local_mtime FROM compiles WHERE import_state = ? AND source = ?")) {
-            ps.setLong(1, id.importState().value());
-            ps.setLong(2, id.source().value());
-            try (var rs = ps.executeQuery()) {
-                row = rs.next() ? new CompileRow(rs.getString(1), rs.getLong(2)) : null;
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("CacheReal.loadCompileRow", e);
-        }
-        if (row == null) {
-            memo.put(id, false);
-            visiting.remove(id);
-            return false;
-        }
-        var stale = false;
-        if (row.localPath != null && mtimeChanged(row.localPath, row.localMtime)) {
-            System.err.println("dirty: " + row.localPath);
-            stale = true;
-        }
-        try (var ps =
-                conn.prepareStatement("SELECT path, mtime FROM compile_data WHERE import_state = ? AND source = ?")) {
-            ps.setLong(1, id.importState().value());
-            ps.setLong(2, id.source().value());
-            try (var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    if (mtimeChanged(rs.getString(1), rs.getLong(2))) {
-                        System.err.println("dirty: " + rs.getString(1) + " (data of " + row.localPath + ")");
-                        stale = true;
+    public TList<SourceId> compilesInvalidatePaths(TList<String> paths) {
+        synchronized (dbLock) {
+            try {
+                var affected = new TSet<Long>();
+                var affectedOrder = new TList<Long>();
+                var pending = new ArrayDeque<Long>();
+                for (var path : paths) {
+                    System.err.println("dirty: " + path);
+                    var specKey = new SourceSpecAbsolute.Local(path).sourceSpecAbsoluteSpecKey();
+                    try (var ps = conn.prepareStatement("SELECT id FROM source_ids WHERE spec_key = ?")) {
+                        ps.setString(1, specKey);
+                        try (var rs = ps.executeQuery()) {
+                            while (rs.next()) pending.add(rs.getLong(1));
+                        }
+                    }
+                    try (var ps = conn.prepareStatement("SELECT source FROM compile_data WHERE path = ?")) {
+                        ps.setString(1, path);
+                        try (var rs = ps.executeQuery()) {
+                            while (rs.next()) pending.add(rs.getLong(1));
+                        }
                     }
                 }
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("CacheReal.compilesData", e);
-        }
-        for (var dep : compilesDependencies(id)) {
-            if (staleWalk(dep, memo, visiting)) stale = true;
-        }
-        if (stale) evictLocked(id);
-        memo.put(id, stale);
-        visiting.remove(id);
-        return stale;
-    }
-
-    public void compilesEvict(CompileId id) {
-        synchronized (dbLock) {
-            evictLocked(id);
-        }
-    }
-
-    private void evictLocked(CompileId id) {
-        evictLocked(id, new HashSet<>());
-    }
-
-    private void evictLocked(CompileId id, Set<CompileId> visited) {
-        if (!visited.add(id)) return;
-        compileMapLock.lock();
-        try {
-            compileMem.remove(id);
-        } finally {
-            compileMapLock.unlock();
-        }
-        evictStoredLocked(id, visited);
-    }
-
-    private void evictStoredLocked(CompileId id, Set<CompileId> visited) {
-        TList<CompileId> dependents;
-        try (var ps = conn.prepareStatement(
-                "SELECT import_state, source FROM compile_deps WHERE dep_import_state = ? AND dep_source = ?")) {
-            ps.setLong(1, id.importState().value());
-            ps.setLong(2, id.source().value());
-            dependents = compileIdRows(ps);
-        } catch (SQLException e) {
-            throw new RuntimeException("CacheReal.evictDependents", e);
-        }
-        try {
-            try (var ps = conn.prepareStatement("DELETE FROM compiles WHERE import_state = ? AND source = ?")) {
-                ps.setLong(1, id.importState().value());
-                ps.setLong(2, id.source().value());
-                ps.executeUpdate();
-            }
-            for (var table : new String[] {"compile_deps", "compile_data", "artifacts", "artifact_ids"}) {
-                try (var ps =
-                        conn.prepareStatement("DELETE FROM " + table + " WHERE import_state = ? AND source = ?")) {
-                    ps.setLong(1, id.importState().value());
-                    ps.setLong(2, id.source().value());
-                    ps.executeUpdate();
+                while (!pending.isEmpty()) {
+                    var source = pending.poll();
+                    if (!affected.add(source)) continue;
+                    affectedOrder.add(source);
+                    for (var dependent : longColumn("SELECT source FROM compile_deps WHERE dep_source = ?", source)) {
+                        pending.add(dependent);
+                    }
                 }
+                var states = new TSet<Long>();
+                var statesOrder = new TList<Long>();
+                var pendingStates = new ArrayDeque<Long>();
+                for (var source : affectedOrder) {
+                    for (var state :
+                            longColumn("SELECT import_state FROM import_state_sources WHERE source = ?", source)) {
+                        pendingStates.add(state);
+                    }
+                }
+                while (!pendingStates.isEmpty()) {
+                    var state = pendingStates.poll();
+                    if (!states.add(state)) continue;
+                    statesOrder.add(state);
+                    for (var child : longColumn("SELECT id FROM import_states WHERE parent = ?", state)) {
+                        pendingStates.add(child);
+                    }
+                }
+                conn.setAutoCommit(false);
+                try {
+                    for (var path : paths) {
+                        try (var ps = conn.prepareStatement("DELETE FROM local_sources WHERE path = ?")) {
+                            ps.setString(1, path);
+                            ps.executeUpdate();
+                        }
+                    }
+                    for (var source : affectedOrder) {
+                        for (var table : COMPILE_TABLES) deleteWhere(table, "source", source);
+                    }
+                    for (var state : statesOrder) {
+                        for (var table : COMPILE_TABLES) deleteWhere(table, "import_state", state);
+                        deleteWhere("import_states", "id", state);
+                    }
+                    conn.commit();
+                } catch (SQLException e) {
+                    conn.rollback();
+                    throw e;
+                } finally {
+                    conn.setAutoCommit(true);
+                }
+                compileMapLock.lock();
+                try {
+                    var dropped = new TList<CompileId>();
+                    for (var id : compileMem.keySet()) {
+                        if (affected.contains(id.source().value())
+                                || states.contains(id.importState().value())) dropped.add(id);
+                    }
+                    for (var id : dropped) compileMem.remove(id);
+                } finally {
+                    compileMapLock.unlock();
+                }
+                artifactCache
+                        .asMap()
+                        .keySet()
+                        .removeIf(aid -> affected.contains(
+                                        aid.compileId().source().value())
+                                || states.contains(aid.compileId().importState().value()));
+                var out = new TList<SourceId>();
+                for (var source : affectedOrder) out.add(new SourceId(source));
+                return out;
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.compilesInvalidatePaths", e);
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("CacheReal.deleteCompile", e);
         }
-        artifactCache.asMap().keySet().removeIf(aid -> aid.compileId().equals(id));
-        for (var dependent : dependents) evictLocked(dependent, visited);
     }
 
     public TList<CompileId> compilesDependencies(CompileId id) {
@@ -794,28 +880,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                 return compileIdRows(ps);
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.compilesDependencies", e);
-            }
-        }
-    }
-
-    public TList<CompileId> compilesDependents(SourceId source) {
-        synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT import_state, source FROM compile_deps WHERE dep_source = ?")) {
-                ps.setLong(1, source.value());
-                return compileIdRows(ps);
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.compilesDependents", e);
-            }
-        }
-    }
-
-    public TList<CompileId> compilesDataUsers(String path) {
-        synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT import_state, source FROM compile_data WHERE path = ?")) {
-                ps.setString(1, path);
-                return compileIdRows(ps);
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.compilesDataUsers", e);
             }
         }
     }
@@ -854,14 +918,13 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
 
     public Opt<CompileRes> compilesGetStored(CompileId id) {
         synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT result FROM compiles WHERE import_state = ? AND source = ?")) {
+            try (var ps =
+                    conn.prepareStatement("SELECT result, local FROM compiles WHERE import_state = ? AND source = ?")) {
                 ps.setLong(1, id.importState().value());
                 ps.setLong(2, id.source().value());
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return Opt.none();
-                    var text = rs.getString(1);
-                    if (text == null) return Opt.none();
-                    var obj = (JsonValueObject) parseJson(text);
+                    var obj = (JsonValueObject) parseJson(rs.getString(1));
                     var startMs = ((JsonValueNumberInt) obj.get("start").optUnwrap()).value();
                     var endMs = ((JsonValueNumberInt) obj.get("end").optUnwrap()).value();
                     var logsArr = (JsonValueArray) obj.get("logs").optUnwrap();
@@ -877,7 +940,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                     if (artifactJson.optIsSome()) {
                         art = Opt.some(ArtifactJson.decodeArtifact(artifactJson.optUnwrap()));
                     }
-                    return Opt.some(new CompileRes(startMs, endMs, logs, new CompileResResult.Ok(art)));
+                    return Opt.some(
+                            new CompileRes(startMs, endMs, logs, rs.getLong(2) != 0, new CompileResResult.Ok(art)));
                 }
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.compilesGetStored", e);
@@ -904,7 +968,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
     }
 
     public Result<String, String> sourcesGetText(SourceSpecAbsolute spec) {
-        return switch (sourcesGetData(spec)) {
+        return switch (sourcesGetData(ImportRequest.plain(spec))) {
             case Result.Err<SourceData, String> err -> Result.err(err.error());
             case Result.Ok<SourceData, String> ok -> {
                 try {
@@ -923,19 +987,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                 .format(Instant.ofEpochMilli(ms));
     }
 
-    private static boolean mtimeChanged(String path, long recorded) {
-        var file = Path.of(path);
-        if (recorded == Compiles.LocalMeta.ABSENT) return Files.exists(file);
-        if (!Files.isRegularFile(file)) return true;
-        try {
-            return Files.getLastModifiedTime(file).toMillis() != recorded;
-        } catch (IOException e) {
-            return true;
-        }
-    }
-
-    private record CompileRow(String localPath, long localMtime) {}
-
     @Override
     public CompileRes compilesGetOrCompute(CompileId id, SourceSpecAbsolute spec, Supplier<CompileProduct> compute) {
         CompileSlot slot;
@@ -948,14 +999,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
         slot.lock.lock();
         try {
             if (slot.value.optIsSome()) return slot.value.optUnwrap();
-            evictIfStale(id);
             var fromDb = compilesGetStored(id);
             if (fromDb.optIsSome()) {
                 slot.value = fromDb;
                 return fromDb.optUnwrap();
-            }
-            synchronized (dbLock) {
-                evictStoredLocked(id, new HashSet<>());
             }
             var module = spec.sourceSpecAbsoluteSpecKey() + " (import state "
                     + id.importState().value() + ")";
@@ -980,64 +1027,53 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                 try {
                     conn.setAutoCommit(false);
                     try {
-                        Opt<Opt<Artifact>> okArtifact =
-                                switch (product.res().result()) {
-                                    case CompileResResult.Err err -> Opt.none();
-                                    case CompileResResult.Ok ok -> Opt.some(ok.artifact());
-                                };
-                        if (okArtifact.optIsSome()) {
-                            try (var ps = conn.prepareStatement(
-                                    "INSERT OR REPLACE INTO artifacts (import_state, source, idx, body) VALUES (?, ?, ?, ?)")) {
-                                for (var e : artifacts.entrySet()) {
-                                    var aid = e.getKey();
-                                    ps.setLong(1, aid.compileId().importState().value());
-                                    ps.setLong(2, aid.compileId().source().value());
-                                    ps.setLong(3, aid.index());
-                                    ps.setString(
-                                            4, JsonValues.serialize(ArtifactJson.encodeArtifactBody(e.getValue())));
-                                    ps.addBatch();
-                                    artifactCache.put(aid, e.getValue());
+                        switch (product.res().result()) {
+                            case CompileResResult.Err err -> {}
+                            case CompileResResult.Ok ok -> {
+                                try (var ps = conn.prepareStatement(
+                                        "INSERT OR REPLACE INTO artifacts (import_state, source, idx, body) VALUES (?, ?, ?, ?)")) {
+                                    for (var e : artifacts.entrySet()) {
+                                        var aid = e.getKey();
+                                        ps.setLong(
+                                                1, aid.compileId().importState().value());
+                                        ps.setLong(2, aid.compileId().source().value());
+                                        ps.setLong(3, aid.index());
+                                        ps.setString(
+                                                4, JsonValues.serialize(ArtifactJson.encodeArtifactBody(e.getValue())));
+                                        ps.addBatch();
+                                        artifactCache.put(aid, e.getValue());
+                                    }
+                                    ps.executeBatch();
                                 }
-                                ps.executeBatch();
-                            }
-                        }
-                        try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compiles"
-                                + " (import_state, source, result, local_path, local_mtime)"
-                                + " VALUES (?, ?, ?, ?, ?)")) {
-                            ps.setLong(1, id.importState().value());
-                            ps.setLong(2, id.source().value());
-                            if (okArtifact.optIsNone()) {
-                                ps.setNull(3, Types.VARCHAR);
-                            } else {
-                                var res = product.res();
-                                var obj = new TOrderedMap<String, JsonValue>();
-                                obj.put("start", new JsonValueNumberInt(res.startMs()));
-                                obj.put("end", new JsonValueNumberInt(res.endMs()));
-                                var logsArr = new TList<JsonValue>();
-                                for (var log : res.logs()) {
-                                    var lm = new TOrderedMap<String, JsonValue>();
-                                    lm.put("t", new JsonValueNumberInt(log.timestampMs()));
-                                    lm.put("m", new JsonValueString(log.message()));
-                                    logsArr.add(new JsonValueObject(lm));
+                                try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compiles"
+                                        + " (import_state, source, result, local) VALUES (?, ?, ?, ?)")) {
+                                    ps.setLong(4, product.res().local() ? 1 : 0);
+                                    ps.setLong(1, id.importState().value());
+                                    ps.setLong(2, id.source().value());
+                                    {
+                                        var res = product.res();
+                                        var obj = new TOrderedMap<String, JsonValue>();
+                                        obj.put("start", new JsonValueNumberInt(res.startMs()));
+                                        obj.put("end", new JsonValueNumberInt(res.endMs()));
+                                        var logsArr = new TList<JsonValue>();
+                                        for (var log : res.logs()) {
+                                            var lm = new TOrderedMap<String, JsonValue>();
+                                            lm.put("t", new JsonValueNumberInt(log.timestampMs()));
+                                            lm.put("m", new JsonValueString(log.message()));
+                                            logsArr.add(new JsonValueObject(lm));
+                                        }
+                                        obj.put("logs", new JsonValueArray(logsArr));
+                                        if (ok.artifact().optIsSome()) {
+                                            obj.put(
+                                                    "artifact",
+                                                    ArtifactJson.encodeArtifact(
+                                                            ok.artifact().optUnwrap()));
+                                        }
+                                        ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
+                                    }
+                                    ps.executeUpdate();
                                 }
-                                obj.put("logs", new JsonValueArray(logsArr));
-                                if (okArtifact.optUnwrap().optIsSome()) {
-                                    obj.put(
-                                            "artifact",
-                                            ArtifactJson.encodeArtifact(
-                                                    okArtifact.optUnwrap().optUnwrap()));
-                                }
-                                ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
                             }
-                            if (product.local().optIsSome()) {
-                                var localMeta = product.local().optUnwrap();
-                                ps.setString(4, localMeta.path());
-                                ps.setLong(5, localMeta.timestampMs());
-                            } else {
-                                ps.setNull(4, Types.VARCHAR);
-                                ps.setNull(5, Types.INTEGER);
-                            }
-                            ps.executeUpdate();
                         }
                         for (var table : new String[] {"compile_deps", "compile_data"}) {
                             try (var ps = conn.prepareStatement(
@@ -1048,12 +1084,24 @@ public final class CacheReal implements Sources, Artifacts, Compiles, AutoClosea
                             }
                         }
                         try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compile_data"
-                                + " (import_state, source, path, mtime) VALUES (?, ?, ?, ?)")) {
+                                + " (import_state, source, path) VALUES (?, ?, ?)")) {
                             for (var data : product.localData()) {
                                 ps.setLong(1, id.importState().value());
                                 ps.setLong(2, id.source().value());
                                 ps.setString(3, data.path());
-                                ps.setLong(4, data.timestampMs());
+                                ps.addBatch();
+                            }
+                            ps.executeBatch();
+                        }
+                        try (var ps = conn.prepareStatement(
+                                "INSERT OR REPLACE INTO local_sources (path, mtime) VALUES (?, ?)")) {
+                            var locals = new TList<Compiles.LocalMeta>();
+                            if (product.local().optIsSome())
+                                locals.add(product.local().optUnwrap());
+                            locals.addAll(product.localData());
+                            for (var local : locals) {
+                                ps.setString(1, local.path());
+                                ps.setLong(2, local.timestampMs());
                                 ps.addBatch();
                             }
                             ps.executeBatch();

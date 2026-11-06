@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -19,8 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 public final class T0048ExecTest {
     private static Result<Compile.CompileResult, TList<ExprErr>> compile(Path cacheDir, Path entry) {
         try (var cache = new CacheReal(cacheDir)) {
-            return Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache), new SourceSpecAbsolute.Local(entry.toString()));
+            return Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
         }
     }
 

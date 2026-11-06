@@ -9,7 +9,7 @@ import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
 import compilerxyz.main.gen.AspectInitialBind;
 import compilerxyz.main.gen.Binding;
 
-public record AspectInitialBindImport(TypeImport type) implements AspectInitialBind {
+public record AspectInitialBindImportCredentials(TypeImportCredentials type) implements AspectInitialBind {
 
     @Override
     public EResult<Binding> aspectInitialBindInitialBind(ExprContext xx, QExprId loc, BindingSlot slot) {

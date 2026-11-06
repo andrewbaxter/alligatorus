@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
@@ -52,7 +51,7 @@ public final class T0143ExpansionLocTest {
         TList<ExprErr> errs;
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
             var res = Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache),
+                    Helpers.newGxReal(cache),
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             errs = switch (res) {
                 case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->

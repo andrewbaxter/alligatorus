@@ -58,7 +58,7 @@ public final class TestMb {
     public SourceExpr importExpr(SourceExpr spec) {
         var entry = new SourceExpr.RecordEntry(str("v"), call(builtin("source", "virtual"), spec));
         var rec = record(TList.of(entry));
-        return field(call(builtin("import"), rec), str("v"));
+        return field(new SourceExpr(id(), new SourceExpr.Import(rec)), str("v"));
     }
 
     public SourceExpr sourceLocal(SourceExpr path) {
@@ -74,7 +74,11 @@ public final class TestMb {
     }
 
     public SourceExpr importRecord(TList<SourceExpr.RecordEntry> entries) {
-        return call(builtin("import"), record(entries));
+        return new SourceExpr(id(), new SourceExpr.Import(record(entries)));
+    }
+
+    public SourceExpr importOverride(SourceExpr body) {
+        return new SourceExpr(id(), new SourceExpr.ImportOverride(body));
     }
 
     public SourceExpr loop(SourceExpr body) {

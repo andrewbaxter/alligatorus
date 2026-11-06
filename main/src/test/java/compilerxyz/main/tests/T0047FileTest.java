@@ -7,7 +7,6 @@ import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -34,8 +33,7 @@ public final class T0047FileTest {
 
     private static Result<Compile.CompileResult, TList<ExprErr>> compile(Path cacheDir, Path entry) {
         try (var cache = new CacheReal(cacheDir)) {
-            return Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache), new SourceSpecAbsolute.Local(entry.toString()));
+            return Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
         }
     }
 

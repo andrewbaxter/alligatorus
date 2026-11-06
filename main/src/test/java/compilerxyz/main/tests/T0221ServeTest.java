@@ -83,7 +83,7 @@ public final class T0221ServeTest {
             var protocol = new ServeProtocol(stdin, stdout);
             cache = new CacheReal(cacheDir);
             watcher = new ServeWatcher(dir);
-            compiler = new ServeCompiler(dir, cache, watcher, protocol);
+            compiler = new ServeCompiler(dir, cache, watcher, protocol, Helpers.emptyImportCredentials());
             var pump = new Thread(() -> {
                 while (true) {
                     var changes = watcher.watcherDrain(true);

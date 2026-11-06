@@ -9,12 +9,16 @@ import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.ImportRequest;
+import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compile.CompileResult;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
+import compilerxyz.main.langhelp.ImportCredentials;
+import compilerxyz.main.langhelp.ImportStates;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.safejson.JsonValue;
@@ -154,7 +158,7 @@ public final class Helpers {
 
     public static Result<CompileResult, TList<ExprErr>> compile(GlobalContext gx, SourceSpecAbsolute entry) {
         var resolved =
-                switch (gx.sources.sourcesGet(entry)) {
+                switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
                     case Result.Err<Sources.SourceResolved, String> err ->
                         throw new AssertionError("test entry does not resolve: " + err.error());
                     case Result.Ok<Sources.SourceResolved, String> ok -> ok.value();
@@ -205,8 +209,7 @@ public final class Helpers {
 
     public static Compile.CompileResult compileOk(Path entry, Path cacheDir) {
         try (var cache = new CacheReal(cacheDir)) {
-            var res = compile(
-                    GlobalContext.newContext(cache, cache, cache), new SourceSpecAbsolute.Local(entry.toString()));
+            var res = compile(newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {
                 case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
@@ -220,7 +223,20 @@ public final class Helpers {
         return newGxWithArtifacts(modules).gx();
     }
 
+    public static ImportCredentials emptyImportCredentials() {
+        return ImportCredentials.none();
+    }
+
+    public static GlobalContext newGxReal(CacheReal cache) {
+        return GlobalContext.newContext(cache, cache, cache, cache, emptyImportCredentials());
+    }
+
     public static GxAndArtifacts newGxWithArtifacts(TMap<String, SourceModule> modules) {
+        return newGxWithArtifacts(modules, emptyImportCredentials());
+    }
+
+    public static GxAndArtifacts newGxWithArtifacts(
+            TMap<String, SourceModule> modules, ImportCredentials importCredentials) {
         var sources = new TMap<String, Sources.SourceResolved.Module>();
         long i = 0;
         for (var entry : modules.entrySet()) {
@@ -229,12 +245,30 @@ public final class Helpers {
             i++;
         }
         var artifacts = new TestArtifacts();
-        var gx = GlobalContext.newContext(new TestSources(sources), artifacts, new TestCompiles());
+        var testSources = new TestSources(sources);
+        var gx = GlobalContext.newContext(
+                testSources, artifacts, new TestCompiles(), new TestImportStates(), importCredentials);
 
-        return new GxAndArtifacts(gx, artifacts);
+        return new GxAndArtifacts(gx, artifacts, testSources);
     }
 
-    public record GxAndArtifacts(GlobalContext gx, TestArtifacts artifacts) {}
+    public record GxAndArtifacts(GlobalContext gx, TestArtifacts artifacts, TestSources sources) {}
+
+    public static final class TestImportStates implements ImportStates {
+        private final TMap<String, ImportStateId> ids = new TMap<>();
+        private long next = 1;
+
+        @Override
+        public synchronized ImportStateId importStatesIntern(ImportStateId parent, String key, SourceId minting) {
+            var mapKey = parent.value() + ":" + key;
+            var found = ids.getOpt(mapKey);
+            if (found.optIsSome()) return found.optUnwrap();
+            var id = new ImportStateId(next);
+            next++;
+            ids.put(mapKey, id);
+            return id;
+        }
+    }
 
     public static final class TestArtifacts implements Artifacts {
         public final TMap<ArtifactIdSource, ArtifactBody> data = new TMap<>();
@@ -269,7 +303,7 @@ public final class Helpers {
         }
 
         @Override
-        public void compilesPrepare(CompileId root) {}
+        public void compilesPrepare() {}
 
         @Override
         public CompileRes compilesGetOrCompute(
@@ -331,21 +365,31 @@ public final class Helpers {
 
     public static final class TestSources implements Sources {
         private final TMap<String, SourceResolved.Module> modules;
+        public final TList<ImportRequest> requests = new TList<>();
 
         public TestSources(TMap<String, SourceResolved.Module> modules) {
             this.modules = modules;
         }
 
         @Override
-        public Result<SourceResolved, String> sourcesGet(SourceSpecAbsolute spec) {
-            return switch (spec) {
+        public Result<SourceResolved, String> sourcesGet(ImportRequest request) {
+            synchronized (requests) {
+                requests.add(request);
+            }
+            var rejected = ImportRequest.headersRejected(request);
+            if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
+            return switch (request.spec()) {
                 case SourceSpecAbsolute.Virtual v -> {
                     var foundOpt = modules.getOpt(v.name());
                     if (foundOpt.optIsNone()) yield Result.err("Module not found: " + v.name());
                     var found = foundOpt.optUnwrap();
                     yield Result.ok(found);
                 }
-                case SourceSpecAbsolute.Local l -> Result.err("test sources do not support local imports: " + l.path());
+                case SourceSpecAbsolute.Local l -> {
+                    var foundOpt = modules.getOpt(l.path());
+                    if (foundOpt.optIsNone()) yield Result.err("Module not found: " + l.path());
+                    yield Result.ok(foundOpt.optUnwrap());
+                }
                 case SourceSpecAbsolute.Remote r ->
                     Result.err("test sources do not support remote imports: "
                             + r.origin().remoteOriginDesc());
@@ -353,8 +397,8 @@ public final class Helpers {
         }
 
         @Override
-        public Result<SourceData, String> sourcesGetData(SourceSpecAbsolute spec) {
-            return Result.err("test sources do not support data files: " + spec);
+        public Result<SourceData, String> sourcesGetData(ImportRequest request) {
+            return Result.err("test sources do not support data files: " + request.spec());
         }
     }
 }

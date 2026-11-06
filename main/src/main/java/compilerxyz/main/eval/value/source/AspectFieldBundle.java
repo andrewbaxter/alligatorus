@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ImportOverrides;
 import compilerxyz.main.eval.ImportRun;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -48,7 +49,10 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                                     r.origin(), r.subpath().isEmpty() ? name : r.subpath() + "/" + name);
                         case SourceSpecAbsolute.Virtual v -> throw new IllegalStateException("virtual bundle");
                     };
-            res = ImportRun.compileAbsolute(xx, loc, entry);
+            var requestRes = ImportOverrides.apply(xx, loc, entry);
+            res = requestRes.hasErrors()
+                    ? requestRes.reerr()
+                    : ImportRun.compileRequest(xx, loc, requestRes.requireValue("bundle entry request"));
             if (!res.hasErrors()) break;
         }
         if (res.hasErrors()) return res.reerr();

@@ -16,6 +16,7 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.syntax.HashValue;
 import compilerxyz.main.syntax.RemoteOrigin;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -75,7 +76,7 @@ public record AspectFunctionSourceRemoteHttp(TypeSourceRemoteHttp type) implemen
         if (concatRes.hasErrors()) return concatRes.reerr();
         return EResult.ok(new CodeValue(
                 concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(SourceSpecs.spec(new SourceSpecValue.Remote(remote)))));
+                EvalOutcome.ofValue(SourceSpecs.spec(new SourceSpecAbsolute.Remote(remote, "")))));
     }
 
     @Override

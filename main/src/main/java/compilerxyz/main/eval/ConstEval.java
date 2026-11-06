@@ -1,9 +1,16 @@
 package compilerxyz.main.eval;
 
+import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.DynRuntime;
+import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.StagedExprCell;
+import compilerxyz.main.eval.value.object.TypeObjectConst;
+import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
+import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
+import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.eval.value.tuple.Tuple;
 import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectBind;
@@ -38,14 +45,30 @@ import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenAspectUnion;
+import compilerxyz.main.gen.GenImportRequest;
+import compilerxyz.main.gen.GenSourceSpecAbsolute;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
+import compilerxyz.main.gen.codec.ArtifactExprCodec;
+import compilerxyz.main.safejson.JsonValues;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.IOrderedMap;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class ConstEval {
     private ConstEval() {}
@@ -259,6 +282,121 @@ public final class ConstEval {
                 yield EResult.ok(EvalRes.of(primaryOpt.optUnwrap(), xx.scope));
             }
             case Expr.Bind ignored -> EResult.err(loc, "Bind expression must be directly inside a block");
+            case Expr.ImportOverride ignored -> EResult.err(loc, "import_override must be directly inside a block");
+            case Expr.Import im -> {
+                var argRes = constEval(xx, im.arg());
+                if (argRes.valueOpt().optIsNone()) yield argRes.reerr();
+                var argErrors = new TList<ExprErr>();
+                argRes.drainInto(argErrors);
+                var argEv = argRes.requireValue("Import arg");
+                xx.scope.adopt(argEv.scope());
+                var argument = argEv.cv();
+                var erb = new Erb(loc);
+                if (argument.value().optIsNone()) {
+                    erb.errPush("import: argument must have a compile-time value");
+                    yield EResult.errs(erb.errors());
+                }
+                var argValue = argument.value().optUnwrap();
+                var recordAspectOpt = GenAspectRecord.getMaybe(xx, argValue.valueType());
+                if (recordAspectOpt.optIsNone()) {
+                    erb.errPush("import: argument must be a record of source specs");
+                    yield EResult.errs(erb.errors());
+                }
+                var takenFields = recordAspectOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argValue);
+                var requests = new TOrderedMap<ConstKey, ImportRequest>();
+                for (var entry : takenFields.entrySet()) {
+                    var key = entry.getKey();
+                    var fieldRes = entry.getValue();
+                    if (fieldRes.hasErrors()) {
+                        fieldRes.drainInto(erb.errors());
+                        continue;
+                    }
+                    var fieldCv = fieldRes.requireValue("import field");
+                    var fieldConstOpt = fieldCv.value().optIsNone()
+                            ? Opt.<TypeObjectConst>none()
+                            : AspectLookup.getMaybe(
+                                    xx,
+                                    fieldCv.value().optUnwrap().valueType(),
+                                    GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY,
+                                    TypeObjectConst.class);
+                    if (fieldConstOpt.optIsNone()
+                            || !fieldConstOpt
+                                    .optUnwrap()
+                                    .typeAspectId()
+                                    .equals(GenSourceSpecAbsolute.dynamicType()
+                                            .pairedConst()
+                                            .typeAspectId())) {
+                        erb.errPush("import: entry '" + key.constKeyToCanonical() + "' is not a source spec");
+                        continue;
+                    }
+                    var spec = MustCast.mustCast(
+                            SourceSpecAbsolute.class,
+                            MustCast.mustCast(
+                                            ValueObjectConst.class,
+                                            fieldCv.value().optUnwrap())
+                                    .data());
+                    var requestRes = ImportOverrides.apply(xx, loc, spec);
+                    if (requestRes.hasErrors()) {
+                        requestRes.drainInto(erb.errors());
+                        continue;
+                    }
+                    requests.put(key, requestRes.requireValue("import request"));
+                }
+                if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
+                var keys = new TList<ConstKey>(requests.size());
+                keys.addAll(requests.keySet());
+                var outcomes = new TList<EResult<ImportRun.SpecOutcome>>(keys.size());
+                if (keys.size() <= 1) {
+                    for (var key : keys) {
+                        outcomes.add(ImportRun.compileRequest(
+                                xx, loc, requests.getOpt(key).optUnwrap()));
+                    }
+                } else {
+                    var pool = Executors.newFixedThreadPool(Math.min(keys.size(), 16));
+                    try {
+                        var futures = new ArrayList<Future<EResult<ImportRun.SpecOutcome>>>(keys.size());
+                        for (var key : keys) {
+                            var request = requests.getOpt(key).optUnwrap();
+                            futures.add(pool.submit(() -> ImportRun.compileRequest(xx, loc, request)));
+                        }
+                        for (var future : futures) {
+                            try {
+                                outcomes.add(future.get());
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new RuntimeException("import: interrupted", e);
+                            } catch (ExecutionException e) {
+                                var cause = e.getCause();
+                                throw cause instanceof RuntimeException re
+                                        ? re
+                                        : new RuntimeException("import task failed", cause);
+                            }
+                        }
+                    } finally {
+                        pool.shutdown();
+                    }
+                }
+                var fields = new TOrderedMap<ConstKey, RecordField>();
+                for (var i = 0; i < keys.size(); i++) {
+                    var key = keys.get(i);
+                    var outcomeRes = outcomes.get(i);
+                    if (outcomeRes.hasErrors()) {
+                        outcomeRes.drainInto(erb.errors());
+                        continue;
+                    }
+                    var valueRes = ImportRun.outcomeValue(xx, loc, outcomeRes.requireValue("import outcome"));
+                    if (valueRes.hasErrors()) {
+                        valueRes.drainInto(erb.errors());
+                        continue;
+                    }
+                    fields.put(key, new RecordField.EvalRes(EResult.ok(valueRes.requireValue("import value"))));
+                }
+                if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
+                Value resultRecord = new Record(IOrderedMap.from(fields));
+                var importEv = EvalRes.of(new CodeValue(argument.code(), EvalOutcome.ofValue(resultRecord)), xx.scope);
+                if (argErrors.isEmpty()) yield EResult.ok(importEv);
+                yield EResult.mixed(importEv, argErrors);
+            }
             case Expr.Seq e -> {
                 var erb = new Erb(loc);
                 int baseLevelCount = xx.scope.levelCount();
@@ -268,6 +406,7 @@ public final class ConstEval {
                 Opt<Value> lastVal = Opt.none();
                 CodeValue pendingDiscard = null;
                 boolean controlEnded = false;
+                var sx = xx;
                 for (var sub : e.exprs()) {
                     if (controlEnded) {
                         erb.errors()
@@ -283,9 +422,11 @@ public final class ConstEval {
                         codes.add(dropOpt.optUnwrap());
                         pendingDiscard = null;
                     }
-                    Opt<Expr.Bind> bindOpt =
+                    Opt<Expr.ImportOverride> overrideOpt =
                             switch (sub.variant()) {
-                                case Expr.Bind b -> Opt.some(b);
+                                case Expr.ImportOverride o -> Opt.some(o);
+                                case Expr.Bind b -> Opt.none();
+                                case Expr.Import im -> Opt.none();
                                 case Expr.As a -> Opt.none();
                                 case Expr.Call c -> Opt.none();
                                 case Expr.Pipe p -> Opt.none();
@@ -310,10 +451,93 @@ public final class ConstEval {
                                 case Expr.Try t -> Opt.none();
                                 case Expr.Tuple t -> Opt.none();
                             };
+                    if (overrideOpt.optIsSome()) {
+                        var overrideLoc = exprLoc(sx, sub);
+                        var overrideBody = overrideOpt.optUnwrap().body();
+                        var declaringIx = sx.vx.ix;
+                        var artRes = ExprArtifacts.exprToArtifact(sx, overrideBody);
+                        if (artRes.hasErrors()) {
+                            artRes.drainInto(erb.errors());
+                            yield EResult.errs(erb.errors());
+                        }
+                        var serialized = JsonValues.serialize(
+                                ArtifactExprCodec.toValue(artRes.requireValue("import_override body artifact")));
+                        var keyText = declaringIx.currentSpec.sourceSpecAbsoluteSpecKey() + "\n" + serialized;
+                        String overrideKey;
+                        try {
+                            overrideKey = HexFormat.of()
+                                    .formatHex(MessageDigest.getInstance("SHA-256")
+                                            .digest(keyText.getBytes(StandardCharsets.UTF_8)));
+                        } catch (NoSuchAlgorithmException noSha) {
+                            throw new RuntimeException("SHA-256 unavailable", noSha);
+                        }
+                        var parentState = sx.importState;
+                        var nextState = declaringIx.gx.importStates.importStatesIntern(
+                                parentState, overrideKey, declaringIx.sourceId);
+                        if (declaringIx.gx.importOverrides.importOverridesRegistered(nextState)) {
+                            sx = new ExprContext(
+                                    xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
+                            continue;
+                        }
+                        var overrideSet = new DefinitionSet(declaringIx.defSetIdNext());
+                        var overrideFunction = new SourceFunctionData(
+                                "import_override", overrideSet, DynRuntime.freshUnique(sx.vx), "_0");
+                        overrideSet.functions.add(overrideFunction);
+                        var requestType = GenImportRequest.dynamicType();
+                        overrideFunction.argType = Opt.some(requestType);
+                        overrideFunction.retType = Opt.some(requestType);
+                        overrideFunction.implExpr = Opt.some(overrideBody);
+                        var builderVx = new EvalContext(declaringIx);
+                        var builderXx = new ExprContext(
+                                new Scope(builderVx),
+                                new TargetDynamic(Opt.none()),
+                                builderVx,
+                                parentState,
+                                Opt.some(new TypeStringConst()),
+                                Opt.some(overrideLoc));
+                        var finishErrors = overrideSet.finish(builderXx);
+                        if (finishErrors.optIsSome()) {
+                            erb.errors().addAll(finishErrors.optUnwrap());
+                            yield EResult.errs(erb.errors());
+                        }
+                        declaringIx.gx.importOverrides.importOverridesRegister(
+                                nextState, new ImportOverride(parentState, overrideSet, overrideFunction));
+                        sx = new ExprContext(xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
+                        continue;
+                    }
+                    Opt<Expr.Bind> bindOpt =
+                            switch (sub.variant()) {
+                                case Expr.Bind b -> Opt.some(b);
+                                case Expr.Import im -> Opt.none();
+                                case Expr.ImportOverride o -> Opt.none();
+                                case Expr.As a -> Opt.none();
+                                case Expr.Call c -> Opt.none();
+                                case Expr.Pipe pp -> Opt.none();
+                                case Expr.Field f -> Opt.none();
+                                case Expr.Foreach f -> Opt.none();
+                                case Expr.Loop lp -> Opt.none();
+                                case Expr.Graft.Pending pg -> Opt.none();
+                                case Expr.Graft.Evaluated g -> Opt.none();
+                                case Expr.If i -> Opt.none();
+                                case Expr.Labeled l -> Opt.none();
+                                case Expr.Lowered l -> Opt.none();
+                                case Expr.Lower l -> Opt.none();
+                                case Expr.Match m -> Opt.none();
+                                case Expr.OperatorBinary o -> Opt.none();
+                                case Expr.OperatorUnary o -> Opt.none();
+                                case Expr.Record r -> Opt.none();
+                                case Expr.Return r -> Opt.none();
+                                case Expr.ScopeUse su -> Opt.none();
+                                case Expr.Seq sq -> Opt.none();
+                                case Expr.Set st -> Opt.none();
+                                case Expr.Stage sg -> Opt.none();
+                                case Expr.Try t -> Opt.none();
+                                case Expr.Tuple t -> Opt.none();
+                            };
                     if (bindOpt.optIsSome()) {
                         var bind = bindOpt.optUnwrap();
-                        var bopt = erb.mustCv(xx, constEvalOperand(xx, bind.base()));
-                        var vres = constEval(xx, bind.value());
+                        var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
+                        var vres = constEval(sx, bind.value());
                         if (vres.valueOpt().optIsNone()) {
                             vres.drainInto(erb.errors());
                             yield EResult.errs(erb.errors());
@@ -343,15 +567,15 @@ public final class ConstEval {
                             yield EResult.errs(erb.errors());
                         }
                         var valType = value.value().optUnwrap().valueType();
-                        var bindAspectOpt = erb.mustEr(GenAspectBind.get(xx, exprLoc(xx, sub), valType));
+                        var bindAspectOpt = erb.mustEr(GenAspectBind.get(sx, exprLoc(sx, sub), valType));
                         if (bindAspectOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        var brOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(xx, exprLoc(xx, sub), value));
+                        var brOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(sx, exprLoc(sx, sub), value));
                         if (brOpt.optIsNone()) yield EResult.errs(erb.errors());
                         var br = brOpt.optUnwrap();
                         codes.add(br.code());
                         entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
                     } else {
-                        var rres = constEval(xx, sub);
+                        var rres = constEval(sx, sub);
                         if (rres.valueOpt().optIsNone()) {
                             rres.drainInto(erb.errors());
                             yield EResult.errs(erb.errors());
@@ -2056,6 +2280,8 @@ public final class ConstEval {
                 }
             }
             case Expr.Stage st -> findMatchedLowersInner(st.expr(), sd + 1, ld, out);
+            case Expr.Import im -> findMatchedLowersInner(im.arg(), sd, ld, out);
+            case Expr.ImportOverride o -> findMatchedLowersInner(o.body(), sd + 1, ld, out);
             case Expr.Graft.Pending p -> findMatchedLowersInner(p.expr(), sd, ld, out);
             case Expr.Graft.Evaluated ignored -> {}
             case Expr.Lowered ignored -> {}
@@ -2155,6 +2381,8 @@ public final class ConstEval {
             }
             case Expr.Graft.Evaluated ignored -> {}
             case Expr.Stage st -> findMatchedGraftsInner(st.expr(), sd + 1, out);
+            case Expr.Import im -> findMatchedGraftsInner(im.arg(), sd, out);
+            case Expr.ImportOverride o -> findMatchedGraftsInner(o.body(), sd + 1, out);
             case Expr.Lower lo -> findMatchedGraftsInner(lo.expr(), sd, out);
             case Expr.Lowered ignored -> {}
             case Expr.ScopeUse ignored -> {}

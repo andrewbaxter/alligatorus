@@ -8,7 +8,6 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.langhelp.ArtifactResolve;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.Main;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
@@ -26,8 +25,7 @@ public final class T0049AppTest {
 
     static App compileApp(Path cacheDir, Path entry) {
         try (var cache = new CacheReal(cacheDir)) {
-            var res = Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache), new SourceSpecAbsolute.Local(entry.toString()));
+            var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
             Compile.CompileResult out =
                     switch (res) {
                         case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();

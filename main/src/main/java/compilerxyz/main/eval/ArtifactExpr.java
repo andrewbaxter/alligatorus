@@ -44,6 +44,10 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record If(TList<CondBranch> conditions, Opt<ArtifactExpr> else_) implements Variant {}
 
+        record Import(ArtifactExpr arg) implements Variant {}
+
+        record ImportOverride(ArtifactExpr body) implements Variant {}
+
         record Labeled(String label, ArtifactExpr inner) implements Variant {}
 
         record Loop(ArtifactExpr body) implements Variant {}

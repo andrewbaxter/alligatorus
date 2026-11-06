@@ -44,6 +44,10 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record If(TList<ConditionBranch> conditions, Opt<Expr> else_) implements Variant {}
 
+    public record Import(Expr arg) implements Variant {}
+
+    public record ImportOverride(Expr body) implements Variant {}
+
     public record Labeled(String label, Expr inner) implements Variant {}
 
     public record Lowered(LoweredValue value) implements Variant {}

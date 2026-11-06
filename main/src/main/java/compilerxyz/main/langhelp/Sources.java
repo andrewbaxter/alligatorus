@@ -1,5 +1,6 @@
 package compilerxyz.main.langhelp;
 
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -7,9 +8,9 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 
 public interface Sources {
-    Result<SourceResolved, String> sourcesGet(SourceSpecAbsolute spec);
+    Result<SourceResolved, String> sourcesGet(ImportRequest request);
 
-    Result<SourceData, String> sourcesGetData(SourceSpecAbsolute spec);
+    Result<SourceData, String> sourcesGetData(ImportRequest request);
 
     record SourceData(byte[] bytes, Opt<Compiles.LocalMeta> local) {}
 

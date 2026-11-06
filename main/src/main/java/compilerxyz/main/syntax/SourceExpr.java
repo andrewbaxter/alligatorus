@@ -22,6 +22,10 @@ public record SourceExpr(ExprId id, Variant variant) implements SafeJsonSerializ
 
     public record If(TList<IfBranch> conditions, Opt<SourceExpr> fallback) implements Variant {}
 
+    public record Import(SourceExpr arg) implements Variant {}
+
+    public record ImportOverride(SourceExpr body) implements Variant {}
+
     public record IfBranch(SourceExpr condition, SourceExpr body) {}
 
     public record Labeled(String label, SourceExpr inner) implements Variant {}

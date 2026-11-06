@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 
 public final class AspectFunctionSourceVirtual implements AspectFunction {
@@ -25,8 +26,8 @@ public final class AspectFunctionSourceVirtual implements AspectFunction {
         if (concatRes.hasErrors()) return concatRes.reerr();
         return EResult.ok(new CodeValue(
                 concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(
-                        SourceSpecs.spec(new SourceSpecValue.Virtual(nameRes.requireValue("source.virtual name"))))));
+                EvalOutcome.ofValue(SourceSpecs.spec(
+                        new SourceSpecAbsolute.Virtual(nameRes.requireValue("source.virtual name"))))));
     }
 
     @Override

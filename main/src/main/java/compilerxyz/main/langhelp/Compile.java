@@ -20,7 +20,7 @@ public final class Compile {
             GlobalContext gx, SourceSpecAbsolute entry, Sources.SourceResolved.Module lookup) {
         var rootImportState = new ImportStateId(0);
         var rootCompileId = new CompileId(rootImportState, lookup.id());
-        gx.compiles.compilesPrepare(rootCompileId);
+        gx.compiles.compilesPrepare();
         var res = gx.compiles.compilesGetOrCompute(rootCompileId, entry, () -> {
             var module = SourceModuleToModule.sourceModuleToModule(lookup.id(), lookup.module());
             var cir = CompileModule.compileModuleId(gx, rootImportState, module, new TList<>(), entry);

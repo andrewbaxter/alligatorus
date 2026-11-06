@@ -9,7 +9,7 @@ import compilerxyz.prelude.util.TList;
 import java.util.function.Supplier;
 
 public interface Compiles {
-    void compilesPrepare(CompileId root);
+    void compilesPrepare();
 
     CompileRes compilesGetOrCompute(CompileId id, SourceSpecAbsolute spec, Supplier<CompileProduct> compute);
 

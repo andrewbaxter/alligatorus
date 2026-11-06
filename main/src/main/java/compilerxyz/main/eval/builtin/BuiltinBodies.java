@@ -19,6 +19,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.EvalRes;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Scope;
 import compilerxyz.main.eval.Type;
@@ -67,8 +68,6 @@ import compilerxyz.main.safejson.JsonValueNumberFloat;
 import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
-import compilerxyz.main.syntax.HashValue;
-import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -91,7 +90,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 
 public final class BuiltinBodies {
     private BuiltinBodies() {}
@@ -212,38 +210,28 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.import_file", scopeId = 5046L)
     @BuiltinEvalContext
     public static FileHandle importFile(EvalContext vx, String specKey) {
-        var ix = vx.ix;
-        SourceSpecAbsolute abs;
-        if (specKey.startsWith("local:")) {
-            abs = new SourceSpecAbsolute.Local(specKey.substring("local:".length()));
-        } else if (specKey.startsWith("remote:")) {
-            var rest = specKey.substring("remote:".length());
-            var subAt = rest.lastIndexOf('!');
-            if (subAt < 0) throw new IllegalArgumentException("malformed remote spec key: " + specKey);
-            var originKey = rest.substring(0, subAt);
-            RemoteOrigin origin;
-            if (originKey.startsWith("http:")) {
-                var originRest = originKey.substring("http:".length());
-                var hashAt = originRest.lastIndexOf('#');
-                if (hashAt < 0) throw new IllegalArgumentException("malformed http origin key: " + originKey);
-                var hashKey = originRest.substring(hashAt + 1);
-                if (!hashKey.startsWith("sha256:")) throw new IllegalArgumentException("unknown hash key: " + hashKey);
-                origin = new RemoteOrigin.Http(
-                        originRest.substring(0, hashAt),
-                        new HashValue.Sha256(HexFormat.of().parseHex(hashKey.substring("sha256:".length()))));
-            } else if (originKey.startsWith("git:")) {
-                var originRest = originKey.substring("git:".length());
-                var commitAt = originRest.lastIndexOf('@');
-                if (commitAt < 0) throw new IllegalArgumentException("malformed git origin key: " + originKey);
-                origin = new RemoteOrigin.Git(originRest.substring(0, commitAt), originRest.substring(commitAt + 1));
-            } else {
-                throw new IllegalArgumentException("unknown remote origin key: " + originKey);
-            }
-            abs = new SourceSpecAbsolute.Remote(origin, rest.substring(subAt + 1));
-        } else {
-            throw new IllegalArgumentException("not a local or remote spec key: " + specKey);
-        }
-        return ix.importFile(abs);
+        return vx.ix.importFile(specKey);
+    }
+
+    @BuiltinPath(value = "source.same", scopeId = 5079L)
+    public static boolean sourceSame(SourceSpecAbsolute a, SourceSpecAbsolute b) {
+        return a.sourceSpecAbsoluteSpecKey().equals(b.sourceSpecAbsoluteSpecKey());
+    }
+
+    @BuiltinPath(value = "source.request", scopeId = 5081L)
+    public static ImportRequest sourceRequest(SourceSpecAbsolute spec, TOrderedMap<String, String> headers) {
+        return new ImportRequest(spec, headers);
+    }
+
+    @BuiltinPath(value = "source.subpath", scopeId = 5080L)
+    public static SourceSpecAbsolute sourceSubpath(SourceSpecAbsolute spec, String subpath) {
+        return switch (spec) {
+            case SourceSpecAbsolute.Remote r -> new SourceSpecAbsolute.Remote(r.origin(), subpath);
+            case SourceSpecAbsolute.Local l ->
+                throw new DynPanic("source.subpath: only remote specs have a subpath; got a local spec");
+            case SourceSpecAbsolute.Virtual v ->
+                throw new DynPanic("source.subpath: only remote specs have a subpath; got a virtual spec");
+        };
     }
 
     @BuiltinPath(value = "exec", scopeId = 5047L)

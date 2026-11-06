@@ -8,7 +8,6 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.langhelp.ArtifactResolve;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.Main;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -38,8 +37,7 @@ public final class T0049DirTest {
                                 e.p("js/main.js", T0048ExecTest.bytesOf(e, "console.log(1);\n")))))));
         Dir dir;
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
-            var res = Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache), new SourceSpecAbsolute.Local(main.toString()));
+            var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
             Compile.CompileResult out =
                     switch (res) {
                         case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();

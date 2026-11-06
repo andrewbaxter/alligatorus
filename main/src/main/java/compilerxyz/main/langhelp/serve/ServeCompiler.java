@@ -6,11 +6,13 @@ import compilerxyz.main.eval.CompileModule;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprSubErr;
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
+import compilerxyz.main.langhelp.ImportCredentials;
 import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
@@ -74,10 +76,15 @@ public final class ServeCompiler {
     private final TreeSet<Path> queued = new TreeSet<>();
     private final TreeSet<Path> dirty = new TreeSet<>();
 
-    public ServeCompiler(Path dir, CacheReal cache, ServeWatcher watcher, ServeProtocol protocol) {
+    public ServeCompiler(
+            Path dir,
+            CacheReal cache,
+            ServeWatcher watcher,
+            ServeProtocol protocol,
+            ImportCredentials importCredentials) {
         this.dir = dir;
         this.cache = cache;
-        this.gx = GlobalContext.newContext(cache, cache, cache);
+        this.gx = GlobalContext.newContext(cache, cache, cache, cache, importCredentials);
         this.watcher = watcher;
         this.protocol = protocol;
     }
@@ -185,21 +192,10 @@ public final class ServeCompiler {
     }
 
     private void invalidate(Path path, boolean deleted) {
-        var sid = cache.sourcesIdFor(new SourceSpecAbsolute.Local(path.toString()));
-        var affected = new HashSet<CompileId>();
-        var pending = new ArrayDeque<CompileId>();
-        pending.add(new CompileId(new ImportStateId(0), sid));
-        for (var unit : cache.compilesUnitsOf(sid)) pending.add(unit);
-        for (var unit : cache.compilesDataUsers(path.toString())) pending.add(unit);
-        while (!pending.isEmpty()) {
-            var unit = pending.poll();
-            if (!affected.add(unit)) continue;
-            for (var dependent : cache.compilesDependents(unit.source())) pending.add(dependent);
-        }
         var paths = new TreeSet<Path>();
-        for (var unit : affected) {
-            cache.compilesEvict(unit);
-            var spec = cache.sourcesSpecOf(unit.source());
+        paths.add(path);
+        for (var source : cache.compilesInvalidatePaths(TList.of(path.toString()))) {
+            var spec = cache.sourcesSpecOf(source);
             if (spec.optIsNone()) continue;
             switch (spec.optUnwrap()) {
                 case SourceSpecAbsolute.Local l -> paths.add(Path.of(l.path()));
@@ -228,6 +224,7 @@ public final class ServeCompiler {
         var roots = new TList<Path>();
         roots.addAll(queued);
         queued.clear();
+        cache.compilesPrepare();
         var reported = new HashSet<CompileId>();
         var repaired = new HashSet<Path>();
         var out = new TList<Compiled>();
@@ -236,7 +233,7 @@ public final class ServeCompiler {
             if (!Files.isRegularFile(root)) continue;
             var spec = new SourceSpecAbsolute.Local(root.toString());
             Sources.SourceResolved.Module module;
-            switch (cache.sourcesGet(spec)) {
+            switch (cache.sourcesGet(ImportRequest.plain(spec))) {
                 case Result.Err<Sources.SourceResolved, String> err -> {
                     var now = System.currentTimeMillis();
                     var error = new CompileError(
@@ -258,7 +255,6 @@ public final class ServeCompiler {
                 }
             }
             var rootId = new CompileId(new ImportStateId(0), module.id());
-            cache.compilesPrepare(rootId);
             try {
                 cache.compilesGetOrCompute(rootId, spec, () -> {
                     var m = SourceModuleToModule.sourceModuleToModule(module.id(), module.module());

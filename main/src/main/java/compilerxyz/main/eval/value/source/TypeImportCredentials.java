@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source;
 
 import compilerxyz.main.artifact.ArtifactExporter;
+import compilerxyz.main.eval.AspectFunctionImportCredentials;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
@@ -15,25 +16,25 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 
-@BuiltinPath(value = "import", function = true)
-@BuiltinLight(uniqueId = 6160L)
-public record TypeImport() implements Aspect, Type {
+@BuiltinPath(value = "import_credentials", function = true)
+@BuiltinLight(uniqueId = 6561L)
+public record TypeImportCredentials() implements Aspect, Type {
 
     @Override
     public String typeDesc() {
-        return "import";
+        return "import_credentials";
     }
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectInitialBind.AspectId)) {
-            return Opt.some(new AspectInitialBindImport(this));
+            return Opt.some(new AspectInitialBindImportCredentials(this));
         }
-        if (key.equals(GenTrivialIdentityAspects.TYPE_IMPORT_IDENTITY)) {
+        if (key.equals(GenTrivialIdentityAspects.TYPE_IMPORT_CREDENTIALS_IDENTITY)) {
             return Opt.some(this);
         }
         if (key.equals(GenAspectFunction.AspectId)) {
-            return Opt.some(new AspectFunctionImport(this));
+            return Opt.some(AspectFunctionImportCredentials.INSTANCE);
         }
         return Opt.none();
     }
@@ -46,7 +47,7 @@ public record TypeImport() implements Aspect, Type {
 
     @Override
     public boolean typeIsEqual(ExprContext xx, Type other) {
-        return other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IMPORT_IDENTITY)
+        return other.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IMPORT_CREDENTIALS_IDENTITY)
                 .optIsSome();
     }
 

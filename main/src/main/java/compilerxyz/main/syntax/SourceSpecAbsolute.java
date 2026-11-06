@@ -1,9 +1,11 @@
 package compilerxyz.main.syntax;
 
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinPath;
 import java.util.HexFormat;
 
 @BuiltinFull(uniqueId = 6495L)
+@BuiltinPath("types.source_spec")
 public sealed interface SourceSpecAbsolute {
     @BuiltinFull(uniqueId = 6523L)
     record Virtual(String name) implements SourceSpecAbsolute {

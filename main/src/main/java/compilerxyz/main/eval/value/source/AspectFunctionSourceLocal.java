@@ -8,7 +8,10 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
+import java.nio.file.Path;
+import java.util.ArrayList;
 
 public final class AspectFunctionSourceLocal implements AspectFunction {
     public static final AspectFunctionSourceLocal INSTANCE = new AspectFunctionSourceLocal();
@@ -21,12 +24,55 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
         if (argRes.hasErrors()) return argRes.reerr();
         var pathRes = SourceSpecs.constString(xx, loc, argRes.requireValue("source.local arg"), "source.local");
         if (pathRes.hasErrors()) return pathRes.reerr();
+        var rel = pathRes.requireValue("source.local path");
+        var path = Path.of(rel);
+        SourceSpecAbsolute abs;
+        if (path.isAbsolute()) {
+            abs = new SourceSpecAbsolute.Local(path.normalize().toString());
+        } else {
+            switch (xx.vx.ix.currentSpec) {
+                case SourceSpecAbsolute.Virtual cv -> {
+                    return EResult.err(loc, "source.local: relative path is not allowed from a virtual module");
+                }
+                case SourceSpecAbsolute.Local cl -> {
+                    var dir = Path.of(cl.path()).getParent();
+                    var baseDir = dir == null ? Path.of("") : dir;
+                    abs = new SourceSpecAbsolute.Local(
+                            baseDir.resolve(path).normalize().toString());
+                }
+                case SourceSpecAbsolute.Remote cr -> {
+                    if (cr.subpath().isEmpty()) {
+                        return EResult.err(
+                                loc,
+                                "source.local: relative path is only allowed from a bundle, not a single remote file");
+                    }
+                    var subpath = cr.subpath();
+                    var slashIdx = subpath.lastIndexOf('/');
+                    var baseDir = slashIdx < 0 ? "" : subpath.substring(0, slashIdx);
+                    var segs = new ArrayList<String>();
+                    if (!baseDir.isEmpty()) {
+                        for (var s : baseDir.split("/")) {
+                            if (!s.isEmpty() && !s.equals(".")) segs.add(s);
+                        }
+                    }
+                    for (var s : rel.split("/")) {
+                        if (s.isEmpty() || s.equals(".")) continue;
+                        if (s.equals("..")) {
+                            if (segs.isEmpty()) {
+                                return EResult.err(loc, "source.local: path escapes bundle root: " + rel);
+                            }
+                            segs.remove(segs.size() - 1);
+                        } else {
+                            segs.add(s);
+                        }
+                    }
+                    abs = new SourceSpecAbsolute.Remote(cr.origin(), String.join("/", segs));
+                }
+            }
+        }
         var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
         if (concatRes.hasErrors()) return concatRes.reerr();
-        return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(
-                        SourceSpecs.spec(new SourceSpecValue.Local(pathRes.requireValue("source.local path"))))));
+        return EResult.ok(new CodeValue(concatRes.requireValue("concat"), EvalOutcome.ofValue(SourceSpecs.spec(abs))));
     }
 
     @Override

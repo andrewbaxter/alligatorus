@@ -174,6 +174,12 @@ public final class DynRuntime {
             }
             case Expr.Stage stage ->
                 new Expr(loc, new Expr.Stage(cloneWithLowerSubstitutions(stage.expr(), sd + 1, ld, values, grafts)));
+            case Expr.Import im ->
+                new Expr(loc, new Expr.Import(cloneWithLowerSubstitutions(im.arg(), sd, ld, values, grafts)));
+            case Expr.ImportOverride o ->
+                new Expr(
+                        loc,
+                        new Expr.ImportOverride(cloneWithLowerSubstitutions(o.body(), sd + 1, ld, values, grafts)));
             case Expr.Graft graft -> {
                 Expr.Graft next =
                         switch (graft) {

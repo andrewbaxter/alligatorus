@@ -2,8 +2,8 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
@@ -93,7 +93,7 @@ public final class T0071TryInForeachTest {
         Helpers.writeModule(src.resolve("main.at"), top);
         try (var cache = new CacheReal(tmp.resolve("cache_" + label))) {
             var res = Helpers.compile(
-                    GlobalContext.newContext(cache, cache, cache),
+                    Helpers.newGxReal(cache),
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {
@@ -103,8 +103,8 @@ public final class T0071TryInForeachTest {
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
             var sourceId =
-                    switch (cache.sourcesGet(
-                            new SourceSpecAbsolute.Local(src.resolve("main.at").toString()))) {
+                    switch (cache.sourcesGet(ImportRequest.plain(
+                            new SourceSpecAbsolute.Local(src.resolve("main.at").toString())))) {
                         case Result.Ok<Sources.SourceResolved, String> resolved ->
                             switch (resolved.value()) {
                                 case Sources.SourceResolved.Module m -> m.id().value();

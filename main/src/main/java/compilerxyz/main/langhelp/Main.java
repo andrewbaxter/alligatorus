@@ -4,6 +4,7 @@ import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
@@ -14,6 +15,12 @@ import compilerxyz.main.langhelp.serve.ServeProtocol;
 import compilerxyz.main.langhelp.serve.ServeWatcher;
 import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
+import compilerxyz.main.safejson.JsonValueArray;
+import compilerxyz.main.safejson.JsonValueBoolean;
+import compilerxyz.main.safejson.JsonValueNull;
+import compilerxyz.main.safejson.JsonValueNumber;
+import compilerxyz.main.safejson.JsonValueObject;
+import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.IList;
@@ -47,11 +54,14 @@ public final class Main {
 
     private static final String USAGE =
             """
-            usage: alligatorus build <path.at>
-                   alligatorus build <path.at> --dir <out>
-                   alligatorus run <path.at> [args...]
-                   alligatorus test [--jobs <n>] [<file.att or dir>...]
-                   alligatorus serve""";
+            usage: alligatorus [--import-credentials <file.json>] build <path.at>
+                   alligatorus [--import-credentials <file.json>] build <path.at> --dir <out>
+                   alligatorus [--import-credentials <file.json>] run <path.at> [args...]
+                   alligatorus [--import-credentials <file.json>] test [--jobs <n>] [<file.att or dir>...]
+                   alligatorus [--import-credentials <file.json>] serve
+
+            --import-credentials names a JSON object {scope: "local" | [paths...], values: {name: string...}};
+            local modules inside the scope read the values as the record returned by import_credentials ().""";
 
     private static final long SUITE_TIMEOUT_DEFAULT_S = 300;
     private static final int SUITE_SHOWN_CHARS = 2000;
@@ -64,12 +74,99 @@ public final class Main {
     record MainError(Opt<QExprId> loc, TList<String> messages) {}
 
     public static void main(String[] args) {
+        var parsedCredentials = ImportCredentials.none();
+        if (args.length >= 2 && args[0].equals("--import-credentials")) {
+            var file = Path.of(args[1]);
+            var values = new TOrderedMap<String, String>();
+            Opt<ImportCredentials.Scope> scope = Opt.none();
+            var problems = new TList<String>();
+            var shape = "import credentials " + file
+                    + " must be a JSON object {scope: \"local\" | [paths...], values: {name: string...}}";
+            try {
+                switch (JsonValues.parse(Files.readString(file))) {
+                    case JsonValueObject object -> {
+                        for (var key : object.keys()) {
+                            var entry = object.get(key).optUnwrap();
+                            switch (key) {
+                                case "scope" -> {
+                                    switch (entry) {
+                                        case JsonValueString str -> {
+                                            if (str.value().equals("local")) {
+                                                scope = Opt.some(new ImportCredentials.Scope.AllLocal());
+                                            } else {
+                                                problems.add(shape);
+                                            }
+                                        }
+                                        case JsonValueArray array -> {
+                                            var paths = new TList<String>();
+                                            for (var element : array.elements()) {
+                                                switch (element) {
+                                                    case JsonValueString str -> paths.add(str.value());
+                                                    case JsonValueObject v -> problems.add(shape);
+                                                    case JsonValueArray v -> problems.add(shape);
+                                                    case JsonValueNumber v -> problems.add(shape);
+                                                    case JsonValueBoolean v -> problems.add(shape);
+                                                    case JsonValueNull v -> problems.add(shape);
+                                                }
+                                            }
+                                            scope = Opt.some(new ImportCredentials.Scope.Paths(IList.from(paths)));
+                                        }
+                                        case JsonValueObject v -> problems.add(shape);
+                                        case JsonValueNumber v -> problems.add(shape);
+                                        case JsonValueBoolean v -> problems.add(shape);
+                                        case JsonValueNull v -> problems.add(shape);
+                                    }
+                                }
+                                case "values" -> {
+                                    switch (entry) {
+                                        case JsonValueObject valuesObject -> {
+                                            for (var name : valuesObject.keys()) {
+                                                switch (valuesObject.get(name).optUnwrap()) {
+                                                    case JsonValueString str -> values.put(name, str.value());
+                                                    case JsonValueObject v -> problems.add(shape);
+                                                    case JsonValueArray v -> problems.add(shape);
+                                                    case JsonValueNumber v -> problems.add(shape);
+                                                    case JsonValueBoolean v -> problems.add(shape);
+                                                    case JsonValueNull v -> problems.add(shape);
+                                                }
+                                            }
+                                        }
+                                        case JsonValueString v -> problems.add(shape);
+                                        case JsonValueArray v -> problems.add(shape);
+                                        case JsonValueNumber v -> problems.add(shape);
+                                        case JsonValueBoolean v -> problems.add(shape);
+                                        case JsonValueNull v -> problems.add(shape);
+                                    }
+                                }
+                                default -> problems.add(shape);
+                            }
+                        }
+                    }
+                    case JsonValueArray v -> problems.add(shape);
+                    case JsonValueString v -> problems.add(shape);
+                    case JsonValueNumber v -> problems.add(shape);
+                    case JsonValueBoolean v -> problems.add(shape);
+                    case JsonValueNull v -> problems.add(shape);
+                }
+            } catch (IOException e) {
+                problems.add("cannot read import credentials " + file + ": " + e.getMessage());
+            }
+            if (scope.optIsNone()) problems.add(shape);
+            if (!problems.isEmpty()) {
+                System.err.println("error: " + problems.get(0));
+                System.exit(2);
+                return;
+            }
+            parsedCredentials = new ImportCredentials(IOrderedMap.from(values), scope.optUnwrap());
+            args = Arrays.copyOfRange(args, 2, args.length);
+        }
+        var importCredentials = parsedCredentials;
         if (args.length == 1 && args[0].equals("serve")) {
             var dir = Path.of("").toAbsolutePath().normalize();
             var protocol = new ServeProtocol(System.in, System.out);
             try (var cache = new CacheReal(CacheReal.cacheDirDefault());
                     var watcher = new ServeWatcher(dir)) {
-                var compiler = new ServeCompiler(dir, cache, watcher, protocol);
+                var compiler = new ServeCompiler(dir, cache, watcher, protocol, importCredentials);
                 var pump = new Thread(
                         () -> {
                             while (true) {
@@ -323,7 +420,7 @@ public final class Main {
                                 } catch (IOException e) {
                                     throw new RuntimeException("test: cannot create a work directory", e);
                                 }
-                                var compiled = compileRoot(cache, spec.module().toString());
+                                var compiled = compileRoot(cache, spec.module().toString(), importCredentials);
                                 Opt<String> failure =
                                         switch (spec.mode()) {
                                             case SuiteSpec.SuiteMode.BuildFail ignored ->
@@ -580,7 +677,7 @@ public final class Main {
                 }
                 Result<Opt<Artifact>, TList<MainError>> built;
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
-                    built = switch (compileRoot(cache, path)) {
+                    built = switch (compileRoot(cache, path, importCredentials)) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> err -> Result.err(err.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
                             var artifact = ok.value().artifact();
@@ -641,7 +738,7 @@ public final class Main {
             case "run" -> {
                 Result<App, TList<MainError>> app;
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
-                    app = switch (compileRoot(cache, path)) {
+                    app = switch (compileRoot(cache, path, importCredentials)) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> err -> Result.err(err.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
                             if (ok.value().artifact().optIsNone()) {
@@ -708,21 +805,23 @@ public final class Main {
         return out;
     }
 
-    static Result<Compile.CompileResult, TList<MainError>> compileRoot(CacheReal cache, String path) {
+    static Result<Compile.CompileResult, TList<MainError>> compileRoot(
+            CacheReal cache, String path, ImportCredentials importCredentials) {
         try {
-            return compileRootOnce(cache, path);
+            return compileRootOnce(cache, path, importCredentials);
         } catch (CacheDamaged e) {
             System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
             cache.cacheClear();
-            return compileRootOnce(cache, path);
+            return compileRootOnce(cache, path, importCredentials);
         }
     }
 
-    private static Result<Compile.CompileResult, TList<MainError>> compileRootOnce(CacheReal cache, String path) {
-        var gx = GlobalContext.newContext(cache, cache, cache);
+    private static Result<Compile.CompileResult, TList<MainError>> compileRootOnce(
+            CacheReal cache, String path, ImportCredentials importCredentials) {
+        var gx = GlobalContext.newContext(cache, cache, cache, cache, importCredentials);
         var entry = new SourceSpecAbsolute.Local(path);
         Sources.SourceResolved.Module module;
-        switch (gx.sources.sourcesGet(entry)) {
+        switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
             case Result.Err<Sources.SourceResolved, String> err -> {
                 return mainError(err.error());
             }

@@ -89,6 +89,8 @@ public final class CompileModule {
             boolean isStage =
                     switch (rootExpr.variant()) {
                         case Expr.Stage s -> true;
+                        case Expr.Import im -> false;
+                        case Expr.ImportOverride o -> false;
                         case Expr.As a -> false;
                         case Expr.Bind b -> false;
                         case Expr.Call c -> false;
@@ -122,7 +124,8 @@ public final class CompileModule {
                 var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
                 var evalTarget = new TargetDynamic(
                         Opt.some(JavaInternalName.of(EvalRootEmitter.toInternalName(evalBinaryName))));
-                var evalXx = new ExprContext(evalRootScope, evalTarget, evalVx, importState, Opt.none(), Opt.none());
+                var evalXx =
+                        new ExprContext(evalRootScope, evalTarget, evalVx, cix.importState, Opt.none(), Opt.none());
                 var res = GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState);
                 if (res.hasErrors()) {
                     evalResult = new EvalOutcome.Err(res.errorsOpt().optUnwrap());
@@ -341,6 +344,7 @@ public final class CompileModule {
                                     startMs,
                                     System.currentTimeMillis(),
                                     allLogs,
+                                    cix.local(),
                                     new CompileResResult.Err(err.errors())),
                             cix.dependencies,
                             cix.localDependencies,
@@ -353,13 +357,14 @@ public final class CompileModule {
                         var rootScope = new Scope(vx);
                         var target = new TargetDynamic(Opt.none());
                         var xx = new ExprContext(
-                                rootScope, target, vx, importState, Opt.some(new TypeStringDynamic()), Opt.none());
+                                rootScope, target, vx, cix.importState, Opt.some(new TypeStringDynamic()), Opt.none());
                         if (ok.value().optIsNone()) {
                             return new CompileModuleResult(
                                     new CompileRes(
                                             startMs,
                                             System.currentTimeMillis(),
                                             allLogs,
+                                            cix.local(),
                                             new CompileResResult.Ok(Opt.none())),
                                     cix.dependencies,
                                     cix.localDependencies,
@@ -375,6 +380,7 @@ public final class CompileModule {
                                             startMs,
                                             System.currentTimeMillis(),
                                             allLogs,
+                                            cix.local(),
                                             new CompileResResult.Err(exportErrors)),
                                     cix.dependencies,
                                     cix.localDependencies,
@@ -386,6 +392,7 @@ public final class CompileModule {
                                         startMs,
                                         System.currentTimeMillis(),
                                         allLogs,
+                                        cix.local(),
                                         new CompileResResult.Ok(Opt.some(artifact))),
                                 cix.dependencies,
                                 cix.localDependencies,
@@ -397,6 +404,7 @@ public final class CompileModule {
                                         startMs,
                                         System.currentTimeMillis(),
                                         allLogs,
+                                        cix.local(),
                                         new CompileResResult.Err(TList.of(new ExprErr(
                                                 rootLoc,
                                                 TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
@@ -426,6 +434,8 @@ public final class CompileModule {
                 yield maxExcess(own, lowerExcess(l.expr(), sd, newLd));
             }
             case Expr.Stage s -> lowerExcess(s.expr(), sd + 1, ld);
+            case Expr.Import im -> lowerExcess(im.arg(), sd, ld);
+            case Expr.ImportOverride o -> lowerExcess(o.body(), sd + 1, ld);
             case Expr.Graft g ->
                 switch (g) {
                     case Expr.Graft.Pending p -> lowerExcess(p.expr(), sd, ld);

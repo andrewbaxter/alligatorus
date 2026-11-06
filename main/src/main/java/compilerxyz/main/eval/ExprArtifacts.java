@@ -253,6 +253,20 @@ public final class ExprArtifacts {
                 return EResult.ok(new Expr(
                         loc, new Expr.Stage(inner.requireValue("ExprArtifacts::exprFromArtifact Stage inner"))));
             }
+            case ArtifactExpr.Variant.Import im -> {
+                var arg = exprFromArtifact(xx, im.arg());
+                if (arg.hasErrors()) return arg.reerr();
+                return EResult.ok(
+                        new Expr(loc, new Expr.Import(arg.requireValue("ExprArtifacts::exprFromArtifact Import arg"))));
+            }
+            case ArtifactExpr.Variant.ImportOverride o -> {
+                var body = exprFromArtifact(xx, o.body());
+                if (body.hasErrors()) return body.reerr();
+                return EResult.ok(new Expr(
+                        loc,
+                        new Expr.ImportOverride(
+                                body.requireValue("ExprArtifacts::exprFromArtifact ImportOverride body"))));
+            }
             case ArtifactExpr.Variant.Try t -> {
                 var body = exprFromArtifact(xx, t.body());
                 if (body.hasErrors()) return body.reerr();
@@ -555,6 +569,21 @@ public final class ExprArtifacts {
                         loc,
                         new ArtifactExpr.Variant.Stage(
                                 inner.requireValue("ExprArtifacts::exprToArtifact Stage inner"))));
+            }
+            case Expr.Import im -> {
+                var arg = exprToArtifact(xx, im.arg());
+                if (arg.hasErrors()) return arg.reerr();
+                return EResult.ok(new ArtifactExpr(
+                        loc,
+                        new ArtifactExpr.Variant.Import(arg.requireValue("ExprArtifacts::exprToArtifact Import arg"))));
+            }
+            case Expr.ImportOverride o -> {
+                var body = exprToArtifact(xx, o.body());
+                if (body.hasErrors()) return body.reerr();
+                return EResult.ok(new ArtifactExpr(
+                        loc,
+                        new ArtifactExpr.Variant.ImportOverride(
+                                body.requireValue("ExprArtifacts::exprToArtifact ImportOverride body"))));
             }
             case Expr.Try t -> {
                 var body = exprToArtifact(xx, t.body());
