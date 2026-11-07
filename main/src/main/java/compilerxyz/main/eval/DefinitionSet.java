@@ -41,6 +41,7 @@ import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.eval.value.source_object.SourceObjectConstructor;
 import compilerxyz.main.eval.value.source_object.SourceObjectExport;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
+import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.main.eval.value.source_union.SourceUnionConstructor;
 import compilerxyz.main.eval.value.source_union.SourceUnionInstance;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
@@ -74,6 +75,7 @@ public final class DefinitionSet {
     public final TList<InterfaceCell> interfaces;
     public final TList<TypeSourceObjectDynamic> objects;
     public final TList<TypeSourceUnionDynamic> unions;
+    public final TList<TypeSourceRecordDynamic> records;
 
     public DefinitionSet(DefSetId defSetId) {
         this.defSetId = defSetId;
@@ -83,6 +85,7 @@ public final class DefinitionSet {
         this.interfaces = new TList<>();
         this.objects = new TList<>();
         this.unions = new TList<>();
+        this.records = new TList<>();
     }
 
     public EResult<DefinitionSetClassLoader> install(ExprContext xx, QExprId loc) {
@@ -265,6 +268,11 @@ public final class DefinitionSet {
             if (objectImplements(obj, Value.class) && objectImplements(obj, Type.class)) {
                 return Opt.some("Object '" + objName
                         + "' implements both eval.value and eval.type: a value's type must be distinct from the value");
+            }
+        }
+        for (var record : records) {
+            if (record.composite.optIsNone()) {
+                return Opt.some("Record '" + record.name + "' has no fields (impl was not called)");
             }
         }
         for (var iface : interfaces) {

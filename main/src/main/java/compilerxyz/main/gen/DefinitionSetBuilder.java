@@ -16,6 +16,7 @@ import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.eval.value.source_macro.SourceMacroData;
 import compilerxyz.main.eval.value.source_macro.TypeSourceMacroConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
+import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
@@ -57,6 +58,13 @@ public final class DefinitionSetBuilder {
                 "SourceObject$" + setNameSuffix() + this.inner.objects.size());
         this.inner.objects.add(data);
         return new SourceObjectBuilder(data);
+    }
+
+    @BuiltinEvalContext
+    public SourceRecordBuilder record(EvalContext vx, String name) {
+        var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx), name);
+        this.inner.records.add(data);
+        return new SourceRecordBuilder(data, this.inner);
     }
 
     @BuiltinEvalContext
