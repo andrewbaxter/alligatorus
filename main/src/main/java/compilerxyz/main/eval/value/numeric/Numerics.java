@@ -843,6 +843,25 @@ public final class Numerics {
                 out = to == NumericKind.FLOAT ? jb.constFloat((float) d) : jb.constDouble(d);
             }
         } else {
+            var from = src.kind();
+            boolean lossless = from == to
+                    || (from.integral() && to.integral()
+                            ? (to.unsigned()
+                                    ? from.unsigned() && to.intWidth() >= from.intWidth()
+                                    : from.unsigned()
+                                            ? to.intWidth() > from.intWidth()
+                                            : to.intWidth() >= from.intWidth())
+                            : from.integral()
+                                    ? from.intWidth() <= (to == NumericKind.DOUBLE ? 32 : 16)
+                                    : to == NumericKind.DOUBLE);
+            if (!lossless) {
+                return EResult.err(
+                        loc,
+                        src.value().valueType().typeDesc()
+                                + " does not convert to "
+                                + dest.typeDesc()
+                                + " without loss; convert it with wrap, to_float or trunc");
+            }
             var consumed = DynUtil.materialize(xx, loc, cv);
             if (consumed.hasErrors()) return consumed.reerr();
             out = convert(jb, src.kind(), to, jb.reg(consumed.requireValue("Numerics::cast consume")));
