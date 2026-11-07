@@ -174,6 +174,9 @@ public final class Numerics {
 
     private static EResult<Operand> constAdopt(ExprContext xx, QExprId loc, Op op, Operand c, NumericKind kind) {
         var n = constNumber(xx, c.value());
+        if (!kind.integral()) {
+            return EResult.ok(new Operand(kind, true, constValue(kind, constDouble(c.kind(), n))));
+        }
         var exact = exactInteger(c.kind(), n, kind);
         if (exact.optIsNone()) {
             return EResult.err(
@@ -183,6 +186,13 @@ public final class Numerics {
         }
         return EResult.ok(
                 new Operand(kind, true, constValue(kind, exact.optUnwrap().longValue())));
+    }
+
+    private static double constDouble(NumericKind from, Number n) {
+        return switch (from) {
+            case UBYTE, USHORT, UINT, ULONG -> new BigInteger(Long.toUnsignedString(ulongVal(from, n))).doubleValue();
+            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.doubleValue();
+        };
     }
 
     private static Opt<BigInteger> exactInteger(NumericKind from, Number n, NumericKind to) {
@@ -235,19 +245,17 @@ public final class Numerics {
             var adopted = constAdopt(xx, loc, op, r, NumericKind.INT);
             if (adopted.hasErrors()) return adopted.reerr();
             r = adopted.requireValue("Numerics::constAdopt shift amount");
-        } else if (op == Op.AND || op == Op.OR || op == Op.XOR) {
-            if (b.isConst() && !r.isConst() && r.kind().integral()) {
-                var adopted = constAdopt(xx, loc, op, b, r.kind());
-                if (adopted.hasErrors()) return adopted.reerr();
-                b = adopted.requireValue("Numerics::constAdopt left");
-            } else if (r.isConst() && !b.isConst() && b.kind().integral()) {
-                var adopted = constAdopt(xx, loc, op, r, b.kind());
-                if (adopted.hasErrors()) return adopted.reerr();
-                r = adopted.requireValue("Numerics::constAdopt right");
-            }
+        } else if (!op.shift() && b.isConst() && !r.isConst()) {
+            var adopted = constAdopt(xx, loc, op, b, r.kind());
+            if (adopted.hasErrors()) return adopted.reerr();
+            b = adopted.requireValue("Numerics::constAdopt left");
+        } else if (!op.shift() && r.isConst() && !b.isConst()) {
+            var adopted = constAdopt(xx, loc, op, r, b.kind());
+            if (adopted.hasErrors()) return adopted.reerr();
+            r = adopted.requireValue("Numerics::constAdopt right");
         }
 
-        NumericKind compute;
+        NumericKind kind;
         if (op.shift()) {
             if (!b.kind().integral()) {
                 return EResult.err(loc, "Numerics::" + op.symbol() + ": shift requires an integral value");
@@ -255,15 +263,15 @@ public final class Numerics {
             if (!r.kind().integral()) {
                 return EResult.err(loc, "Numerics::" + op.symbol() + ": shift amount must be integral");
             }
-            compute = NumericKind.unaryPromote(b.kind());
-        } else {
+            kind = b.isConst() && r.isConst() ? NumericKind.unaryPromote(b.kind()) : b.kind();
+        } else if (b.isConst() && r.isConst()) {
             if (b.kind().unsigned() != r.kind().unsigned()) {
                 return EResult.err(
                         loc, "Numerics::" + op.symbol() + ": cannot mix signed and unsigned operands; cast explicitly");
             }
             var bk = b.kind();
             var rk = r.kind();
-            compute = bk.unsigned() || rk.unsigned()
+            kind = bk.unsigned() || rk.unsigned()
                     ? (bk == NumericKind.ULONG || rk == NumericKind.ULONG ? NumericKind.ULONG : NumericKind.UINT)
                     : bk == NumericKind.DOUBLE || rk == NumericKind.DOUBLE
                             ? NumericKind.DOUBLE
@@ -272,10 +280,34 @@ public final class Numerics {
                                     : bk == NumericKind.LONG || rk == NumericKind.LONG
                                             ? NumericKind.LONG
                                             : NumericKind.INT;
-            if ((op == Op.AND || op == Op.OR || op == Op.XOR) && !compute.integral()) {
-                return EResult.err(loc, "Numerics::" + op.symbol() + ": bitwise operator requires integral operands");
+        } else {
+            var bk = b.kind();
+            var rk = r.kind();
+            if (bk.integral() && rk.integral() && bk.unsigned() != rk.unsigned()) {
+                return EResult.err(
+                        loc,
+                        "Numerics::" + op.symbol() + ": cannot mix signed and unsigned operands ("
+                                + b.value().valueType().typeDesc() + ", "
+                                + r.value().valueType().typeDesc()
+                                + "); convert one with wrap");
+            }
+            if (lossless(rk, bk)) {
+                kind = bk;
+            } else if (lossless(bk, rk)) {
+                kind = rk;
+            } else {
+                return EResult.err(
+                        loc,
+                        "Numerics::" + op.symbol() + ": "
+                                + b.value().valueType().typeDesc() + " and "
+                                + r.value().valueType().typeDesc()
+                                + " have no lossless common type; convert one with wrap, to_float or trunc");
             }
         }
+        if ((op == Op.AND || op == Op.OR || op == Op.XOR) && !kind.integral()) {
+            return EResult.err(loc, "Numerics::" + op.symbol() + ": bitwise operator requires integral operands");
+        }
+        var compute = NumericKind.unaryPromote(kind);
 
         if (b.isConst() && r.isConst()) {
             var a = constNumber(xx, b.value());
@@ -490,6 +522,13 @@ public final class Numerics {
         var baseRegRes = pushConverted(xx, loc, jb, base, b, compute);
         if (baseRegRes.hasErrors()) return baseRegRes.reerr();
         var baseReg = baseRegRes.requireValue("Numerics::pushConverted base");
+        if (op == Op.USHR && (kind == NumericKind.BYTE || kind == NumericKind.SHORT)) {
+            baseReg = jb.op(
+                    Opcodes.IAND,
+                    JavaDataDescriptor.DESC_INT,
+                    baseReg,
+                    jb.constInt(kind == NumericKind.BYTE ? 0xFF : 0xFFFF));
+        }
         var refTarget = op.shift() ? NumericKind.INT : compute;
         var refRegRes = pushConverted(xx, loc, jb, reference, r, refTarget);
         if (refRegRes.hasErrors()) return refRegRes.reerr();
@@ -571,7 +610,8 @@ public final class Numerics {
                             TList.of("J", "J"),
                             baseReg,
                             refReg);
-            resultType = dynamicType(compute);
+            out = convert(jb, compute, kind, out);
+            resultType = dynamicType(kind);
         } else {
             int opcode =
                     switch (compute) {
@@ -649,8 +689,8 @@ public final class Numerics {
                             };
                         case UBYTE, USHORT -> throw new IllegalStateException("compute kind not promoted: " + compute);
                     };
-            out = jb.op(opcode, primDesc(compute), baseReg, refReg);
-            resultType = dynamicType(compute);
+            out = convert(jb, compute, kind, jb.op(opcode, primDesc(compute), baseReg, refReg));
+            resultType = dynamicType(kind);
         }
         return EResult.ok(DynUtil.regToValue(jb.code(), out, resultType));
     }
@@ -716,7 +756,7 @@ public final class Numerics {
             var minusOne = jb.op(Opcodes.ICONST_M1, JavaDataDescriptor.DESC_INT);
             out = jb.op(Opcodes.IXOR, JavaDataDescriptor.DESC_INT, baseReg, minusOne);
         }
-        return EResult.ok(DynUtil.regToValue(jb.code(), out, dynamicType(compute)));
+        return EResult.ok(DynUtil.regToValue(jb.code(), convert(jb, compute, b.kind(), out), dynamicType(b.kind())));
     }
 
     public static IMap<ConstKey, TypeImmutable> methodFields(NumericKind kind, TypeImmutable toString) {
@@ -834,27 +874,11 @@ public final class Numerics {
                         ? jb.constLong(exact.optUnwrap().longValue())
                         : jb.constInt(exact.optUnwrap().intValue());
             } else {
-                var d =
-                        switch (src.kind()) {
-                            case UBYTE, USHORT, UINT, ULONG ->
-                                new BigInteger(Long.toUnsignedString(ulongVal(src.kind(), n))).doubleValue();
-                            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.doubleValue();
-                        };
+                var d = constDouble(src.kind(), n);
                 out = to == NumericKind.FLOAT ? jb.constFloat((float) d) : jb.constDouble(d);
             }
         } else {
-            var from = src.kind();
-            boolean lossless = from == to
-                    || (from.integral() && to.integral()
-                            ? (to.unsigned()
-                                    ? from.unsigned() && to.intWidth() >= from.intWidth()
-                                    : from.unsigned()
-                                            ? to.intWidth() > from.intWidth()
-                                            : to.intWidth() >= from.intWidth())
-                            : from.integral()
-                                    ? from.intWidth() <= (to == NumericKind.DOUBLE ? 32 : 16)
-                                    : to == NumericKind.DOUBLE);
-            if (!lossless) {
+            if (!lossless(src.kind(), to)) {
                 return EResult.err(
                         loc,
                         src.value().valueType().typeDesc()
@@ -867,6 +891,17 @@ public final class Numerics {
             out = convert(jb, src.kind(), to, jb.reg(consumed.requireValue("Numerics::cast consume")));
         }
         return EResult.ok(DynUtil.regToValue(jb.code(), out, dest));
+    }
+
+    private static boolean lossless(NumericKind from, NumericKind to) {
+        return from == to
+                || (from.integral() && to.integral()
+                        ? (to.unsigned()
+                                ? from.unsigned() && to.intWidth() >= from.intWidth()
+                                : from.unsigned() ? to.intWidth() > from.intWidth() : to.intWidth() >= from.intWidth())
+                        : from.integral()
+                                ? from.intWidth() <= (to == NumericKind.DOUBLE ? 32 : 16)
+                                : to == NumericKind.DOUBLE);
     }
 
     private static EResult<JavaBytecodeReg> pushConverted(
