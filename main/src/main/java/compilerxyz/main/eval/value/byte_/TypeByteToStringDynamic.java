@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeImmutable;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
@@ -22,7 +23,7 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinLight(uniqueId = 6179L)
-public record TypeByteToStringDynamic() implements Aspect, Type {
+public record TypeByteToStringDynamic() implements Aspect, TypeImmutable {
 
     @Override
     public String typeDesc() {

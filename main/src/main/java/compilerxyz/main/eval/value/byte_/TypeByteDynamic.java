@@ -9,6 +9,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeImmutable;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -78,14 +79,13 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Pair;
 
 @BuiltinLight(uniqueId = 6150L)
 @BuiltinPath("types.byte")
 public record TypeByteDynamic() implements Aspect, Type {
 
-    static final IMap<ConstKey, TypeByteToStringDynamic> METHOD_FIELDS =
-            IMap.ofEntries(new Pair<>(new ConstKey.Str("to_string"), new TypeByteToStringDynamic()));
+    static final IMap<ConstKey, TypeImmutable> METHOD_FIELDS =
+            Numerics.methodFields(NumericKind.BYTE, new TypeByteToStringDynamic());
 
     @Override
     public String typeDesc() {

@@ -16,6 +16,7 @@ import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBoolConst;
+import compilerxyz.main.gen.GenAspectBoolDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectIterable;
@@ -54,6 +55,7 @@ import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactExprCodec;
 import compilerxyz.main.safejson.JsonValues;
+import compilerxyz.main.syntax.BinaryOperator;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
@@ -777,7 +779,28 @@ public final class ConstEval {
                 var erb = new Erb(loc);
                 int operandBase = xx.scope.levelCount();
                 var bopt = constEvalOperandPending(xx, erb, e.base());
-                var ropt = erb.mustCv(xx, constEvalOperand(xx, e.reference()));
+                Opt<CodeValue> ropt;
+                if (bopt.optIsSome()
+                        && (e.op() == BinaryOperator.AND || e.op() == BinaryOperator.OR)
+                        && GenAspectBoolDynamic.getMaybe(
+                                        xx, bopt.optUnwrap().value().optUnwrap().valueType())
+                                .optIsSome()) {
+                    var refScope = xx.scope.fork();
+                    var refXx = new ExprContext(
+                            refScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                    ropt = erb.mustCv(refXx, constEvalOperand(refXx, e.reference()));
+                    if (ropt.optIsSome()) {
+                        var mergeRes = refScope.merge(xx, loc, TList.of(xx.scope));
+                        if (mergeRes.optIsSome()) {
+                            erb.errors().addAll(mergeRes.optUnwrap());
+                            ropt = Opt.none();
+                        } else {
+                            xx.scope.adopt(refScope);
+                        }
+                    }
+                } else {
+                    ropt = erb.mustCv(xx, constEvalOperand(xx, e.reference()));
+                }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (bopt.optIsNone() || ropt.optIsNone()) yield EResult.errs(erb.errors());
                 var base = bopt.optUnwrap();

@@ -16,4 +16,10 @@ public final class Unsigned {
         if (x >= 0) return (float) x;
         return ((float) (x >>> 1)) * 2.0f + (float) (x & 1L);
     }
+
+    @CodegenDescriptor
+    public static long fromDouble(double x) {
+        if (x < 9.223372036854775808E18) return (long) x;
+        return ((long) (x - 9.223372036854775808E18)) ^ Long.MIN_VALUE;
+    }
 }

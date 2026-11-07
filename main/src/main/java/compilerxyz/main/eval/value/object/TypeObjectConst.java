@@ -200,14 +200,6 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
         return EResult.err(loc, "Cannot cast " + sourceType.typeDesc() + " to " + typeDesc());
     }
 
-    EResult<Type> extractInnerType(QExprId loc, CodeValue self, String op) {
-        if (self.value().optIsNone()) {
-            return EResult.err(loc, typeDesc() + "::" + op + ": self has no compile-time value");
-        }
-        var wrap = MustCast.mustCast(ValueObjectConst.class, self.value().optUnwrap());
-        return EResult.ok(MustCast.mustCast(Type.class, wrap.data()));
-    }
-
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.TYPE_OBJECT_CONST);

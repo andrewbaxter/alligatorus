@@ -19,6 +19,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.composite.ValueCompositeDynamic;
@@ -477,7 +478,7 @@ public final class TargetDynamic implements Target {
         var endKey = new JumpKey();
         for (int i = 0; i < conditions.size(); i++) {
             var branch = conditions.get(i);
-            var condRes = DynUtil.materialize(xx, loc, branch.condition);
+            var condRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), branch.condition);
             if (condRes.hasErrors()) return condRes.reerr();
             var cond = b.reg(condRes.requireValue("targetIf condition"));
             var nextKey = new JumpKey();

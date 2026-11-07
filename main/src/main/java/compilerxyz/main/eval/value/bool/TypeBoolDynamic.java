@@ -31,8 +31,11 @@ import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectOperatorAnd;
 import compilerxyz.main.gen.GenAspectOperatorBitNot;
 import compilerxyz.main.gen.GenAspectOperatorEq;
+import compilerxyz.main.gen.GenAspectOperatorNe;
+import compilerxyz.main.gen.GenAspectOperatorOr;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -65,6 +68,15 @@ public record TypeBoolDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectOperatorEq.AspectId)) {
             return Opt.some(AspectOperatorEqBoolDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectOperatorNe.AspectId)) {
+            return Opt.some(AspectOperatorNeBoolDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectOperatorAnd.AspectId)) {
+            return Opt.some(AspectOperatorAndBoolDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectOperatorOr.AspectId)) {
+            return Opt.some(AspectOperatorOrBoolDynamic.INSTANCE);
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);

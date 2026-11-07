@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.numeric;
 
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
@@ -9,6 +10,7 @@ import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeImmutable;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -45,8 +47,10 @@ import compilerxyz.main.gen.GenAspectNumericDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import org.objectweb.asm.Opcodes;
@@ -715,6 +719,16 @@ public final class Numerics {
         return EResult.ok(DynUtil.regToValue(jb.code(), out, dynamicType(compute)));
     }
 
+    public static IMap<ConstKey, TypeImmutable> methodFields(NumericKind kind, TypeImmutable toString) {
+        var fields = new TMap<ConstKey, TypeImmutable>();
+        fields.put(new ConstKey.Str("to_string"), toString);
+        var conversions = kind.integral()
+                ? TList.of(TypeNumericConvertDynamic.Conversion.WRAP, TypeNumericConvertDynamic.Conversion.TO_FLOAT)
+                : TList.of(TypeNumericConvertDynamic.Conversion.TO_FLOAT, TypeNumericConvertDynamic.Conversion.TRUNC);
+        for (var c : conversions) fields.put(new ConstKey.Str(c.langName), new TypeNumericConvertDynamic(kind, c));
+        return IMap.from(fields);
+    }
+
     public static boolean isDynamicNumeric(ExprContext xx, Type type) {
         var kind = GenAspectNumericDynamic.getMaybe(xx, type);
         if (kind.optIsNone()) return false;
@@ -857,8 +871,7 @@ public final class Numerics {
                 convert(jb, op.kind(), target, jb.reg(consumed.requireValue("Numerics::pushConverted consume"))));
     }
 
-    private static JavaBytecodeReg convert(
-            JavaBytecodeBuilder jb, NumericKind from, NumericKind to, JavaBytecodeReg v) {
+    public static JavaBytecodeReg convert(JavaBytecodeBuilder jb, NumericKind from, NumericKind to, JavaBytecodeReg v) {
         if (from == to) return v;
         boolean fromInt = from.integral();
         boolean toInt = to.integral();
@@ -922,14 +935,19 @@ public final class Numerics {
             return jb.op(toDouble ? Opcodes.I2D : Opcodes.I2F, floatDesc, v);
         }
         if (toInt) {
-            boolean toLong = to.intWidth() == 64;
-            var intDesc = toLong ? JavaDataDescriptor.DESC_LONG : JavaDataDescriptor.DESC_INT;
+            if (to == NumericKind.ULONG) {
+                var d = from == NumericKind.FLOAT ? jb.op(Opcodes.F2D, JavaDataDescriptor.DESC_DOUBLE, v) : v;
+                return jb.invokeStatic(GenCodegenDescriptors.UNSIGNED_FROM_DOUBLE, d);
+            }
+            boolean viaLong = to.intWidth() == 64 || to == NumericKind.UINT;
+            var intDesc = viaLong ? JavaDataDescriptor.DESC_LONG : JavaDataDescriptor.DESC_INT;
             JavaBytecodeReg out;
             if (from == NumericKind.FLOAT) {
-                out = jb.op(toLong ? Opcodes.F2L : Opcodes.F2I, intDesc, v);
+                out = jb.op(viaLong ? Opcodes.F2L : Opcodes.F2I, intDesc, v);
             } else {
-                out = jb.op(toLong ? Opcodes.D2L : Opcodes.D2I, intDesc, v);
+                out = jb.op(viaLong ? Opcodes.D2L : Opcodes.D2I, intDesc, v);
             }
+            if (to == NumericKind.UINT) out = jb.op(Opcodes.L2I, JavaDataDescriptor.DESC_INT, out);
             if (to.intWidth() == 8) out = jb.op(Opcodes.I2B, JavaDataDescriptor.DESC_BYTE, out);
             else if (to.intWidth() == 16) out = jb.op(Opcodes.I2S, JavaDataDescriptor.DESC_SHORT, out);
             return out;

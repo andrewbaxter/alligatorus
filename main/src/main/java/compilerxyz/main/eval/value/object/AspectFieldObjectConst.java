@@ -13,6 +13,7 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.function.TypeMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodBuiltin;
 import compilerxyz.main.gen.AspectField;
+import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.prelude.util.MustCast;
@@ -24,9 +25,17 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var innerRes = type.extractInnerType(loc, self, "field");
-        if (innerRes.hasErrors()) return innerRes.reerr();
-        var inner = innerRes.requireValue(type.typeDesc() + "::field inner");
+        if (self.value().optIsNone()) {
+            return EResult.err(loc, type.typeDesc() + "::field: self has no compile-time value");
+        }
+        var aspectTypeOpt = GenAspectType.getMaybe(xx, type);
+        if (aspectTypeOpt.optIsNone()) {
+            return EResult.err(
+                    loc,
+                    type.typeDesc() + "::field: a compile-time " + type.typeDesc()
+                            + " has no fields; read them where it is a run-time value, before lowering it");
+        }
+        var inner = aspectTypeOpt.optUnwrap().aspectTypeType(self.value().optUnwrap());
         if (key.value().optIsSome()) {
             var ckRes = Eval.extractConstKey(xx, key.value().optUnwrap());
             switch (ckRes) {
