@@ -20,7 +20,6 @@ import compilerxyz.main.eval.binding.BindingSetterConsumed;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
-import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.composite.ValueCompositeDynamic;
 import compilerxyz.main.eval.value.expr.TypeExpr;
@@ -90,12 +89,7 @@ public final class TargetDynamic implements Target {
     @Override
     public CodeValue targetRecord(
             ExprContext xx, QExprId loc, Code code, TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
-        return TypeCompositeDynamic.compose(xx, code, CompositeKind.RECORD, fields);
-    }
-
-    @Override
-    public CodeValue targetTuple(ExprContext xx, QExprId loc, Code code, TList<EResult<CodeValue>> elements) {
-        return TypeCompositeDynamic.compose(xx, code, CompositeKind.TUPLE, TypeCompositeDynamic.indexed(elements));
+        return TypeCompositeDynamic.compose(xx, code, fields);
     }
 
     @Override

@@ -14,11 +14,10 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
-import compilerxyz.main.eval.value.tuple.Tuple;
+import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
@@ -29,7 +28,7 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
     public TList<AspectUnion.Variant> aspectUnionVariants() {
         var out = new TList<AspectUnion.Variant>();
         out.add(new AspectUnion.Variant(new ConstKey.Str("some"), type.elementType));
-        out.add(new AspectUnion.Variant(new ConstKey.Str("none"), new Tuple(IList.of())));
+        out.add(new AspectUnion.Variant(new ConstKey.Str("none"), Record.empty()));
         return out;
     }
 
@@ -53,7 +52,7 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionOptionDynamic::extract base"));
         if (variantIndex == 1) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(new Tuple(IList.of()))));
+            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
         }
         var some =
                 b.checkcast(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Opt.Some.class)), baseReg);

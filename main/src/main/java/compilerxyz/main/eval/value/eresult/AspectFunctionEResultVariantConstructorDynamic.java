@@ -15,13 +15,12 @@ import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.eresult.TypeEResultVariantConstructorDynamic.Kind;
 import compilerxyz.main.eval.value.list.TypeListDynamic;
+import compilerxyz.main.eval.value.record.Record;
+import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
-import compilerxyz.main.eval.value.tuple.Tuple;
-import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.GenQExprId;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -64,8 +63,8 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
                     b.reg(listRes.requireValue("eresult errs list")));
             return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
         }
-        var argTupleType = new Tuple(IList.of(
-                new TupleElement.Dynamic(GenQExprId.dynamicType()), new TupleElement.Dynamic(new TypeStringDynamic())));
+        var argTupleType = Record.positional(TList.of(
+                new RecordField.Dynamic(GenQExprId.dynamicType()), new RecordField.Dynamic(new TypeStringDynamic())));
         var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, argTupleType, argument));
         if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
         var slotsRes = DynUtil.destructurePositional(xx, loc, argTupleType, convertedOpt.optUnwrap());

@@ -12,6 +12,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
@@ -32,7 +33,6 @@ import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
-import compilerxyz.main.eval.value.int_.TypeIntDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -48,7 +48,6 @@ import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectStringDynamic;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenListStoreKind;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -159,10 +158,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
 
-    static Type lenType() {
-        return new TypeIntDynamic();
-    }
-
     @Override
     public String typeDesc() {
         return "list(" + elementType.typeDesc() + ")";
@@ -229,9 +224,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
         if (typeIsEqual(xx, sourceType)) return true;
-        var tupleOpt = GenAspectTuple.getMaybe(xx, sourceType);
-        if (tupleOpt.optIsSome()) {
-            for (var sourceElement : tupleOpt.optUnwrap().aspectTupleElementTypes()) {
+        var elementTypesOpt = Eval.recordElementTypes(xx, sourceType);
+        if (elementTypesOpt.optIsSome()) {
+            for (var sourceElement : elementTypesOpt.optUnwrap()) {
                 if (!canConvert(xx, loc, sourceElement, elementType)) return false;
             }
             return true;
@@ -252,10 +247,11 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var value = cv.value().optUnwrap();
         var sourceType = value.valueType();
         var storeCtor = JavaMethodDescriptor.fromConstructorParts(TList.of());
-        var tupleOpt = GenAspectTuple.getMaybe(xx, sourceType);
-        if (tupleOpt.optIsSome()) {
+        if (Eval.recordElementTypes(xx, sourceType).optIsSome()) {
+            var elementsRes = Eval.recordElements(xx, loc, value, typeDesc() + " from a tuple");
+            if (elementsRes.hasErrors()) return elementsRes.reerr();
             var elements = new TList<CodeDynamicReg>();
-            for (var elementRes : tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, value)) {
+            for (var elementRes : elementsRes.requireValue("TypeListDynamic::castFrom elements")) {
                 if (elementRes.hasErrors()) return elementRes.reerr();
                 var dynRes = DynUtil.materialize(
                         xx, loc, elementType, elementRes.requireValue("TypeListDynamic::castFrom tuple element"));

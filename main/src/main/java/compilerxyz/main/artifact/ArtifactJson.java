@@ -13,7 +13,6 @@ import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinPath;
-import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.util.Map;
 
@@ -90,27 +89,6 @@ public final class ArtifactJson {
                         new ImportStateId(number(ci, "import_state", "decodeArtifactIdSource")),
                         new SourceId(number(ci, "source", "decodeArtifactIdSource"))),
                 number(obj, "index", "decodeArtifactIdSource"));
-    }
-
-    public static JsonValue encodeArtifactList(TList<Artifact> list) {
-        var arr = new TList<JsonValue>(list.size());
-        for (var a : list) arr.add(encodeArtifact(a));
-        return new JsonValueArray(arr);
-    }
-
-    public static TList<Artifact> decodeArtifactList(JsonValue v) {
-        JsonValueArray arr =
-                switch (v) {
-                    case JsonValueArray a -> a;
-                    case JsonValueNull n -> throw new IllegalStateException("decodeArtifactList: expected array");
-                    case JsonValueBoolean b -> throw new IllegalStateException("decodeArtifactList: expected array");
-                    case JsonValueNumber n -> throw new IllegalStateException("decodeArtifactList: expected array");
-                    case JsonValueString s -> throw new IllegalStateException("decodeArtifactList: expected array");
-                    case JsonValueObject o -> throw new IllegalStateException("decodeArtifactList: expected array");
-                };
-        var out = new TList<Artifact>(arr.len());
-        for (var e : arr.elements()) out.add(decodeArtifact(e));
-        return out;
     }
 
     private static JsonValueObject object(JsonValue v, String what) {

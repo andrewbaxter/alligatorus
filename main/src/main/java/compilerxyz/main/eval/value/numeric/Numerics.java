@@ -195,19 +195,21 @@ public final class Numerics {
         };
     }
 
+    public static Opt<BigInteger> constInteger(NumericKind kind, Number n) {
+        return switch (kind) {
+            case BYTE, SHORT, INT, LONG -> Opt.some(BigInteger.valueOf(n.longValue()));
+            case UBYTE, USHORT, UINT, ULONG -> Opt.some(new BigInteger(Long.toUnsignedString(ulongVal(kind, n))));
+            case FLOAT, DOUBLE -> {
+                var d = n.doubleValue();
+                yield Double.isFinite(d) && d == Math.rint(d)
+                        ? Opt.some(new BigDecimal(d).toBigIntegerExact())
+                        : Opt.<BigInteger>none();
+            }
+        };
+    }
+
     private static Opt<BigInteger> exactInteger(NumericKind from, Number n, NumericKind to) {
-        var exact =
-                switch (from) {
-                    case BYTE, SHORT, INT, LONG -> Opt.some(BigInteger.valueOf(n.longValue()));
-                    case UBYTE, USHORT, UINT, ULONG ->
-                        Opt.some(new BigInteger(Long.toUnsignedString(ulongVal(from, n))));
-                    case FLOAT, DOUBLE -> {
-                        var d = n.doubleValue();
-                        yield Double.isFinite(d) && d == Math.rint(d)
-                                ? Opt.some(new BigDecimal(d).toBigIntegerExact())
-                                : Opt.<BigInteger>none();
-                    }
-                };
+        var exact = constInteger(from, n);
         if (exact.optIsNone()) return exact;
         var w = to.intWidth();
         var min = to.unsigned()

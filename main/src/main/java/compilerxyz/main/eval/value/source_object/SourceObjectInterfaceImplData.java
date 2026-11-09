@@ -28,10 +28,11 @@ public final class SourceObjectInterfaceImplData {
             return;
         }
         for (var m : interface_.frozen().methods) {
-            var key = new ConstKey.Str(m.name);
+            var key = m.key;
             var exprOpt = pendingImpls.getOpt(key);
             if (exprOpt.optIsNone()) {
-                throw new AssertionError("Interface method '" + m.name + "' has no implementation (checked at impl)");
+                throw new AssertionError(
+                        "Interface method " + m.key.constKeyToCanonical() + " has no implementation (checked at impl)");
             }
             pendingImpls.remove(key);
             var impl = new SourceObjectInterfaceMethodImplData(m, jvmNamePrefix + "_method" + methodImpls.size());

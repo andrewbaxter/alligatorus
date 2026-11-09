@@ -10,6 +10,7 @@ import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.math.BigInteger;
 
 public final class JsonValues {
     private JsonValues() {}
@@ -94,6 +95,15 @@ public final class JsonValues {
                 throw new Json.DeserializationException(
                         "Expected integer, got " + value.getClass().getSimpleName(), path);
         };
+    }
+
+    public static BigInteger bigInteger(JsonValue value, Json.FieldPath path) {
+        var text = string(value, path);
+        try {
+            return new BigInteger(text);
+        } catch (NumberFormatException e) {
+            throw new Json.DeserializationException("Expected a decimal integer, got '" + text + "'", path, e);
+        }
     }
 
     public static String string(JsonValue value, Json.FieldPath path) {

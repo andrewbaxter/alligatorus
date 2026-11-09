@@ -3,28 +3,18 @@ package compilerxyz.main.eval.value.map;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Erb;
-import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.map.TypeMapDynamic.FieldSpec;
 import compilerxyz.main.gen.AspectField;
-import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 
 public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynamic<K, V> type) implements AspectField {
 
     @Override
-    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var erb = new Erb(loc);
-        if (key.value().optIsNone()) {
-            return EResult.err(loc, "TypeMapDynamic::field: key has no compile-time value");
-        }
-        var ckOpt = erb.mustRes(Eval.extractConstKey(xx, key.value().optUnwrap()));
-        if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
-        var ck = ckOpt.optUnwrap();
+    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
+        var ck = key;
         var specOpt = type.fieldSpecs().getOpt(ck);
         if (specOpt.optIsSome()) {
             var spec = specOpt.optUnwrap();
@@ -49,36 +39,7 @@ public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynam
                 }
             };
         }
-        switch (ck) {
-            case ConstKey.Uint u -> {
-                return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on map");
-            }
-            case ConstKey.Str s -> {}
-        }
-        if (DynUtil.runtimeValue(self).optIsNone()) {
-            return EResult.err(loc, "TypeMapDynamic::field: receiver is not a ValueDynamic");
-        }
         return EResult.err(
-                loc,
-                "TypeMapDynamic::field: map key access via source-tracked value no longer supported;"
-                        + " use map.get(key) explicitly");
-    }
-
-    @Override
-    public TList<ConstKey> aspectFieldKeys(ExprContext xx) {
-        return TList.from(type.fieldSpecs().keySet());
-    }
-
-    @Override
-    public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        var specOpt = type.fieldSpecs().getOpt(key);
-        if (specOpt.optIsSome()) {
-            var spec = specOpt.optUnwrap();
-            return Opt.some(spec.fieldSpecFieldType());
-        }
-        return switch (key) {
-            case ConstKey.Str s -> Opt.some(type.valueType);
-            case ConstKey.Uint u -> Opt.none();
-        };
+                loc, "Field " + ck.constKeyToCanonical() + " not found on map (read an entry with map.get(key))");
     }
 }

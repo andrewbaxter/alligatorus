@@ -35,6 +35,14 @@ public final class TestMb {
         return new SourceExpr(id(), new SourceExpr.Bind(str(key), value));
     }
 
+    public SourceExpr bindKey(SourceExpr key, SourceExpr value) {
+        return new SourceExpr(id(), new SourceExpr.Bind(key, value));
+    }
+
+    public SourceExpr scopeUseKey(SourceExpr key) {
+        return new SourceExpr(id(), new SourceExpr.ScopeUse(key));
+    }
+
     public SourceExpr call(SourceExpr func, SourceExpr arg) {
         return new SourceExpr(id(), new SourceExpr.Call(func, arg));
     }

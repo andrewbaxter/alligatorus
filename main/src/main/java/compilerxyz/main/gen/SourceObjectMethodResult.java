@@ -19,7 +19,7 @@ public final class SourceObjectMethodResult {
     @BuiltinEvalContext
     public void impl(EvalContext vx, Type arg, Opt<Type> ret, StagedExprCell implBody) {
         DefinitionSetBuilder.requireArgBindable(
-                DefinitionSetBuilder.builderContext(vx), arg, "Method '" + this.method.name + "'");
+                DefinitionSetBuilder.builderContext(vx), arg, "Method " + this.method.key.constKeyToCanonical() + "");
         if (this.method.argType.optIsSome()) {
             throw new IllegalStateException("Method already has an arg type");
         }

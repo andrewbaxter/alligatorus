@@ -196,46 +196,7 @@ public final class T0020DefineObjectTest {
                                                                                                                                 "xx",
                                                                                                                                 "loc",
                                                                                                                                 "value",
-                                                                                                                                "key"))),
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "type_opt",
-                                                                                                        mb.stage(
-                                                                                                                mb.call(
-                                                                                                                        mb
-                                                                                                                                .field(
-                                                                                                                                        mb
-                                                                                                                                                .call(
-                                                                                                                                                        mb
-                                                                                                                                                                .typesOption(),
-                                                                                                                                                        mb
-                                                                                                                                                                .evalType()),
-                                                                                                                                        mb
-                                                                                                                                                .str(
-                                                                                                                                                        "none")),
-                                                                                                                        mb
-                                                                                                                                .tupleOf()))),
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "keys",
-                                                                                                        mb.stage(
-                                                                                                                mb
-                                                                                                                        .seqOf(
-                                                                                                                                mb
-                                                                                                                                        .return_(
-                                                                                                                                                mb
-                                                                                                                                                        .call(
-                                                                                                                                                                mb
-                                                                                                                                                                        .field(
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .call(
-                                                                                                                                                                                                mb
-                                                                                                                                                                                                        .typesList(),
-                                                                                                                                                                                                mb
-                                                                                                                                                                                                        .typesConstkey()),
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .str(
-                                                                                                                                                                                                "new")),
-                                                                                                                                                                mb
-                                                                                                                                                                        .tupleOf())))))))))))),
+                                                                                                                                "key")))))))))),
                                         mb.bind(
                                                 "mnfr",
                                                 mb.call(

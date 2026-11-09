@@ -11,7 +11,6 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -29,9 +28,7 @@ public record AspectFunctionMapNewDynamic(TypeMapNewDynamic type) implements Asp
             return EResult.err(loc, "TypeMapNewDynamic::call: argument has no compile-time value");
         }
         var argType = argument.value().optUnwrap().valueType();
-        var argTupleOpt = GenAspectTuple.getMaybe(xx, argType);
-        if (argTupleOpt.optIsSome()
-                && argTupleOpt.optUnwrap().aspectTupleElementTypes().isEmpty()) {
+        if (Eval.recordIsEmpty(xx, argType)) {
             var b = new JavaBytecodeBuilder(loc);
             var selfRes = b.addCode(loc, self.code());
             if (selfRes.optIsSome()) return EResult.errs(selfRes.optUnwrap());

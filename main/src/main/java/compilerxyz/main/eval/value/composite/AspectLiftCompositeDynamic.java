@@ -49,6 +49,6 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
             }
         }
         if (!errors.isEmpty()) return EResult.errs(errors);
-        return EResult.ok(TypeCompositeDynamic.hostValue(type.kind(), parts));
+        return EResult.ok(TypeCompositeDynamic.hostValue(parts));
     }
 }

@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.value.function.TypeMethodDynamic;
@@ -50,7 +51,8 @@ public final class InterfaceData {
         var methods = new TList<InterfaceMethodData>();
         for (var m : type.methods()) {
             var mt = MustCast.mustCast(TypeMethodDynamic.class, m.funcType());
-            methods.add(new InterfaceMethodData(m.langName(), mt.arg(), mt.ret(), mt.methodName(), mt.descriptor()));
+            methods.add(new InterfaceMethodData(
+                    new ConstKey.Str(m.langName()), mt.arg(), mt.ret(), mt.methodName(), mt.descriptor()));
         }
         return new InterfaceData(
                 Opt.some(type.typeDesc()),

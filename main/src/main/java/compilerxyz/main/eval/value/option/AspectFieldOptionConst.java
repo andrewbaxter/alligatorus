@@ -10,13 +10,11 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenOptions;
-import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 
 public record AspectFieldOptionConst<T extends Type>(TypeOptionConst<T> type) implements AspectField {
 
     @Override
-    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
+    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var dynRes = new ConvertOptionConst<>(type).convertToDynamic(xx, loc, self);
         if (dynRes.hasErrors()) return dynRes.reerr();
         var fieldRes =
@@ -24,19 +22,5 @@ public record AspectFieldOptionConst<T extends Type>(TypeOptionConst<T> type) im
         if (fieldRes.hasErrors()) return fieldRes.reerr();
         return fieldRes.requireValue("TypeOptionConst::field AspectField")
                 .aspectFieldField(xx, loc, dynRes.requireValue("TypeOptionConst::field self"), key);
-    }
-
-    @Override
-    public TList<ConstKey> aspectFieldKeys(ExprContext xx) {
-        return GenAspectField.getMaybe(xx, GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType)))
-                .optUnwrap()
-                .aspectFieldKeys(xx);
-    }
-
-    @Override
-    public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        return GenAspectField.getMaybe(xx, GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType)))
-                .optUnwrap()
-                .aspectFieldTypeOpt(xx, key);
     }
 }

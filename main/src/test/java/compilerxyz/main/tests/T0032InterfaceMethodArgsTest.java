@@ -197,7 +197,7 @@ public final class T0032InterfaceMethodArgsTest {
             case Result.Ok<Compile.CompileResult, ?> o -> throw new AssertionError("expected a compile error");
             case Result.Err<Compile.CompileResult, ?> err -> {
                 var text = err.error().toString();
-                assertTrue(text.contains("Interface method 'pick' impl body produces no value"), text);
+                assertTrue(text.contains("Interface method \"pick\" impl body produces no value"), text);
             }
         }
     }

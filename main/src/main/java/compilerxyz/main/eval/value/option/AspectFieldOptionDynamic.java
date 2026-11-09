@@ -3,8 +3,6 @@ package compilerxyz.main.eval.value.option;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Erb;
-import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -18,25 +16,14 @@ import compilerxyz.main.gen.AspectField;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 
 public record AspectFieldOptionDynamic<T extends Type>(TypeOptionDynamic<T> type) implements AspectField {
+    private static final ConstKey VALUE = new ConstKey.Str("value");
+    private static final ConstKey IS_SOME = new ConstKey.Str("is_some");
 
     @Override
-    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var erb = new Erb(loc);
-        if (key.value().optIsNone()) {
-            return EResult.err(loc, "TypeOptionDynamic::field: key has no compile-time value");
-        }
-        var ckOpt = erb.mustRes(Eval.extractConstKey(xx, key.value().optUnwrap()));
-        if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
-        var ck = ckOpt.optUnwrap();
-        var ckStr =
-                switch (ck) {
-                    case ConstKey.Str s -> Opt.some(s);
-                    case ConstKey.Uint u -> Opt.<ConstKey.Str>none();
-                };
-        if (ckStr.optIsSome() && ckStr.optUnwrap().value().equals("value")) {
+    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
+        if (key.equals(VALUE)) {
             var selfRes = DynUtil.valueReg(xx, loc, self);
             if (selfRes.hasErrors()) return selfRes.reerr();
             var b = new JavaBytecodeBuilder(loc);
@@ -54,34 +41,13 @@ public record AspectFieldOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
             }
             return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType)));
         }
-        if (ckStr.optIsSome() && ckStr.optUnwrap().value().equals("is_some")) {
+        if (key.equals(IS_SOME)) {
             var selfRes = DynUtil.valueReg(xx, loc, self);
             if (selfRes.hasErrors()) return selfRes.reerr();
             var b = new JavaBytecodeBuilder(loc);
             var out = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), b.reg(selfRes.requireValue("selfDyn")));
             return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
         }
-        return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on option");
-    }
-
-    @Override
-    public TList<ConstKey> aspectFieldKeys(ExprContext xx) {
-        return TList.of(new ConstKey.Str("value"), new ConstKey.Str("is_some"));
-    }
-
-    @Override
-    public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        var keyStr =
-                switch (key) {
-                    case ConstKey.Str s -> Opt.some(s);
-                    case ConstKey.Uint u -> Opt.<ConstKey.Str>none();
-                };
-        if (keyStr.optIsSome() && keyStr.optUnwrap().value().equals("is_some")) {
-            return Opt.some(new TypeBoolDynamic());
-        }
-        if (keyStr.optIsSome() && keyStr.optUnwrap().value().equals("value")) {
-            return Opt.some(type.elementType);
-        }
-        return Opt.none();
+        return EResult.err(loc, "Field " + key.constKeyToCanonical() + " not found on option");
     }
 }

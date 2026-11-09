@@ -1,6 +1,7 @@
 package compilerxyz.main.gen;
 
 import compilerxyz.main.eval.ConstEval;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
@@ -35,13 +36,13 @@ public final class SourceInterfaceResult {
     }
 
     @BuiltinEvalContext
-    public void func(EvalContext vx, String name, Type arg, Opt<Type> ret) {
+    public void func(EvalContext vx, ConstKey name, Type arg, Opt<Type> ret) {
         var building = this.type.cell().building();
         if (building.implemented) {
-            throw new IllegalStateException(
-                    "Cannot add method '" + name + "' to an interface that has already been implemented");
+            throw new IllegalStateException("Cannot add method " + name.constKeyToCanonical()
+                    + " to an interface that has already been implemented");
         }
-        var what = "Interface method '" + name + "'";
+        var what = "Interface method " + name.constKeyToCanonical();
         var builderXx = DefinitionSetBuilder.builderContext(vx);
         DefinitionSetBuilder.requireArgBindable(builderXx, arg, what);
         var recordOpt = GenAspectRecord.getMaybe(builderXx, arg);

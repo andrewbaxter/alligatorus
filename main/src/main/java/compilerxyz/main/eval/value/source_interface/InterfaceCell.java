@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source_interface;
 
 import compilerxyz.main.artifact.ArtifactSupport;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -105,14 +106,14 @@ public final class InterfaceCell {
         };
     }
 
-    public TList<String> methodNames() {
-        var out = new TList<String>();
+    public TList<ConstKey> methodKeys() {
+        var out = new TList<ConstKey>();
         switch (state) {
             case State.Building b -> {
-                for (var m : b.building().methods) out.add(m.name);
+                for (var m : b.building().methods) out.add(m.key);
             }
             case State.Frozen f -> {
-                for (var m : f.data().methods) out.add(m.name);
+                for (var m : f.data().methods) out.add(m.key);
             }
         }
         return out;

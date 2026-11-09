@@ -297,7 +297,11 @@ public final class DefinitionSet {
             var sieMethods = new TList<InterfaceMethodData>();
             for (var sieMethod : building.methods) {
                 sieMethods.add(new InterfaceMethodData(
-                        sieMethod.name, sieMethod.argType, sieMethod.retType, sieMethod.name, sieMethod.jvmDescriptor));
+                        sieMethod.key,
+                        sieMethod.argType,
+                        sieMethod.retType,
+                        iface.binaryName.replace('.', '_').replace('$', '_') + "_m" + sieMethods.size(),
+                        sieMethod.jvmDescriptor));
             }
             var internalName = iface.binaryName.replace('.', '/');
             var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
@@ -472,8 +476,9 @@ public final class DefinitionSet {
                             retDesc = JavaDataDescriptor.DESC_VOID;
                         }
                         if (method.compiledArgSlots.optIsNone() || method.compiledArgSlotIds.optIsNone()) {
-                            throw new IllegalStateException("SourceObjectEmitter.emitMethodMethod: method '"
-                                    + method.name + "' has no compiledArgSlots (finish ordering violation)");
+                            throw new IllegalStateException(
+                                    "SourceObjectEmitter.emitMethodMethod: method " + method.key.constKeyToCanonical()
+                                            + " has no compiledArgSlots (finish ordering violation)");
                         }
                         var argSlots = method.compiledArgSlots.optUnwrap();
                         var argSlotIds = method.compiledArgSlotIds.optUnwrap();
@@ -482,8 +487,9 @@ public final class DefinitionSet {
                         var descriptor = JavaMethodDescriptor.fromParts(retDesc, argDescs);
                         var mv = soeCw.visitMethod(Opcodes.ACC_PUBLIC, methodName, descriptor.value(), null, null);
                         if (method.innerBindingId.optIsNone()) {
-                            throw new IllegalStateException("SourceObjectEmitter.emit: method '" + method.name
-                                    + "' has no innerBindingId (finish ordering violation)");
+                            throw new IllegalStateException(
+                                    "SourceObjectEmitter.emit: method " + method.key.constKeyToCanonical()
+                                            + " has no innerBindingId (finish ordering violation)");
                         }
                         var selfId = method.innerBindingId.optUnwrap();
                         var seq = new JavaBytecodeSequence();

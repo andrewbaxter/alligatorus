@@ -19,7 +19,6 @@ import compilerxyz.main.eval.value.object.TypeObjectDynamic;
 import compilerxyz.main.eval.value.option.TypeOptionDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
@@ -33,22 +32,12 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
             return EResult.err(loc, "aspect_lookup: arg has no compile-time value");
         }
         var argVal = argument.value().optUnwrap();
-        var argType = argVal.valueType();
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
-        if (tupleOpt.optIsNone()) {
-            return EResult.err(loc, "aspect_lookup: expected 3-tuple arg (subject, aspect_type, xx)");
-        }
-        var elemCvs = tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argVal);
-        if (elemCvs.size() != 3) {
-            return EResult.err(
-                    loc, "aspect_lookup: expected 3 elements (subject, aspect_type, xx), got " + elemCvs.size());
-        }
-        if (elemCvs.get(0).hasErrors()) return elemCvs.get(0).reerr();
-        if (elemCvs.get(1).hasErrors()) return elemCvs.get(1).reerr();
-        if (elemCvs.get(2).hasErrors()) return elemCvs.get(2).reerr();
-        var subjectCv = elemCvs.get(0).requireValue("aspect_lookup subject");
-        var aspectTypeCv = elemCvs.get(1).requireValue("aspect_lookup aspect_type");
-        var xxCv = elemCvs.get(2).requireValue("aspect_lookup xx");
+        var partsRes = Eval.recordParts(xx, loc, argVal, 3, "aspect_lookup (subject, aspect_type, xx)");
+        if (partsRes.hasErrors()) return partsRes.reerr();
+        var parts = partsRes.requireValue("aspect_lookup parts");
+        var subjectCv = parts.get(0);
+        var aspectTypeCv = parts.get(1);
+        var xxCv = parts.get(2);
 
         if (aspectTypeCv.value().optIsNone()) {
             return EResult.err(loc, "aspect_lookup: aspect_type has no compile-time value");

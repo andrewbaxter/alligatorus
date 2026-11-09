@@ -28,8 +28,8 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.composite.CompositeField;
-import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
+import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
@@ -63,6 +63,14 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
 
     public Record(IOrderedMap<ConstKey, RecordField> fields) {
         this(fields, new ArtifactSupport.ArtifactIdHolder());
+    }
+
+    public static Record positional(TList<RecordField> elements) {
+        return new Record(IOrderedMap.from(ConstKey.indexed(elements)));
+    }
+
+    public static Record empty() {
+        return new Record(IOrderedMap.from(new TOrderedMap<>()));
     }
 
     public EResult<CodeValue> accessOrDrop(ExprContext xx, QExprId loc, CodeValue selfCv, Opt<ConstKey> accessKey) {
@@ -208,7 +216,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                         case RecordField.EvalRes er -> new CompositeField.Held(er.result());
                     });
         }
-        return new TypeCompositeDynamic(CompositeKind.RECORD, IOrderedMap.from(out));
+        return new TypeCompositeDynamic(IOrderedMap.from(out));
     }
 
     @Override
@@ -474,13 +482,6 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         var elems = new TList<JavaBytecodeReg>();
         for (var entry : fieldResults.entrySet()) {
             var key = entry.getKey();
-            ConstKey.Str keyStr;
-            switch (key) {
-                case ConstKey.Str ks -> keyStr = ks;
-                case ConstKey.Uint u -> {
-                    return EResult.err(loc, "Record::typeCastTo: non-string key " + key);
-                }
-            }
             var elemRes = entry.getValue();
             if (elemRes.hasErrors()) return elemRes.reerr();
             var elemCv = elemRes.requireValue("Record::typeCastTo field");
@@ -491,7 +492,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             if (fieldCast.hasErrors()) return fieldCast.reerr();
             var fieldReg = DynUtil.materialize(xx, loc, fieldCast.requireValue("Record::typeCastTo field cast"));
             if (fieldReg.hasErrors()) return fieldReg.reerr();
-            elems.add(b.constString(keyStr.value()));
+            var keyReg = TypeConstkeyDynamic.emitKey(xx, loc, b, key);
+            if (keyReg.hasErrors()) return keyReg.reerr();
+            elems.add(keyReg.requireValue("Record::typeCastTo key"));
             elems.add(b.reg(fieldReg.requireValue("Record::typeCastTo field reg")));
         }
         var array = b.newObjectArray(elems);
@@ -503,7 +506,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     public static Record newDynamic(Object[] pairs) {
         var fields = new TOrderedMap<ConstKey, RecordField>();
         for (int i = 0; i < pairs.length; i += 2) {
-            var key = new ConstKey.Str((String) pairs[i]);
+            var key = MustCast.mustCast(ConstKey.class, pairs[i]);
             var raw = pairs[i + 1];
             var t = MustCast.mustCast(Type.class, raw);
             fields.put(key, new RecordField.Dynamic(t));

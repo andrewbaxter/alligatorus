@@ -22,8 +22,7 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
-public record BindingCompositeDynamic(
-        CompositeKind kind, TOrderedMap<ConstKey, CompositeScopeField> fields, BindingId slot)
+public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField> fields, BindingId slot)
         implements Binding, BindingDynamicSlot {
     @Override
     public BindingId bindingDynamicSlotKey() {
@@ -44,7 +43,7 @@ public record BindingCompositeDynamic(
                             .bindingUse(
                                     xx,
                                     loc,
-                                    new BindingSetterCompositeField(kind, fields, entry.getKey(), slot, setter),
+                                    new BindingSetterCompositeField(fields, entry.getKey(), slot, setter),
                                     Code.none(loc)));
                     var useValue =
                             use.requireValue("BindingCompositeDynamic held use").value();
@@ -56,7 +55,7 @@ public record BindingCompositeDynamic(
                 }
             }
         }
-        var type = new TypeCompositeDynamic(kind, IOrderedMap.from(typeFields));
+        var type = new TypeCompositeDynamic(IOrderedMap.from(typeFields));
         if (!heldRuntime) return new CodeValue(code, EvalOutcome.ofValue(new ValueDynamic(base, type)));
         var sort = type.slotSort(xx);
         var klass = type.klass(xx);
@@ -80,7 +79,7 @@ public record BindingCompositeDynamic(
                     parts.put(entry.getKey(), held.getOpt(entry.getKey()).optUnwrap());
             }
         }
-        return TypeCompositeDynamic.compose(xx, code, kind, parts);
+        return TypeCompositeDynamic.compose(xx, code, parts);
     }
 
     @Override
@@ -95,7 +94,7 @@ public record BindingCompositeDynamic(
                         case CompositeScopeField.Slot s -> s;
                     });
         }
-        return new BindingCompositeDynamic(kind, forked, slot);
+        return new BindingCompositeDynamic(forked, slot);
     }
 
     @Override
@@ -158,7 +157,7 @@ public record BindingCompositeDynamic(
             }
         }
         if (!errors.isEmpty()) return EResult.errs(errors);
-        return EResult.ok(new BindingCompositeDynamic(kind, merged, slot));
+        return EResult.ok(new BindingCompositeDynamic(merged, slot));
     }
 
     @Override
@@ -167,11 +166,7 @@ public record BindingCompositeDynamic(
     }
 
     private record BindingSetterCompositeField(
-            CompositeKind kind,
-            TOrderedMap<ConstKey, CompositeScopeField> fields,
-            ConstKey key,
-            BindingId slot,
-            BindingSetter parent)
+            TOrderedMap<ConstKey, CompositeScopeField> fields, ConstKey key, BindingId slot, BindingSetter parent)
             implements BindingSetter {
         @Override
         public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
@@ -181,7 +176,7 @@ public record BindingCompositeDynamic(
                         entry.getKey(),
                         entry.getKey().equals(key) ? new CompositeScopeField.Scope(newBinding) : entry.getValue());
             }
-            return parent.bindingSetterSet(xx, loc, new BindingCompositeDynamic(kind, replaced, slot), dropModified);
+            return parent.bindingSetterSet(xx, loc, new BindingCompositeDynamic(replaced, slot), dropModified);
         }
     }
 }

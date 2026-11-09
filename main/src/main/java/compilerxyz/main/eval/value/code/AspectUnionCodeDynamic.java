@@ -13,10 +13,9 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
-import compilerxyz.main.eval.value.tuple.Tuple;
+import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.main.gen.GenCodegenDescriptors;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
 
@@ -30,7 +29,7 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
     @Override
     public TList<AspectUnion.Variant> aspectUnionVariants() {
         var out = new TList<AspectUnion.Variant>();
-        out.add(new AspectUnion.Variant(new ConstKey.Str("none"), new Tuple(IList.of())));
+        out.add(new AspectUnion.Variant(new ConstKey.Str("none"), Record.empty()));
         out.add(new AspectUnion.Variant(new ConstKey.Str("target"), new TypeCodeTargetDynamic()));
         return out;
     }
@@ -56,7 +55,7 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionCodeDynamic::extract base"));
         if (variantIndex == 0) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(new Tuple(IList.of()))));
+            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
         }
         var target = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET_IMPL, baseReg);
         return EResult.ok(DynUtil.regToValue(b.code(), target, new TypeCodeTargetDynamic()));

@@ -20,12 +20,8 @@ import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.argrecord.ArgumentEntry;
 import compilerxyz.main.eval.value.argrecord.ArgumentRecordBinding;
-import compilerxyz.main.eval.value.argrecord.ArgumentTuple;
-import compilerxyz.main.eval.value.argrecord.ArgumentTupleBinding;
-import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
@@ -38,7 +34,7 @@ public final class SourceDataMethodData {
         return GenType.dynamicType();
     }
 
-    public final String name;
+    public final ConstKey key;
 
     public final String jvmMethodName;
 
@@ -54,8 +50,8 @@ public final class SourceDataMethodData {
     public Opt<TList<ArgSignatureSlot>> compiledArgSlots = Opt.none();
     public Opt<TList<BindingId>> compiledArgSlotIds = Opt.none();
 
-    public SourceDataMethodData(String name, String jvmMethodName) {
-        this.name = name;
+    public SourceDataMethodData(ConstKey key, String jvmMethodName) {
+        this.key = key;
         this.jvmMethodName = jvmMethodName;
         this.capturedExternals = new TList<>();
     }
@@ -64,7 +60,8 @@ public final class SourceDataMethodData {
         if (compiledBodyCode.optIsSome() || implExpr.optIsSome()) {
             return Opt.none();
         }
-        return Opt.some("Object '" + dtName + "' method '" + name + "' has no implementation (impl was not called)");
+        return Opt.some("Object '" + dtName + "' method " + key.constKeyToCanonical()
+                + " has no implementation (impl was not called)");
     }
 
     public Opt<TList<ExprErr>> finish(
@@ -77,7 +74,8 @@ public final class SourceDataMethodData {
             return Opt.none();
         }
         if (implExpr.optIsNone()) {
-            throw new AssertionError("Object '" + dtName + "' method '" + name + "' finished while incomplete");
+            throw new AssertionError(
+                    "Object '" + dtName + "' method " + key.constKeyToCanonical() + " finished while incomplete");
         }
         var implExprValue = implExpr.optUnwrap();
         implExpr = Opt.none();
@@ -113,21 +111,8 @@ public final class SourceDataMethodData {
             var argSlotIds = new TList<BindingId>(argSlots.size());
             argSlotsOut = Opt.some(argSlots);
             argSlotIdsOut = Opt.some(argSlotIds);
-            var tupleOpt = GenAspectTuple.getMaybe(xx, argT);
             var recordOpt = GenAspectRecord.getMaybe(xx, argT);
-            if (tupleOpt.optIsSome()) {
-                var elemBindings = new TList<Binding>(argSlots.size());
-                for (var slot : argSlots) {
-                    var slotId = new BindingId();
-                    argSlotIds.add(slotId);
-                    var bRes = DynUtil.initialBind(xx, bodyLoc, slot.elementType(), slotId);
-                    if (bRes.hasErrors()) return bRes.errorsOpt();
-                    elemBindings.add(bRes.requireValue("SourceDataMethodData::finish tuple element binding"));
-                }
-                var argTuple =
-                        new ArgumentTuple(elemBindings, tupleOpt.optUnwrap().aspectTupleElementTypes());
-                bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentTupleBinding(argTuple));
-            } else if (recordOpt.optIsSome()) {
+            if (recordOpt.optIsSome()) {
                 var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
                 for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
                     var slotId = new BindingId();
@@ -179,14 +164,15 @@ public final class SourceDataMethodData {
             var bodyCodeRes = CodeDynamic.castRequired(
                     bodyLoc,
                     convertedCv.code(),
-                    "Data type '" + dtName + "' method '" + name + "' body produced no compile-time value");
+                    "Data type '" + dtName + "' method " + key.constKeyToCanonical()
+                            + " body produced no compile-time value");
             if (bodyCodeRes.hasErrors()) return bodyCodeRes.errorsOpt();
             bodyCode = bodyCodeRes.requireValue("bodyCode");
             if (retT.optIsSome()) {
                 return Opt.some(TList.of(ExprErr.opaque(
                         bodyLoc,
-                        "Data type '" + dtName + "' method '" + name
-                                + "' body produces no value but declares a return type")));
+                        "Data type '" + dtName + "' method " + key.constKeyToCanonical()
+                                + " body produces no value but declares a return type")));
             }
             bodyResult = Opt.none();
         }

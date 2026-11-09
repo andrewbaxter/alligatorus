@@ -13,6 +13,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -28,9 +29,6 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.long_.TypeLongConst;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
@@ -133,28 +131,11 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
     }
 
     sealed interface FieldSpec {
-        Type fieldSpecFieldType();
+        record GetFn(Type type) implements FieldSpec {}
 
-        record GetFn(Type type) implements FieldSpec {
-            @Override
-            public Type fieldSpecFieldType() {
-                return type;
-            }
-        }
+        record HasFn(Type type) implements FieldSpec {}
 
-        record HasFn(Type type) implements FieldSpec {
-            @Override
-            public Type fieldSpecFieldType() {
-                return type;
-            }
-        }
-
-        record PutFn(Type type) implements FieldSpec {
-            @Override
-            public Type fieldSpecFieldType() {
-                return type;
-            }
-        }
+        record PutFn(Type type) implements FieldSpec {}
     }
 
     TMap<ConstKey, FieldSpec> fieldSpecs() {
@@ -214,17 +195,7 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         for (var entry : fieldCvs.entrySet()) {
             var fieldKey = entry.getKey();
             var inner = entry.getValue();
-            CodeValue keyCv;
-            switch (fieldKey) {
-                case ConstKey.Str s ->
-                    keyCv = new CodeValue(
-                            Code.none(loc),
-                            EvalOutcome.ofValue(new ValueObjectConst(new TypeStringConst(), s.value())));
-                case ConstKey.Uint u ->
-                    keyCv = new CodeValue(
-                            Code.none(loc),
-                            EvalOutcome.ofValue(new ValueObjectConst(new TypeLongConst(), (long) u.value())));
-            }
+            var keyCv = new CodeValue(Code.none(loc), EvalOutcome.ofValue(Eval.constKeyValue(loc, fieldKey)));
             var keyRes = DynUtil.materialize(xx, loc, keyType, keyCv);
             if (keyRes.hasErrors()) return keyRes.reerr();
             if (inner.hasErrors()) {

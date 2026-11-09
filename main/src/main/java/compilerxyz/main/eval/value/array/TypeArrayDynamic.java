@@ -27,7 +27,6 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.int_.TypeIntDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -120,21 +119,9 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
     }
 
     sealed interface FieldSpec {
-        Type fieldSpecFieldType();
+        record Length() implements FieldSpec {}
 
-        record Length() implements FieldSpec {
-            @Override
-            public Type fieldSpecFieldType() {
-                return new TypeIntDynamic();
-            }
-        }
-
-        record Method(Type type) implements FieldSpec {
-            @Override
-            public Type fieldSpecFieldType() {
-                return type;
-            }
-        }
+        record Method(Type type) implements FieldSpec {}
     }
 
     IMap<ConstKey, FieldSpec> fieldSpecs() {

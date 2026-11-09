@@ -3,12 +3,9 @@ package compilerxyz.main.eval.value.source_object;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Erb;
-import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -17,50 +14,30 @@ import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.function.FunctionParam;
 import compilerxyz.main.eval.value.function.TypeSourceMethodDynamic;
-import compilerxyz.main.eval.value.tuple.Tuple;
+import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectField;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) implements AspectField {
 
     @Override
-    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var erb = new Erb(loc);
-        if (key.value().optIsNone()) {
-            return EResult.err(loc, "TypeSourceObjectDynamic::field: key has no compile-time value");
-        }
-        var ckOpt = erb.mustRes(Eval.extractConstKey(xx, key.value().optUnwrap()));
-        if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
-        var ck = ckOpt.optUnwrap();
-        ConstKey.Str keyStr;
-        switch (ck) {
-            case ConstKey.Str s -> keyStr = s;
-            case ConstKey.Uint u -> {
-                return EResult.err(
-                        loc,
-                        "Field "
-                                + ck.constKeyToCanonical()
-                                + " not found on object (underlying-type Record fallback deferred)");
-            }
-        }
-        String keyName = keyStr.value();
+    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         Opt<SourceDataMethodData> foundOpt = Opt.none();
         for (var m : type.methods) {
-            if (m.name.equals(keyName)) {
+            if (key.equals(m.key)) {
                 foundOpt = Opt.some(m);
                 break;
             }
         }
         if (foundOpt.optIsNone()) {
             var names = new TList<String>();
-            for (var m : type.methods) names.add(m.name);
+            for (var m : type.methods) names.add(m.key.constKeyToCanonical());
             return EResult.err(
                     loc,
-                    "TypeSourceObjectDynamic::field: field '"
-                            + keyName
-                            + "' not found on object "
+                    "TypeSourceObjectDynamic::field: field "
+                            + key.constKeyToCanonical()
+                            + " not found on object "
                             + type.typeDesc()
                             + " (methods: "
                             + names
@@ -68,7 +45,7 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         }
         var found = foundOpt.optUnwrap();
         var retType = found.retType;
-        var argType = found.argType.optUnwrapOr(new Tuple(IList.of()));
+        var argType = found.argType.optUnwrapOr(Record.empty());
         var fieldName = found.jvmMethodName;
         var selfMethodVdOpt = DynUtil.runtimeValue(self);
         if (selfMethodVdOpt.optIsNone()) {
@@ -101,15 +78,5 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
                 type.set != null ? Opt.some(type.set) : Opt.none());
         return EResult.ok(
                 new CodeValue(self.code(), EvalOutcome.ofValue(new ValueDynamic(selfMethodVd.source(), fieldType))));
-    }
-
-    @Override
-    public TList<ConstKey> aspectFieldKeys(ExprContext xx) {
-        return new TList<>();
-    }
-
-    @Override
-    public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        return Opt.none();
     }
 }

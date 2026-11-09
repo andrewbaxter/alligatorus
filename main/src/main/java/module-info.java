@@ -57,7 +57,6 @@ module compilerxyz.main {
     exports compilerxyz.main.eval.value.source_union_new;
     exports compilerxyz.main.eval.value.string;
     exports compilerxyz.main.eval.value.throw_;
-    exports compilerxyz.main.eval.value.tuple;
     exports compilerxyz.main.eval.value.unique;
     exports compilerxyz.main.eval.value.value_source_object;
     exports compilerxyz.main.gen;

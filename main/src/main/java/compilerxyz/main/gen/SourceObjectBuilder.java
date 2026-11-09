@@ -39,7 +39,7 @@ public final class SourceObjectBuilder {
         this.object.description = description;
     }
 
-    public SourceObjectMethodResult func(String name) {
+    public SourceObjectMethodResult func(ConstKey name) {
         var dtData = this.object;
         var method = new SourceDataMethodData(name, "_" + dtData.methods.size());
         dtData.methods.add(method);
@@ -52,10 +52,10 @@ public final class SourceObjectBuilder {
             impls.put(entry.getKey(), mustCast(Expr.class, entry.getValue().value()));
         }
         var names = new TList<ConstKey>();
-        for (var name : ifaceRef.methodNames()) {
-            var key = new ConstKey.Str(name);
+        for (var key : ifaceRef.methodKeys()) {
             if (impls.getOpt(key).optIsNone()) {
-                throw new IllegalStateException("Missing implementation for interface method '" + name + "'");
+                throw new IllegalStateException(
+                        "Missing implementation for interface method " + key.constKeyToCanonical());
             }
             names.add(key);
         }

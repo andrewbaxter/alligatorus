@@ -19,12 +19,12 @@ public final class SourceUnionBuilder {
         this.type = type;
     }
 
-    public Value variant(String tag, Type typeRef) {
+    public Value variant(ConstKey tag, Type typeRef) {
         if (this.union.set.finished) {
             throw new IllegalStateException("Cannot add a union variant after its definition set is finished");
         }
         var variantIndex = this.union.variants.size();
-        this.union.variants.add(new SourceUnionVariant(new ConstKey.Str(tag), typeRef));
+        this.union.variants.add(new SourceUnionVariant(tag, typeRef));
         this.union.active.add(variantIndex);
         return new ValueEmpty(new TypeSourceUnionNewDynamic(this.union, variantIndex));
     }

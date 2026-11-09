@@ -11,10 +11,9 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.tuple.Tuple;
+import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenOptions;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 
 public record AspectFunctionOptionVariantConstructorDynamic(TypeOptionVariantConstructorDynamic type)
@@ -22,7 +21,7 @@ public record AspectFunctionOptionVariantConstructorDynamic(TypeOptionVariantCon
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        Type underlyingType = type.isSome() ? type.elementType() : new Tuple(IList.of());
+        Type underlyingType = type.isSome() ? type.elementType() : Record.empty();
         var erb = new Erb(loc);
         var convertedOpt =
                 erb.mustErCv(Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, underlyingType), argument));

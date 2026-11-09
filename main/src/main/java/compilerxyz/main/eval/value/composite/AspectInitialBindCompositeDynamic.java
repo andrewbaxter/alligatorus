@@ -27,6 +27,6 @@ public record AspectInitialBindCompositeDynamic(TypeCompositeDynamic type) imple
                                     .optUnwrap()));
                     });
         }
-        return EResult.ok(new BindingCompositeDynamic(type.kind(), scope, BindingSlotDynamic.idOf(slot)));
+        return EResult.ok(new BindingCompositeDynamic(scope, BindingSlotDynamic.idOf(slot)));
     }
 }

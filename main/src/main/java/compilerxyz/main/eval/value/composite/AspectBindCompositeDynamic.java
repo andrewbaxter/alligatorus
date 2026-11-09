@@ -52,7 +52,6 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
         var code = xx.target.targetSeq(loc, codes);
         if (code.hasErrors()) return code.reerr();
         return EResult.ok(new BindResult(
-                code.requireValue("TypeCompositeDynamic::bind code"),
-                new BindingCompositeDynamic(bound.kind(), scope, slot.id)));
+                code.requireValue("TypeCompositeDynamic::bind code"), new BindingCompositeDynamic(scope, slot.id)));
     }
 }

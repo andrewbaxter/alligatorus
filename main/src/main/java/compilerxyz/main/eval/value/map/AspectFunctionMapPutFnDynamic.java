@@ -15,7 +15,6 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -28,27 +27,16 @@ public record AspectFunctionMapPutFnDynamic(TypeMapPutFnDynamic type) implements
             return EResult.err(loc, "TypeMapPutFnDynamic::call: argument has no compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        var argMeta = argValue.valueType();
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argMeta);
-        if (tupleOpt.optIsNone()) {
-            return EResult.err(loc, "TypeMapPutFnDynamic::call: argument must be a (key, value) tuple");
-        }
-        var elements = tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argValue);
-        if (elements.size() != 2) {
-            return EResult.err(
-                    loc, "TypeMapPutFnDynamic::call: expected exactly 2 elements (key, value), got " + elements.size());
-        }
-        var keyRes = elements.get(0);
-        if (keyRes.hasErrors()) return keyRes.reerr();
-        var valRes = elements.get(1);
-        if (valRes.hasErrors()) return valRes.reerr();
+        var partsRes = Eval.recordParts(xx, loc, argValue, 2, "map.put (key, value)");
+        if (partsRes.hasErrors()) return partsRes.reerr();
+        var parts = partsRes.requireValue("map.put parts");
 
-        var keyConvertedRes = Eval.typecheckConvert(xx, loc, type.keyType(), keyRes.requireValue("put key"));
+        var keyConvertedRes = Eval.typecheckConvert(xx, loc, type.keyType(), parts.get(0));
         if (keyConvertedRes.hasErrors()) return keyConvertedRes.reerr();
         var keyConverted = keyConvertedRes.requireValue("put key converted");
         var keyDynRes = DynUtil.materialize(xx, loc, keyConverted);
         if (keyDynRes.hasErrors()) return keyDynRes.reerr();
-        var valConvertedRes = Eval.typecheckConvert(xx, loc, type.valueType(), valRes.requireValue("put value"));
+        var valConvertedRes = Eval.typecheckConvert(xx, loc, type.valueType(), parts.get(1));
         if (valConvertedRes.hasErrors()) return valConvertedRes.reerr();
         var valDynRes = DynUtil.materialize(xx, loc, valConvertedRes.requireValue("put value converted"));
         if (valDynRes.hasErrors()) return valDynRes.reerr();

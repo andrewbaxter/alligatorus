@@ -14,7 +14,6 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.int_.TypeIntDynamic;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -25,28 +24,15 @@ public record AspectFunctionListSetDynamic(TypeListSetDynamic type) implements A
             return EResult.err(loc, "TypeListSetDynamic::call: argument has no compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argValue.valueType());
-        if (tupleOpt.optIsNone()) {
-            return EResult.err(loc, "TypeListSetDynamic::call: argument must be an (index, value) tuple");
-        }
-        var elements = tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argValue);
-        if (elements.size() != 2) {
-            return EResult.err(
-                    loc,
-                    "TypeListSetDynamic::call: expected exactly 2 elements (index, value), got " + elements.size());
-        }
-        var indexRes = elements.get(0);
-        if (indexRes.hasErrors()) return indexRes.reerr();
-        var valueRes = elements.get(1);
-        if (valueRes.hasErrors()) return valueRes.reerr();
-        var indexConvertedRes =
-                Eval.typecheckConvert(xx, loc, new TypeIntDynamic(), indexRes.requireValue("set index"));
+        var partsRes = Eval.recordParts(xx, loc, argValue, 2, "list.set (index, value)");
+        if (partsRes.hasErrors()) return partsRes.reerr();
+        var parts = partsRes.requireValue("list.set parts");
+        var indexConvertedRes = Eval.typecheckConvert(xx, loc, new TypeIntDynamic(), parts.get(0));
         if (indexConvertedRes.hasErrors()) return indexConvertedRes.reerr();
         var indexDynRes = DynUtil.materialize(xx, loc, indexConvertedRes.requireValue("set index converted"));
         if (indexDynRes.hasErrors()) return indexDynRes.reerr();
         var listType = type.listType();
-        var valueConvertedRes =
-                Eval.typecheckConvert(xx, loc, listType.elementType, valueRes.requireValue("set value"));
+        var valueConvertedRes = Eval.typecheckConvert(xx, loc, listType.elementType, parts.get(1));
         if (valueConvertedRes.hasErrors()) return valueConvertedRes.reerr();
         var valueDynRes = DynUtil.materialize(xx, loc, valueConvertedRes.requireValue("set value converted"));
         if (valueDynRes.hasErrors()) return valueDynRes.reerr();

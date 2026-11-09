@@ -32,6 +32,7 @@ import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.function.Supplier;
@@ -186,7 +187,7 @@ public final class ServeExport {
                         }
                     }
                     ConstKey key = segment.matches("[0-9]+")
-                            ? new ConstKey.Uint(Long.parseLong(segment))
+                            ? new ConstKey.Int(new BigInteger(segment))
                             : new ConstKey.Str(segment);
                     var slot = composite.slots().getOpt(key);
                     if (slot.optIsNone()) return Result.err("the value at " + at + " has no part " + segment);

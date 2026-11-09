@@ -26,8 +26,8 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
         var retType = method.retType;
         var ifaceInternalName = type.iface().internalName();
 
-        var splitRes =
-                DynUtil.methodRefSplitArgument(xx, loc, argType, argument, "interface method '" + method.name + "'");
+        var splitRes = DynUtil.methodRefSplitArgument(
+                xx, loc, argType, argument, "interface method " + method.key.constKeyToCanonical() + "");
         if (splitRes.hasErrors()) return splitRes.reerr();
         var split = splitRes.requireValue("TypeInterfaceMethodDynamic split");
         var ifaceType = new TypeSourceInterfaceDynamic(type.iface());

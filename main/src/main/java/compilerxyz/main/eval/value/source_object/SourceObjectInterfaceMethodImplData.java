@@ -19,13 +19,9 @@ import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.argrecord.ArgumentEntry;
 import compilerxyz.main.eval.value.argrecord.ArgumentRecordBinding;
-import compilerxyz.main.eval.value.argrecord.ArgumentTuple;
-import compilerxyz.main.eval.value.argrecord.ArgumentTupleBinding;
 import compilerxyz.main.eval.value.source_interface.InterfaceMethodData;
-import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -102,19 +98,8 @@ public final class SourceObjectInterfaceMethodImplData {
             paramTypes.add(slot.elementType());
             argParamIds.add(new BindingId());
         }
-        var tupleOpt = GenAspectTuple.getMaybe(xx, methodArgType);
         var recordOpt = GenAspectRecord.getMaybe(xx, methodArgType);
-        if (tupleOpt.optIsSome()) {
-            var elemTypes = tupleOpt.optUnwrap().aspectTupleElementTypes();
-            var elemBindings = new TList<Binding>(elemTypes.size());
-            for (int i = 0; i < elemTypes.size(); i++) {
-                var bRes = DynUtil.initialBind(xx, bodyLoc, elemTypes.get(i), argParamIds.get(i));
-                if (bRes.hasErrors()) return bRes.errorsOpt();
-                elemBindings.add(bRes.requireValue("SourceObjectInterfaceMethodImplData::finish tuple binding"));
-            }
-            bodyScope.pushNamed(
-                    new ConstKey.Str("arg"), new ArgumentTupleBinding(new ArgumentTuple(elemBindings, elemTypes)));
-        } else if (recordOpt.optIsSome()) {
+        if (recordOpt.optIsSome()) {
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             int i = 0;
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
@@ -168,8 +153,8 @@ public final class SourceObjectInterfaceMethodImplData {
             if (!convertedCv.controlEnded()) {
                 return Opt.some(TList.of(ExprErr.opaque(
                         bodyLoc,
-                        "Interface method '" + ifaceMethod.name
-                                + "' impl body produces no value but declares a return type")));
+                        "Interface method " + ifaceMethod.key.constKeyToCanonical()
+                                + " impl body produces no value but declares a return type")));
             }
             bodyCode = bodyCodeRes.requireValue("bodyCode");
             bodyResult = Opt.none();

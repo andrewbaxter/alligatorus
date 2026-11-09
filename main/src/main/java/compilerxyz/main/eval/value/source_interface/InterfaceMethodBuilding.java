@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.gen.GenType;
@@ -10,13 +11,13 @@ public final class InterfaceMethodBuilding {
         return GenType.dynamicType();
     }
 
-    public final String name;
+    public final ConstKey key;
     public final Type argType;
     public final Opt<Type> retType;
     public final JavaMethodDescriptor jvmDescriptor;
 
-    public InterfaceMethodBuilding(String name, Type argType, Opt<Type> retType, JavaMethodDescriptor jvmDescriptor) {
-        this.name = name;
+    public InterfaceMethodBuilding(ConstKey key, Type argType, Opt<Type> retType, JavaMethodDescriptor jvmDescriptor) {
+        this.key = key;
         this.argType = argType;
         this.retType = retType;
         this.jvmDescriptor = jvmDescriptor;

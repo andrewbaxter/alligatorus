@@ -9,9 +9,8 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.eval.value.tuple.Tuple;
+import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectUnion;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 
@@ -42,7 +41,7 @@ public final class AspectUnionCodeConst implements AspectUnion {
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         if (variantIndex == 0) {
-            return EResult.ok(new CodeValue(base.code(), EvalOutcome.ofValue(new Tuple(IList.of()))));
+            return EResult.ok(new CodeValue(base.code(), EvalOutcome.ofValue(Record.empty())));
         }
         var dynamicRes = Eval.typecheckConvert(xx, loc, new TypeCodeDynamic(), base);
         if (dynamicRes.hasErrors()) return dynamicRes.reerr();

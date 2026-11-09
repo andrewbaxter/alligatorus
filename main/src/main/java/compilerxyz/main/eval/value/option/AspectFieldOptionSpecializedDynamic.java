@@ -3,8 +3,6 @@ package compilerxyz.main.eval.value.option;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Erb;
-import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -15,7 +13,6 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.gen.AspectField;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 public record AspectFieldOptionSpecializedDynamic<T extends Type>(TypeOptionSpecializedDynamic<T> type)
@@ -24,14 +21,8 @@ public record AspectFieldOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
     private static final ConstKey IS_SOME = new ConstKey.Str("is_some");
 
     @Override
-    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
-        var erb = new Erb(loc);
-        if (key.value().optIsNone()) {
-            return EResult.err(loc, "TypeOptionSpecializedDynamic::field: key has no compile-time value");
-        }
-        var ckOpt = erb.mustRes(Eval.extractConstKey(xx, key.value().optUnwrap()));
-        if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
-        var ck = ckOpt.optUnwrap();
+    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
+        var ck = key;
         if (ck.equals(VALUE) || ck.equals(IS_SOME)) {
             var selfRes = DynUtil.valueReg(xx, loc, self);
             if (selfRes.hasErrors()) return selfRes.reerr();
@@ -57,17 +48,5 @@ public record AspectFieldOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
             return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
         }
         return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on option");
-    }
-
-    @Override
-    public TList<ConstKey> aspectFieldKeys(ExprContext xx) {
-        return TList.of(VALUE, IS_SOME);
-    }
-
-    @Override
-    public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        if (key.equals(IS_SOME)) return Opt.some(new TypeBoolDynamic());
-        if (key.equals(VALUE)) return Opt.some(type.elementType);
-        return Opt.none();
     }
 }

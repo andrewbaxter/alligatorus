@@ -46,4 +46,22 @@ public final class IList<T> implements Iterable<T> {
     public Iterator<T> iterator() {
         return backing.iterator();
     }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!IList.class.isInstance(other)) return false;
+        var o = MustCast.mustCast(IList.class, other);
+        if (o.backing.size() != backing.size()) return false;
+        for (int i = 0; i < backing.size(); i++) {
+            if (!backing.get(i).equals(o.backing.get(i))) return false;
+        }
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        int h = 1;
+        for (var element : backing) h = 31 * h + element.hashCode();
+        return h;
+    }
 }

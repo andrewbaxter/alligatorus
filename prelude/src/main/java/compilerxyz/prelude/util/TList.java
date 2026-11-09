@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.function.IntFunction;
-import java.util.stream.Stream;
 
 public final class TList<T> implements Iterable<T>, ListStore {
     private final ArrayList<T> backing;
@@ -45,10 +44,6 @@ public final class TList<T> implements Iterable<T>, ListStore {
     @Override
     public Iterator<T> iterator() {
         return backing.iterator();
-    }
-
-    public Stream<T> stream() {
-        return backing.stream();
     }
 
     public void add(T element) {

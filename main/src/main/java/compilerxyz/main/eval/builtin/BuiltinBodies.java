@@ -38,7 +38,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
-import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.lower_empty.LowerEmpty;
@@ -46,8 +45,6 @@ import compilerxyz.main.eval.value.object.ArtifactExporterObjectConstPayload;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
-import compilerxyz.main.eval.value.tuple.Tuple;
-import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.main.gen.Binding;
@@ -71,7 +68,6 @@ import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinPath;
-import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -145,17 +141,12 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "eval.record_value", scopeId = 5082L)
     public static Value recordValue(TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
-        return TypeCompositeDynamic.hostValue(CompositeKind.RECORD, fields);
+        return TypeCompositeDynamic.hostValue(fields);
     }
 
-    @BuiltinPath(value = "eval.tuple_value", scopeId = 5083L)
-    public static Value tupleValue(TList<EResult<CodeValue>> elements) {
-        return TypeCompositeDynamic.hostValue(CompositeKind.TUPLE, TypeCompositeDynamic.indexed(elements));
-    }
-
-    @BuiltinPath(value = "eval.constkey_uint", scopeId = 5084L)
-    public static ConstKey constkeyUint(long index) {
-        return new ConstKey.Uint(index);
+    @BuiltinPath(value = "eval.constkey_int", scopeId = 5084L)
+    public static ConstKey constkeyInt(long index) {
+        return ConstKey.ofIndex(index);
     }
 
     @BuiltinPath(value = "eval.constkeys_canonical", scopeId = 5085L)
@@ -166,13 +157,18 @@ public final class BuiltinBodies {
         return out;
     }
 
+    @BuiltinPath(value = "eval.constkey_canonical", scopeId = 5086L)
+    public static String constkeyCanonical(ConstKey key) {
+        return key.constKeyToCanonical();
+    }
+
     @BuiltinPath(value = "types.tuple", scopeId = 5043L)
     public static Type tuple(TList<Type> elements) {
-        var out = new TList<TupleElement>(elements.size());
+        var out = new TList<RecordField>(elements.size());
         for (var element : elements) {
-            out.add(new TupleElement.Dynamic(element));
+            out.add(new RecordField.Dynamic(element));
         }
-        return new Tuple(IList.from(out));
+        return Record.positional(out);
     }
 
     @BuiltinPath(value = "eval.scope", scopeId = 5006L)
@@ -328,11 +324,19 @@ public final class BuiltinBodies {
         }
     }
 
-    @BuiltinPath(value = "eval.constkey_to_str", scopeId = 5004L)
-    public static String constkeyToStr(ConstKey key) {
+    @BuiltinPath(value = "eval.constkey_str", scopeId = 5004L)
+    public static Opt<String> constkeyStr(ConstKey key) {
         return switch (key) {
-            case ConstKey.Str s -> s.value();
-            case ConstKey.Uint u -> Long.toUnsignedString(u.value());
+            case ConstKey.Str s -> Opt.some(s.value());
+            default -> Opt.none();
+        };
+    }
+
+    @BuiltinPath(value = "eval.constkey_extract", scopeId = 5089L)
+    public static Opt<ConstKey> constkeyExtract(ExprContext xx, Value value) {
+        return switch (Eval.extractConstKey(xx, value)) {
+            case Result.Ok<ConstKey, String> ok -> Opt.some(ok.value());
+            case Result.Err<ConstKey, String> err -> Opt.none();
         };
     }
 
@@ -385,16 +389,6 @@ public final class BuiltinBodies {
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
         return aspOpt.optUnwrap().aspectNumericConstGet(value).toString();
-    }
-
-    @BuiltinPath(value = "eval.extract_constkey", scopeId = 5019L)
-    public static ConstKey extractConstkey(ExprContext xx, Value value) {
-        var res = Eval.extractConstKey(xx, value);
-        return switch (res) {
-            case Result.Err<ConstKey, String> err ->
-                throw new IllegalStateException("builtin 5019 (extract_constkey): " + err.error());
-            case Result.Ok<ConstKey, String> ok -> ok.value();
-        };
     }
 
     @BuiltinPath(value = "eval.binding_setter_consumed", scopeId = 5032L)

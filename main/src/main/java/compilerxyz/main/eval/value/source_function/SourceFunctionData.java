@@ -26,11 +26,7 @@ import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.argrecord.ArgumentEntry;
 import compilerxyz.main.eval.value.argrecord.ArgumentRecordBinding;
-import compilerxyz.main.eval.value.argrecord.ArgumentTuple;
-import compilerxyz.main.eval.value.argrecord.ArgumentTupleBinding;
-import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -122,21 +118,8 @@ public final class SourceFunctionData {
         bodyScope.pushAll(Eval.bodyBuiltinScope(xx));
 
         var argSlots = new TList<DefSetFunctionsEmitter.ArgSlot>();
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argT);
         var recordOpt = GenAspectRecord.getMaybe(xx, argT);
-        if (tupleOpt.optIsSome()) {
-            var elemTypes = tupleOpt.optUnwrap().aspectTupleElementTypes();
-            var elemBindings = new TList<Binding>();
-            for (var et : elemTypes) {
-                var slotId = new BindingId();
-                argSlots.add(new DefSetFunctionsEmitter.ArgSlot(slotId, jvmDescFor(xx, et)));
-                var bRes = DynUtil.initialBind(xx, bodyLoc, et, slotId);
-                if (bRes.hasErrors()) return bRes.errorsOpt();
-                elemBindings.add(bRes.requireValue("SourceFunctionData tuple element binding"));
-            }
-            var argTuple = new ArgumentTuple(elemBindings, elemTypes);
-            bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentTupleBinding(argTuple));
-        } else if (recordOpt.optIsSome()) {
+        if (recordOpt.optIsSome()) {
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             for (var entry : fieldTypes.entrySet()) {

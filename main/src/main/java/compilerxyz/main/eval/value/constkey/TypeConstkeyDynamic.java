@@ -2,9 +2,12 @@ package compilerxyz.main.eval.value.constkey;
 
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ExporterRoot;
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -18,20 +21,30 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.object.ValueObjectConst;
+import compilerxyz.main.eval.value.unique.TypeUniqueConst;
+import compilerxyz.main.eval.value.unique.TypeUniqueDynamic;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
-import compilerxyz.main.gen.GenAspectStringConst;
+import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectOperatorEq;
+import compilerxyz.main.gen.GenAspectOperatorNe;
+import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectStringDynamic;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6015L)
@@ -48,6 +61,15 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindConstkeyDynamic(this));
         }
+        if (key.equals(GenAspectDynamicConst.AspectId)) {
+            return Opt.some(new AspectDynamicConstOf(new TypeConstkeyConst()));
+        }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
+        if (key.equals(GenAspectLift.AspectId)) {
+            return Opt.some(AspectLiftConstkeyDynamic.INSTANCE);
+        }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicConstkeyDynamic.INSTANCE);
         }
@@ -59,6 +81,12 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
+        }
+        if (key.equals(GenAspectOperatorEq.AspectId)) {
+            return Opt.some(AspectOperatorEqConstkey.INSTANCE);
+        }
+        if (key.equals(GenAspectOperatorNe.AspectId)) {
+            return Opt.some(AspectOperatorNeConstkey.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
@@ -77,8 +105,15 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return GenAspectStringConst.getMaybe(xx, sourceType).optIsSome()
-                || GenAspectStringDynamic.getMaybe(xx, sourceType).optIsSome();
+        if (GenAspectStringDynamic.getMaybe(xx, sourceType).optIsSome()
+                || isUniqueDynamic(xx, sourceType)
+                || Eval.constKeyType(xx, sourceType)) return true;
+        var recordOpt = GenAspectRecord.getMaybe(xx, sourceType);
+        if (recordOpt.optIsNone()) return false;
+        for (var part : recordOpt.optUnwrap().aspectRecordFieldTypes().values()) {
+            if (!typeCanCastFrom(xx, loc, part)) return false;
+        }
+        return true;
     }
 
     @Override
@@ -88,25 +123,100 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
         }
         var sourceValue = cv.value().optUnwrap();
         var sourceType = sourceValue.valueType();
-        var stringConstOpt = GenAspectStringConst.getMaybe(xx, sourceType);
-        var strInternal = JavaInternalName.fromClass(ConstKey.Str.class);
-        var ctorDesc = JavaMethodDescriptor.fromConstructorParts(TList.of(JavaDataDescriptor.fromClass(String.class)));
         var b = new JavaBytecodeBuilder(loc);
-        JavaBytecodeReg str;
-        if (stringConstOpt.optIsSome()) {
-            var carryRes = b.addCode(loc, cv.code());
-            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            str = b.constString(stringConstOpt.optUnwrap().aspectStringConstGet(sourceValue));
-        } else {
-            if (GenAspectStringDynamic.getMaybe(xx, sourceType).optIsNone()) {
-                return EResult.err(loc, "Cannot convert " + sourceType.typeDesc() + " to constkey");
-            }
+        if (GenAspectStringDynamic.getMaybe(xx, sourceType).optIsSome()) {
             var dynRes = DynUtil.materialize(xx, loc, cv);
             if (dynRes.hasErrors()) return dynRes.reerr();
-            str = b.reg(dynRes.requireValue("constkey from dynamic string"));
+            var str = b.reg(dynRes.requireValue("constkey from dynamic string"));
+            var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_STR, str);
+            return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
         }
-        var out = b.newInstance(strInternal, ctorDesc, str);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
+        if (isUniqueDynamic(xx, sourceType)) {
+            var dynRes = DynUtil.materialize(xx, loc, cv);
+            if (dynRes.hasErrors()) return dynRes.reerr();
+            var unique = b.reg(dynRes.requireValue("constkey from dynamic unique"));
+            var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_UNIQ, unique);
+            return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
+        }
+        if (!Eval.constKeyType(xx, sourceType)) {
+            var recordOpt = GenAspectRecord.getMaybe(xx, sourceType);
+            if (recordOpt.optIsSome()) {
+                var carryRes = b.addCode(loc, cv.code());
+                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+                var elems = new TList<JavaBytecodeReg>();
+                for (var part : recordOpt
+                        .optUnwrap()
+                        .aspectRecordTakeFields(xx, loc, sourceValue)
+                        .entrySet()) {
+                    var keyReg = emitKey(xx, loc, b, part.getKey());
+                    if (keyReg.hasErrors()) return keyReg.reerr();
+                    if (part.getValue().hasErrors()) return part.getValue().reerr();
+                    var partKey = typeCastFrom(xx, loc, part.getValue().requireValue("constkey record part"));
+                    if (partKey.hasErrors()) return partKey.reerr();
+                    var partReg = DynUtil.materialize(xx, loc, partKey.requireValue("constkey record part key"));
+                    if (partReg.hasErrors()) return partReg.reerr();
+                    elems.add(keyReg.requireValue("constkey record part name"));
+                    elems.add(b.reg(partReg.requireValue("constkey record part reg")));
+                }
+                var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_RECORD, b.newObjectArray(elems));
+                return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
+            }
+        }
+        switch (Eval.extractConstKey(xx, sourceValue)) {
+            case Result.Err<ConstKey, String> err -> {
+                return EResult.err(loc, "Cannot convert to constkey: " + err.error());
+            }
+            case Result.Ok<ConstKey, String> ok -> {
+                var carryRes = b.addCode(loc, cv.code());
+                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+                var keyReg = emitKey(xx, loc, b, ok.value());
+                if (keyReg.hasErrors()) return keyReg.reerr();
+                return EResult.ok(DynUtil.regToValue(
+                        b.code(), keyReg.requireValue("constkey from constant"), new TypeConstkeyDynamic()));
+            }
+        }
+    }
+
+    public static EResult<JavaBytecodeReg> emitKey(ExprContext xx, QExprId loc, JavaBytecodeBuilder b, ConstKey key) {
+        return switch (key) {
+            case ConstKey.Str s ->
+                EResult.ok(b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_STR, b.constString(s.value())));
+            case ConstKey.Int i ->
+                EResult.ok(b.invokeStatic(
+                        GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_INT,
+                        b.constString(i.value().toString())));
+            case ConstKey.Bool x ->
+                EResult.ok(b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_BOOL, b.constBool(x.value())));
+            case ConstKey.Uniq u -> {
+                var constCv = new CodeValue(
+                        Code.none(loc), EvalOutcome.ofValue(new ValueObjectConst(new TypeUniqueConst(), u.value())));
+                var converted = Eval.typecheckConvert(xx, loc, new TypeUniqueDynamic(), constCv);
+                if (converted.hasErrors()) yield converted.reerr();
+                var reg = DynUtil.materialize(xx, loc, converted.requireValue("TypeConstkeyDynamic::emitKey uniq"));
+                if (reg.hasErrors()) yield reg.reerr();
+                yield EResult.ok(b.invokeStatic(
+                        GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_UNIQ,
+                        b.reg(reg.requireValue("TypeConstkeyDynamic::emitKey uniq"))));
+            }
+            case ConstKey.Record r -> {
+                var elems = new TList<JavaBytecodeReg>(r.entries().size() * 2);
+                for (var e : r.entries()) {
+                    var k = emitKey(xx, loc, b, e.key());
+                    if (k.hasErrors()) yield k.reerr();
+                    var v = emitKey(xx, loc, b, e.value());
+                    if (v.hasErrors()) yield v.reerr();
+                    elems.add(k.requireValue("TypeConstkeyDynamic::emitKey record key"));
+                    elems.add(v.requireValue("TypeConstkeyDynamic::emitKey record value"));
+                }
+                yield EResult.ok(
+                        b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_RECORD, b.newObjectArray(elems)));
+            }
+        };
+    }
+
+    private static boolean isUniqueDynamic(ExprContext xx, Type type) {
+        return type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_DYNAMIC_IDENTITY)
+                .optIsSome();
     }
 
     @Override

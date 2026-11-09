@@ -27,7 +27,6 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.composite.AspectDynamicCompositeDynamic;
 import compilerxyz.main.eval.value.composite.AspectFieldCompositeDynamic;
 import compilerxyz.main.eval.value.composite.CompositeField;
-import compilerxyz.main.eval.value.composite.CompositeKind;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
@@ -36,6 +35,7 @@ import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactDataSourceRecordCodec;
@@ -67,7 +67,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
     public static TypeCompositeDynamic compositeOfFields(TOrderedMap<ConstKey, Type> fields) {
         var out = new TOrderedMap<ConstKey, CompositeField>();
         for (var entry : fields.entrySet()) out.put(entry.getKey(), new CompositeField.Slot(entry.getValue()));
-        return new TypeCompositeDynamic(CompositeKind.RECORD, IOrderedMap.from(out));
+        return new TypeCompositeDynamic(IOrderedMap.from(out));
     }
 
     @Override
@@ -108,6 +108,10 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return composite.optMap(AspectFieldCompositeDynamic::new);
+        }
+        if (key.equals(GenAspectRecord.AspectId)) {
+            if (composite.optIsNone()) return Opt.none();
+            return composite.optUnwrap().typeAspect(xx, key);
         }
         return Opt.none();
     }

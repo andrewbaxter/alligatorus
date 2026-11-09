@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.function;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -10,9 +11,7 @@ import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.gen.AspectTuple;
 import compilerxyz.main.gen.GenAspectDynamic;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.Opt;
@@ -29,26 +28,7 @@ record ReinterpretArgs(CodeDynamicReg value, Type targetType, JavaDataDescriptor
                 return EResult.err(loc, name + ": argument must have a compile-time value (a " + shape + " tuple)");
             }
         }
-        var argValue = argSome.value();
-        Opt.Some<AspectTuple> tupleSome;
-        switch (GenAspectTuple.getMaybe(xx, argValue.valueType())) {
-            case Opt.Some<AspectTuple> s -> tupleSome = s;
-            case Opt.None<AspectTuple> ignored -> {
-                return EResult.err(loc, name + ": argument must be a " + shape + " tuple");
-            }
-        }
-        var arity = shape.split(",").length;
-        var elements = tupleSome.value().aspectTupleTakeElements(xx, loc, argValue);
-        if (elements.size() != arity) {
-            return EResult.err(
-                    loc, name + ": expected exactly " + arity + " elements " + shape + ", got " + elements.size());
-        }
-        var out = new TList<CodeValue>(arity);
-        for (var element : elements) {
-            if (element.hasErrors()) return element.reerr();
-            out.add(element.requireValue(name + " element"));
-        }
-        return EResult.ok(out);
+        return Eval.recordParts(xx, loc, argSome.value(), shape.split(",").length, name + " " + shape);
     }
 
     static EResult<ReinterpretArgs> parse(

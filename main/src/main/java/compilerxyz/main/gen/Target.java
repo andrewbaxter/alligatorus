@@ -31,8 +31,6 @@ public interface Target {
 
     CodeValue targetRecord(ExprContext xx, QExprId loc, Code code, TOrderedMap<ConstKey, EResult<CodeValue>> fields);
 
-    CodeValue targetTuple(ExprContext xx, QExprId loc, Code code, TList<EResult<CodeValue>> elements);
-
     EResult<CodeValue> targetSourceValue(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<ExitValue> targetExitValue(ExprContext xx, QExprId loc, CodeValue cv);

@@ -6,12 +6,9 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.main.gen.GenAspectField;
-import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 
 public final class AspectFieldIntConst implements AspectField {
     public static final AspectFieldIntConst INSTANCE = new AspectFieldIntConst();
@@ -19,22 +16,12 @@ public final class AspectFieldIntConst implements AspectField {
     private AspectFieldIntConst() {}
 
     @Override
-    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, CodeValue key) {
+    public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var dyn = new TypeIntDynamic();
         var convertedRes = Numerics.castTo(xx, loc, self, NumericKind.INT, dyn);
         if (convertedRes.hasErrors()) return convertedRes.reerr();
         return GenAspectField.getMaybe(xx, dyn)
                 .optUnwrap()
                 .aspectFieldField(xx, loc, convertedRes.requireValue("TypeIntConst::field cast"), key);
-    }
-
-    @Override
-    public TList<ConstKey> aspectFieldKeys(ExprContext xx) {
-        return GenAspectField.getMaybe(xx, new TypeIntDynamic()).optUnwrap().aspectFieldKeys(xx);
-    }
-
-    @Override
-    public Opt<Type> aspectFieldTypeOpt(ExprContext xx, ConstKey key) {
-        return GenAspectField.getMaybe(xx, new TypeIntDynamic()).optUnwrap().aspectFieldTypeOpt(xx, key);
     }
 }

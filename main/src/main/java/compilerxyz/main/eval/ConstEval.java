@@ -11,8 +11,6 @@ import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.string.TypeStringConst;
-import compilerxyz.main.eval.value.tuple.Tuple;
-import compilerxyz.main.eval.value.tuple.TupleElement;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBoolConst;
@@ -43,7 +41,6 @@ import compilerxyz.main.gen.GenAspectOperatorUshr;
 import compilerxyz.main.gen.GenAspectOperatorXor;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenImportRequest;
@@ -120,33 +117,6 @@ public final class ConstEval {
                 if (!errors.isEmpty()) return EResult.errs(errors);
                 return EResult.ok(xx.target.targetRecord(xx, loc, Code.none(loc), fields));
             }
-            case Tuple tuple -> {
-                var elements = new TList<EResult<CodeValue>>();
-                var errors = new TList<ExprErr>();
-                for (var element : tuple.elements()) {
-                    switch (element) {
-                        case TupleElement.Dynamic d -> {
-                            return xx.target.targetLower(xx, loc, value);
-                        }
-                        case TupleElement.EvalRes er -> {
-                            var cvOpt = er.result().valueOpt();
-                            if (cvOpt.optIsNone() || cvOpt.optUnwrap().value().optIsNone()) {
-                                elements.add(er.result());
-                                continue;
-                            }
-                            var inner = lowerValue(
-                                    xx, loc, cvOpt.optUnwrap().value().optUnwrap());
-                            if (inner.hasErrors()) {
-                                inner.drainInto(errors);
-                                continue;
-                            }
-                            elements.add(EResult.ok(inner.requireValue("lower element")));
-                        }
-                    }
-                }
-                if (!errors.isEmpty()) return EResult.errs(errors);
-                return EResult.ok(xx.target.targetTuple(xx, loc, Code.none(loc), elements));
-            }
             default -> {
                 return xx.target.targetLower(xx, loc, value);
             }
@@ -221,27 +191,32 @@ public final class ConstEval {
                 var selfElement = new CodeValue(Code.none(loc), self.outcome());
                 CodeValue combinedCv;
                 var recordOpt = GenAspectRecord.getMaybe(xx, argType);
-                if (recordOpt.optIsSome()) {
-                    var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal.value());
-                    if (fieldCvs.getOpt(PIPE_SELF_KEY).optIsSome()) {
-                        erb.errPush(
-                                "pipe: the argument record already has a 'self' field; the piped value takes that field");
-                        yield EResult.errs(erb.errors());
-                    }
-                    var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-                    fields.put(PIPE_SELF_KEY, EResult.ok(selfElement));
-                    for (var entry : fieldCvs.entrySet()) fields.put(entry.getKey(), entry.getValue());
-                    combinedCv = xx.target.targetRecord(xx, loc, codeOpt.optUnwrap(), fields);
+                if (recordOpt.optIsNone()) {
+                    combinedCv = xx.target.targetRecord(
+                            xx,
+                            loc,
+                            codeOpt.optUnwrap(),
+                            ConstKey.indexed(TList.of(
+                                    EResult.ok(selfElement),
+                                    EResult.ok(new CodeValue(Code.none(loc), arg.outcome())))));
                 } else {
-                    var elements = new TList<EResult<CodeValue>>();
-                    elements.add(EResult.ok(selfElement));
-                    var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
-                    if (tupleOpt.optIsSome()) {
-                        elements.addAll(tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argVal.value()));
+                    var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal.value());
+                    var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+                    if (ConstKey.allInts(fieldCvs.keySet())) {
+                        fields.put(ConstKey.ofIndex(0), EResult.ok(selfElement));
+                        for (var entry : fieldCvs.entrySet()) {
+                            fields.put(ConstKey.shiftInt(entry.getKey(), 1), entry.getValue());
+                        }
                     } else {
-                        elements.add(EResult.ok(new CodeValue(Code.none(loc), arg.outcome())));
+                        if (fieldCvs.getOpt(PIPE_SELF_KEY).optIsSome()) {
+                            erb.errPush("pipe: the argument record already has a 'self' field; the piped value takes"
+                                    + " that field");
+                            yield EResult.errs(erb.errors());
+                        }
+                        fields.put(PIPE_SELF_KEY, EResult.ok(selfElement));
+                        for (var entry : fieldCvs.entrySet()) fields.put(entry.getKey(), entry.getValue());
                     }
-                    combinedCv = xx.target.targetTuple(xx, loc, codeOpt.optUnwrap(), elements);
+                    combinedCv = xx.target.targetRecord(xx, loc, codeOpt.optUnwrap(), fields);
                 }
                 var callOut = callValues(xx, loc, erb, fopt.optUnwrap(), combinedCv, pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
@@ -274,12 +249,18 @@ public final class ConstEval {
                 if (bopt.optIsNone() || fopt.optIsNone()) yield EResult.errs(erb.errors());
                 var base = bopt.optUnwrap();
                 var field = fopt.optUnwrap();
+                if (!field.code().codeIsNone()) {
+                    erb.errPush("Field: the key is a constant; it runs no code");
+                    yield EResult.errs(erb.errors());
+                }
+                var keyOpt = erb.mustRes(Eval.extractConstKey(xx, ((Opt.Some<Value>) field.value()).value()));
+                if (keyOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var bv = (Opt.Some<Value>) base.value();
                 var baseType = bv.value().valueType();
                 var aspectFieldOpt = erb.mustEr(GenAspectField.get(xx, loc, baseType));
                 if (aspectFieldOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var aspectFieldField = aspectFieldOpt.optUnwrap();
-                var primaryOpt = erb.mustErCv(aspectFieldField.aspectFieldField(xx, loc, base, field));
+                var primaryOpt = erb.mustErCv(aspectFieldField.aspectFieldField(xx, loc, base, keyOpt.optUnwrap()));
                 if (primaryOpt.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(primaryOpt.optUnwrap(), xx.scope));
             }
@@ -713,7 +694,8 @@ public final class ConstEval {
                 var tupleCodeOpt = blocksSplice(xx, loc, pendingBlocks, erb);
                 if (tupleCodeOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var tupleCode = tupleCodeOpt.optUnwrap();
-                yield EResult.ok(EvalRes.of(xx.target.targetTuple(xx, loc, tupleCode, elements), xx.scope));
+                yield EResult.ok(
+                        EvalRes.of(xx.target.targetRecord(xx, loc, tupleCode, ConstKey.indexed(elements)), xx.scope));
             }
             case Expr.Record r -> {
                 var entries = new TOrderedMap<ConstKey, EResult<CodeValue>>();

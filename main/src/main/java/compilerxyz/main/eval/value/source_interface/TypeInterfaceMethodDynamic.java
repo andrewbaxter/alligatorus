@@ -38,7 +38,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
 
     @Override
     public String typeDesc() {
-        return "interface method " + method.name;
+        return "interface method " + method.key.constKeyToCanonical();
     }
 
     @Override
@@ -70,7 +70,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 TypeInterfaceMethodDynamic.class);
         return oOpt.optIsSome()
                 && iface.identity.equals(oOpt.optUnwrap().iface.identity)
-                && method.name.equals(oOpt.optUnwrap().method.name);
+                && method.key.equals(oOpt.optUnwrap().method.key);
     }
 
     @Override
@@ -102,7 +102,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
             var iface = ref.iface;
             var method = ref.method;
             if (iface.set.optIsNone()) {
-                var body = new ArtifactDataDefSetInterfaceMethod.Builtin(iface.identity, method.name);
+                var body = new ArtifactDataDefSetInterfaceMethod.Builtin(iface.identity, method.key);
                 return EResult.ok(
                         new Artifact.Inline(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body))));
             }
@@ -117,7 +117,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
-                        ifaceArt.optUnwrap(), method.name, argArt.optUnwrap(), retArt);
+                        ifaceArt.optUnwrap(), method.key, method.jvmName, argArt.optUnwrap(), retArt);
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -145,12 +145,12 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                     }
                     var cell = InterfaceCell.ofBuiltin(builtinData.optUnwrap());
                     for (var m : cell.frozen().methods) {
-                        if (m.name.equals(b.name())) {
+                        if (m.key.equals(b.key())) {
                             yield EResult.ok(new TypeInterfaceMethodDynamic(cell, m));
                         }
                     }
                     throw new IllegalStateException("TypeInterfaceMethodDynamic: builtin interface " + b.iface()
-                            + " has no method '" + b.name() + "'");
+                            + " has no method " + b.key().constKeyToCanonical());
                 }
                 case ArtifactDataDefSetInterfaceMethod.User u -> {
                     if (id.optIsNone()) {
@@ -182,10 +182,10 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                                 retRes.requireValue("TypeInterfaceMethodDynamic::finalizer ret"));
                                     }
                                     var method = new InterfaceMethodData(
-                                            user.name(),
+                                            user.key(),
                                             argVal,
                                             retVal,
-                                            user.name(),
+                                            user.jvmName(),
                                             InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal));
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);

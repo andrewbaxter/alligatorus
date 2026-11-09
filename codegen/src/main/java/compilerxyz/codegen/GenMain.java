@@ -1708,11 +1708,6 @@ public final class GenMain {
                         BuiltinTreeGen.TUC_TYPE_EXPR);
                 BuiltinTreeGen.addSpecial(
                         pathToLeaf,
-                        "eval.aspect_tuple_id",
-                        CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectTuple")),
-                        BuiltinTreeGen.TUC_TYPE_EXPR);
-                BuiltinTreeGen.addSpecial(
-                        pathToLeaf,
                         "eval.aspect_artifact_id",
                         CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectArtifact")),
                         BuiltinTreeGen.TUC_TYPE_EXPR);

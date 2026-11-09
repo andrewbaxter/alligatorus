@@ -37,6 +37,12 @@ final class CodecEmitter {
     public static final ClassName IO_EXCEPTION = ClassName.get(IOException.class);
     private static final ClassName BASE64 = ClassName.get("java.util", "Base64");
     public static final ClassName TLIST = ClassName.get("compilerxyz.prelude.util", "TList");
+    public static final ClassName ILIST = ClassName.get("compilerxyz.prelude.util", "IList");
+
+    private static boolean isIList(String qn) {
+        return qn.equals("IList") || qn.equals("compilerxyz.prelude.util.IList");
+    }
+
     public static final ClassName TORDERED_MAP = ClassName.get("compilerxyz.prelude.util", "TOrderedMap");
     public static final ClassName OPT = ClassName.get("compilerxyz.prelude.util", "Opt");
     private static final ClassName OPT_SOME = ClassName.get("compilerxyz.prelude.util", "Opt", "Some");
@@ -90,7 +96,7 @@ final class CodecEmitter {
             return b.build();
         }
         var qn = type.name;
-        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList")) {
+        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList") || isIList(qn)) {
             var elem = type.typeArgs.isEmpty() ? null : type.typeArgs.get(0);
             b.addStatement("writer.beginArray()");
             b.beginControlFlow("for (var __e : $L)", valueExpr);
@@ -141,6 +147,10 @@ final class CodecEmitter {
             b.addStatement("writer.nullValue()");
             b.endControlFlow();
             b.addStatement("writer.endObject()");
+            return b.build();
+        }
+        if (qn.equals("BigInteger") || qn.equals("java.math.BigInteger")) {
+            b.addStatement("writer.value($L.toString())", valueExpr);
             return b.build();
         }
         if (qn.equals("String") || qn.equals("java.lang.String")) {
@@ -236,7 +246,7 @@ final class CodecEmitter {
             b.endControlFlow();
             return b.build();
         }
-        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList")) {
+        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList") || isIList(qn)) {
             var elem = typeArg(type, 0);
             var elemType = javaTypeOf(elem);
             b.beginControlFlow("");
@@ -250,7 +260,11 @@ final class CodecEmitter {
             b.addStatement("__i++");
             b.endControlFlow();
             b.addStatement("$L.endArray()", readerExpr);
-            b.addStatement("$L = __l", targetVar);
+            if (isIList(qn)) {
+                b.addStatement("$L = $T.from(__l)", targetVar, ILIST);
+            } else {
+                b.addStatement("$L = __l", targetVar);
+            }
             b.endControlFlow();
             return b.build();
         }
@@ -276,6 +290,16 @@ final class CodecEmitter {
             b.addStatement("$L.endArray()", readerExpr);
             b.addStatement("$L = __m", targetVar);
             b.endControlFlow();
+            return b.build();
+        }
+        if (qn.equals("BigInteger") || qn.equals("java.math.BigInteger")) {
+            b.addStatement(
+                    "$L = $T.bigInteger(new $T($L.nextString()), $L)",
+                    targetVar,
+                    JSON_VALUES,
+                    JSON_VALUE_STRING,
+                    readerExpr,
+                    pathExpr);
             return b.build();
         }
         if (qn.equals("String") || qn.equals("java.lang.String")) {
@@ -348,7 +372,7 @@ final class CodecEmitter {
             return b.build();
         }
         var qn = type.name;
-        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList")) {
+        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList") || isIList(qn)) {
             var elem = typeArg(type, 0);
             var arr = targetVar + "_a";
             var el = targetVar + "_e";
@@ -406,6 +430,10 @@ final class CodecEmitter {
             b.endControlFlow();
             b.addStatement("$L = new $T($L)", targetVar, JSON_VALUE_OBJECT, obj);
             b.endControlFlow();
+            return b.build();
+        }
+        if (qn.equals("BigInteger") || qn.equals("java.math.BigInteger")) {
+            b.addStatement("$T $L = new $T($L.toString())", JSON_VALUE, targetVar, JSON_VALUE_STRING, valueExpr);
             return b.build();
         }
         if (qn.equals("String") || qn.equals("java.lang.String")) {
@@ -538,7 +566,7 @@ final class CodecEmitter {
             b.endControlFlow();
             return b.build();
         }
-        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList")) {
+        if (qn.equals("TList") || qn.equals("compilerxyz.prelude.util.TList") || isIList(qn)) {
             var elem = typeArg(type, 0);
             var elemType = javaTypeOf(elem);
             var list = targetVar + "_l";
@@ -554,7 +582,11 @@ final class CodecEmitter {
             b.addStatement("$L.add($L)", list, ev);
             b.addStatement("$L++", idx);
             b.endControlFlow();
-            b.addStatement("$L = $L", targetVar, list);
+            if (isIList(qn)) {
+                b.addStatement("$L = $T.from($L)", targetVar, ILIST, list);
+            } else {
+                b.addStatement("$L = $L", targetVar, list);
+            }
             b.endControlFlow();
             return b.build();
         }
@@ -592,6 +624,10 @@ final class CodecEmitter {
             b.endControlFlow();
             b.addStatement("$L = $L", targetVar, map);
             b.endControlFlow();
+            return b.build();
+        }
+        if (qn.equals("BigInteger") || qn.equals("java.math.BigInteger")) {
+            b.addStatement("$L = $T.bigInteger($L, $L)", targetVar, JSON_VALUES, jsonExpr, pathExpr);
             return b.build();
         }
         if (qn.equals("String") || qn.equals("java.lang.String")) {

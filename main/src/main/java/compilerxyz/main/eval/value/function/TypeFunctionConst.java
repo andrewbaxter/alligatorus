@@ -16,7 +16,6 @@ import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
@@ -35,20 +34,13 @@ public record TypeFunctionConst(
             ExprContext xx, Type arg, Opt<Type> ret, boolean needsEvalContext) {
         var argDescs = new TList<JavaDataDescriptor>();
         if (needsEvalContext) argDescs.add(JavaDataDescriptor.fromClass(EvalContext.class));
-        var tupleOpt = GenAspectTuple.getMaybe(xx, arg);
-        if (tupleOpt.optIsSome()) {
-            for (var elem : tupleOpt.optUnwrap().aspectTupleElementTypes()) {
-                argDescs.add(JvmSort.descriptor(xx, elem));
+        var recordOpt = GenAspectRecord.getMaybe(xx, arg);
+        if (recordOpt.optIsSome()) {
+            for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
+                argDescs.add(JvmSort.descriptor(xx, entry.getValue()));
             }
         } else {
-            var recordOpt = GenAspectRecord.getMaybe(xx, arg);
-            if (recordOpt.optIsSome()) {
-                for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
-                    argDescs.add(JvmSort.descriptor(xx, entry.getValue()));
-                }
-            } else {
-                argDescs.add(JvmSort.descriptor(xx, arg));
-            }
+            argDescs.add(JvmSort.descriptor(xx, arg));
         }
         JavaDataDescriptor retDesc;
         if (ret.optIsSome()) {

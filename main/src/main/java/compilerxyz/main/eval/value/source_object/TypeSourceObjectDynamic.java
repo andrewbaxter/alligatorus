@@ -357,7 +357,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     var argT = m.argType;
                     var retT = m.retType;
                     if (argT.optIsNone() || m.compiledBodyCode.optIsNone()) {
-                        throw new AssertionError("object method '" + m.name + "' in a finished set is not compiled");
+                        throw new AssertionError(
+                                "object method " + m.key.constKeyToCanonical() + " in a finished set is not compiled");
                     }
                     var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, argT.optUnwrap()));
                     Opt<Artifact> retArt = Opt.none();
@@ -369,7 +370,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     var ext = erb.mustErMaybeUnreachable(ExternalCodec.exportExternals(xx, loc, m.capturedExternals));
                     if (argArt.optIsNone() || ext.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
-                            m.name, argArt.optUnwrap(), retArt, m.jvmMethodName, ext.optUnwrap()));
+                            m.key, argArt.optUnwrap(), retArt, m.jvmMethodName, ext.optUnwrap()));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
@@ -378,8 +379,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     var methodImpls = new TList<ArtifactDataDefSetInterfaceMethodImpl>();
                     for (var mi : impl.methodImpls) {
                         if (mi.compiledBodyCode.optIsNone()) {
-                            throw new AssertionError("interface method impl '" + mi.interfaceMethod.name
-                                    + "' in a finished set is not compiled");
+                            throw new AssertionError(
+                                    "interface method impl " + mi.interfaceMethod.key.constKeyToCanonical()
+                                            + " in a finished set is not compiled");
                         }
                         var methodArt = erb.mustErMaybeUnreachable(Exporters.exportType(
                                 xx, loc, new TypeInterfaceMethodDynamic(impl.interface_, mi.interfaceMethod)));
@@ -439,7 +441,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         dt.compiledExporterClass =
                                 body.compiledExporterClass().optMap(ArtifactJavaClassCompiled::toCompiled);
                         for (var m : body.methods()) {
-                            var md = new SourceDataMethodData(m.name(), m.jvmMethodName());
+                            var md = new SourceDataMethodData(m.key(), m.jvmMethodName());
                             dt.methods.add(md);
                         }
 

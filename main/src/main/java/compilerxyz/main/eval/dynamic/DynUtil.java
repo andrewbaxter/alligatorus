@@ -30,7 +30,6 @@ import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
@@ -54,15 +53,6 @@ public final class DynUtil {
     }
 
     public static EResult<TList<ArgSignatureSlot>> argSignatureSlots(ExprContext xx, Type argType) {
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
-        if (tupleOpt.optIsSome()) {
-            var elemTypes = tupleOpt.optUnwrap().aspectTupleElementTypes();
-            var out = new TList<ArgSignatureSlot>(elemTypes.size());
-            for (var et : elemTypes) {
-                out.add(new ArgSignatureSlot(et, JvmSort.descriptor(xx, et)));
-            }
-            return EResult.ok(out);
-        }
         var recordOpt = GenAspectRecord.getMaybe(xx, argType);
         if (recordOpt.optIsSome()) {
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
@@ -393,35 +383,13 @@ public final class DynUtil {
     }
 
     public static boolean zeroArgSignature(ExprContext xx, Type argType) {
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
-        if (tupleOpt.optIsSome()) {
-            return tupleOpt.optUnwrap().aspectTupleElementTypes().isEmpty();
-        }
-        return false;
+        return Eval.recordIsEmpty(xx, argType);
     }
 
     public record Positional(Code carry, TList<CodeDynamicReg> args) {}
 
     public static EResult<Positional> destructurePositional(
             ExprContext xx, QExprId loc, Type argType, CodeValue converted) {
-        var tupleOpt = GenAspectTuple.getMaybe(xx, argType);
-        if (tupleOpt.optIsSome()) {
-            if (converted.value().optIsNone()) {
-                return EResult.err(loc, "DynUtil::destructurePositional: arg has no compile-time value");
-            }
-            var elementTypes = tupleOpt.optUnwrap().aspectTupleElementTypes();
-            var convertedValue = converted.value().optUnwrap();
-            var elemCvs = GenAspectTuple.get(xx, loc, convertedValue.valueType())
-                    .requireValue("DynUtil::destructurePositional tuple value")
-                    .aspectTupleTakeElements(xx, loc, convertedValue);
-            if (elementTypes.size() != elemCvs.size()) {
-                throw new IllegalStateException(
-                        "DynUtil::destructurePositional: elementTypes/takeElements size mismatch");
-            }
-            var tupleArgs = destructureFromElements(xx, loc, elementTypes, elemCvs);
-            if (tupleArgs.hasErrors()) return tupleArgs.reerr();
-            return EResult.ok(new Positional(converted.code(), tupleArgs.requireValue("tuple args")));
-        }
         var recordOpt = GenAspectRecord.getMaybe(xx, argType);
         if (recordOpt.optIsSome()) {
             if (converted.value().optIsNone()) {
@@ -436,10 +404,8 @@ public final class DynUtil {
                 throw new IllegalStateException(
                         "DynUtil::destructurePositional: record fieldTypes/takeFields size mismatch");
             }
-            var elemTypes = new TList<Type>(fieldTypes.size());
-            var elemCvs = new TList<EResult<CodeValue>>(fieldTypes.size());
+            var args = new TList<CodeDynamicReg>(fieldTypes.size());
             for (var entry : fieldTypes.entrySet()) {
-                elemTypes.add(entry.getValue());
                 var cvResOpt = fieldCvs.getOpt(entry.getKey());
                 if (cvResOpt.optIsNone()) {
                     return EResult.err(
@@ -448,11 +414,13 @@ public final class DynUtil {
                                     + entry.getKey().constKeyToCanonical() + "'");
                 }
                 var cvRes = cvResOpt.optUnwrap();
-                elemCvs.add(cvRes);
+                if (cvRes.hasErrors()) return cvRes.reerr();
+                var argDyn = materialize(
+                        xx, loc, entry.getValue(), cvRes.requireValue("DynUtil::destructurePositional element"));
+                if (argDyn.hasErrors()) return argDyn.reerr();
+                args.add(argDyn.requireValue("DynUtil::destructurePositional elem"));
             }
-            var recordArgs = destructureFromElements(xx, loc, elemTypes, elemCvs);
-            if (recordArgs.hasErrors()) return recordArgs.reerr();
-            return EResult.ok(new Positional(converted.code(), recordArgs.requireValue("record args")));
+            return EResult.ok(new Positional(converted.code(), args));
         }
         var argDyn = materialize(xx, loc, converted);
         if (argDyn.hasErrors()) return argDyn.reerr();
@@ -471,7 +439,9 @@ public final class DynUtil {
         var paramRecordOpt = GenAspectRecord.getMaybe(xx, argType);
         EResult<CodeValue> receiverRes;
         CodeValue methodArgs;
-        if (paramRecordOpt.optIsSome()) {
+        if (paramRecordOpt.optIsSome()
+                && !ConstKey.allInts(
+                        paramRecordOpt.optUnwrap().aspectRecordFieldTypes().keySet())) {
             var recordOpt = GenAspectRecord.getMaybe(xx, argVal.valueType());
             if (recordOpt.optIsNone()) {
                 return EResult.err(
@@ -494,32 +464,45 @@ public final class DynUtil {
                 rest.put(entry.getKey(), entry.getValue());
             }
             methodArgs = xx.target.targetRecord(xx, loc, Code.none(loc), rest);
-        } else {
-            var paramTupleOpt = GenAspectTuple.getMaybe(xx, argType);
-            int expected = paramTupleOpt.optIsSome()
-                    ? paramTupleOpt.optUnwrap().aspectTupleElementTypes().size() + 1
-                    : 2;
-            var tupleOpt = GenAspectTuple.getMaybe(xx, argVal.valueType());
-            if (tupleOpt.optIsNone()) {
-                return EResult.err(
-                        loc, desc + ": expected a tuple argument of " + expected + " elements, the receiver first");
-            }
-            var elemCvs = tupleOpt.optUnwrap().aspectTupleTakeElements(xx, loc, argVal);
-            if (elemCvs.size() != expected) {
+        } else if (paramRecordOpt.optIsSome()) {
+            var paramKeys = paramRecordOpt.optUnwrap().aspectRecordFieldTypes().keySet();
+            var recordOpt = GenAspectRecord.getMaybe(xx, argVal.valueType());
+            if (recordOpt.optIsNone()) {
                 return EResult.err(
                         loc,
-                        desc + ": expected a tuple argument of " + expected + " elements, the receiver first; got "
-                                + elemCvs.size() + " elements");
+                        desc + ": expected a tuple argument, the receiver first, got "
+                                + argVal.valueType().typeDesc());
             }
-            receiverRes = elemCvs.get(0);
-            if (paramTupleOpt.optIsSome()) {
-                var rest = new TList<EResult<CodeValue>>(elemCvs.size() - 1);
-                for (int i = 1; i < elemCvs.size(); i++) rest.add(elemCvs.get(i));
-                methodArgs = xx.target.targetTuple(xx, loc, Code.none(loc), rest);
-            } else {
-                if (elemCvs.get(1).hasErrors()) return elemCvs.get(1).reerr();
-                methodArgs = elemCvs.get(1).requireValue("DynUtil::methodRefSplitArgument arg");
+            var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal);
+            if (fieldCvs.size() != paramKeys.size() + 1) {
+                return EResult.err(
+                        loc,
+                        desc + ": expected a tuple argument of " + (paramKeys.size() + 1)
+                                + " parts, the receiver first; got " + fieldCvs.size());
             }
+            var receiverOpt = fieldCvs.getOpt(ConstKey.ofIndex(0));
+            if (receiverOpt.optIsNone()) {
+                return EResult.err(loc, desc + ": the argument has no part 0 (the receiver)");
+            }
+            receiverRes = receiverOpt.optUnwrap();
+            var rest = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+            for (var key : paramKeys) {
+                var partOpt = fieldCvs.getOpt(ConstKey.shiftInt(key, 1));
+                if (partOpt.optIsNone()) {
+                    return EResult.err(
+                            loc,
+                            desc + ": the argument has no part "
+                                    + ConstKey.shiftInt(key, 1).constKeyToCanonical());
+                }
+                rest.put(key, partOpt.optUnwrap());
+            }
+            methodArgs = xx.target.targetRecord(xx, loc, Code.none(loc), rest);
+        } else {
+            var partsRes = Eval.recordParts(xx, loc, argVal, 2, desc + " (receiver, argument)");
+            if (partsRes.hasErrors()) return partsRes.reerr();
+            var parts = partsRes.requireValue("DynUtil::methodRefSplitArgument parts");
+            receiverRes = EResult.ok(parts.get(0));
+            methodArgs = parts.get(1);
         }
         if (receiverRes.hasErrors()) return receiverRes.reerr();
         var receiver = receiverRes.requireValue("DynUtil::methodRefSplitArgument receiver");
@@ -529,19 +512,5 @@ public final class DynUtil {
                 new CodeValue(
                         receiverCode.requireValue("DynUtil::methodRefSplitArgument receiver code"), receiver.outcome()),
                 methodArgs));
-    }
-
-    private static EResult<TList<CodeDynamicReg>> destructureFromElements(
-            ExprContext xx, QExprId loc, TList<Type> elementTypes, TList<EResult<CodeValue>> elemCvs) {
-        var out = new TList<CodeDynamicReg>(elementTypes.size());
-        for (int i = 0; i < elementTypes.size(); i++) {
-            var elemCvRes = elemCvs.get(i);
-            if (elemCvRes.hasErrors()) return elemCvRes.reerr();
-            var elemCv = elemCvRes.requireValue("DynUtil::destructurePositional element");
-            var elemDyn = materialize(xx, loc, elementTypes.get(i), elemCv);
-            if (elemDyn.hasErrors()) return elemDyn.reerr();
-            out.add(elemDyn.requireValue("DynUtil::destructurePositional elem"));
-        }
-        return EResult.ok(out);
     }
 }

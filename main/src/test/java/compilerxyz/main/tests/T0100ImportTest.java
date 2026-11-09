@@ -227,46 +227,7 @@ public final class T0100ImportTest {
                                                                                                                                 "xx",
                                                                                                                                 "loc",
                                                                                                                                 "value",
-                                                                                                                                "key"))),
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "type_opt",
-                                                                                                        mb.stage(
-                                                                                                                mb.call(
-                                                                                                                        mb
-                                                                                                                                .field(
-                                                                                                                                        mb
-                                                                                                                                                .call(
-                                                                                                                                                        mb
-                                                                                                                                                                .typesOption(),
-                                                                                                                                                        mb
-                                                                                                                                                                .evalType()),
-                                                                                                                                        mb
-                                                                                                                                                .str(
-                                                                                                                                                        "none")),
-                                                                                                                        mb
-                                                                                                                                .tupleOf()))),
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "keys",
-                                                                                                        mb.stage(
-                                                                                                                mb
-                                                                                                                        .seqOf(
-                                                                                                                                mb
-                                                                                                                                        .return_(
-                                                                                                                                                mb
-                                                                                                                                                        .call(
-                                                                                                                                                                mb
-                                                                                                                                                                        .field(
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .call(
-                                                                                                                                                                                                mb
-                                                                                                                                                                                                        .typesList(),
-                                                                                                                                                                                                mb
-                                                                                                                                                                                                        .typesConstkey()),
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .str(
-                                                                                                                                                                                                "new")),
-                                                                                                                                                                mb
-                                                                                                                                                                        .tupleOf())))))))))))),
+                                                                                                                                "key")))))))))),
                                         mb.bind(
                                                 "mnfr",
                                                 mb.call(
@@ -308,11 +269,11 @@ public final class T0100ImportTest {
         assertEquals(1, ok.logs().size());
         assertEquals("HELLO", ok.logs().get(0).message());
         assertEquals(4, gxa.artifacts().data.size());
-        var tupleArt = Helpers.artifactByTag(gxa.artifacts(), "tuple");
+        var emptyArt = Helpers.artifactByTag(gxa.artifacts(), "record");
         assertEquals(
-                new ArtifactBodyExporter.Body(new ArtifactBody(jsonStr("tuple"), new ArtifactBodyExporter.Root())),
-                tupleArt.exporter());
-        assertJsonEquals(jsonObj(jsonField("elements", jsonArr())), tupleArt.data());
+                new ArtifactBodyExporter.Body(new ArtifactBody(jsonStr("record"), new ArtifactBodyExporter.Root())),
+                emptyArt.exporter());
+        assertJsonEquals(jsonArr(), emptyArt.data());
         var objArt = Helpers.artifactByTag(gxa.artifacts(), "source_object_dynamic");
         assertEquals(
                 new ArtifactBodyExporter.Body(
@@ -338,7 +299,7 @@ public final class T0100ImportTest {
                         jsonField(
                                 "methods",
                                 jsonArr(jsonObj(
-                                        jsonField("name", jsonStr("to_string")),
+                                        jsonField("key", jsonObj(jsonField("str", jsonStr("to_string")))),
                                         jsonField("arg_type", artifactRef(2)),
                                         jsonField(
                                                 "ret_type", jsonObj(jsonField("some", typeArtifact("string_dynamic")))),
@@ -386,9 +347,7 @@ public final class T0100ImportTest {
                                                         "field",
                                                         "_iface4_method0",
                                                         externalType(),
-                                                        externalUnique(1015)),
-                                                methodImpl(4015, "type_opt", "_iface4_method1"),
-                                                methodImpl(4015, "keys", "_iface4_method2")))),
+                                                        externalUnique(1015))))),
                         jsonField("binary_name", jsonStr("SourceObject$0_0_0_0")),
                         jsonField(
                                 "compiled_class",
@@ -521,7 +480,7 @@ public final class T0100ImportTest {
                                         "builtin",
                                         jsonObj(
                                                 jsonField("iface", builtinUnique(ifaceIdentityId)),
-                                                jsonField("name", jsonStr(name))))))),
+                                                jsonField("key", jsonObj(jsonField("str", jsonStr(name))))))))),
                 jsonField("jvm_method_name", jsonStr(jvmMethodName)),
                 jsonField("captured_externals", jsonArr(externals)));
     }

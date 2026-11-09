@@ -20,6 +20,7 @@ import compilerxyz.main.eval.value.byte_.TypeByteDynamicBox;
 import compilerxyz.main.eval.value.code.TypeCodeConst;
 import compilerxyz.main.eval.value.code.TypeCodeDynamic;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
+import compilerxyz.main.eval.value.constkey.TypeConstkeyConst;
 import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.eval.value.double_.TypeDoubleConst;
 import compilerxyz.main.eval.value.double_.TypeDoubleDynamic;
@@ -77,7 +78,6 @@ import compilerxyz.main.eval.value.source_union.TypeTypeSourceUnionConst;
 import compilerxyz.main.eval.value.source_union_new.TypeSourceUnionNewDynamic;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
-import compilerxyz.main.eval.value.tuple.Tuple;
 import compilerxyz.main.eval.value.ubyte.TypeUbyteConst;
 import compilerxyz.main.eval.value.ubyte.TypeUbyteDynamic;
 import compilerxyz.main.eval.value.ubyte.TypeUbyteDynamicBox;
@@ -353,10 +353,10 @@ public enum ExporterRoot implements ArtifactExporter {
             return TypeStringConst.DELEGATE;
         }
     },
-    TUPLE("tuple") {
+    CONSTKEY_CONST("constkey_const") {
         @Override
         ExporterRootDelegate delegate() {
-            return Tuple.DELEGATE;
+            return TypeConstkeyConst.DELEGATE;
         }
     },
     UNIQUE_CONST("unique_const") {
@@ -525,6 +525,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return nullaryType(TypeCodeDynamic::new);
+        }
+    },
+    CONSTKEY_CONST_TYPE("constkey_const_type") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return nullaryType(TypeConstkeyConst::new);
         }
     },
     CONSTKEY_DYNAMIC("constkey_dynamic") {

@@ -35,10 +35,6 @@ public final class IMap<K, V> implements Iterable<Map.Entry<K, V>> {
         return backing.containsKey(key);
     }
 
-    public TList<K> keys() {
-        return TList.from(backing.keySet());
-    }
-
     @Override
     public Iterator<Map.Entry<K, V>> iterator() {
         return backing.entrySet().iterator();

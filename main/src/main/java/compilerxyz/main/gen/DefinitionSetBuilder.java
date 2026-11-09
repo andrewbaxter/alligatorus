@@ -118,16 +118,8 @@ public final class DefinitionSetBuilder {
     }
 
     static void requireArgBindable(ExprContext xx, Type arg, String what) {
-        var tupleOpt = GenAspectTuple.getMaybe(xx, arg);
         var recordOpt = GenAspectRecord.getMaybe(xx, arg);
-        if (tupleOpt.optIsSome()) {
-            for (var et : tupleOpt.optUnwrap().aspectTupleElementTypes()) {
-                if (GenAspectInitialBind.getMaybe(xx, et).optIsNone()) {
-                    throw new IllegalStateException(
-                            what + ": arg tuple element type " + et.typeDesc() + " cannot be bound dynamically");
-                }
-            }
-        } else if (recordOpt.optIsSome()) {
+        if (recordOpt.optIsSome()) {
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
                 if (GenAspectInitialBind.getMaybe(xx, entry.getValue()).optIsNone()) {
                     throw new IllegalStateException(what + ": arg record field '"

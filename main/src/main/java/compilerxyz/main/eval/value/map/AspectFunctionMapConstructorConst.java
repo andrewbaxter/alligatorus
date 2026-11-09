@@ -14,8 +14,6 @@ import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.AspectTuple;
-import compilerxyz.main.gen.GenAspectTuple;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenType;
@@ -34,25 +32,11 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
             }
         }
         var argValue = argSome.value();
-        var argMeta = argValue.valueType();
-        var aspectTupleOpt = GenAspectTuple.getMaybe(xx, argMeta);
-        Opt.Some<AspectTuple> tupleSome;
-        switch (aspectTupleOpt) {
-            case Opt.Some<AspectTuple> s -> tupleSome = s;
-            case Opt.None<AspectTuple> n -> {
-                return EResult.err(loc, "map() requires a tuple of (key_type, value_type)");
-            }
-        }
-        var elements = tupleSome.value().aspectTupleTakeElements(xx, loc, argValue);
-        if (elements.size() != 2) {
-            return EResult.err(loc, "map() requires exactly 2 type arguments (key, value), got " + elements.size());
-        }
-        var keyRes = elements.get(0);
-        if (keyRes.hasErrors()) return keyRes.reerr();
-        var keyCv = keyRes.requireValue("TypeMapConstructorConst::call key element");
-        var valueRes = elements.get(1);
-        if (valueRes.hasErrors()) return valueRes.reerr();
-        var valueCv = valueRes.requireValue("TypeMapConstructorConst::call value element");
+        var partsRes = Eval.recordParts(xx, loc, argValue, 2, "map (key_type, value_type)");
+        if (partsRes.hasErrors()) return partsRes.reerr();
+        var parts = partsRes.requireValue("map parts");
+        var keyCv = parts.get(0);
+        var valueCv = parts.get(1);
         Opt.Some<Value> keySome;
         switch (keyCv.value()) {
             case Opt.Some<Value> s -> keySome = s;
