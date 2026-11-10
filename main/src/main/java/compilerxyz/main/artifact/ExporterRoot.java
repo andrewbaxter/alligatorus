@@ -14,6 +14,7 @@ import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
+import compilerxyz.main.eval.value.bool.TypeBoolDynamicBox;
 import compilerxyz.main.eval.value.byte_.TypeByteConst;
 import compilerxyz.main.eval.value.byte_.TypeByteDynamic;
 import compilerxyz.main.eval.value.byte_.TypeByteDynamicBox;
@@ -495,6 +496,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return nullaryType(TypeBoolConst::new);
+        }
+    },
+    BOOL_DYNAMIC_BOX("bool_dynamic_box") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return nullaryType(TypeBoolDynamicBox::new);
         }
     },
     BOOL_DYNAMIC("bool_dynamic") {

@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.bool;
 
 import compilerxyz.main.artifact.ArtifactExporter;
+import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
@@ -159,6 +160,6 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
-        return Opt.none();
+        return Opt.some(ExporterRoot.BOOL_DYNAMIC_BOX);
     }
 }
