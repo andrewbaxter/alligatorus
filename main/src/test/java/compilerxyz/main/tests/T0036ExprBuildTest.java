@@ -59,7 +59,8 @@ public final class T0036ExprBuildTest {
                                 le.listNew(
                                         le.mb.typesExpr(),
                                         le.stage(le.call(le.mb.log(), le.s("in seq"))),
-                                        le.stage(le.ret(le.s("last")))))))));
+                                        le.stage(le.ret(le.s("last"))))),
+                        le.p("return_stop", le.b(true))))));
         var defs = new TList<SourceExpr>();
         defs.add(le.let("d", le.define()));
         var names = TList.of("record", "tuple", "seq");

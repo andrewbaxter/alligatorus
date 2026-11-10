@@ -12,6 +12,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
+import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -22,6 +23,7 @@ import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -62,6 +64,9 @@ public record TypeJvmObjectDynamic() implements Type, Aspect {
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));
+        }
+        if (key.equals(GenAspectElementUseDynamic.AspectId)) {
+            return Opt.some(new AspectElementUseDynamicDefault(this));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);

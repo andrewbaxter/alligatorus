@@ -38,8 +38,6 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record Field(ArtifactExpr base, ArtifactExpr key) implements Variant {}
 
-        record Foreach(ArtifactExpr base, ArtifactExpr elementKey, ArtifactExpr body) implements Variant {}
-
         record Graft(ArtifactExpr expr) implements Variant {}
 
         record If(TList<CondBranch> conditions, Opt<ArtifactExpr> else_) implements Variant {}
@@ -48,7 +46,7 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record ImportOverride(ArtifactExpr body) implements Variant {}
 
-        record Labeled(String label, ArtifactExpr inner) implements Variant {}
+        record Labeled(String label, ArtifactExpr inner, boolean returnStop) implements Variant {}
 
         record Loop(ArtifactExpr body) implements Variant {}
 
@@ -69,7 +67,7 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record ScopeUse(ArtifactExpr key) implements Variant {}
 
-        record Seq(TList<ArtifactExpr> exprs) implements Variant {}
+        record Seq(TList<ArtifactExpr> exprs, boolean returnStop) implements Variant {}
 
         record Set(ArtifactExpr base, ArtifactExpr value) implements Variant {}
 

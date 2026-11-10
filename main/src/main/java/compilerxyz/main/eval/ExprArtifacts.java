@@ -72,20 +72,6 @@ public final class ExprArtifacts {
                                 base.requireValue("ExprArtifacts::exprFromArtifact Field base"),
                                 key.requireValue("ExprArtifacts::exprFromArtifact Field key"))));
             }
-            case ArtifactExpr.Variant.Foreach fe -> {
-                var base = exprFromArtifact(xx, fe.base());
-                if (base.hasErrors()) return base.reerr();
-                var body = exprFromArtifact(xx, fe.body());
-                if (body.hasErrors()) return body.reerr();
-                var elementKey = exprFromArtifact(xx, fe.elementKey());
-                if (elementKey.hasErrors()) return elementKey.reerr();
-                return EResult.ok(new Expr(
-                        loc,
-                        new Expr.Foreach(
-                                base.requireValue("ExprArtifacts::exprFromArtifact Foreach base"),
-                                elementKey.requireValue("ExprArtifacts::exprFromArtifact Foreach elementKey"),
-                                body.requireValue("ExprArtifacts::exprFromArtifact Foreach body"))));
-            }
             case ArtifactExpr.Variant.Loop lp -> {
                 var body = exprFromArtifact(xx, lp.body());
                 if (body.hasErrors()) return body.reerr();
@@ -126,7 +112,9 @@ public final class ExprArtifacts {
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.Labeled(
-                                lb.label(), inner.requireValue("ExprArtifacts::exprFromArtifact Labeled inner"))));
+                                lb.label(),
+                                inner.requireValue("ExprArtifacts::exprFromArtifact Labeled inner"),
+                                lb.returnStop())));
             }
             case ArtifactExpr.Variant.Return rt -> {
                 Opt<Expr> value;
@@ -234,7 +222,7 @@ public final class ExprArtifacts {
                     if (r.hasErrors()) return r.reerr();
                     exprs.add(r.requireValue("ExprArtifacts::exprFromArtifact Seq element"));
                 }
-                return EResult.ok(new Expr(loc, new Expr.Seq(exprs)));
+                return EResult.ok(new Expr(loc, new Expr.Seq(exprs, s.returnStop())));
             }
             case ArtifactExpr.Variant.Set se -> {
                 var base = exprFromArtifact(xx, se.base());
@@ -375,20 +363,6 @@ public final class ExprArtifacts {
                                 base.requireValue("ExprArtifacts::exprToArtifact Field base"),
                                 key.requireValue("ExprArtifacts::exprToArtifact Field key"))));
             }
-            case Expr.Foreach fe -> {
-                var base = exprToArtifact(xx, fe.base());
-                if (base.hasErrors()) return base.reerr();
-                var body = exprToArtifact(xx, fe.body());
-                if (body.hasErrors()) return body.reerr();
-                var elementKey = exprToArtifact(xx, fe.elementKey());
-                if (elementKey.hasErrors()) return elementKey.reerr();
-                return EResult.ok(new ArtifactExpr(
-                        loc,
-                        new ArtifactExpr.Variant.Foreach(
-                                base.requireValue("ExprArtifacts::exprToArtifact Foreach base"),
-                                elementKey.requireValue("ExprArtifacts::exprToArtifact Foreach elementKey"),
-                                body.requireValue("ExprArtifacts::exprToArtifact Foreach body"))));
-            }
             case Expr.Loop lp -> {
                 var body = exprToArtifact(xx, lp.body());
                 if (body.hasErrors()) return body.reerr();
@@ -437,7 +411,9 @@ public final class ExprArtifacts {
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.Labeled(
-                                lb.label(), inner.requireValue("ExprArtifacts::exprToArtifact Labeled inner"))));
+                                lb.label(),
+                                inner.requireValue("ExprArtifacts::exprToArtifact Labeled inner"),
+                                lb.returnStop())));
             }
             case Expr.Return rt -> {
                 Opt<ArtifactExpr> value;
@@ -549,7 +525,7 @@ public final class ExprArtifacts {
                     if (r.hasErrors()) return r.reerr();
                     exprs.add(r.requireValue("ExprArtifacts::exprToArtifact Seq element"));
                 }
-                return EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Seq(exprs)));
+                return EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Seq(exprs, s.returnStop())));
             }
             case Expr.Set se -> {
                 var base = exprToArtifact(xx, se.base());

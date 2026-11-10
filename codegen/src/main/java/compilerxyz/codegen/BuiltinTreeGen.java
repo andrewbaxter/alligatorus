@@ -188,6 +188,8 @@ public final class BuiltinTreeGen {
                             "operator_lt",
                             "aspect_field_use_dynamic",
                             "aspect_field_use_dynamic_id",
+                            "aspect_element_use_dynamic",
+                            "aspect_element_use_dynamic_id",
                             "aspect_initial_bind_id",
                             "aspect_union",
                             "aspect_union_id",

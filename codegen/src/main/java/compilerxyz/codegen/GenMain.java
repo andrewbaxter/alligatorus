@@ -1703,11 +1703,6 @@ public final class GenMain {
                         BuiltinTreeGen.TUC_TYPE_EXPR);
                 BuiltinTreeGen.addSpecial(
                         pathToLeaf,
-                        "eval.aspect_iterable_id",
-                        CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectIterable")),
-                        BuiltinTreeGen.TUC_TYPE_EXPR);
-                BuiltinTreeGen.addSpecial(
-                        pathToLeaf,
                         "eval.aspect_artifact_id",
                         CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectArtifact")),
                         BuiltinTreeGen.TUC_TYPE_EXPR);
@@ -1730,6 +1725,12 @@ public final class GenMain {
                         pathToLeaf,
                         "eval.aspect_field_use_dynamic_id",
                         CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectFieldUseDynamic")),
+                        BuiltinTreeGen.TUC_TYPE_EXPR);
+                BuiltinTreeGen.addSpecial(
+                        pathToLeaf,
+                        "eval.aspect_element_use_dynamic_id",
+                        CodeBlock.of(
+                                "$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectElementUseDynamic")),
                         BuiltinTreeGen.TUC_TYPE_EXPR);
                 BuiltinTreeGen.addSpecial(
                         pathToLeaf,

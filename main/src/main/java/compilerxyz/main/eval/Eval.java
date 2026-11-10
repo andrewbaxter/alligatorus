@@ -213,6 +213,10 @@ public final class Eval {
         return xx.target.targetDrop(dropContext(xx), loc, cv);
     }
 
+    public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding) {
+        return binding.bindingDrop(dropContext(xx), loc);
+    }
+
     public static ExprContext dropContext(ExprContext xx) {
         var scope = new Scope(xx.vx);
         scope.pushAll(bodyBuiltinScope(xx));

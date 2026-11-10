@@ -21,6 +21,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -41,6 +42,7 @@ import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -474,6 +476,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicCompositeDynamic(this));
+        }
+        if (key.equals(GenAspectElementUseDynamic.AspectId)) {
+            return Opt.some(new AspectElementUseDynamicDefault(this));
         }
         if (key.equals(GenAspectDropDynamic.AspectId)) {
             return Opt.some(new AspectDropDynamicCompositeDynamic(this));

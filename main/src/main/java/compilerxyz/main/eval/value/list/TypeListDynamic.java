@@ -19,6 +19,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
@@ -33,6 +34,8 @@ import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
+import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
+import compilerxyz.main.eval.value.cursor.TypeIterDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -41,10 +44,10 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
+import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectStringDynamic;
@@ -150,6 +153,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
         m.put(new ConstKey.Str("get"), new TypeListGetDynamic(this));
         m.put(new ConstKey.Str("set"), new TypeListSetDynamic(this));
+        m.put(
+                new ConstKey.Str("iter"),
+                new TypeIterDynamic(new TypeCursorDynamic(new TypeCursorDynamic.Kind.OfList(this))));
         if (GenAspectStringDynamic.getMaybe(xx, elementType).optIsSome()) {
             m.put(new ConstKey.Str("join"), new TypeListJoinDynamic(elementType));
         }
@@ -185,9 +191,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                     ? Opt.some(new AspectDropDynamicListDynamic<>(this))
                     : Opt.none();
         }
-        if (key.equals(GenAspectIterable.AspectId)) {
-            return Opt.some(new AspectIterableListDynamic<>(this));
-        }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldListDynamic<>(this));
         }
@@ -211,6 +214,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicListDynamic<>(this));
+        }
+        if (key.equals(GenAspectElementUseDynamic.AspectId)) {
+            return Opt.some(new AspectElementUseDynamicDefault(this));
         }
         return Opt.none();
     }

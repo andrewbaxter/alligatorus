@@ -42,9 +42,9 @@ public final class Scope {
         return level;
     }
 
-    public ScopeLevel.Labeled pushLabeled(Opt<String> label) {
+    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop) {
         var level = new ScopeLevel.Labeled(
-                label, true, new JumpKey(), new ScopeLevel.Landing(), new ScopeLevel.Emission(vx.nextEmission()));
+                label, returnStop, new JumpKey(), new ScopeLevel.Landing(), new ScopeLevel.Emission(vx.nextEmission()));
         levels.add(level);
         return level;
     }
@@ -79,7 +79,7 @@ public final class Scope {
                             new ScopeLevel.Temp(temp.value, temp.state, temp.dropState, temp.emission);
                         case ScopeLevel.Labeled labeled ->
                             new ScopeLevel.Labeled(
-                                    labeled.label, labeled.isBlock, labeled.end, labeled.landing, labeled.emission);
+                                    labeled.label, labeled.returnStop, labeled.end, labeled.landing, labeled.emission);
                         case ScopeLevel.Catch catch_ -> new ScopeLevel.Catch(catch_.handler, catch_.emission);
                         case ScopeLevel.Finally finally_ -> new ScopeLevel.Finally(finally_.pending, finally_.emission);
                     });

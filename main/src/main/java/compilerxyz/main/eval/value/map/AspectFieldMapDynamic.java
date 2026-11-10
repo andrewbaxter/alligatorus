@@ -37,6 +37,12 @@ public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynam
                     }
                     yield EResult.ok(DynUtil.methodRefOn(self, p.type()));
                 }
+                case FieldSpec.IterFn it -> {
+                    if (DynUtil.runtimeValue(self).optIsNone()) {
+                        yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
+                    }
+                    yield EResult.ok(DynUtil.methodRefOn(self, it.type()));
+                }
             };
         }
         return EResult.err(

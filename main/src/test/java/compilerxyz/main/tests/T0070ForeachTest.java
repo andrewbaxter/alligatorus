@@ -97,34 +97,45 @@ public final class T0070ForeachTest {
             INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.add (I)V
             ALOAD 0
             ASTORE 1
+            NEW compilerxyz/main/eval/dynamic/DynCursorIndexed
+            DUP
             ALOAD 1
+            INVOKESPECIAL compilerxyz/main/eval/dynamic/DynCursorIndexed.<init> (Ljava/lang/Object;)V
             ASTORE 2
-            LDC 0
-            ISTORE 3
            L0
-            ILOAD 3
             ALOAD 2
+            ASTORE 0
+            ALOAD 0
+            ALOAD 0
+            INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.source ()Ljava/lang/Object;
+            CHECKCAST compilerxyz/main/gen/ListStoreInt
             INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.size ()I
-            IF_ICMPGE L1
+            INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.step (I)Z
+            ICONST_1
+            IXOR
+            IFEQ L1
+            GOTO L2
+           L1
             ALOAD 2
-            ILOAD 3
+            ASTORE 0
+            ALOAD 0
+            INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.source ()Ljava/lang/Object;
+            CHECKCAST compilerxyz/main/gen/ListStoreInt
+            ALOAD 0
+            INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.position ()I
             INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.get (I)I
-            ISTORE 4
+            ISTORE 3
             GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
             GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
-            ILOAD 4
+            ILOAD 3
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
             INVOKESTATIC compilerxyz/main/eval/builtin/BuiltinBodies.log (Lcompilerxyz/main/eval/EvalContext;Ljava/lang/String;)V
-            ILOAD 3
-            LDC 1
-            IADD
-            ISTORE 3
             GOTO L0
-           L1
+           L2
             ACONST_NULL
             ARETURN
-            MAXSTACK = 2
-            MAXLOCALS = 5
+            MAXSTACK = 3
+            MAXLOCALS = 4
         }
         """,
                 Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));

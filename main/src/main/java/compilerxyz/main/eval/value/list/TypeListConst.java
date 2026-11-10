@@ -22,7 +22,6 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectListConst;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenLists;
@@ -69,9 +68,6 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectListConst.AspectId)) {
             return Opt.some(new AspectListConstListConst<>(this));
-        }
-        if (key.equals(GenAspectIterable.AspectId)) {
-            return Opt.some(new AspectIterableListConst<>(this));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldListConst<>(this));

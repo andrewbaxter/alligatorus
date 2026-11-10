@@ -126,6 +126,25 @@ public final class T0130DropThrowTest {
                         mb.call(
                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                 mb.recordOf(TList.of(
+                                        new TestMb.RecordPair("iface_ref", mb.evalAspectElementUseDynamic()),
+                                        new TestMb.RecordPair(
+                                                "record",
+                                                ifaceMethods(
+                                                        mb,
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "element_use_dynamic",
+                                                                        mb.delegateAspect(
+                                                                                mb.typesString(),
+                                                                                mb.evalAspectElementUseDynamic(),
+                                                                                "element_use_dynamic",
+                                                                                "xx",
+                                                                                "loc",
+                                                                                "element_source",
+                                                                                "carry")))))))),
+                        mb.call(
+                                mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
+                                mb.recordOf(TList.of(
                                         new TestMb.RecordPair("iface_ref", mb.evalType()),
                                         new TestMb.RecordPair(
                                                 "record",
@@ -354,6 +373,27 @@ public final class T0130DropThrowTest {
                                                                                                                         "key")),
                                                                                                         mb
                                                                                                                 .evalAspectConsumeDynamicId()),
+                                                                                                mb.call(
+                                                                                                        mb.field(
+                                                                                                                mb.call(
+                                                                                                                        mb
+                                                                                                                                .typesOption(),
+                                                                                                                        mb
+                                                                                                                                .typesAspect()),
+                                                                                                                mb.str(
+                                                                                                                        "some")),
+                                                                                                        mb.scopeUse(
+                                                                                                                "outer"))),
+                                                                                        new TestMb.Branch(
+                                                                                                mb.operatorEq(
+                                                                                                        mb.field(
+                                                                                                                mb
+                                                                                                                        .scopeUse(
+                                                                                                                                "arg"),
+                                                                                                                mb.str(
+                                                                                                                        "key")),
+                                                                                                        mb
+                                                                                                                .evalAspectElementUseDynamicId()),
                                                                                                 mb.call(
                                                                                                         mb.field(
                                                                                                                 mb.call(
