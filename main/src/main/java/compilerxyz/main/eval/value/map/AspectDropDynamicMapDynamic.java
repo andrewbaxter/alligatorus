@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -12,13 +13,14 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import org.objectweb.asm.Opcodes;
 
 public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMapDynamic<K, V> type)
         implements AspectDropDynamic {
@@ -71,17 +73,36 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
 
         var mapName = JavaInternalName.fromClass(TOrderedMap.class);
         var setName = JavaInternalName.fromClass(Set.class);
-        var iteratorName = JavaInternalName.fromClass(Iterator.class);
+        var iteratorName = JvmConstants.INTNAME_ITERATOR;
         var entrySetMethod = JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromJVMName(setName), TList.of());
         var iterMethod = JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromJVMName(iteratorName), TList.of());
         var setup = new JavaBytecodeBuilder(loc);
         var entries = setup.invokeVirtual(mapName, "entrySet", entrySetMethod, DynUtil.sourceReg(xx, setup, vd));
         var iteratorSetup = setup.code(setup.invokeInterface(setName, "iterator", iterMethod, entries));
 
-        var bind = new JavaBytecodeBuilder(loc);
-        bind.store(entrySlot, bind.reg(DynUtil.iteratorNext(loc, iteratorSlot, type.entryDecode())));
-        var loopRes = DynUtil.foreachSkeleton(loc, iteratorSetup, iteratorSlot, bind.code(), Code.target(body.code()));
-        if (loopRes.hasErrors()) return loopRes.reerr();
-        return EResult.ok(loopRes.requireValue("loop").code());
+        var iteratorDesc = JavaDataDescriptor.fromJVMName(iteratorName);
+        var loopKey = new JumpKey();
+        var doneKey = new JumpKey();
+        var b = new JavaBytecodeBuilder(loc);
+        b.add(iteratorSetup.code());
+        b.store(iteratorSlot, iteratorSetup.reg());
+        b.land(loopKey);
+        var hasNext = b.invokeInterface(
+                iteratorName,
+                "hasNext",
+                JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
+                b.load(iteratorSlot, iteratorDesc));
+        b.branch(Opcodes.IFEQ, doneKey, hasNext);
+        var raw = b.invokeInterface(
+                iteratorName,
+                "next",
+                JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of()),
+                b.load(iteratorSlot, iteratorDesc));
+        b.store(entrySlot, type.entryDecode().elementDecode(b, raw));
+        var bodyErrs = b.addCode(loc, Code.target(body.code()));
+        if (bodyErrs.optIsSome()) return EResult.errs(bodyErrs.optUnwrap());
+        b.jump(loopKey);
+        b.land(doneKey);
+        return EResult.ok(Code.target(b.code()));
     }
 }

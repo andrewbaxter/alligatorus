@@ -12,7 +12,6 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingValue;
@@ -28,6 +27,7 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
+import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenType;
@@ -36,7 +36,6 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.util.Iterator;
 import org.objectweb.asm.Opcodes;
 
 public final class DynUtil {
@@ -68,40 +67,6 @@ public final class DynUtil {
 
     public interface ElementDecode {
         JavaBytecodeReg elementDecode(JavaBytecodeBuilder b, JavaBytecodeReg raw);
-    }
-
-    public static CodeDynamicReg iteratorNext(QExprId loc, BindingId iteratorSlot, ElementDecode decode) {
-        var b = new JavaBytecodeBuilder(loc);
-        var it = b.load(iteratorSlot, JavaDataDescriptor.fromClass(Iterator.class));
-        var raw = b.invokeInterface(
-                JvmConstants.INTNAME_ITERATOR,
-                "next",
-                JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of()),
-                it);
-        return b.code(decode.elementDecode(b, raw));
-    }
-
-    public static EResult<CodeValue> foreachSkeleton(
-            QExprId loc, CodeDynamicReg iteratorSetup, BindingId iteratorSlot, CodeDynamic elementBind, Code body) {
-        var loopKey = new JumpKey();
-        var doneKey = new JumpKey();
-        var b = new JavaBytecodeBuilder(loc);
-        b.add(iteratorSetup.code());
-        b.store(iteratorSlot, iteratorSetup.reg());
-        b.land(loopKey);
-        var it = b.load(iteratorSlot, JavaDataDescriptor.fromClass(Iterator.class));
-        var hasNext = b.invokeInterface(
-                JvmConstants.INTNAME_ITERATOR,
-                "hasNext",
-                JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
-                it);
-        b.branch(Opcodes.IFEQ, doneKey, hasNext);
-        b.add(elementBind);
-        var bodyRes = b.addCode(loc, body);
-        if (bodyRes.optIsSome()) return EResult.errs(bodyRes.optUnwrap());
-        b.jump(loopKey);
-        b.land(doneKey);
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }
 
     public static Opt<JavaBytecodeReg> invokeStaticFunction(
@@ -349,6 +314,15 @@ public final class DynUtil {
 
     public static CodeValue regToValue(CodeDynamicReg value, Type type) {
         return regToValue(value.code(), value.reg(), type);
+    }
+
+    public static EResult<CodeValue> elementUse(
+            ExprContext xx, QExprId loc, Type elementType, JavaBytecodeReg element, JavaBytecodeBuilder b) {
+        var useRes = GenAspectElementUseDynamic.get(xx, loc, elementType);
+        if (useRes.hasErrors()) return useRes.reerr();
+        return useRes.requireValue("DynUtil::elementUse AspectElementUseDynamic")
+                .aspectElementUseDynamicElementUseDynamic(
+                        xx, loc, new ValueDynamicSource.Reg(element), Code.target(b.code()));
     }
 
     public static EResult<CodeValue> dynamicSet(ExprContext xx, QExprId loc, CodeValue self, CodeValue value) {

@@ -10,6 +10,7 @@ import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceLiteral;
 import compilerxyz.main.syntax.SourceModule;
+import compilerxyz.main.syntax.UnaryOperator;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -55,7 +56,7 @@ public final class SourceModuleToModule {
                     case SourceExpr.Seq s -> {
                         var exprs = new TList<Expr>(s.exprs().size());
                         for (var sub : s.exprs()) exprs.add(sourceExprToExpr(sourceId, sub));
-                        yield new Expr.Seq(exprs);
+                        yield new Expr.Seq(exprs, true);
                     }
                     case SourceExpr.Bind b ->
                         new Expr.Bind(sourceExprToExpr(sourceId, b.name()), sourceExprToExpr(sourceId, b.value()));
@@ -96,11 +97,39 @@ public final class SourceModuleToModule {
                     case SourceExpr.OperatorUnary op ->
                         new Expr.OperatorUnary(op.op(), sourceExprToExpr(sourceId, op.base()));
                     case SourceExpr.Loop lp -> new Expr.Loop(sourceExprToExpr(sourceId, lp.body()));
-                    case SourceExpr.Foreach f ->
-                        new Expr.Foreach(
-                                sourceExprToExpr(sourceId, f.base()),
-                                sourceExprToExpr(sourceId, f.elementKey()),
-                                sourceExprToExpr(sourceId, f.body()));
+                    case SourceExpr.Foreach f -> {
+                        var base = sourceExprToExpr(sourceId, f.base());
+                        var elementKey = sourceExprToExpr(sourceId, f.elementKey());
+                        var label = "foreach." + e.id().value();
+                        var iteratorKey = strLit(base.loc(), "foreach.it." + e.id().value());
+                        var iterator = new Expr(base.loc(), new Expr.ScopeUse(iteratorKey));
+                        var leave = new Expr(loc, new Expr.Return(Opt.some(label), Opt.<Expr>none()));
+                        var guard = new Expr(
+                                loc,
+                                new Expr.If(
+                                        TList.of(new Expr.ConditionBranch(
+                                                new Expr(
+                                                        loc,
+                                                        new Expr.OperatorUnary(
+                                                                UnaryOperator.BITNOT,
+                                                                methodCall(loc, iterator, "step"))),
+                                                leave)),
+                                        Opt.<Expr>none()));
+                        var element = new Expr(
+                                elementKey.loc(),
+                                new Expr.Bind(elementKey, methodCall(elementKey.loc(), iterator, "get")));
+                        var loop = new Expr(
+                                loc,
+                                new Expr.Loop(new Expr(
+                                        loc,
+                                        new Expr.Seq(
+                                                TList.of(guard, element, sourceExprToExpr(sourceId, f.body())),
+                                                false))));
+                        var iteratorBind =
+                                new Expr(base.loc(), new Expr.Bind(iteratorKey, methodCall(base.loc(), base, "iter")));
+                        yield new Expr.Labeled(
+                                label, new Expr(loc, new Expr.Seq(TList.of(iteratorBind, loop), false)), false);
+                    }
                     case SourceExpr.Match m -> {
                         var cases = new TList<Expr.MatchBranch>(m.cases().size());
                         for (var c : m.cases()) {
@@ -115,7 +144,8 @@ public final class SourceModuleToModule {
                     }
                     case SourceExpr.As a ->
                         new Expr.As(sourceExprToExpr(sourceId, a.base()), sourceExprToExpr(sourceId, a.target()));
-                    case SourceExpr.Labeled lb -> new Expr.Labeled(lb.label(), sourceExprToExpr(sourceId, lb.inner()));
+                    case SourceExpr.Labeled lb ->
+                        new Expr.Labeled(lb.label(), sourceExprToExpr(sourceId, lb.inner()), true);
                     case SourceExpr.Return r -> new Expr.Return(r.label(), mapOpt(sourceId, r.value()));
                     case SourceExpr.Try t -> {
                         var catchPort = t.catchClause()
@@ -132,5 +162,18 @@ public final class SourceModuleToModule {
 
     private static Opt<Expr> mapOpt(SourceId sourceId, Opt<SourceExpr> opt) {
         return opt.optMap(e -> sourceExprToExpr(sourceId, e));
+    }
+
+    private static Expr strLit(QExprId loc, String value) {
+        return new Expr(
+                loc, new Expr.Lowered(new Expr.LoweredValue(new ValueObjectConst(new TypeStringConst(), value))));
+    }
+
+    private static Expr methodCall(QExprId loc, Expr receiver, String method) {
+        return new Expr(
+                loc,
+                new Expr.Call(
+                        new Expr(loc, new Expr.Field(receiver, strLit(loc, method))),
+                        new Expr(loc, new Expr.Tuple(TList.of()))));
     }
 }

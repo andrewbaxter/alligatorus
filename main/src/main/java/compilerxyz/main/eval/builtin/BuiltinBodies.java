@@ -572,7 +572,7 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.expr_seq", scopeId = 5058L)
-    public static StagedExprCell exprSeq(QExprId loc, TList<StagedExprCell> exprs) {
-        return new StagedExprCell(new Expr(loc, new Expr.Seq(exprsOf(exprs))));
+    public static StagedExprCell exprSeq(QExprId loc, TList<StagedExprCell> exprs, boolean returnStop) {
+        return new StagedExprCell(new Expr(loc, new Expr.Seq(exprsOf(exprs), returnStop)));
     }
 }

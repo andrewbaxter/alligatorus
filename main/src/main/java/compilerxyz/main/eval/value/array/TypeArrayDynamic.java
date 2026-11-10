@@ -18,6 +18,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.binding.BindingIteratorIndexed;
@@ -27,6 +28,8 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
+import compilerxyz.main.eval.value.cursor.TypeIterDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -35,10 +38,10 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
+import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -85,8 +88,8 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicArrayDynamic<>(this));
         }
-        if (key.equals(GenAspectIterable.AspectId)) {
-            return Opt.some(new AspectIterableArrayDynamic<>(this));
+        if (key.equals(GenAspectElementUseDynamic.AspectId)) {
+            return Opt.some(new AspectElementUseDynamicDefault(this));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldArrayDynamic<>(this));
@@ -127,10 +130,14 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
     IMap<ConstKey, FieldSpec> fieldSpecs() {
         return IMap.ofEntries(
                 new Pair<>(new ConstKey.Str("len"), new FieldSpec.Length()),
-                new Pair<>(new ConstKey.Str("get"), new FieldSpec.Method(new TypeArrayGetDynamic(this))));
+                new Pair<>(new ConstKey.Str("get"), new FieldSpec.Method(new TypeArrayGetDynamic(this))),
+                new Pair<>(
+                        new ConstKey.Str("iter"),
+                        new FieldSpec.Method(
+                                new TypeIterDynamic(new TypeCursorDynamic(new TypeCursorDynamic.Kind.OfArray(this))))));
     }
 
-    JavaDataDescriptor descriptor(ExprContext xx) {
+    public JavaDataDescriptor descriptor(ExprContext xx) {
         return JvmSort.descriptor(xx, elementType).arrayOf();
     }
 
@@ -138,7 +145,8 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         return b.op(Opcodes.ARRAYLENGTH, JavaDataDescriptor.DESC_INT, array);
     }
 
-    JavaBytecodeReg element(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg array, JavaBytecodeReg index) {
+    public JavaBytecodeReg element(
+            ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg array, JavaBytecodeReg index) {
         var elementDesc = JvmSort.descriptor(xx, elementType);
         return b.op(elementDesc.arrayLoadOpcode(), elementDesc, array, index);
     }

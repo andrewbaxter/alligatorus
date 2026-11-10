@@ -69,7 +69,7 @@ public final class CompileModule {
         var rootLoc = QExprId.root(sourceId, Opt.none());
         Expr rootExpr =
                 switch (source) {
-                    case Expr.Module.V1 v1 -> new Expr(rootLoc, new Expr.Seq(v1.exprs()));
+                    case Expr.Module.V1 v1 -> new Expr(rootLoc, new Expr.Seq(v1.exprs(), true));
                 };
         var extendedPath = new TList<CompileId>(compilePath.size() + 1);
         extendedPath.addAll(compilePath);
@@ -96,7 +96,6 @@ public final class CompileModule {
                         case Expr.Call c -> false;
                         case Expr.Pipe p -> false;
                         case Expr.Field f -> false;
-                        case Expr.Foreach f -> false;
                         case Expr.Loop lp -> false;
                         case Expr.Graft.Pending p -> false;
                         case Expr.Graft.Evaluated g -> false;
@@ -489,12 +488,6 @@ public final class CompileModule {
                 maxExcess(lowerExcess(op.base(), sd, ld), lowerExcess(op.reference(), sd, ld));
             case Expr.OperatorUnary op -> lowerExcess(op.base(), sd, ld);
             case Expr.Loop lp -> lowerExcess(lp.body(), sd, ld);
-            case Expr.Foreach f -> {
-                var m = lowerExcess(f.base(), sd, ld);
-                m = maxExcess(m, lowerExcess(f.elementKey(), sd, ld));
-                m = maxExcess(m, lowerExcess(f.body(), sd, ld));
-                yield m;
-            }
             case Expr.Match m -> {
                 var x = lowerExcess(m.base(), sd, ld);
                 x = maxExcess(x, lowerExcess(m.elementKey(), sd, ld));

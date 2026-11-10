@@ -32,8 +32,6 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record Field(Expr base, Expr key) implements Variant {}
 
-    public record Foreach(Expr base, Expr elementKey, Expr body) implements Variant {}
-
     public record Loop(Expr body) implements Variant {}
 
     public sealed interface Graft extends Variant {
@@ -48,7 +46,7 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record ImportOverride(Expr body) implements Variant {}
 
-    public record Labeled(String label, Expr inner) implements Variant {}
+    public record Labeled(String label, Expr inner, boolean returnStop) implements Variant {}
 
     public record Lowered(LoweredValue value) implements Variant {}
 
@@ -72,7 +70,7 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record ScopeUse(Expr key) implements Variant {}
 
-    public record Seq(TList<Expr> exprs) implements Variant {}
+    public record Seq(TList<Expr> exprs, boolean returnStop) implements Variant {}
 
     public record Set(Expr base, Expr value) implements Variant {}
 

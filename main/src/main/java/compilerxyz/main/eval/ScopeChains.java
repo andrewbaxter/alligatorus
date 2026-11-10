@@ -37,6 +37,39 @@ public final class ScopeChains {
                 level -> new ScopeLevel.DestKey(levelDropState(level), Opt.<String>none(), Opt.<JumpKey>none(), -1));
     }
 
+    @BuiltinPath(value = "eval.drop_scope", scopeId = 5125L)
+    public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
+        var levels = xx.scope.levels;
+        var codes = new TList<Code>();
+        for (int i = levels.size() - 1; i >= 0; i--) {
+            var dropRes = levelDrop(xx, loc, levels.get(i), fork);
+            if (dropRes.hasErrors()) return dropRes.reerr();
+            var code = dropRes.requireValue("ScopeChains.dropScope level");
+            if (code.optIsSome()) codes.add(code.optUnwrap());
+        }
+        return xx.target.targetSeq(loc, codes);
+    }
+
+    private static EResult<Opt<Code>> levelDrop(ExprContext xx, QExprId loc, ScopeLevel level, boolean fork) {
+        return switch (level) {
+            case ScopeLevel.Entry entry -> {
+                if (entry.stackOnly) yield EResult.ok(Opt.none());
+                var binding = fork ? entry.binding.bindingFork() : entry.binding;
+                var r = Eval.dropBinding(xx, loc, binding);
+                if (r.hasErrors()) yield r.reerr();
+                yield EResult.ok(Opt.some(r.requireValue("ScopeChains.levelDrop entry")));
+            }
+            case ScopeLevel.Temp temp -> {
+                var r = Eval.dropValue(xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(temp.value)));
+                if (r.hasErrors()) yield r.reerr();
+                yield EResult.ok(Opt.some(r.requireValue("ScopeChains.levelDrop temp")));
+            }
+            case ScopeLevel.Labeled labeled -> EResult.ok(Opt.none());
+            case ScopeLevel.Catch catch_ -> EResult.ok(Opt.none());
+            case ScopeLevel.Finally finally_ -> EResult.ok(Opt.none());
+        };
+    }
+
     public interface KeyFor {
         ScopeLevel.DestKey keyFor(ScopeLevel level);
     }
@@ -44,25 +77,8 @@ public final class ScopeChains {
     public static EResult<Opt<JumpKey>> chain(
             ExprContext xx, QExprId loc, TList<ScopeLevel> cleanups, Opt<JumpKey> terminal, KeyFor keyFor) {
         var drops = new TList<Opt<Code>>(cleanups.size());
-        var dropXx = Eval.dropContext(xx);
         for (var level : cleanups) {
-            EResult<Opt<Code>> dropRes =
-                    switch (level) {
-                        case ScopeLevel.Finally finally_ -> EResult.ok(Opt.none());
-                        case ScopeLevel.Entry entry -> {
-                            var r = entry.binding.bindingDrop(dropXx, loc);
-                            if (r.hasErrors()) yield r.reerr();
-                            yield EResult.ok(Opt.some(r.requireValue("ScopeChains.chain entry drop")));
-                        }
-                        case ScopeLevel.Temp temp -> {
-                            var r = Eval.dropValue(
-                                    xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(temp.value)));
-                            if (r.hasErrors()) yield r.reerr();
-                            yield EResult.ok(Opt.some(r.requireValue("ScopeChains.chain temp drop")));
-                        }
-                        case ScopeLevel.Labeled labeled -> throw new AssertionError();
-                        case ScopeLevel.Catch catch_ -> throw new AssertionError();
-                    };
+            var dropRes = levelDrop(xx, loc, level, false);
             if (dropRes.hasErrors()) return dropRes.reerr();
             drops.add(dropRes.requireValue("ScopeChains.chain drop"));
         }

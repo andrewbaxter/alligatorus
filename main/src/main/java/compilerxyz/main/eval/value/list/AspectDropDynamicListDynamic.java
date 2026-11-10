@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingIteratorIndexed;
@@ -14,8 +15,8 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import org.objectweb.asm.Opcodes;
 
 public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> type) implements AspectDropDynamic {
     @Override
@@ -50,9 +51,25 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         bind.store(elementSlot, type.elementDecode(xx, bind, raw));
         var b = new JavaBytecodeBuilder(loc);
         b.store(slots.baseSlot(), DynUtil.sourceReg(xx, b, vd));
-        var loopErrs = AspectIterableListDynamic.indexLoop(
-                loc, type, slots, b, Opt.some(bind.code()), bodyRes.requireValue("body"));
+        var loopKey = new JumpKey();
+        var doneKey = new JumpKey();
+        b.store(slots.indexSlot(), b.constInt(0));
+        b.land(loopKey);
+        var loopIndex = b.load(slots.indexSlot(), JavaDataDescriptor.DESC_INT);
+        var loopList = b.load(slots.baseSlot(), type.storeDescriptor());
+        var size = b.invokeVirtual(type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, loopList);
+        b.branch(Opcodes.IF_ICMPGE, doneKey, loopIndex, size);
+        b.add(bind.code());
+        var loopErrs = b.addCode(loc, bodyRes.requireValue("body"));
         if (loopErrs.optIsSome()) return EResult.errs(loopErrs.optUnwrap());
+        var next = b.op(
+                Opcodes.IADD,
+                JavaDataDescriptor.DESC_INT,
+                b.load(slots.indexSlot(), JavaDataDescriptor.DESC_INT),
+                b.constInt(1));
+        b.store(slots.indexSlot(), next);
+        b.jump(loopKey);
+        b.land(doneKey);
         return EResult.ok(Code.target(b.code()));
     }
 }

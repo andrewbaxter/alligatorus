@@ -24,7 +24,6 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactArrayTypeCodec;
@@ -66,10 +65,6 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldArrayConst<>(this));
-        }
-        if (key.equals(GenAspectIterable.AspectId)) {
-            return Opt.some(new AspectIterableArrayConst<>(
-                    this, new TypeArrayDynamic<>(TypeForms.dynamicForm(xx, elementType))));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindArrayConst<>(this));

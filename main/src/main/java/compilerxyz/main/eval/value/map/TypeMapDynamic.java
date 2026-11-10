@@ -21,6 +21,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
+import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -29,6 +30,8 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
+import compilerxyz.main.eval.value.cursor.TypeIterDynamic;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
@@ -36,10 +39,10 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
+import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
@@ -90,9 +93,6 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
                     ? Opt.some(new AspectDropDynamicMapDynamic<>(this))
                     : Opt.none();
         }
-        if (key.equals(GenAspectIterable.AspectId)) {
-            return Opt.some(new AspectIterableMapDynamic<>(this));
-        }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldMapDynamic<>(this));
         }
@@ -118,6 +118,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicMapDynamic<>(this));
         }
+        if (key.equals(GenAspectElementUseDynamic.AspectId)) {
+            return Opt.some(new AspectElementUseDynamicDefault(this));
+        }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
@@ -136,20 +139,26 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         record HasFn(Type type) implements FieldSpec {}
 
         record PutFn(Type type) implements FieldSpec {}
+
+        record IterFn(Type type) implements FieldSpec {}
     }
 
     TMap<ConstKey, FieldSpec> fieldSpecs() {
         return TMap.ofEntries(
                 new Pair<>(new ConstKey.Str("get"), new FieldSpec.GetFn(new TypeMapGetFnDynamic(keyType, valueType))),
                 new Pair<>(new ConstKey.Str("has"), new FieldSpec.HasFn(new TypeMapHasFnDynamic(keyType, valueType))),
-                new Pair<>(new ConstKey.Str("put"), new FieldSpec.PutFn(new TypeMapPutFnDynamic(keyType, valueType))));
+                new Pair<>(new ConstKey.Str("put"), new FieldSpec.PutFn(new TypeMapPutFnDynamic(keyType, valueType))),
+                new Pair<>(
+                        new ConstKey.Str("iter"),
+                        new FieldSpec.IterFn(
+                                new TypeIterDynamic(new TypeCursorDynamic(new TypeCursorDynamic.Kind.OfMap(this))))));
     }
 
-    TypeMapEntryDynamic entryType() {
+    public TypeMapEntryDynamic entryType() {
         return new TypeMapEntryDynamic(keyType, valueType);
     }
 
-    DynUtil.ElementDecode entryDecode() {
+    public DynUtil.ElementDecode entryDecode() {
         return (b, raw) ->
                 b.checkcast(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Map.Entry.class)), raw);
     }

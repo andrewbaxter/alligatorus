@@ -60,14 +60,14 @@ public sealed interface ScopeLevel {
     @BuiltinFull(uniqueId = 6403L)
     final class Labeled implements ScopeLevel {
         public final Opt<String> label;
-        public final boolean isBlock;
+        public final boolean returnStop;
         public final JumpKey end;
         public final Landing landing;
         final Emission emission;
 
-        public Labeled(Opt<String> label, boolean isBlock, JumpKey end, Landing landing, Emission emission) {
+        public Labeled(Opt<String> label, boolean returnStop, JumpKey end, Landing landing, Emission emission) {
             this.label = label;
-            this.isBlock = isBlock;
+            this.returnStop = returnStop;
             this.end = end;
             this.landing = landing;
             this.emission = emission;

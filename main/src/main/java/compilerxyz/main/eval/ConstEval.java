@@ -17,7 +17,6 @@ import compilerxyz.main.gen.GenAspectBoolConst;
 import compilerxyz.main.gen.GenAspectBoolDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFunction;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectNumericDynamic;
 import compilerxyz.main.gen.GenAspectOperatorAdd;
@@ -383,7 +382,7 @@ public final class ConstEval {
             case Expr.Seq e -> {
                 var erb = new Erb(loc);
                 int baseLevelCount = xx.scope.levelCount();
-                var consumer = xx.scope.pushLabeled(Opt.<String>none());
+                var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop());
                 var codes = new TList<Code>();
                 var entries = new TList<ScopeLevel.Entry>();
                 Opt<Value> lastVal = Opt.none();
@@ -414,7 +413,6 @@ public final class ConstEval {
                                 case Expr.Call c -> Opt.none();
                                 case Expr.Pipe p -> Opt.none();
                                 case Expr.Field f -> Opt.none();
-                                case Expr.Foreach f -> Opt.none();
                                 case Expr.Loop lp -> Opt.none();
                                 case Expr.Graft.Pending p -> Opt.none();
                                 case Expr.Graft.Evaluated g -> Opt.none();
@@ -497,7 +495,6 @@ public final class ConstEval {
                                 case Expr.Call c -> Opt.none();
                                 case Expr.Pipe pp -> Opt.none();
                                 case Expr.Field f -> Opt.none();
-                                case Expr.Foreach f -> Opt.none();
                                 case Expr.Loop lp -> Opt.none();
                                 case Expr.Graft.Pending pg -> Opt.none();
                                 case Expr.Graft.Evaluated g -> Opt.none();
@@ -603,7 +600,7 @@ public final class ConstEval {
                     if (current.scopeLevelEmission().id != entries.get(i).scopeLevelEmission().id) {
                         throw new AssertionError("seq unwind: top level is not the expected entry");
                     }
-                    var dropRes = current.binding.bindingDrop(Eval.dropContext(xx), loc);
+                    var dropRes = Eval.dropBinding(xx, loc, current.binding);
                     if (dropRes.hasErrors()) {
                         dropRes.drainInto(erb.errors());
                         yield EResult.errs(erb.errors());
@@ -913,131 +910,6 @@ public final class ConstEval {
                         };
                 if (out.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(out.optUnwrap(), xx.scope));
-            }
-            case Expr.Foreach e -> {
-                int baseLevelCount = xx.scope.levelCount();
-                var level = xx.scope.pushMergeLabeled();
-                EResult<EvalRes> res;
-                foreachCompute:
-                {
-                    var erb = new Erb(loc);
-                    var bopt = erb.mustCv(xx, constEvalOperand(xx, e.base()));
-                    var ekopt = erb.mustCv(xx, constEvalOperand(xx, e.elementKey()));
-                    if (bopt.optIsNone() || ekopt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var base = bopt.optUnwrap();
-                    var ekCv = ekopt.optUnwrap();
-                    var ekv = (Opt.Some<Value>) ekCv.value();
-                    var ekOpt = erb.mustRes(Eval.extractConstKey(xx, ekv.value()));
-                    if (ekOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var bv = (Opt.Some<Value>) base.value();
-                    var baseType = bv.value().valueType();
-                    var iterOpt = erb.mustEr(GenAspectIterable.get(xx, loc, baseType));
-                    if (iterOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var iterable = iterOpt.optUnwrap();
-                    var elementType = iterable.aspectIterableElementType();
-                    var loopBinding = iterable.aspectIterableLoopBinding(xx);
-                    var elemAccessRes = iterable.aspectIterableElementAccess(xx, loc, loopBinding);
-                    if (elemAccessRes.hasErrors()) {
-                        res = elemAccessRes.reerr();
-                        break foreachCompute;
-                    }
-                    var elemBindAspectRes = GenAspectBind.get(xx, loc, elementType);
-                    if (elemBindAspectRes.hasErrors()) {
-                        res = elemBindAspectRes.reerr();
-                        break foreachCompute;
-                    }
-                    var elemBindRes = elemBindAspectRes
-                            .requireValue("Foreach: element AspectBind")
-                            .aspectBindBind(xx, loc, elemAccessRes.requireValue("Foreach: element access"));
-                    if (elemBindRes.hasErrors()) {
-                        res = elemBindRes.reerr();
-                        break foreachCompute;
-                    }
-                    var elemBind = elemBindRes.requireValue("Foreach: element bind");
-                    var elementBinding = elemBind.binding();
-                    var bodyScope = xx.scope.fork();
-                    var pscId = bodyScope.vx.nextDropState();
-                    var iterEntry = new ScopeLevel.Entry(
-                            Opt.<ConstKey>none(),
-                            loopBinding,
-                            true,
-                            pscId,
-                            pscId,
-                            new ScopeLevel.Emission(xx.vx.nextEmission()));
-                    bodyScope.levels.add(iterEntry);
-                    var elemEntry = bodyScope.pushNamed(ekOpt.optUnwrap(), elementBinding);
-                    var bodyXx = new ExprContext(
-                            bodyScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                    var bodyResult = constEval(bodyXx, e.body());
-                    if (bodyResult.valueOpt().optIsNone()) {
-                        bodyResult.drainInto(erb.errors());
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    bodyResult.drainInto(erb.errors());
-                    var bodyEv = bodyResult.requireValue("constEvalForeach body");
-                    var bodyRanScope = bodyEv.scope();
-                    var elemSpliceOpt = blocksSplice(xx, loc, elemEntry.scopeLevelEmission().blocks, erb);
-                    if (elemSpliceOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var elemSplice = elemSpliceOpt.optUnwrap();
-                    var iterSpliceOpt = blocksSplice(xx, loc, iterEntry.scopeLevelEmission().blocks, erb);
-                    if (iterSpliceOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var iterSplice = iterSpliceOpt.optUnwrap();
-                    popByBox(bodyRanScope, elemEntry);
-                    var iterDropOpt = entryDrop(xx, loc, erb, bodyRanScope, iterEntry);
-                    if (iterDropOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    popByBox(bodyRanScope, iterEntry);
-                    var others = new TList<Scope>();
-                    others.add(xx.scope);
-                    var mergeRes = bodyRanScope.merge(xx, loc, others);
-                    if (mergeRes.optIsSome()) {
-                        res = EResult.errs(mergeRes.optUnwrap());
-                        break foreachCompute;
-                    }
-                    xx.scope.adopt(bodyRanScope);
-                    var iterBodyOpt = seqCode(xx, loc, erb, TList.of(bodyEv.cv().code()));
-                    if (iterBodyOpt.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var iterBody =
-                            new CodeValue(iterBodyOpt.optUnwrap(), bodyEv.cv().outcome());
-                    var out = erb.mustErMaybeUnreachable(
-                            iterable.aspectIterableForeach(xx, loc, base, loopBinding, elemBind.code(), iterBody));
-                    if (out.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    var outCv = out.optUnwrap();
-                    var outSeq = seqCode(
-                            xx, loc, erb, TList.of(outCv.code(), iterDropOpt.optUnwrap(), elemSplice, iterSplice));
-                    if (outSeq.optIsNone()) {
-                        res = EResult.errs(erb.errors());
-                        break foreachCompute;
-                    }
-                    outCv = new CodeValue(outSeq.optUnwrap(), outCv.outcome());
-                    var foreachRes = EvalRes.of(outCv, xx.scope);
-                    res = erb.errors().isEmpty() ? EResult.ok(foreachRes) : EResult.mixed(foreachRes, erb.errors());
-                }
-                yield labeledConsume(xx, loc, level, baseLevelCount, res);
             }
             case Expr.Loop e -> {
                 int baseLevelCount = xx.scope.levelCount();
@@ -1751,7 +1623,7 @@ public final class ConstEval {
             }
             case Expr.Labeled e -> {
                 int baseLevelCount = xx.scope.levelCount();
-                var level = xx.scope.pushLabeled(Opt.some(e.label()));
+                var level = xx.scope.pushLabeled(Opt.some(e.label()), e.returnStop());
                 yield labeledConsume(xx, loc, level, baseLevelCount, constEval(xx, e.inner()));
             }
             case Expr.Return e -> {
@@ -1791,7 +1663,7 @@ public final class ConstEval {
                                         && lb.label.optUnwrap().equals(e.label().optUnwrap())) {
                                     target = lb;
                                 }
-                            } else if (lb.isBlock) {
+                            } else if (lb.returnStop) {
                                 target = lb;
                             }
                         }
@@ -2091,7 +1963,7 @@ public final class ConstEval {
         if (current.scopeLevelEmission().id != entry.scopeLevelEmission().id) {
             throw new AssertionError("entry drop: top level is not the expected entry");
         }
-        var dropRes = current.binding.bindingDrop(Eval.dropContext(xx), loc);
+        var dropRes = Eval.dropBinding(xx, loc, current.binding);
         if (dropRes.hasErrors()) {
             dropRes.drainInto(erb.errors());
             return Opt.none();
@@ -2347,11 +2219,6 @@ public final class ConstEval {
             }
             case Expr.OperatorUnary o -> findMatchedLowersInner(o.base(), sd, ld, out);
             case Expr.Loop lp -> findMatchedLowersInner(lp.body(), sd, ld, out);
-            case Expr.Foreach fe -> {
-                findMatchedLowersInner(fe.base(), sd, ld, out);
-                findMatchedLowersInner(fe.elementKey(), sd, ld, out);
-                findMatchedLowersInner(fe.body(), sd, ld, out);
-            }
             case Expr.Match m -> {
                 findMatchedLowersInner(m.base(), sd, ld, out);
                 findMatchedLowersInner(m.elementKey(), sd, ld, out);
@@ -2447,11 +2314,6 @@ public final class ConstEval {
             }
             case Expr.OperatorUnary o -> findMatchedGraftsInner(o.base(), sd, out);
             case Expr.Loop lp -> findMatchedGraftsInner(lp.body(), sd, out);
-            case Expr.Foreach fe -> {
-                findMatchedGraftsInner(fe.base(), sd, out);
-                findMatchedGraftsInner(fe.elementKey(), sd, out);
-                findMatchedGraftsInner(fe.body(), sd, out);
-            }
             case Expr.Match m -> {
                 findMatchedGraftsInner(m.base(), sd, out);
                 findMatchedGraftsInner(m.elementKey(), sd, out);

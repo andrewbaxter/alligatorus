@@ -26,7 +26,7 @@ public record AspectFunctionArrayGetDynamic(TypeArrayGetDynamic type) implements
         var array = b.reg(selfRes.requireValue("selfDyn"));
         var index = b.reg(indexRes.requireValue("toDynamic index"));
         var out = type.arrayType().element(xx, b, array, index);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, type.arrayType().elementType));
+        return DynUtil.elementUse(xx, loc, type.arrayType().elementType, out, b);
     }
 
     @Override

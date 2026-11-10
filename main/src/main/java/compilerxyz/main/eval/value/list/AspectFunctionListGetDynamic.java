@@ -26,7 +26,7 @@ public record AspectFunctionListGetDynamic(TypeListGetDynamic type) implements A
         var list = b.reg(selfRes.requireValue("selfDyn"));
         var index = b.reg(indexRes.requireValue("toDynamic index"));
         var raw = b.invokeVirtual(listType.storeName, "get", listType.getDescriptor(xx), list, index);
-        return EResult.ok(DynUtil.regToValue(b.code(), listType.elementDecode(xx, b, raw), listType.elementType));
+        return DynUtil.elementUse(xx, loc, listType.elementType, listType.elementDecode(xx, b, raw), b);
     }
 
     @Override

@@ -203,7 +203,10 @@ public final class DynRuntime {
             case Expr.Labeled lb ->
                 new Expr(
                         loc,
-                        new Expr.Labeled(lb.label(), cloneWithLowerSubstitutions(lb.inner(), sd, ld, values, grafts)));
+                        new Expr.Labeled(
+                                lb.label(),
+                                cloneWithLowerSubstitutions(lb.inner(), sd, ld, values, grafts),
+                                lb.returnStop()));
             case Expr.Return rt -> {
                 Opt<Expr> newValue;
                 switch (rt.value()) {
@@ -255,7 +258,7 @@ public final class DynRuntime {
                 for (var sub : seq.exprs()) {
                     newExprs.add(cloneWithLowerSubstitutions(sub, sd, ld, values, grafts));
                 }
-                yield new Expr(loc, new Expr.Seq(newExprs));
+                yield new Expr(loc, new Expr.Seq(newExprs, seq.returnStop()));
             }
             case Expr.Tuple tup -> {
                 var newElems = new TList<Expr>();
@@ -302,13 +305,6 @@ public final class DynRuntime {
                                 op.op(), cloneWithLowerSubstitutions(op.base(), sd, ld, values, grafts)));
             case Expr.Loop lp ->
                 new Expr(loc, new Expr.Loop(cloneWithLowerSubstitutions(lp.body(), sd, ld, values, grafts)));
-            case Expr.Foreach fe ->
-                new Expr(
-                        loc,
-                        new Expr.Foreach(
-                                cloneWithLowerSubstitutions(fe.base(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(fe.elementKey(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(fe.body(), sd, ld, values, grafts)));
             case Expr.Match m -> {
                 var newBase = cloneWithLowerSubstitutions(m.base(), sd, ld, values, grafts);
                 var newElementKey = cloneWithLowerSubstitutions(m.elementKey(), sd, ld, values, grafts);

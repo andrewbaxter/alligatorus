@@ -23,7 +23,6 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
-import compilerxyz.main.gen.GenAspectIterable;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
@@ -65,11 +64,6 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldMapConst<>(this));
-        }
-        if (key.equals(GenAspectIterable.AspectId)) {
-            return Opt.some(new AspectIterableMapConst<>(
-                    this,
-                    new TypeMapDynamic<>(TypeForms.dynamicForm(xx, keyType), TypeForms.dynamicForm(xx, valueType))));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindMapConst<>(this));
