@@ -13,6 +13,7 @@ import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.definition_set.ArtifactDataDefSet;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeLoc;
+import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
@@ -176,26 +177,24 @@ public final class DefinitionSet {
                 throw new AssertionError("Functions class " + emittedFuncs.binaryName() + " failed to load", e);
             }
         } else if (!functions.isEmpty()) {
-            Opt<String> icaBinaryName = Opt.none();
-            Opt<JavaClassCompiled> icaCompiled = Opt.none();
+            Opt<DefSetFunctionsClass> functionsClass = Opt.none();
             var mergedStaticFields = new TOrderedMap<String, Object>();
             for (var func : functions) {
-                if (func.compiledClassName.optIsNone() || func.compiledClass.optIsNone()) {
+                if (func.compiledClass.optIsNone()) {
                     continue;
                 }
-                if (icaBinaryName.optIsNone()) {
-                    icaBinaryName = func.compiledClassName;
-                    icaCompiled = func.compiledClass;
+                if (functionsClass.optIsNone()) {
+                    functionsClass = func.compiledClass;
                 }
                 if (func.compiledStaticFieldValues.optIsSome()) {
                     mergedStaticFields.putAll(func.compiledStaticFieldValues.optUnwrap());
                 }
             }
-            if (icaBinaryName.optIsSome()) {
-                var binaryName = icaBinaryName.optUnwrap();
-                var compiled = icaCompiled.optUnwrap();
-                loader.registerClass(binaryName, compiled.bytecode());
-                loader.registerLocs(binaryName, compiled.locs());
+            if (functionsClass.optIsSome()) {
+                var fc = functionsClass.optUnwrap();
+                var binaryName = fc.binaryName;
+                loader.registerClass(binaryName, fc.compiled.bytecode());
+                loader.registerLocs(binaryName, fc.compiled.locs());
                 mergedStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, xx);
                 loader.registerExternals(binaryName, mergedStaticFields);
                 try {
@@ -203,20 +202,6 @@ public final class DefinitionSet {
                 } catch (ClassNotFoundException e) {
                     throw new AssertionError("Imported Functions class " + binaryName + " failed to load", e);
                 }
-            }
-        }
-        for (var func : functions) {
-            var compiledClassName = func.compiledClassName;
-            var compiledClass = func.compiledClass;
-            if (compiledClassName.optIsNone() || compiledClass.optIsNone()) {
-                if (compiledClassName.optIsSome() || compiledClass.optIsSome()) {
-                    throw new AssertionError("function has partially-populated compiled artifact (binaryName="
-                            + compiledClassName
-                            + ", bytecodeLen="
-                            + compiledClass.optMap(c -> c.bytecode().length)
-                            + ")");
-                }
-                continue;
             }
         }
         return EResult.ok(loader);
@@ -1105,7 +1090,7 @@ public final class DefinitionSet {
             if (spec.optIsNone()) {
                 continue;
             }
-            if (func.compiledClassName.optIsSome()) {
+            if (func.compiledClass.optIsSome()) {
                 continue;
             }
             specs.add(spec.optUnwrap());
@@ -1184,9 +1169,9 @@ public final class DefinitionSet {
         cw.visitEnd();
         var emitted = new DefSetFunctionsEmitter.EmittedFunctions(
                 binaryName, internalName, new JavaClassCompiled(cw.toByteArray(), locTable.locs()), staticFieldValues);
+        var functionsClass = new DefSetFunctionsClass(emitted.binaryName(), emitted.compiled());
         for (var func : contributors) {
-            func.compiledClassName = Opt.some(emitted.binaryName());
-            func.compiledClass = Opt.some(emitted.compiled());
+            func.compiledClass = Opt.some(functionsClass);
             func.compiledStaticFieldValues = Opt.some(emitted.staticFieldValues());
             func.functionSpec = Opt.none();
         }
