@@ -10,6 +10,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
+import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
@@ -772,6 +773,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return nullaryType(TypeUshortDynamic::new);
+        }
+    },
+    DEF_SET_FUNCTIONS_CLASS("def_set_functions_class") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return DefSetFunctionsClass.DELEGATE;
         }
     },
     DEFINITION_SET("definition_set") {
