@@ -253,6 +253,20 @@ public final class TestMb {
         return call(builtin("throw"), value);
     }
 
+    public SourceExpr eresultCveOk(SourceExpr value) {
+        return call(field(call(typesEresult(), typesCve()), str("ok")), value);
+    }
+
+    public SourceExpr useValue(SourceExpr useResult) {
+        return matchOf(
+                useResult,
+                str("__use_r"),
+                TList.of(
+                        new Branch(str("ok"), scopeUse("__use_r")),
+                        new Branch(str("errs"), panic(str("binding use failed")))),
+                Opt.none());
+    }
+
     public SourceExpr bindingDropViaUse() {
         return call(
                 builtin("eval", "drop_value"),
@@ -261,7 +275,7 @@ public final class TestMb {
                         new RecordPair("loc", field(scopeUse("arg"), str("loc"))),
                         new RecordPair(
                                 "cv",
-                                pipe(
+                                useValue(pipe(
                                         scopeUse("outer"),
                                         field(evalBinding(), str("use")),
                                         recordOf(TList.of(
@@ -274,7 +288,7 @@ public final class TestMb {
                                                         "code",
                                                         call(
                                                                 builtin("eval", "code_none"),
-                                                                field(scopeUse("arg"), str("loc")))))))))));
+                                                                field(scopeUse("arg"), str("loc"))))))))))));
     }
 
     public SourceExpr define() {

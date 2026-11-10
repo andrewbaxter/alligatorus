@@ -14,8 +14,8 @@ import compilerxyz.prelude.util.TOrderedMap;
 
 public record ArgumentRecordBinding(TOrderedMap<ConstKey, ArgumentEntry> fields) implements Binding {
     @Override
-    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
-        return new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ArgumentRecord(fields, setter)));
+    public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+        return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ArgumentRecord(fields, setter))));
     }
 
     @Override

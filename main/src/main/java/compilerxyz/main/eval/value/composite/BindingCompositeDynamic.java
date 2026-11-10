@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
@@ -30,23 +31,25 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
     }
 
     @Override
-    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+    public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
         var base = new ValueDynamicSource.Slot(slot, setter);
         var held = new TOrderedMap<ConstKey, EResult<CodeValue>>();
         var typeFields = new TOrderedMap<ConstKey, CompositeField>();
         var heldRuntime = false;
+        var erb = new Erb(loc);
         for (var entry : fields.entrySet()) {
             switch (entry.getValue()) {
                 case CompositeScopeField.Slot s -> typeFields.put(entry.getKey(), new CompositeField.Slot(s.type()));
                 case CompositeScopeField.Scope s -> {
-                    var use = EResult.ok(s.binding()
+                    var useOpt = erb.mustEr(s.binding()
                             .bindingUse(
                                     xx,
                                     loc,
                                     new BindingSetterCompositeField(fields, entry.getKey(), slot, setter),
                                     Code.none(loc)));
-                    var useValue =
-                            use.requireValue("BindingCompositeDynamic held use").value();
+                    if (useOpt.optIsNone()) continue;
+                    var use = EResult.ok(useOpt.optUnwrap());
+                    var useValue = useOpt.optUnwrap().value();
                     if (useValue.optIsSome() && TypeCompositeDynamic.register(xx, useValue.optUnwrap())) {
                         heldRuntime = true;
                     }
@@ -55,8 +58,9 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                 }
             }
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var type = new TypeCompositeDynamic(IOrderedMap.from(typeFields));
-        if (!heldRuntime) return new CodeValue(code, EvalOutcome.ofValue(new ValueDynamic(base, type)));
+        if (!heldRuntime) return EResult.ok(new CodeValue(code, EvalOutcome.ofValue(new ValueDynamic(base, type))));
         var sort = type.slotSort(xx);
         var klass = type.klass(xx);
         var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
@@ -79,7 +83,7 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                     parts.put(entry.getKey(), held.getOpt(entry.getKey()).optUnwrap());
             }
         }
-        return TypeCompositeDynamic.compose(xx, code, parts);
+        return EResult.ok(TypeCompositeDynamic.compose(xx, code, parts));
     }
 
     @Override

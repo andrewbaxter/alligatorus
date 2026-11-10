@@ -666,116 +666,119 @@ public final class T0130DropThrowTest {
                                                                                                                                                                 dropMessage))))))))),
                                                                 new TestMb.RecordPair(
                                                                         "use",
-                                                                        mb.matchOf(
-                                                                                mb.call(
-                                                                                        mb.evalCodevalueDynamic(),
-                                                                                        mb.recordOf(
-                                                                                                TList.of(
-                                                                                                        new TestMb
-                                                                                                                .RecordPair(
-                                                                                                                "loc",
-                                                                                                                mb
-                                                                                                                        .field(
-                                                                                                                                mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "arg"),
-                                                                                                                                mb
-                                                                                                                                        .str(
-                                                                                                                                                "loc"))),
-                                                                                                        new TestMb
-                                                                                                                .RecordPair(
-                                                                                                                "code",
-                                                                                                                mb
-                                                                                                                        .matchOf(
-                                                                                                                                mb
-                                                                                                                                        .call(
-                                                                                                                                                mb
-                                                                                                                                                        .evalConstEval(),
-                                                                                                                                                mb
-                                                                                                                                                        .recordOf(
-                                                                                                                                                                TList
-                                                                                                                                                                        .of(
-                                                                                                                                                                                new TestMb
-                                                                                                                                                                                        .RecordPair(
-                                                                                                                                                                                        "xx",
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .field(
-                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                .scopeUse(
-                                                                                                                                                                                                                        "arg"),
-                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                .str(
-                                                                                                                                                                                                                        "xx"))),
-                                                                                                                                                                                new TestMb
-                                                                                                                                                                                        .RecordPair(
-                                                                                                                                                                                        "loc",
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .field(
-                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                .scopeUse(
-                                                                                                                                                                                                                        "arg"),
-                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                .str(
-                                                                                                                                                                                                                        "loc"))),
-                                                                                                                                                                                new TestMb
-                                                                                                                                                                                        .RecordPair(
-                                                                                                                                                                                        "staged",
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .stage(
-                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                .as(
-                                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                                .str(
-                                                                                                                                                                                                                                        ""),
-                                                                                                                                                                                                                        mb
-                                                                                                                                                                                                                                .typesString())))))),
-                                                                                                                                mb
-                                                                                                                                        .str(
-                                                                                                                                                "__use_p"),
-                                                                                                                                TList
-                                                                                                                                        .of(
-                                                                                                                                                new TestMb
-                                                                                                                                                        .Branch(
+                                                                        mb.eresultCveOk(
+                                                                                mb.matchOf(
+                                                                                        mb.call(
+                                                                                                mb
+                                                                                                        .evalCodevalueDynamic(),
+                                                                                                mb.recordOf(
+                                                                                                        TList.of(
+                                                                                                                new TestMb
+                                                                                                                        .RecordPair(
+                                                                                                                        "loc",
+                                                                                                                        mb
+                                                                                                                                .field(
+                                                                                                                                        mb
+                                                                                                                                                .scopeUse(
+                                                                                                                                                        "arg"),
+                                                                                                                                        mb
+                                                                                                                                                .str(
+                                                                                                                                                        "loc"))),
+                                                                                                                new TestMb
+                                                                                                                        .RecordPair(
+                                                                                                                        "code",
+                                                                                                                        mb
+                                                                                                                                .matchOf(
+                                                                                                                                        mb
+                                                                                                                                                .call(
                                                                                                                                                         mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "ok"),
+                                                                                                                                                                .evalConstEval(),
                                                                                                                                                         mb
-                                                                                                                                                                .field(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .scopeUse(
-                                                                                                                                                                                        "__use_p"),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .str(
-                                                                                                                                                                                        "code"))),
-                                                                                                                                                new TestMb
-                                                                                                                                                        .Branch(
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "errs"),
-                                                                                                                                                        mb
-                                                                                                                                                                .panic(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .str(
-                                                                                                                                                                                        "canary use placeholder failed")))),
-                                                                                                                                Opt
-                                                                                                                                        .none())),
-                                                                                                        new TestMb
-                                                                                                                .RecordPair(
-                                                                                                                "type",
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "outer"))))),
-                                                                                mb.str("__cvd"),
-                                                                                TList.of(
-                                                                                        new TestMb.Branch(
-                                                                                                mb.str("ok"),
-                                                                                                mb.scopeUse("__cvd")),
-                                                                                        new TestMb.Branch(
-                                                                                                mb.str("errs"),
-                                                                                                mb.panic(
-                                                                                                        mb.str(
-                                                                                                                "codevalue_dynamic failed")))),
-                                                                                Opt.none())),
+                                                                                                                                                                .recordOf(
+                                                                                                                                                                        TList
+                                                                                                                                                                                .of(
+                                                                                                                                                                                        new TestMb
+                                                                                                                                                                                                .RecordPair(
+                                                                                                                                                                                                "xx",
+                                                                                                                                                                                                mb
+                                                                                                                                                                                                        .field(
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .scopeUse(
+                                                                                                                                                                                                                                "arg"),
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .str(
+                                                                                                                                                                                                                                "xx"))),
+                                                                                                                                                                                        new TestMb
+                                                                                                                                                                                                .RecordPair(
+                                                                                                                                                                                                "loc",
+                                                                                                                                                                                                mb
+                                                                                                                                                                                                        .field(
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .scopeUse(
+                                                                                                                                                                                                                                "arg"),
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .str(
+                                                                                                                                                                                                                                "loc"))),
+                                                                                                                                                                                        new TestMb
+                                                                                                                                                                                                .RecordPair(
+                                                                                                                                                                                                "staged",
+                                                                                                                                                                                                mb
+                                                                                                                                                                                                        .stage(
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .as(
+                                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                                        .str(
+                                                                                                                                                                                                                                                ""),
+                                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                                        .typesString())))))),
+                                                                                                                                        mb
+                                                                                                                                                .str(
+                                                                                                                                                        "__use_p"),
+                                                                                                                                        TList
+                                                                                                                                                .of(
+                                                                                                                                                        new TestMb
+                                                                                                                                                                .Branch(
+                                                                                                                                                                mb
+                                                                                                                                                                        .str(
+                                                                                                                                                                                "ok"),
+                                                                                                                                                                mb
+                                                                                                                                                                        .field(
+                                                                                                                                                                                mb
+                                                                                                                                                                                        .scopeUse(
+                                                                                                                                                                                                "__use_p"),
+                                                                                                                                                                                mb
+                                                                                                                                                                                        .str(
+                                                                                                                                                                                                "code"))),
+                                                                                                                                                        new TestMb
+                                                                                                                                                                .Branch(
+                                                                                                                                                                mb
+                                                                                                                                                                        .str(
+                                                                                                                                                                                "errs"),
+                                                                                                                                                                mb
+                                                                                                                                                                        .panic(
+                                                                                                                                                                                mb
+                                                                                                                                                                                        .str(
+                                                                                                                                                                                                "canary use placeholder failed")))),
+                                                                                                                                        Opt
+                                                                                                                                                .none())),
+                                                                                                                new TestMb
+                                                                                                                        .RecordPair(
+                                                                                                                        "type",
+                                                                                                                        mb
+                                                                                                                                .scopeUse(
+                                                                                                                                        "outer"))))),
+                                                                                        mb.str("__cvd"),
+                                                                                        TList.of(
+                                                                                                new TestMb.Branch(
+                                                                                                        mb.str("ok"),
+                                                                                                        mb.scopeUse(
+                                                                                                                "__cvd")),
+                                                                                                new TestMb.Branch(
+                                                                                                        mb.str("errs"),
+                                                                                                        mb.panic(
+                                                                                                                mb.str(
+                                                                                                                        "codevalue_dynamic failed")))),
+                                                                                        Opt.none()))),
                                                                 new TestMb.RecordPair("fork", mb.scopeUse("outer")),
                                                                 new TestMb.RecordPair(
                                                                         "merge",

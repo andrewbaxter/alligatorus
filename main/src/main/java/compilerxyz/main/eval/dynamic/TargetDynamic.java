@@ -626,8 +626,9 @@ public final class TargetDynamic implements Target {
         var bindingOpt = erb.mustEr(targetInitialBind(xx, loc, calleeExc));
         if (bindingOpt.optIsNone()) return EResult.errs(erb.errors());
         var binding = bindingOpt.optUnwrap();
-        var boundCv = binding.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc));
-        var castCvOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, callerExc, boundCv));
+        var boundCvOpt = erb.mustEr(binding.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc)));
+        if (boundCvOpt.optIsNone()) return EResult.errs(erb.errors());
+        var castCvOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, callerExc, boundCvOpt.optUnwrap()));
         if (castCvOpt.optIsNone()) return EResult.errs(erb.errors());
         var castCv = castCvOpt.optUnwrap();
         if (castCv.code().codeIsNone()) {

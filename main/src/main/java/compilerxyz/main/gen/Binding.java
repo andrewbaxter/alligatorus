@@ -14,12 +14,14 @@ import compilerxyz.prelude.util.TList;
 @BuiltinFull(uniqueId = 2005L, scopeId = 3005)
 @BuiltinPath("eval.binding")
 public interface Binding {
-    CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code);
+    EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code);
 
     EResult<Code> bindingDrop(ExprContext xx, QExprId loc);
 
     static EResult<Code> bindingDrop(ExprContext xx, QExprId loc, Binding self) {
-        var useCv = self.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc));
+        var useRes = self.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc));
+        if (useRes.hasErrors()) return useRes.reerr();
+        var useCv = useRes.requireValue("Binding drop use");
         var dropRes = Eval.dropValue(xx, loc, useCv);
         if (dropRes.hasErrors()) return dropRes.reerr();
         var drop = dropRes.requireValue("Binding drop");

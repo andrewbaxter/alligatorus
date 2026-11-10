@@ -991,47 +991,64 @@ public final class T0170NodejsTest {
                         rp("drop", mb.panic(mb.str("nbinding.drop not implemented"))),
                         rp(
                                 "use",
-                                mb.seqOf(
-                                        mb.return_(
-                                                mb.call(
-                                                        mb.evalCodevalue(),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        rp(
-                                                                                "code",
-                                                                                mb.as(
+                                mb.eresultCveOk(
+                                        mb.seqOf(
+                                                mb.return_(
+                                                        mb.call(
+                                                                mb.evalCodevalue(),
+                                                                mb.recordOf(
+                                                                        TList.of(
+                                                                                rp(
+                                                                                        "code",
+                                                                                        mb.as(
+                                                                                                mb.call(
+                                                                                                        mb.lower(
+                                                                                                                mb
+                                                                                                                        .field(
+                                                                                                                                mb
+                                                                                                                                        .scopeUse(
+                                                                                                                                                "code"),
+                                                                                                                                mb
+                                                                                                                                        .str(
+                                                                                                                                                "scope_use"))),
+                                                                                                        mb.field(
+                                                                                                                mb
+                                                                                                                        .scopeUse(
+                                                                                                                                "inner"),
+                                                                                                                mb.str(
+                                                                                                                        "name"))),
+                                                                                                mb.typesCode())),
+                                                                                rp(
+                                                                                        "value",
                                                                                         mb.call(
                                                                                                 mb.lower(
                                                                                                         mb.field(
                                                                                                                 mb
                                                                                                                         .scopeUse(
-                                                                                                                                "code"),
+                                                                                                                                "nvalue"),
                                                                                                                 mb.str(
-                                                                                                                        "scope_use"))),
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "inner"),
-                                                                                                        mb.str(
-                                                                                                                "name"))),
-                                                                                        mb.typesCode())),
-                                                                        rp(
-                                                                                "value",
-                                                                                mb.call(
-                                                                                        mb.lower(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "nvalue"),
-                                                                                                        mb.str("new"))),
-                                                                                        mb.recordOf(
-                                                                                                TList.of(
-                                                                                                        rp(
-                                                                                                                "base",
-                                                                                                                mb.call(
+                                                                                                                        "new"))),
+                                                                                                mb.recordOf(
+                                                                                                        TList.of(
+                                                                                                                rp(
+                                                                                                                        "base",
                                                                                                                         mb
-                                                                                                                                .lower(
+                                                                                                                                .call(
                                                                                                                                         mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "nvalue_binding")),
+                                                                                                                                                .lower(
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "nvalue_binding")),
+                                                                                                                                        mb
+                                                                                                                                                .field(
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "inner"),
+                                                                                                                                                        mb
+                                                                                                                                                                .str(
+                                                                                                                                                                        "name")))),
+                                                                                                                rp(
+                                                                                                                        "type",
                                                                                                                         mb
                                                                                                                                 .field(
                                                                                                                                         mb
@@ -1039,17 +1056,7 @@ public final class T0170NodejsTest {
                                                                                                                                                         "inner"),
                                                                                                                                         mb
                                                                                                                                                 .str(
-                                                                                                                                                        "name")))),
-                                                                                                        rp(
-                                                                                                                "type",
-                                                                                                                mb
-                                                                                                                        .field(
-                                                                                                                                mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "inner"),
-                                                                                                                                mb
-                                                                                                                                        .str(
-                                                                                                                                                "type"))))))))))))),
+                                                                                                                                                        "type")))))))))))))),
                         rp("fork", mb.scopeUse("outer")),
                         rp("merge", mb.panic(mb.str("nbinding.merge not implemented"))))));
         exprs.add(mb.bind("ntarget", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs target"))));

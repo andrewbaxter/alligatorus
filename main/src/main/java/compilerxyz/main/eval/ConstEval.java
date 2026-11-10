@@ -160,7 +160,9 @@ public final class ConstEval {
                     yield EResult.errs(erb.errors());
                 }
                 var setter = new ScopeEntrySetter(xx.scope, found);
-                yield EResult.ok(EvalRes.of(found.binding.bindingUse(xx, loc, setter, key.code()), xx.scope));
+                var useOpt = erb.mustEr(found.binding.bindingUse(xx, loc, setter, key.code()));
+                if (useOpt.optIsNone()) yield EResult.errs(erb.errors());
+                yield EResult.ok(EvalRes.of(useOpt.optUnwrap(), xx.scope));
             }
             case Expr.Call p -> {
                 var erb = new Erb(loc);
