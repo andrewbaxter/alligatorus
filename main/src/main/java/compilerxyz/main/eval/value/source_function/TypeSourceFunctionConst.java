@@ -105,6 +105,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
             }
             var argType = data.argType.optUnwrap();
             var retType = data.retType;
+            var exceptionType = data.exceptionType;
             var compiledClassName = data.compiledClassName;
             var compiledClass = data.compiledClass;
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
@@ -116,6 +117,10 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                 if (retType.optIsSome()) {
                     retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, retType.optUnwrap()));
                 }
+                Opt<Artifact> excArt = Opt.none();
+                if (exceptionType.optIsSome()) {
+                    excArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
+                }
                 var externals =
                         erb.mustErMaybeUnreachable(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
@@ -125,6 +130,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         data.name,
                         argArt.optUnwrap(),
                         retArt,
+                        excArt,
                         data.jvmMethodName,
                         compiledClassName,
                         compiledClass.optMap(ArtifactJavaClassCompiled::fromCompiled),
@@ -167,6 +173,8 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         deps.add(body.defSet());
                         deps.add(body.argType());
                         if (body.retType().optIsSome()) deps.add(body.retType().optUnwrap());
+                        if (body.exceptionType().optIsSome())
+                            deps.add(body.exceptionType().optUnwrap());
                         for (var ext : body.capturedExternals()) {
                             switch (ext) {
                                 case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
@@ -197,6 +205,12 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                         xx2, loc2, body.retType().optUnwrap());
                                 var retVal = retRes.requireValue("TypeSourceFunctionConst::finalizer ret type");
                                 funcData.retType = Opt.some(retVal);
+                            }
+                            if (body.exceptionType().optIsSome()) {
+                                var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                        xx2, loc2, body.exceptionType().optUnwrap());
+                                var excVal = excRes.requireValue("TypeSourceFunctionConst::finalizer exception type");
+                                funcData.exceptionType = Opt.some(excVal);
                             }
                             var extRes = ExternalCodec.importExternals(xx2, loc2, body.capturedExternals());
                             var extVal = extRes.requireValue("TypeSourceFunctionConst::finalizer externals");
