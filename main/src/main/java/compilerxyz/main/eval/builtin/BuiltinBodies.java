@@ -55,6 +55,8 @@ import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenLowerEmpty;
 import compilerxyz.main.gen.ListStoreByte;
 import compilerxyz.main.gen.ListStoreInt;
+import compilerxyz.main.gen.OptionStoreDouble;
+import compilerxyz.main.gen.OptionStoreLong;
 import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
@@ -306,6 +308,60 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.str_utf8", scopeId = 5044L)
     public static byte[] strUtf8(String s) {
         return s.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @BuiltinPath(value = "eval.str_to_long", scopeId = 5090L)
+    public static OptionStoreLong strToLong(String s) {
+        try {
+            return OptionStoreLong.some(Long.parseLong(s));
+        } catch (NumberFormatException e) {
+            return OptionStoreLong.none();
+        }
+    }
+
+    @BuiltinPath(value = "eval.str_to_ulong", scopeId = 5091L)
+    public static OptionStoreLong strToUlong(String s) {
+        try {
+            return OptionStoreLong.some(Long.parseUnsignedLong(s));
+        } catch (NumberFormatException e) {
+            return OptionStoreLong.none();
+        }
+    }
+
+    @BuiltinPath(value = "eval.str_to_double", scopeId = 5092L)
+    public static OptionStoreDouble strToDouble(String s) {
+        if (s.isEmpty() || !(Character.isDigit(s.charAt(0)) || s.charAt(0) == '-')) return OptionStoreDouble.none();
+        for (int i = 0; i < s.length(); i++) {
+            var c = s.charAt(i);
+            if (!(Character.isDigit(c) || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E')) {
+                return OptionStoreDouble.none();
+            }
+        }
+        try {
+            return OptionStoreDouble.some(Double.parseDouble(s));
+        } catch (NumberFormatException e) {
+            return OptionStoreDouble.none();
+        }
+    }
+
+    @BuiltinPath(value = "eval.double_to_bits", scopeId = 5093L)
+    public static long doubleToBits(double value) {
+        return Double.doubleToRawLongBits(value);
+    }
+
+    @BuiltinPath(value = "eval.double_from_bits", scopeId = 5094L)
+    public static double doubleFromBits(long bits) {
+        return Double.longBitsToDouble(bits);
+    }
+
+    @BuiltinPath(value = "eval.float_to_bits", scopeId = 5095L)
+    public static int floatToBits(float value) {
+        return Float.floatToRawIntBits(value);
+    }
+
+    @BuiltinPath(value = "eval.float_from_bits", scopeId = 5096L)
+    public static float floatFromBits(int bits) {
+        return Float.intBitsToFloat(bits);
     }
 
     @BuiltinPath(value = "eval.str_from_utf8", scopeId = 5050L)

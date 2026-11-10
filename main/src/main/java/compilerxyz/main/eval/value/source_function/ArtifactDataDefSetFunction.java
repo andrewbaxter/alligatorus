@@ -14,6 +14,7 @@ public record ArtifactDataDefSetFunction(
         Opt<String> name,
         Artifact argType,
         Opt<Artifact> retType,
+        Opt<Artifact> exceptionType,
         String jvmMethodName,
         Opt<String> compiledClassName,
         Opt<ArtifactJavaClassCompiled> compiledClass,

@@ -21,6 +21,7 @@ import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import compilerxyz.codegen.ListsGen;
+import compilerxyz.codegen.OptionsGen;
 import compilerxyz.codegen.util.DynamicTypes;
 import compilerxyz.codegen.util.NamedTypeRef;
 import compilerxyz.codegen.util.TypeRef;
@@ -276,6 +277,22 @@ public final class BuiltinPathScanner {
                             ListsGen.GEN_IDENTITIES,
                             ListsGen.constantName(ListsGen.snake(ListsGen.typeSimple(prim))),
                             ClassName.get(ListsGen.GEN_PACKAGE, "GenListStoreKind"),
+                            ListsGen.storeKindName(prim.storeSimple())));
+                    break;
+                }
+            }
+            if (cn.packageName().equals(ListsGen.GEN_PACKAGE)) {
+                for (var prim : OptionsGen.PRIMS) {
+                    if (!prim.storeSimple().equals(cn.simpleName())) continue;
+                    specialized = Opt.some(CodeBlock.of(
+                            "new $T<>(new $T(), $T.fromClass($T.class), $T.$L, $T.$L)",
+                            ClassName.get("compilerxyz.main.eval.value.option", "TypeOptionSpecializedDynamic"),
+                            prim.elementClass(),
+                            ClassName.get("compilerxyz.main.eval.dynamic", "JavaInternalName"),
+                            cn,
+                            ListsGen.GEN_IDENTITIES,
+                            ListsGen.constantName(ListsGen.snake(OptionsGen.typeSimple(prim))),
+                            ClassName.get(ListsGen.GEN_PACKAGE, "GenOptionStoreKind"),
                             ListsGen.storeKindName(prim.storeSimple())));
                     break;
                 }
