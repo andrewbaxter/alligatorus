@@ -13,6 +13,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectLift;
@@ -37,6 +38,15 @@ public final class DynRuntime {
     @CodegenDescriptor
     public static Type optionType(ExprContext xx, Type elementType) {
         return GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
+    }
+
+    @CodegenDescriptor
+    public static Type eresultType(ExprContext xx, Type elementType) {
+        if (GenAspectDynamicBoxed.getMaybe(xx, elementType).optIsSome()) {
+            throw new DynPanic("eresult element type cannot be the unboxed primitive " + elementType.typeDesc()
+                    + "; use its boxed type (e.g. types.int_box)");
+        }
+        return new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType));
     }
 
     @CodegenDescriptor
