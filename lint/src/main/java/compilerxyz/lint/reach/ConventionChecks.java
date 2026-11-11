@@ -10,20 +10,26 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import spoon.reflect.code.BinaryOperatorKind;
 import spoon.reflect.code.CtBinaryOperator;
+import spoon.reflect.code.CtCase;
+import spoon.reflect.code.CtCasePattern;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtInvocation;
 import spoon.reflect.code.CtStatementList;
+import spoon.reflect.code.CtTypePattern;
+import spoon.reflect.code.CtVariableAccess;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtImport;
 import spoon.reflect.declaration.CtInterface;
 import spoon.reflect.declaration.CtMethod;
+import spoon.reflect.declaration.CtRecord;
 import spoon.reflect.declaration.CtSealable;
 import spoon.reflect.declaration.CtType;
 import spoon.reflect.declaration.ModifierKind;
 import spoon.reflect.path.CtRole;
 import spoon.reflect.reference.CtTypeReference;
+import spoon.reflect.visitor.filter.TypeFilter;
 
 public final class ConventionChecks {
 
@@ -160,6 +166,40 @@ public final class ConventionChecks {
                             && !ambiguous(trPos.getFile().getPath(), top.getSimpleName())) {
                         report("UnnecessaryFullyQualifiedName", tr, fqnMessage(top, qnDot));
                     }
+                }
+            }
+        }
+        for (CtType<?> t : index.types) {
+            for (CtCase<?> c : t.getElements(new TypeFilter<>(CtCase.class))) {
+                for (CtExpression<?> caseExpr : c.getCaseExpressions()) {
+                    if (!(caseExpr instanceof CtCasePattern cp) || !(cp.getPattern() instanceof CtTypePattern tp)) {
+                        continue;
+                    }
+                    var variable = tp.getVariable();
+                    CtTypeReference<?> type = variable.getType();
+                    if (type == null || !(type.getTypeDeclaration() instanceof CtRecord record)) continue;
+                    var components = new HashSet<String>();
+                    for (var component : record.getRecordComponents()) components.add(component.getSimpleName());
+                    boolean wholeUse = false;
+                    for (CtVariableAccess<?> access : c.getElements(new TypeFilter<>(CtVariableAccess.class))) {
+                        if (access.getVariable() == null
+                                || !access.getVariable().getSimpleName().equals(variable.getSimpleName())) {
+                            continue;
+                        }
+                        boolean componentRead = access.isParentInitialized()
+                                && access.getRoleInParent().equals(CtRole.TARGET)
+                                && access.getParent() instanceof CtInvocation<?> inv
+                                && inv.getArguments().isEmpty()
+                                && components.contains(inv.getExecutable().getSimpleName());
+                        if (!componentRead) wholeUse = true;
+                    }
+                    if (wholeUse) continue;
+                    report(
+                            "RecordTypePattern",
+                            tp,
+                            "'" + type.getSimpleName() + "' is a record matched by type and then read field by field;"
+                                    + " deconstruct it in the case (a record pattern naming each component with its"
+                                    + " type).");
                 }
             }
         }
