@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.composite;
 
 import compilerxyz.main.eval.BindingSlot;
 import compilerxyz.main.eval.BindingSlotDynamic;
+import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
@@ -21,10 +22,14 @@ public record AspectInitialBindCompositeDynamic(TypeCompositeDynamic type) imple
                     switch (entry.getValue()) {
                         case CompositeField.Slot s -> new CompositeScopeField.Slot(s.type());
                         case CompositeField.Held h ->
-                            new CompositeScopeField.Scope(new BindingValue(h.result()
-                                    .requireValue("TypeCompositeDynamic::initialBind held")
-                                    .value()
-                                    .optUnwrap()));
+                            switch (h.result()) {
+                                case EResult.Ok<CodeValue> ok ->
+                                    new CompositeScopeField.Scope(
+                                            new BindingValue(ok.value().value().optUnwrap()));
+                                case EResult.Failed<CodeValue> f ->
+                                    throw new IllegalStateException(
+                                            "TypeCompositeDynamic::initialBind held: " + f.failedErrors());
+                            };
                     });
         }
         return EResult.ok(new BindingCompositeDynamic(scope, BindingSlotDynamic.idOf(slot)));

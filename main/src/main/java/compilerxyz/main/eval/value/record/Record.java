@@ -100,15 +100,15 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                                     + "' is not EvalRes; sourceless value record cannot carry a"
                                     + " RecordField.Dynamic entry");
                     }
-                    var res = er.result();
-                    if (res.hasErrors()) {
-                        res.drainInto(fieldErrors);
-                        continue;
+                    CodeValue fieldCv;
+                    switch (er.result()) {
+                        case EResult.Ok<CodeValue> ok -> fieldCv = ok.value();
+                        case EResult.Failed<CodeValue> failed -> {
+                            fieldErrors.addAll(failed.failedErrors());
+                            continue;
+                        }
                     }
-                    var cv = res.valueOpt();
-                    if (!res.hasErrors()
-                            && cv.optIsSome()
-                            && cv.optUnwrap().value().optIsNone()) {
+                    if (fieldCv.value().optIsNone()) {
                         yield EResult.err(
                                 loc,
                                 "Field '" + k.constKeyToCanonical()
@@ -116,15 +116,17 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                                         + " one never falling through: throw/panic); this expression is not valid in a"
                                         + " record field position");
                     }
-                    var fieldCv = res.requireValue("Record::accessOrDropSourceless field");
                     Type fieldType = fieldCv.value().optUnwrap().valueType();
                     if (isAccessed) {
                         var useCv = fieldCv;
                         var useConstOpt = GenAspectFieldUseConst.getMaybe(xx, fieldType);
                         if (useConstOpt.optIsSome()) {
-                            var useRes = useConstOpt.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, fieldCv);
-                            if (useRes.hasErrors()) yield useRes.reerr();
-                            useCv = useRes.requireValue("Record::accessOrDropSourceless useConst");
+                            switch (useConstOpt.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, fieldCv)) {
+                                case EResult.Ok<CodeValue> ok -> useCv = ok.value();
+                                case EResult.Failed<CodeValue> failed -> {
+                                    yield failed.failedReerr();
+                                }
+                            }
                         }
                         var useAdd = b.addCode(loc, useCv.code());
                         if (useAdd.optIsSome()) yield EResult.errs(useAdd.optUnwrap());
@@ -142,12 +144,15 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                     var fullDropOpt = GenAspectDropDynamic.getMaybe(
                             xx, heldCv.value().optUnwrap().valueType());
                     if (fullDropOpt.optIsSome()) {
-                        var dropRes = fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv);
-                        if (dropRes.hasErrors()) {
-                            dropRes.drainInto(dropErrors);
-                            continue;
+                        Code dropCode;
+                        switch (fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv)) {
+                            case EResult.Ok<Code> ok -> dropCode = ok.value();
+                            case EResult.Failed<Code> failed -> {
+                                dropErrors.addAll(failed.failedErrors());
+                                continue;
+                            }
                         }
-                        var dropAdd = b.addCode(loc, dropRes.requireValue("Record::accessOrDropSourceless drop"));
+                        var dropAdd = b.addCode(loc, dropCode);
                         if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
                     }
                 }
@@ -179,7 +184,12 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                     switch (e.getValue()) {
                         case RecordField.Dynamic d -> d.type().typeDesc();
                         case RecordField.EvalRes r -> {
-                            var innerOpt = r.result().valueOpt();
+                            var innerOpt =
+                                    switch (r.result()) {
+                                        case EResult.Ok<CodeValue> ok -> Opt.some(ok.value());
+                                        case EResult.Mixed<CodeValue> mixed -> Opt.some(mixed.value());
+                                        case EResult.Errs<CodeValue> errs -> Opt.<CodeValue>none();
+                                    };
                             if (innerOpt.optIsSome()
                                     && innerOpt.optUnwrap().value().optIsSome()) {
                                 yield innerOpt.optUnwrap()
@@ -200,10 +210,12 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         for (var entry : fields) {
             switch (entry.getValue()) {
                 case RecordField.EvalRes er -> {
-                    if (er.result().hasErrors()) {
-                        throw new IllegalStateException("Record::valueType: field '"
-                                + entry.getKey().constKeyToCanonical() + "' holds errors: "
-                                + er.result().errorsOpt().optUnwrap());
+                    switch (er.result()) {
+                        case EResult.Ok<CodeValue> ok -> {}
+                        case EResult.Failed<CodeValue> failed ->
+                            throw new IllegalStateException("Record::valueType: field '"
+                                    + entry.getKey().constKeyToCanonical() + "' holds errors: "
+                                    + failed.failedErrors());
                     }
                 }
                 case RecordField.Dynamic d -> {}
@@ -331,18 +343,28 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                             var fields = new TOrderedMap<ConstKey, RecordField>();
                             for (var entry : body.fields().entrySet()) {
                                 if (entry.getValue().isValue()) {
-                                    var eRes = ArtifactSupport.independentFinalizeImportArtifact(
-                                            xx2, loc2, entry.getValue().artifact());
-                                    var ea = eRes.requireValue("Record::finalizer field exporter");
+                                    var ea =
+                                            switch (ArtifactSupport.independentFinalizeImportArtifact(
+                                                    xx2, loc2, entry.getValue().artifact())) {
+                                                case EResult.Ok<Object> ok -> ok.value();
+                                                case EResult.Failed<Object> f ->
+                                                    throw new IllegalStateException(
+                                                            "Record::finalizer field exporter: " + f.failedErrors());
+                                            };
                                     var v = MustCast.mustCast(Value.class, ea);
                                     fields.put(
                                             entry.getKey(),
                                             new RecordField.EvalRes(EResult.ok(
                                                     new CodeValue(Code.none(loc2), EvalOutcome.ofValue(v)))));
                                 } else {
-                                    var tRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, entry.getValue().artifact());
-                                    var t = tRes.requireValue("Record::finalizer field type");
+                                    var t =
+                                            switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                                    xx2, loc2, entry.getValue().artifact())) {
+                                                case EResult.Ok<Type> ok -> ok.value();
+                                                case EResult.Failed<Type> f ->
+                                                    throw new IllegalStateException(
+                                                            "Record::finalizer field type: " + f.failedErrors());
+                                            };
                                     fields.put(entry.getKey(), new RecordField.Dynamic(t));
                                 }
                             }
@@ -423,16 +445,10 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                 erb.errPush("Record::typeCastFrom: source missing field '" + key.constKeyToCanonical() + "'");
                 continue;
             }
-            var srcField = srcFieldOpt.optUnwrap();
-            if (srcField.hasErrors()) {
-                srcField.drainInto(erb.errors());
-                continue;
-            }
-            var convOpt = erb.mustErCv(Eval.typecheckConvert(
-                    xx,
-                    loc,
-                    recordFieldType(destEntry.getValue()),
-                    srcField.requireValue("Record::typeCastFrom source field")));
+            var srcField = erb.mustEr(srcFieldOpt.optUnwrap());
+            if (srcField.optIsNone()) continue;
+            var convOpt = erb.mustErCv(
+                    Eval.typecheckConvert(xx, loc, recordFieldType(destEntry.getValue()), srcField.optUnwrap()));
             if (convOpt.optIsNone()) continue;
             converted.put(key, EResult.ok(convOpt.optUnwrap()));
         }
@@ -444,7 +460,12 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         return switch (f) {
             case RecordField.Dynamic d -> d.type();
             case RecordField.EvalRes er -> {
-                var innerOpt = er.result().valueOpt();
+                var innerOpt =
+                        switch (er.result()) {
+                            case EResult.Ok<CodeValue> ok -> Opt.some(ok.value());
+                            case EResult.Mixed<CodeValue> mixed -> Opt.some(mixed.value());
+                            case EResult.Errs<CodeValue> errs -> Opt.<CodeValue>none();
+                        };
                 if (innerOpt.optIsSome() && innerOpt.optUnwrap().value().optIsSome()) {
                     yield innerOpt.optUnwrap().value().optUnwrap().valueType();
                 }

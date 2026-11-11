@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.int_.TypeIntDynamic;
@@ -16,12 +17,15 @@ public record AspectFieldListDynamic<T extends Type>(TypeListDynamic<T> type) im
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var ck = key;
         if (ck.equals(TypeListDynamic.LEN_KEY)) {
-            var selfRes = DynUtil.valueReg(xx, loc, self);
-            if (selfRes.hasErrors()) return selfRes.reerr();
-            var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeVirtual(
-                    type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, b.reg(selfRes.requireValue("selfDyn")));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+            return switch (DynUtil.valueReg(xx, loc, self)) {
+                case EResult.Ok<CodeDynamicReg> ok -> {
+                    var b = new JavaBytecodeBuilder(loc);
+                    var out =
+                            b.invokeVirtual(type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, b.reg(ok.value()));
+                    yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+                }
+                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            };
         }
         var methodOpt = type.methodTypes(xx).getOpt(ck);
         if (methodOpt.optIsNone()) {

@@ -23,10 +23,10 @@ public record AspectFunctionListNewDynamic(TypeListNewDynamic type) implements A
         }
         var argValue = argument.value().optUnwrap();
         var dynamicElements = new TList<CodeDynamicReg>();
-        var elementsRes = Eval.recordElements(xx, loc, argValue, "list.new (the elements)");
-        if (elementsRes.hasErrors()) return elementsRes.reerr();
         var erb = new Erb(loc);
-        for (var elemRes : elementsRes.requireValue("list.new elements")) {
+        var elementsOpt = erb.mustEr(Eval.recordElements(xx, loc, argValue, "list.new (the elements)"));
+        if (elementsOpt.optIsNone()) return erb.failed();
+        for (var elemRes : elementsOpt.optUnwrap()) {
             var elemOpt = erb.mustEr(elemRes);
             if (elemOpt.optIsNone()) continue;
             var dynOpt = erb.mustEr(type.elementToDynamic(xx, loc, elemOpt.optUnwrap()));

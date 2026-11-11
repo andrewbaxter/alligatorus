@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.list;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -25,28 +26,27 @@ public record AspectFunctionListSetDynamic(TypeListSetDynamic type) implements A
             return EResult.err(loc, "TypeListSetDynamic::call: argument has no compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        var partsRes = Eval.recordParts(xx, loc, argValue, 2, "list.set (index, value)");
-        if (partsRes.hasErrors()) return partsRes.reerr();
-        var parts = partsRes.requireValue("list.set parts");
-        var indexConvertedRes = Eval.typecheckConvert(xx, loc, new TypeIntDynamic(), parts.get(0));
-        EResult<CodeDynamicReg> indexDynRes = indexConvertedRes.hasErrors()
-                ? indexConvertedRes.reerr()
-                : DynUtil.materialize(xx, loc, indexConvertedRes.requireValue("set index converted"));
+        var erb = new Erb(loc);
+        var partsOpt = erb.mustEr(Eval.recordParts(xx, loc, argValue, 2, "list.set (index, value)"));
+        if (partsOpt.optIsNone()) return erb.failed();
+        var parts = partsOpt.optUnwrap();
+        var indexConvertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, new TypeIntDynamic(), parts.get(0)));
+        Opt<CodeDynamicReg> indexDynOpt = indexConvertedOpt.optIsNone()
+                ? Opt.none()
+                : erb.mustEr(DynUtil.materialize(xx, loc, indexConvertedOpt.optUnwrap()));
         var listType = type.listType();
-        var valueConvertedRes = Eval.typecheckConvert(xx, loc, listType.elementType, parts.get(1));
-        EResult<CodeDynamicReg> valueDynRes = valueConvertedRes.hasErrors()
-                ? valueConvertedRes.reerr()
-                : DynUtil.materialize(xx, loc, valueConvertedRes.requireValue("set value converted"));
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (indexDynRes.hasErrors() || valueDynRes.hasErrors() || selfRes.hasErrors()) {
-            return EResult.errsOf(indexDynRes, valueDynRes, selfRes);
-        }
+        var valueConvertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, listType.elementType, parts.get(1)));
+        Opt<CodeDynamicReg> valueDynOpt = valueConvertedOpt.optIsNone()
+                ? Opt.none()
+                : erb.mustEr(DynUtil.materialize(xx, loc, valueConvertedOpt.optUnwrap()));
+        var selfOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
+        if (indexDynOpt.optIsNone() || valueDynOpt.optIsNone() || selfOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var list = b.reg(selfRes.requireValue("selfDyn"));
+        var list = b.reg(selfOpt.optUnwrap());
         var argumentAdd = b.addCode(loc, argument.code());
         if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());
-        var index = b.reg(indexDynRes.requireValue("toDynamic index"));
-        var value = b.reg(valueDynRes.requireValue("toDynamic value"));
+        var index = b.reg(indexDynOpt.optUnwrap());
+        var value = b.reg(valueDynOpt.optUnwrap());
         var setDesc = JavaMethodDescriptor.fromParts(
                 JavaDataDescriptor.DESC_VOID, TList.of(JavaDataDescriptor.DESC_INT, listType.slotDescriptor(xx)));
         b.invokeVirtualVoid(listType.storeName, "set", setDesc, list, index, value);

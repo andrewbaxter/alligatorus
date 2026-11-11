@@ -18,21 +18,26 @@ import compilerxyz.prelude.util.TOrderedMap;
 public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements AspectBind {
     @Override
     public EResult<BindResult> aspectBindBind(ExprContext xx, QExprId loc, CodeValue cv) {
-        var jvmTargetRes = DynUtil.jvmTarget(xx, loc);
-        if (jvmTargetRes.hasErrors()) return jvmTargetRes.reerr();
-        var sourcedRes = type.instantiate(xx, loc, cv);
-        if (sourcedRes.hasErrors()) return sourcedRes.reerr();
-        var sourced = sourcedRes.requireValue("TypeCompositeDynamic::bind sourced");
+        var erb = new Erb(loc);
+        var jvmTargetOpt = erb.mustEr(DynUtil.jvmTarget(xx, loc));
+        var sourcedOpt = erb.mustEr(type.instantiate(xx, loc, cv));
+        if (jvmTargetOpt.optIsNone() || sourcedOpt.optIsNone()) return erb.failed();
+        var sourced = sourcedOpt.optUnwrap();
         var bound = MustCast.mustCast(
                 TypeCompositeDynamic.class, sourced.value().optUnwrap().valueType());
         var scope = new TOrderedMap<ConstKey, CompositeScopeField>();
         var codes = new TList<Code>();
-        var erb = new Erb(loc);
         for (var entry : bound.fields()) {
             switch (entry.getValue()) {
                 case CompositeField.Slot slot -> scope.put(entry.getKey(), new CompositeScopeField.Slot(slot.type()));
                 case CompositeField.Held held -> {
-                    var heldCv = held.result().requireValue("TypeCompositeDynamic::bind held");
+                    var heldCv =
+                            switch (held.result()) {
+                                case EResult.Ok<CodeValue> ok -> ok.value();
+                                case EResult.Failed<CodeValue> f ->
+                                    throw new IllegalStateException(
+                                            "TypeCompositeDynamic::bind held: " + f.failedErrors());
+                            };
                     var bindOpt = erb.mustEr(GenAspectBind.get(
                             xx, loc, heldCv.value().optUnwrap().valueType()));
                     if (bindOpt.optIsNone()) continue;
@@ -45,15 +50,12 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
             }
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var reg = DynUtil.valueReg(xx, loc, sourced);
-        if (reg.hasErrors()) return reg.reerr();
-        var slot = jvmTargetRes
-                .requireValue("TypeCompositeDynamic::bind target")
-                .bindSlot(loc, new BindSubDynamic(reg.requireValue("TypeCompositeDynamic::bind reg"), bound));
+        var regOpt = erb.mustEr(DynUtil.valueReg(xx, loc, sourced));
+        if (regOpt.optIsNone()) return erb.failed();
+        var slot = jvmTargetOpt.optUnwrap().bindSlot(loc, new BindSubDynamic(regOpt.optUnwrap(), bound));
         codes.add(Code.target(slot.code));
-        var code = xx.target.targetSeq(loc, codes);
-        if (code.hasErrors()) return code.reerr();
-        return EResult.ok(new BindResult(
-                code.requireValue("TypeCompositeDynamic::bind code"), new BindingCompositeDynamic(scope, slot.id)));
+        var codeOpt = erb.mustEr(xx.target.targetSeq(loc, codes));
+        if (codeOpt.optIsNone()) return erb.failed();
+        return EResult.ok(new BindResult(codeOpt.optUnwrap(), new BindingCompositeDynamic(scope, slot.id)));
     }
 }

@@ -72,13 +72,17 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
                                         .optUnwrap())
                         .binding());
             }
-            var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
-            mergedRes.drainInto(errors);
-            merged.put(
-                    key,
-                    mergedRes.valueOpt().optIsSome()
-                            ? new RecordScopeField.Scope(mergedRes.valueOpt().optUnwrap())
-                            : s);
+            switch (s.binding().bindingMerge(xx, loc, otherBindings)) {
+                case EResult.Ok<Binding> ok -> merged.put(key, new RecordScopeField.Scope(ok.value()));
+                case EResult.Mixed<Binding> mixed -> {
+                    errors.addAll(mixed.errors());
+                    merged.put(key, new RecordScopeField.Scope(mixed.value()));
+                }
+                case EResult.Errs<Binding> errs -> {
+                    errors.addAll(errs.errors());
+                    merged.put(key, s);
+                }
+            }
         }
         if (!errors.isEmpty()) return EResult.errs(errors);
         return EResult.ok(new BindingRecord(merged));

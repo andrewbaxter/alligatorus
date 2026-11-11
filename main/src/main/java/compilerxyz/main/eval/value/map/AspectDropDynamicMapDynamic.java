@@ -49,15 +49,15 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                     access,
                     access.load(entrySlot, entryDesc),
                     type.entryType().keySpec());
-            var keyDropRes = keyDropOpt
+            switch (keyDropOpt
                     .optUnwrap()
-                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType));
-            if (keyDropRes.hasErrors()) {
-                keyDropRes.drainInto(dropErrors);
-            } else {
-                body.add(access.code());
-                var r = body.addCode(loc, keyDropRes.requireValue("map key drop"));
-                if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType))) {
+                case EResult.Ok<Code> ok -> {
+                    body.add(access.code());
+                    var r = body.addCode(loc, ok.value());
+                    if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+                }
+                case EResult.Failed<Code> f -> dropErrors.addAll(f.failedErrors());
             }
         }
         if (valDropOpt.optIsSome()) {
@@ -67,15 +67,15 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                     access,
                     access.load(entrySlot, entryDesc),
                     type.entryType().valueSpec());
-            var valDropRes = valDropOpt
+            switch (valDropOpt
                     .optUnwrap()
-                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType));
-            if (valDropRes.hasErrors()) {
-                valDropRes.drainInto(dropErrors);
-            } else {
-                body.add(access.code());
-                var r = body.addCode(loc, valDropRes.requireValue("map value drop"));
-                if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType))) {
+                case EResult.Ok<Code> ok -> {
+                    body.add(access.code());
+                    var r = body.addCode(loc, ok.value());
+                    if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+                }
+                case EResult.Failed<Code> f -> dropErrors.addAll(f.failedErrors());
             }
         }
         if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);

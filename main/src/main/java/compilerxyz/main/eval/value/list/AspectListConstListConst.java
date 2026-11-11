@@ -23,11 +23,11 @@ public record AspectListConstListConst<T extends Type>(TypeListConst<T> type) im
     public EResult<TList<Value>> aspectListConstElements(ExprContext xx, QExprId loc, Value value) {
         var hosts = TypeListConst.hostElements(
                 MustCast.mustCast(ValueObjectConst.class, value).data());
-        var liftRes = GenAspectLift.get(xx, loc, type.elementType);
-        if (liftRes.hasErrors()) return liftRes.reerr();
-        var lift = liftRes.requireValue("TypeListConst::elements lift aspect");
-        var out = new TList<Value>(hosts.size());
         var erb = new Erb(loc);
+        var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, type.elementType));
+        if (liftOpt.optIsNone()) return erb.failed();
+        var lift = liftOpt.optUnwrap();
+        var out = new TList<Value>(hosts.size());
         for (var host : hosts) {
             var elementOpt = erb.mustEr(lift.aspectLiftLift(xx, loc, host));
             if (elementOpt.optIsSome()) out.add(elementOpt.optUnwrap());

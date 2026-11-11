@@ -151,12 +151,22 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
                         deps.add(body.keyType());
                         deps.add(body.valueType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var keyRes =
-                                    ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.keyType());
-                            var keyT = keyRes.requireValue("TypeMapConst::finalizer key type");
-                            var valueRes =
-                                    ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.valueType());
-                            var valueT = valueRes.requireValue("TypeMapConst::finalizer value type");
+                            var keyT =
+                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, body.keyType())) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeMapConst::finalizer key type: " + f.failedErrors());
+                                    };
+                            var valueT =
+                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, body.valueType())) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeMapConst::finalizer value type: " + f.failedErrors());
+                                    };
                             var out = new TypeMapConst<>(keyT, valueT);
                             out.artifactIdCell.set(idValue);
                             return out;

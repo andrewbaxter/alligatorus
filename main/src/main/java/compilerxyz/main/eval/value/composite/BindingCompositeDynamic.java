@@ -15,6 +15,7 @@ import compilerxyz.main.eval.dynamic.BindingDynamicSlot;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.gen.AspectFieldUseDynamic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -73,11 +74,14 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                             CompositeClassEmitter.slotFieldName(
                                     sort.slotOfKey().getOpt(entry.getKey()).optUnwrap()),
                             CompositeClassEmitter.slotDescriptor(xx, s.type()));
-                    parts.put(
-                            entry.getKey(),
-                            GenAspectFieldUseDynamic.get(xx, loc, s.type())
-                                    .requireValue("BindingCompositeDynamic slot field use")
-                                    .aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource));
+                    var fieldUse =
+                            switch (GenAspectFieldUseDynamic.get(xx, loc, s.type())) {
+                                case EResult.Ok<AspectFieldUseDynamic> ok -> ok.value();
+                                case EResult.Failed<AspectFieldUseDynamic> f ->
+                                    throw new IllegalStateException(
+                                            "BindingCompositeDynamic slot field use: " + f.failedErrors());
+                            };
+                    parts.put(entry.getKey(), fieldUse.aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource));
                 }
                 case CompositeScopeField.Scope s ->
                     parts.put(entry.getKey(), held.getOpt(entry.getKey()).optUnwrap());
@@ -128,14 +132,17 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                         merged.put(key, s);
                         continue;
                     }
-                    var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
-                    mergedRes.drainInto(errors);
-                    merged.put(
-                            key,
-                            mergedRes.valueOpt().optIsSome()
-                                    ? new CompositeScopeField.Scope(
-                                            mergedRes.valueOpt().optUnwrap())
-                                    : s);
+                    switch (s.binding().bindingMerge(xx, loc, otherBindings)) {
+                        case EResult.Ok<Binding> mOk -> merged.put(key, new CompositeScopeField.Scope(mOk.value()));
+                        case EResult.Mixed<Binding> mixed -> {
+                            errors.addAll(mixed.errors());
+                            merged.put(key, new CompositeScopeField.Scope(mixed.value()));
+                        }
+                        case EResult.Errs<Binding> errs -> {
+                            errors.addAll(errs.errors());
+                            merged.put(key, s);
+                        }
+                    }
                 }
                 case CompositeScopeField.Slot s -> {
                     for (var other : others) {

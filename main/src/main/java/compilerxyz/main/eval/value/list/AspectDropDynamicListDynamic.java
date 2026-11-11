@@ -4,6 +4,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
@@ -21,9 +22,10 @@ import org.objectweb.asm.Opcodes;
 public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> type) implements AspectDropDynamic {
     @Override
     public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
-        var elemDropRes = GenAspectDropDynamic.get(xx, loc, type.elementType);
-        if (elemDropRes.hasErrors()) return elemDropRes.reerr();
-        var elemDrop = elemDropRes.requireValue("TypeListDynamic::drop element AspectDropDynamic");
+        var erb = new Erb(loc);
+        var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
+        if (elemDropOpt.optIsNone()) return erb.failed();
+        var elemDrop = elemDropOpt.optUnwrap();
         var vdOpt = DynUtil.runtimeValue(cv);
         if (vdOpt.optIsNone()) {
             throw new IllegalStateException("TypeListDynamic::drop: a list register has no runtime value");
@@ -36,14 +38,11 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
                 elementLoad.code(),
                 elementLoad.load(elementSlot, JvmSort.descriptor(xx, type.elementType)),
                 type.elementType);
-        var elemDropCodeRes = elemDrop.aspectDropDynamicDrop(xx, loc, elementCv);
-        if (elemDropCodeRes.hasErrors()) return elemDropCodeRes.reerr();
-        var bodyRes = xx.target.targetSeq(
-                loc,
-                TList.of(
-                        Code.target(elementLoad.code()),
-                        elemDropCodeRes.requireValue("TypeListDynamic::drop element drop")));
-        if (bodyRes.hasErrors()) return bodyRes.reerr();
+        var elemDropCodeOpt = erb.mustEr(elemDrop.aspectDropDynamicDrop(xx, loc, elementCv));
+        if (elemDropCodeOpt.optIsNone()) return erb.failed();
+        var bodyOpt = erb.mustEr(
+                xx.target.targetSeq(loc, TList.of(Code.target(elementLoad.code()), elemDropCodeOpt.optUnwrap())));
+        if (bodyOpt.optIsNone()) return erb.failed();
         var bind = new JavaBytecodeBuilder(loc);
         var list = bind.load(slots.baseSlot(), type.storeDescriptor());
         var index = bind.load(slots.indexSlot(), JavaDataDescriptor.DESC_INT);
@@ -60,7 +59,7 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var size = b.invokeVirtual(type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, loopList);
         b.branch(Opcodes.IF_ICMPGE, doneKey, loopIndex, size);
         b.add(bind.code());
-        var loopErrs = b.addCode(loc, bodyRes.requireValue("body"));
+        var loopErrs = b.addCode(loc, bodyOpt.optUnwrap());
         if (loopErrs.optIsSome()) return EResult.errs(loopErrs.optUnwrap());
         var next = b.op(
                 Opcodes.IADD,
