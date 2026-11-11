@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.source_function;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -31,28 +32,20 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         var retType = type.data().retType;
         var klass = JavaInternalName.of(DefSetFunctionsEmitter.functionsInternalName(set.defSetId));
         var methodName = type.data().jvmMethodName;
-        var convertedRes = Eval.typecheckConvert(xx, loc, argType, argument);
-        if (convertedRes.hasErrors()) return convertedRes.reerr();
-        var converted = convertedRes.requireValue("TypeSourceFunctionConst::call converted arg");
-        var argCodesRes = DynUtil.destructurePositional(xx, loc, argType, converted);
-        if (argCodesRes.hasErrors()) return argCodesRes.reerr();
-        var positional = argCodesRes.requireValue("TypeSourceFunctionConst::call arg codes");
+        var erb = new Erb(loc);
+        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, argType, argument));
+        if (convertedOpt.optIsNone()) return erb.failed();
+        var positionalOpt = erb.mustEr(DynUtil.destructurePositional(xx, loc, argType, convertedOpt.optUnwrap()));
+        var descOpt = erb.mustEr(TypeFunctionConst.descriptorFor(xx, argType, retType, false));
+        if (positionalOpt.optIsNone() || descOpt.optIsNone()) return erb.failed();
+        var positional = positionalOpt.optUnwrap();
 
-        var descRes = TypeFunctionConst.descriptorFor(xx, argType, retType, false);
-        if (descRes.hasErrors()) return descRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(set);
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var invocation = DynUtil.invokeStaticFunction(
-                xx,
-                loc,
-                b,
-                klass,
-                methodName,
-                descRes.requireValue("TypeSourceFunctionConst::call descriptor"),
-                false,
-                positional.args());
+                xx, loc, b, klass, methodName, descOpt.optUnwrap(), false, positional.args());
         if (retType.optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }

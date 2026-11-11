@@ -100,11 +100,10 @@ public final class TypeSourceUnionConst implements Aspect, Type {
                 return EResult.err(
                         loc, "TypeSourceUnionConst data: variant index " + body.variantIndex() + " out of range");
             }
-            var constructorRes = union.constructor(xx, loc);
-            if (constructorRes.hasErrors()) return constructorRes.reerr();
-            return EResult.ok(constructorRes
-                    .requireValue("TypeSourceUnionConst::import constructor")
-                    .sourceUnionConstructorNew(body.variantIndex(), payloadOpt.optUnwrap()));
+            var constructorOpt = erb.mustEr(union.constructor(xx, loc));
+            if (constructorOpt.optIsNone()) return erb.failed();
+            return EResult.ok(
+                    constructorOpt.optUnwrap().sourceUnionConstructorNew(body.variantIndex(), payloadOpt.optUnwrap()));
         }
     };
 
@@ -115,10 +114,12 @@ public final class TypeSourceUnionConst implements Aspect, Type {
             var t = MustCast.mustCast(TypeSourceUnionConst.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, t.artifactIdCell, () -> {
                 var unionArtRes = Exporters.exportType(xx, loc, t.union);
-                if (unionArtRes.hasErrors()) return unionArtRes.reerr();
-                var body = new ArtifactSourceUnionConstType(
-                        unionArtRes.requireValue("TypeSourceUnionConst::export union"));
-                return EResult.ok(makeBody.apply(ArtifactSourceUnionConstTypeCodec.toValue(body)));
+                return switch (unionArtRes) {
+                    case EResult.Ok<Artifact> ok ->
+                        EResult.ok(makeBody.apply(ArtifactSourceUnionConstTypeCodec.toValue(
+                                new ArtifactSourceUnionConstType(ok.value()))));
+                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                };
             });
         }
 
@@ -152,7 +153,12 @@ public final class TypeSourceUnionConst implements Aspect, Type {
                                     ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.union());
                             var out = new TypeSourceUnionConst(MustCast.mustCast(
                                     TypeSourceUnionDynamic.class,
-                                    unionRes.requireValue("TypeSourceUnionConst::finalizer union")));
+                                    switch (unionRes) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceUnionConst::finalizer union: " + f.failedErrors());
+                                    }));
                             out.artifactIdCell.set(idValue);
                             return out;
                         };
@@ -188,8 +194,10 @@ public final class TypeSourceUnionConst implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var dynamicRes = new ConvertSourceUnionConst(this).convertToDynamic(xx, loc, cv);
-        if (dynamicRes.hasErrors()) return dynamicRes.reerr();
-        return union.typeCastTo(xx, loc, dynamicRes.requireValue("TypeSourceUnionConst::castTo dynamic"), destType);
+        return switch (dynamicRes) {
+            case EResult.Ok<CodeValue> ok -> union.typeCastTo(xx, loc, ok.value(), destType);
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 
     @Override

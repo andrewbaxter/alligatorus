@@ -4,6 +4,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -26,9 +27,15 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         var baseRes = DynUtil.materialize(xx, loc, type, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (baseRes) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionSourceUnionDynamic::test base"));
+        var baseReg = b.reg(baseDyn);
         b.defSet(type.set);
         var test = b.instanceOf(type.variantInternal(variantIndex), baseReg);
         return EResult.ok(DynUtil.regToValue(b.code(), test, new TypeBoolDynamic()));
@@ -37,12 +44,18 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         var baseRes = DynUtil.materialize(xx, loc, type, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (baseRes) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var variantType = type.variants.get(variantIndex).type;
         var internal = type.variantInternal(variantIndex);
         var payloadDesc = SourceUnionEmitter.payloadDescriptor(xx, variantType);
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionSourceUnionDynamic::extract base"));
+        var baseReg = b.reg(baseDyn);
         var variant = b.checkcast(JavaDataDescriptor.fromInternalName(internal), baseReg);
         var payload = b.getField(internal, SourceUnionEmitter.PAYLOAD_FIELD, payloadDesc, variant);
         return DynUtil.registerValue(xx, loc, b.code(), payload, variantType);

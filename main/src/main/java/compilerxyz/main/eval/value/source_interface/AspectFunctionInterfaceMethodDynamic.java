@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.source_interface;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -27,34 +28,34 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
         var retType = method.retType;
         var ifaceInternalName = type.iface().internalName();
 
-        var splitRes = DynUtil.methodRefSplitArgument(
-                xx, loc, argType, argument, "interface method " + method.key.constKeyToCanonical() + "");
-        if (splitRes.hasErrors()) return splitRes.reerr();
-        var split = splitRes.requireValue("TypeInterfaceMethodDynamic split");
+        var erb = new Erb(loc);
+        var splitOpt = erb.mustEr(DynUtil.methodRefSplitArgument(
+                xx, loc, argType, argument, "interface method " + method.key.constKeyToCanonical() + ""));
+        if (splitOpt.optIsNone()) return erb.failed();
+        var split = splitOpt.optUnwrap();
         var ifaceType = new TypeSourceInterfaceDynamic(type.iface());
-        var receiverRes = Eval.typecheckConvert(xx, loc, ifaceType, split.receiver());
-        EResult<CodeDynamicReg> receiverDynRes = receiverRes.hasErrors()
-                ? receiverRes.reerr()
-                : DynUtil.materialize(xx, loc, receiverRes.requireValue("TypeInterfaceMethodDynamic receiver"));
-        EResult<DynUtil.Positional> argsRes;
-        if (DynUtil.zeroArgSignature(xx, argType)) {
-            argsRes = EResult.ok(new DynUtil.Positional(Code.none(loc), new TList<>()));
-        } else {
-            var convertedRes = Eval.typecheckConvert(xx, loc, argType, split.methodArgs());
-            argsRes = convertedRes.hasErrors()
-                    ? convertedRes.reerr()
-                    : DynUtil.destructurePositional(
-                            xx, loc, argType, convertedRes.requireValue("TypeInterfaceMethodDynamic typecheckConvert"));
+        var receiverOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, ifaceType, split.receiver()));
+        Opt<CodeDynamicReg> receiverDynOpt = Opt.none();
+        if (receiverOpt.optIsSome()) {
+            receiverDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, receiverOpt.optUnwrap()));
         }
-        if (receiverDynRes.hasErrors() || argsRes.hasErrors()) return EResult.errsOf(receiverDynRes, argsRes);
-        var positional = argsRes.requireValue("TypeInterfaceMethodDynamic args");
+        Opt<DynUtil.Positional> positionalOpt = Opt.none();
+        if (DynUtil.zeroArgSignature(xx, argType)) {
+            positionalOpt = Opt.some(new DynUtil.Positional(Code.none(loc), new TList<>()));
+        } else {
+            var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, argType, split.methodArgs()));
+            if (convertedOpt.optIsSome()) {
+                positionalOpt = erb.mustEr(DynUtil.destructurePositional(xx, loc, argType, convertedOpt.optUnwrap()));
+            }
+        }
+        if (receiverDynOpt.optIsNone() || positionalOpt.optIsNone()) return erb.failed();
+        var positional = positionalOpt.optUnwrap();
 
         var b = new JavaBytecodeBuilder(loc);
         if (type.iface().set.optIsSome()) b.defSet(type.iface().set.optUnwrap());
         var regs = new TList<JavaBytecodeReg>();
-        regs.add(b.checkcast(
-                JavaDataDescriptor.fromInternalName(ifaceInternalName),
-                b.reg(receiverDynRes.requireValue("TypeInterfaceMethodDynamic receiver toDynamic"))));
+        regs.add(
+                b.checkcast(JavaDataDescriptor.fromInternalName(ifaceInternalName), b.reg(receiverDynOpt.optUnwrap())));
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var paramDescs = method.jvmDescriptor.argumentDescriptors();

@@ -18,8 +18,10 @@ public record AspectFieldSourceObjectConst(TypeSourceObjectConst type) implement
             return GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, self, key);
         }
         var selfCodeRes = new ConvertSourceObjectConst(type).convertToDynamic(xx, loc, self);
-        if (selfCodeRes.hasErrors()) return selfCodeRes.reerr();
-        var selfDynamic = selfCodeRes.requireValue("TypeSourceObjectConst::field toDynamic");
-        return GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, selfDynamic, key);
+        return switch (selfCodeRes) {
+            case EResult.Ok<CodeValue> ok ->
+                GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, ok.value(), key);
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

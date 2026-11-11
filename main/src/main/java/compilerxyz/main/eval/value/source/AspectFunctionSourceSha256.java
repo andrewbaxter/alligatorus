@@ -25,9 +25,10 @@ public final class AspectFunctionSourceSha256 implements AspectFunction {
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var argRes = SourceSpecs.argValue(loc, argument, "source.sha256");
-        if (argRes.hasErrors()) return argRes.reerr();
-        var val = argRes.requireValue("source.sha256 arg");
+        var erb = new Erb(loc);
+        var valOpt = erb.mustEr(SourceSpecs.argValue(loc, argument, "source.sha256"));
+        if (valOpt.optIsNone()) return erb.failed();
+        var val = valOpt.optUnwrap();
         Opt.Some<AspectListConst> listSome;
         switch (GenAspectListConst.getMaybe(xx, val.valueType())) {
             case Opt.Some<AspectListConst> s -> listSome = s;
@@ -35,11 +36,10 @@ public final class AspectFunctionSourceSha256 implements AspectFunction {
                 return EResult.err(loc, "source.sha256: expected a const list of bytes");
             }
         }
-        var elementsRes = listSome.value().aspectListConstElements(xx, loc, val);
-        if (elementsRes.hasErrors()) return elementsRes.reerr();
-        var elements = elementsRes.requireValue("source.sha256 elements");
+        var elementsOpt = erb.mustEr(listSome.value().aspectListConstElements(xx, loc, val));
+        if (elementsOpt.optIsNone()) return erb.failed();
+        var elements = elementsOpt.optUnwrap();
         var bytes = new byte[elements.size()];
-        var erb = new Erb(loc);
         for (var i = 0; i < elements.size(); i++) {
             var elem = elements.get(i);
             Opt.Some<AspectNumericConst> byteSome;
@@ -60,10 +60,10 @@ public final class AspectFunctionSourceSha256 implements AspectFunction {
         if (!erb.errors().isEmpty()) {
             return EResult.errs(erb.errors());
         }
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
+                concatOpt.optUnwrap(),
                 EvalOutcome.ofValue(new ValueObjectConst(new TypeHash(), new HashValue.Sha256(bytes)))));
     }
 

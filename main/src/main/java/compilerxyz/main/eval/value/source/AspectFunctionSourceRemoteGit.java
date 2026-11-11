@@ -17,13 +17,12 @@ public record AspectFunctionSourceRemoteGit(TypeSourceRemoteGit type) implements
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var argRes = SourceSpecs.argValue(loc, argument, "source.remote.git");
-        if (argRes.hasErrors()) return argRes.reerr();
-        var val = argRes.requireValue("source.remote.git arg");
-        var partsRes = Eval.recordParts(xx, loc, val, 2, "source.remote.git (url, commit)");
-        if (partsRes.hasErrors()) return partsRes.reerr();
         var erb = new Erb(loc);
-        var parts = partsRes.requireValue("source.remote.git parts");
+        var argOpt = erb.mustEr(SourceSpecs.argValue(loc, argument, "source.remote.git"));
+        if (argOpt.optIsNone()) return erb.failed();
+        var partsOpt = erb.mustEr(Eval.recordParts(xx, loc, argOpt.optUnwrap(), 2, "source.remote.git (url, commit)"));
+        if (partsOpt.optIsNone()) return erb.failed();
+        var parts = partsOpt.optUnwrap();
         for (var part : parts) {
             if (part.value().optIsNone()) erb.errPush("source.remote.git: tuple element has no value");
         }
@@ -39,10 +38,10 @@ public record AspectFunctionSourceRemoteGit(TypeSourceRemoteGit type) implements
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var remote = new RemoteOrigin.Git(urlOpt.optUnwrap(), commitOpt.optUnwrap());
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
+                concatOpt.optUnwrap(),
                 EvalOutcome.ofValue(SourceSpecs.spec(new SourceSpecAbsolute.Remote(remote, "")))));
     }
 
