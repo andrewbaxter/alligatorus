@@ -19,7 +19,6 @@ public record AspectFunctionMethodDynamic(TypeMethodDynamic type) implements Asp
                 loc,
                 self,
                 argument,
-                "TypeMethodDynamic",
                 type.arg(),
                 type.ret(),
                 type.klass(),

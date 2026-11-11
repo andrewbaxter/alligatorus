@@ -10,6 +10,7 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.gen.AspectField;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 
 public record AspectFieldEResultMixedDynamic(TypeEResultMixedDynamic type) implements AspectField {
     private static final ConstKey VALUE = new ConstKey.Str("value");
@@ -29,7 +30,11 @@ public record AspectFieldEResultMixedDynamic(TypeEResultMixedDynamic type) imple
         }
         var b = new JavaBytecodeBuilder(loc);
         JavaBytecodeReg selfReg = b.reg(selfDyn);
-        if (key.equals(VALUE)) return EResultVariants.mixedValue(xx, loc, b, selfReg, type.elementType());
-        return EResult.ok(EResultVariants.mixedErrors(b, selfReg));
+        var mixed = b.checkcast(EResultVariants.desc(EResult.Mixed.class), selfReg);
+        if (key.equals(VALUE)) {
+            return EResultVariants.element(
+                    xx, loc, b, b.invokeVirtual(GenCodegenDescriptors.MIXED_VALUE, mixed), type.elementType());
+        }
+        return EResult.ok(EResultVariants.errorList(b, b.invokeVirtual(GenCodegenDescriptors.MIXED_ERRORS, mixed)));
     }
 }

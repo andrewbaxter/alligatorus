@@ -68,7 +68,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 72;
+    private static final int SCHEMA_VERSION = 73;
 
     private final Connection conn;
     private final Object dbLock = new Object();

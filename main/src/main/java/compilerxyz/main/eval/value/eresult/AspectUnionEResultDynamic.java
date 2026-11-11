@@ -14,6 +14,7 @@ import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.main.gen.AspectUnion.Variant;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.prelude.util.TList;
 
@@ -58,8 +59,15 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
         }
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseDyn);
-        if (variantIndex == OK) return EResultVariants.okValue(xx, loc, b, baseReg, type.elementType());
-        if (variantIndex == ERRS) return EResult.ok(EResultVariants.errsErrors(b, baseReg));
+        if (variantIndex == OK) {
+            var ok = b.checkcast(EResultVariants.desc(EResult.Ok.class), baseReg);
+            return EResultVariants.element(
+                    xx, loc, b, b.invokeVirtual(GenCodegenDescriptors.OK_VALUE, ok), type.elementType());
+        }
+        if (variantIndex == ERRS) {
+            var errs = b.checkcast(EResultVariants.desc(EResult.Errs.class), baseReg);
+            return EResult.ok(EResultVariants.errorList(b, b.invokeVirtual(GenCodegenDescriptors.ERRS_ERRORS, errs)));
+        }
         return EResult.ok(DynUtil.regToValue(b.code(), baseReg, new TypeEResultMixedDynamic(type.elementType())));
     }
 }

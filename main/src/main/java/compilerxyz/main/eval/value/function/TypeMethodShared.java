@@ -27,7 +27,6 @@ public final class TypeMethodShared {
             QExprId loc,
             CodeValue self,
             CodeValue argument,
-            String what,
             Type argType,
             Opt<Type> ret,
             JavaInternalName klass,

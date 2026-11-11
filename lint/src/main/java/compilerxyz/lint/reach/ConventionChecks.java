@@ -13,6 +13,7 @@ import spoon.reflect.code.CtBinaryOperator;
 import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtFieldRead;
 import spoon.reflect.code.CtInvocation;
+import spoon.reflect.code.CtStatementList;
 import spoon.reflect.cu.SourcePosition;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtImport;
@@ -160,6 +161,19 @@ public final class ConventionChecks {
                         report("UnnecessaryFullyQualifiedName", tr, fqnMessage(top, qnDot));
                     }
                 }
+            }
+        }
+        for (CtInvocation<?> inv : index.invocations) {
+            CtTypeReference<?> invType = inv.getType();
+            if (invType != null
+                    && invType.getQualifiedName().equals("compilerxyz.main.eval.EResult")
+                    && inv.isParentInitialized()
+                    && inv.getParent() instanceof CtStatementList) {
+                report(
+                        "EResultDiscarded",
+                        inv,
+                        "The EResult of '" + inv.getExecutable().getSimpleName()
+                                + "' is discarded; read it (an Erb, or a switch over its variants).");
             }
         }
         for (CtInvocation<?> inv : index.invocations) {

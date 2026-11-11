@@ -19,7 +19,6 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
                 loc,
                 self,
                 argument,
-                "TypeSourceMethodDynamic",
                 type.arg(),
                 type.ret(),
                 type.klass(),
