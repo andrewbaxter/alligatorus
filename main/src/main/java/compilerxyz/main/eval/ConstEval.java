@@ -91,34 +91,28 @@ public final class ConstEval {
         switch (value) {
             case Record record -> {
                 var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-                var errors = new TList<ExprErr>();
+                var erb = new Erb(loc);
                 for (var entry : record.fields()) {
                     switch (entry.getValue()) {
                         case RecordField.Dynamic d -> {
-                            if (!errors.isEmpty()) return EResult.errs(errors);
+                            if (!erb.errors().isEmpty()) return erb.failed();
                             return xx.target.targetLower(xx, loc, value);
                         }
                         case RecordField.EvalRes er -> {
-                            if (er.result().hasErrors()) {
-                                er.result().drainInto(errors);
-                                continue;
-                            }
-                            var cvOpt = er.result().valueOpt();
+                            var cvOpt = erb.mustEr(er.result());
+                            if (cvOpt.optIsNone()) continue;
                             if (cvOpt.optUnwrap().value().optIsNone()) {
                                 fields.put(entry.getKey(), er.result());
                                 continue;
                             }
-                            var inner = lowerValue(
-                                    xx, loc, cvOpt.optUnwrap().value().optUnwrap());
-                            if (inner.hasErrors()) {
-                                inner.drainInto(errors);
-                                continue;
-                            }
-                            fields.put(entry.getKey(), EResult.ok(inner.requireValue("lower field")));
+                            var innerOpt = erb.mustEr(lowerValue(
+                                    xx, loc, cvOpt.optUnwrap().value().optUnwrap()));
+                            if (innerOpt.optIsNone()) continue;
+                            fields.put(entry.getKey(), EResult.ok(innerOpt.optUnwrap()));
                         }
                     }
                 }
-                if (!errors.isEmpty()) return EResult.errs(errors);
+                if (!erb.errors().isEmpty()) return erb.failed();
                 return EResult.ok(xx.target.targetRecord(xx, loc, Code.none(loc), fields));
             }
             default -> {
@@ -130,9 +124,10 @@ public final class ConstEval {
     public static EResult<EvalRes> constEvalAt(ExprContext xx, QExprId loc, Expr expr) {
         return switch (expr.variant()) {
             case Expr.Lowered lowered -> {
-                var loweredRes = lowerValue(xx, loc, lowered.value().loweredValueValue());
-                if (loweredRes.hasErrors()) yield loweredRes.reerr();
-                yield EResult.ok(EvalRes.of(loweredRes.requireValue("ConstEval::lowered"), xx.scope));
+                yield switch (lowerValue(xx, loc, lowered.value().loweredValueValue())) {
+                    case EResult.Ok<CodeValue> ok -> EResult.ok(EvalRes.of(ok.value(), xx.scope));
+                    case EResult.Failed<CodeValue> f -> f.failedReerr();
+                };
             }
             case Expr.ScopeUse p -> {
                 var erb = new Erb(loc);
@@ -207,7 +202,7 @@ public final class ConstEval {
                                     EResult.ok(new CodeValue(Code.none(loc), arg.outcome())))));
                 } else {
                     var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal.value());
-                    for (var fieldRes : fieldCvs.values()) fieldRes.drainInto(erb.errors());
+                    for (var fieldRes : fieldCvs.values()) erb.mustDrain(fieldRes);
                     if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
                     var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
                     if (ConstKey.allInts(fieldCvs.keySet())) {
@@ -275,11 +270,18 @@ public final class ConstEval {
             case Expr.Bind ignored -> EResult.err(loc, "Bind expression must be directly inside a block");
             case Expr.ImportOverride ignored -> EResult.err(loc, "import_override must be directly inside a block");
             case Expr.Import im -> {
-                var argRes = constEval(xx, im.arg());
-                if (argRes.valueOpt().optIsNone()) yield argRes.reerr();
                 var argErrors = new TList<ExprErr>();
-                argRes.drainInto(argErrors);
-                var argEv = argRes.requireValue("Import arg");
+                EvalRes argEv;
+                switch (constEval(xx, im.arg())) {
+                    case EResult.Ok<EvalRes> ok -> argEv = ok.value();
+                    case EResult.Errs<EvalRes> f -> {
+                        yield f.failedReerr();
+                    }
+                    case EResult.Mixed<EvalRes> m -> {
+                        argErrors.addAll(m.failedErrors());
+                        argEv = m.value();
+                    }
+                }
                 xx.scope.adopt(argEv.scope());
                 var argument = argEv.cv();
                 var erb = new Erb(loc);
@@ -297,12 +299,9 @@ public final class ConstEval {
                 var requests = new TOrderedMap<ConstKey, ImportRequest>();
                 for (var entry : takenFields.entrySet()) {
                     var key = entry.getKey();
-                    var fieldRes = entry.getValue();
-                    if (fieldRes.hasErrors()) {
-                        fieldRes.drainInto(erb.errors());
-                        continue;
-                    }
-                    var fieldCv = fieldRes.requireValue("import field");
+                    var fieldOpt = erb.mustEr(entry.getValue());
+                    if (fieldOpt.optIsNone()) continue;
+                    var fieldCv = fieldOpt.optUnwrap();
                     var fieldConstOpt = fieldCv.value().optIsNone()
                             ? Opt.<TypeObjectConst>none()
                             : AspectLookup.getMaybe(
@@ -326,12 +325,9 @@ public final class ConstEval {
                                             ValueObjectConst.class,
                                             fieldCv.value().optUnwrap())
                                     .data());
-                    var requestRes = ImportOverrides.apply(xx, loc, spec);
-                    if (requestRes.hasErrors()) {
-                        requestRes.drainInto(erb.errors());
-                        continue;
-                    }
-                    requests.put(key, requestRes.requireValue("import request"));
+                    var requestOpt = erb.mustEr(ImportOverrides.apply(xx, loc, spec));
+                    if (requestOpt.optIsNone()) continue;
+                    requests.put(key, requestOpt.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
                 var keys = new TList<ConstKey>(requests.size());
@@ -370,17 +366,11 @@ public final class ConstEval {
                 var fields = new TOrderedMap<ConstKey, RecordField>();
                 for (var i = 0; i < keys.size(); i++) {
                     var key = keys.get(i);
-                    var outcomeRes = outcomes.get(i);
-                    if (outcomeRes.hasErrors()) {
-                        outcomeRes.drainInto(erb.errors());
-                        continue;
-                    }
-                    var valueRes = ImportRun.outcomeValue(xx, loc, outcomeRes.requireValue("import outcome"));
-                    if (valueRes.hasErrors()) {
-                        valueRes.drainInto(erb.errors());
-                        continue;
-                    }
-                    fields.put(key, new RecordField.EvalRes(EResult.ok(valueRes.requireValue("import value"))));
+                    var outcomeOpt = erb.mustEr(outcomes.get(i));
+                    if (outcomeOpt.optIsNone()) continue;
+                    var importValueOpt = erb.mustEr(ImportRun.outcomeValue(xx, loc, outcomeOpt.optUnwrap()));
+                    if (importValueOpt.optIsNone()) continue;
+                    fields.put(key, new RecordField.EvalRes(EResult.ok(importValueOpt.optUnwrap())));
                 }
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
                 Value resultRecord = new Record(IOrderedMap.from(fields));
@@ -451,13 +441,9 @@ public final class ConstEval {
                         var overrideLoc = exprLoc(sx, sub);
                         var overrideBody = overrideOpt.optUnwrap().body();
                         var declaringIx = sx.vx.ix;
-                        var artRes = ExprArtifacts.exprToArtifact(sx, overrideBody);
-                        if (artRes.hasErrors()) {
-                            artRes.drainInto(erb.errors());
-                            yield EResult.errs(erb.errors());
-                        }
-                        var serialized = JsonValues.serialize(
-                                ArtifactExprCodec.toValue(artRes.requireValue("import_override body artifact")));
+                        var artOpt = erb.mustEr(ExprArtifacts.exprToArtifact(sx, overrideBody));
+                        if (artOpt.optIsNone()) yield EResult.errs(erb.errors());
+                        var serialized = JsonValues.serialize(ArtifactExprCodec.toValue(artOpt.optUnwrap()));
                         var keyText = declaringIx.currentSpec.sourceSpecAbsoluteSpecKey() + "\n" + serialized;
                         String overrideKey;
                         try {
@@ -532,13 +518,9 @@ public final class ConstEval {
                     if (bindOpt.optIsSome()) {
                         var bind = bindOpt.optUnwrap();
                         var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
-                        var vres = constEval(sx, bind.value());
-                        if (vres.valueOpt().optIsNone()) {
-                            vres.drainInto(erb.errors());
-                            yield EResult.errs(erb.errors());
-                        }
-                        vres.drainInto(erb.errors());
-                        var vev = vres.requireValue("constEvalSeq bind value");
+                        var vevOpt = erb.mustErKeep(constEval(sx, bind.value()));
+                        if (vevOpt.optIsNone()) yield EResult.errs(erb.errors());
+                        var vev = vevOpt.optUnwrap();
                         xx.scope.adopt(vev.scope());
                         if (bopt.optIsNone()) yield EResult.errs(erb.errors());
                         var base = bopt.optUnwrap();
@@ -571,15 +553,13 @@ public final class ConstEval {
                         entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
                     } else {
                         var statementBase = xx.scope.levelCount();
-                        var rres = constEval(sx, sub);
-                        if (rres.valueOpt().optIsNone()) {
-                            rres.drainInto(erb.errors());
+                        var revOpt = erb.mustErKeep(constEval(sx, sub));
+                        if (revOpt.optIsNone()) {
                             xx.scope.popToLevelCount(statementBase);
                             failed = true;
                             continue;
                         }
-                        rres.drainInto(erb.errors());
-                        var rev = rres.requireValue("constEvalSeq entry");
+                        var rev = revOpt.optUnwrap();
                         xx.scope.adopt(rev.scope());
                         var r = rev.cv();
                         codes.add(r.code());
@@ -684,14 +664,12 @@ public final class ConstEval {
                 int operandBase = xx.scope.levelCount();
                 for (int ei = 0; ei < t.elements().size(); ei++) {
                     var elExpr = t.elements().get(ei);
-                    var elRes = ei == t.elements().size() - 1
-                            ? elementResult(xx, constEvalOperand(xx, elExpr))
-                            : elementResultPending(xx, constEvalOperand(xx, elExpr));
-                    if (elRes.hasErrors()) {
-                        elRes.drainInto(erb.errors());
-                        continue;
-                    }
-                    if (elRes.valueOpt().optUnwrap().value().optIsNone()) {
+                    var elOpt = erb.mustEr(
+                            ei == t.elements().size() - 1
+                                    ? elementResult(xx, constEvalOperand(xx, elExpr))
+                                    : elementResultPending(xx, constEvalOperand(xx, elExpr)));
+                    if (elOpt.optIsNone()) continue;
+                    if (elOpt.optUnwrap().value().optIsNone()) {
                         erb.errors()
                                 .add(new ExprErr(
                                         exprLoc(xx, elExpr),
@@ -701,7 +679,7 @@ public final class ConstEval {
                                                         + " position"))));
                         continue;
                     }
-                    elements.add(elRes);
+                    elements.add(EResult.ok(elOpt.optUnwrap()));
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
@@ -714,16 +692,15 @@ public final class ConstEval {
             case Expr.Record r -> {
                 var entries = new TOrderedMap<ConstKey, EResult<CodeValue>>();
                 var keyCodes = new TList<Code>();
-                var errors = new TList<ExprErr>();
+                var erb = new Erb(loc);
+                var errors = erb.errors();
                 int operandBase = xx.scope.levelCount();
                 for (int ei = 0; ei < r.entries().size(); ei++) {
                     var entry = r.entries().get(ei);
-                    var kRes = elementResult(xx, constEvalOperand(xx, entry.key()));
+                    var kCvOpt = erb.mustEr(elementResult(xx, constEvalOperand(xx, entry.key())));
                     Opt<ConstKey> keyOpt = Opt.none();
-                    if (kRes.hasErrors()) {
-                        kRes.drainInto(errors);
-                    } else {
-                        var kCv = kRes.requireValue("ConstEval::record key");
+                    if (kCvOpt.optIsSome()) {
+                        var kCv = kCvOpt.optUnwrap();
                         if (!kCv.code().codeIsNone()) keyCodes.add(kCv.code());
                         if (kCv.value().optIsNone()) {
                             errors.add(new ExprErr(
@@ -736,14 +713,11 @@ public final class ConstEval {
                             }
                         }
                     }
-                    var valRes = ei == r.entries().size() - 1
-                            ? elementResult(xx, constEvalOperand(xx, entry.value()))
-                            : elementResultPending(xx, constEvalOperand(xx, entry.value()));
-                    if (valRes.hasErrors()) {
-                        valRes.drainInto(errors);
-                    } else if (valRes.requireValue("ConstEval::record value")
-                            .value()
-                            .optIsNone()) {
+                    var valOpt = erb.mustEr(
+                            ei == r.entries().size() - 1
+                                    ? elementResult(xx, constEvalOperand(xx, entry.value()))
+                                    : elementResultPending(xx, constEvalOperand(xx, entry.value())));
+                    if (valOpt.optIsSome() && valOpt.optUnwrap().value().optIsNone()) {
                         errors.add(new ExprErr(
                                 exprLoc(xx, entry.value()),
                                 TList.of(new ExprSubErr.Opaque((keyOpt.optIsSome()
@@ -752,8 +726,8 @@ public final class ConstEval {
                                                 : "Record field")
                                         + " yields no value (a statement, a block falling through without a return, or"
                                         + " one never falling through: throw/panic); not valid in field position"))));
-                    } else if (keyOpt.optIsSome()) {
-                        entries.put(keyOpt.optUnwrap(), valRes);
+                    } else if (valOpt.optIsSome() && keyOpt.optIsSome()) {
+                        entries.put(keyOpt.optUnwrap(), EResult.ok(valOpt.optUnwrap()));
                     }
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
@@ -765,10 +739,11 @@ public final class ConstEval {
                     var splice = spliceOpt.optUnwrap();
                     keyCodes.add(splice);
                 }
-                var codeRes = xx.target.targetSeq(loc, keyCodes);
-                if (codeRes.hasErrors()) yield codeRes.reerr();
-                var rCode = codeRes.requireValue("record key codes");
-                yield EResult.ok(EvalRes.of(xx.target.targetRecord(xx, loc, rCode, entries), xx.scope));
+                yield switch (xx.target.targetSeq(loc, keyCodes)) {
+                    case EResult.Ok<Code> ok ->
+                        EResult.ok(EvalRes.of(xx.target.targetRecord(xx, loc, ok.value(), entries), xx.scope));
+                    case EResult.Failed<Code> f -> f.failedReerr();
+                };
             }
             case Expr.OperatorBinary e -> {
                 var erb = new Erb(loc);
@@ -937,14 +912,12 @@ public final class ConstEval {
                     var bodyScope = xx.scope.fork();
                     var bodyXx = new ExprContext(
                             bodyScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                    var bodyResult = constEval(bodyXx, e.body());
-                    if (bodyResult.valueOpt().optIsNone()) {
-                        bodyResult.drainInto(erb.errors());
+                    var bodyResultKept = erb.mustErKeep(constEval(bodyXx, e.body()));
+                    if (bodyResultKept.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break loopCompute;
                     }
-                    bodyResult.drainInto(erb.errors());
-                    var bodyEv = bodyResult.requireValue("constEvalLoop body");
+                    var bodyEv = bodyResultKept.optUnwrap();
                     var bodyRanScope = bodyEv.scope();
                     var others = new TList<Scope>();
                     others.add(xx.scope);
@@ -1092,37 +1065,33 @@ public final class ConstEval {
                     for (int i = 0; i < e.cases().size(); i++) {
                         int variantIdx = caseIndices.get(i);
                         var caseScope = initialScope.fork();
-                        var testRes = union.aspectUnionTest(xx, loc, baseValue, variantIdx);
-                        if (testRes.hasErrors()) {
-                            testRes.drainInto(erb.errors());
+                        var testResOk = erb.mustEr(union.aspectUnionTest(xx, loc, baseValue, variantIdx));
+                        if (testResOk.optIsNone()) {
                             casesFailed = true;
                             continue;
                         }
-                        var testCv = testRes.requireValue("Match: variant test");
-                        var payloadRes = union.aspectUnionExtract(xx, loc, baseValue, variantIdx);
-                        if (payloadRes.hasErrors()) {
-                            payloadRes.drainInto(erb.errors());
+                        var testCv = testResOk.optUnwrap();
+                        var payloadResOk = erb.mustEr(union.aspectUnionExtract(xx, loc, baseValue, variantIdx));
+                        if (payloadResOk.optIsNone()) {
                             casesFailed = true;
                             continue;
                         }
-                        var payloadBindRes = bindValue(xx, loc, payloadRes.requireValue("Match: variant payload"));
-                        if (payloadBindRes.hasErrors()) {
-                            payloadBindRes.drainInto(erb.errors());
+                        var payloadBindResOk = erb.mustEr(bindValue(xx, loc, payloadResOk.optUnwrap()));
+                        if (payloadBindResOk.optIsNone()) {
                             casesFailed = true;
                             continue;
                         }
-                        var payloadBind = payloadBindRes.requireValue("Match: payload bind");
+                        var payloadBind = payloadBindResOk.optUnwrap();
                         var payloadEntry = caseScope.pushNamed(elementKey, payloadBind.binding());
                         var caseXx = new ExprContext(
                                 caseScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                        var bodyResult = constEval(caseXx, e.cases().get(i).body());
-                        if (bodyResult.valueOpt().optIsNone()) {
-                            bodyResult.drainInto(erb.errors());
+                        var bodyResultKept = erb.mustErKeep(
+                                constEval(caseXx, e.cases().get(i).body()));
+                        if (bodyResultKept.optIsNone()) {
                             casesFailed = true;
                             continue;
                         }
-                        bodyResult.drainInto(erb.errors());
-                        var bodyEv = bodyResult.requireValue("constEvalMatch case body");
+                        var bodyEv = bodyResultKept.optUnwrap();
                         var caseRanScope = bodyEv.scope();
                         var bodyCv = bodyEv.cv();
                         var payloadSpliceOpt = blocksSplice(caseXx, loc, payloadEntry.scopeLevelEmission().blocks, erb);
@@ -1175,32 +1144,28 @@ public final class ConstEval {
                                     ? unionInst.optUnwrap().withActiveVariants(remaining)
                                     : baseType;
                             var fallbackScope = initialScope.fork();
-                            var fallbackValueRes = Eval.typecheckConvert(xx, loc, fallbackType, baseValue);
-                            if (fallbackValueRes.hasErrors()) {
-                                fallbackValueRes.drainInto(erb.errors());
+                            var fallbackValueResOk =
+                                    erb.mustEr(Eval.typecheckConvert(xx, loc, fallbackType, baseValue));
+                            if (fallbackValueResOk.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;
                             }
-                            var fallbackBindRes =
-                                    bindValue(xx, loc, fallbackValueRes.requireValue("Match: fallback value"));
-                            if (fallbackBindRes.hasErrors()) {
-                                fallbackBindRes.drainInto(erb.errors());
+                            var fallbackBindResOk = erb.mustEr(bindValue(xx, loc, fallbackValueResOk.optUnwrap()));
+                            if (fallbackBindResOk.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;
                             }
-                            var fallbackBind = fallbackBindRes.requireValue("Match: fallback bind");
+                            var fallbackBind = fallbackBindResOk.optUnwrap();
                             var fallbackEntry = fallbackScope.pushNamed(elementKey, fallbackBind.binding());
                             var fallbackXx = new ExprContext(
                                     fallbackScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                            var fallbackResult =
-                                    constEval(fallbackXx, e.fallback().optUnwrap());
-                            if (fallbackResult.valueOpt().optIsNone()) {
-                                fallbackResult.drainInto(erb.errors());
+                            var fallbackResultKept = erb.mustErKeep(
+                                    constEval(fallbackXx, e.fallback().optUnwrap()));
+                            if (fallbackResultKept.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;
                             }
-                            fallbackResult.drainInto(erb.errors());
-                            var fallbackEv = fallbackResult.requireValue("constEvalMatch fallback");
+                            var fallbackEv = fallbackResultKept.optUnwrap();
                             var fallbackRanScope = fallbackEv.scope();
                             var fbCv = fallbackEv.cv();
                             var fallbackSpliceOpt =
@@ -1314,14 +1279,12 @@ public final class ConstEval {
                         for (var ie : conditionsEvaluated) {
                             carriedParts.add(ie.cond.code());
                             if (ie.val) {
-                                var bodyResult = constEval(xx, ie.body);
-                                if (bodyResult.valueOpt().optIsNone()) {
-                                    bodyResult.drainInto(erb.errors());
+                                var bodyResultKept = erb.mustErKeep(constEval(xx, ie.body));
+                                if (bodyResultKept.optIsNone()) {
                                     res = EResult.errs(erb.errors());
                                     break ifCompute;
                                 }
-                                bodyResult.drainInto(erb.errors());
-                                var bodyEv = bodyResult.requireValue("constEvalIf const body");
+                                var bodyEv = bodyResultKept.optUnwrap();
                                 var bodyOpt = e.else_().optIsSome()
                                         ? Opt.some(bodyEv.cv())
                                         : ifRequireNoValueWithoutElse(erb, bodyEv.cv());
@@ -1345,14 +1308,13 @@ public final class ConstEval {
                             }
                         }
                         if (e.else_().optIsSome()) {
-                            var elseResult = constEval(xx, e.else_().optUnwrap());
-                            if (elseResult.valueOpt().optIsNone()) {
-                                elseResult.drainInto(erb.errors());
+                            var elseResultKept =
+                                    erb.mustErKeep(constEval(xx, e.else_().optUnwrap()));
+                            if (elseResultKept.optIsNone()) {
                                 res = EResult.errs(erb.errors());
                                 break ifCompute;
                             }
-                            elseResult.drainInto(erb.errors());
-                            var elseEv = elseResult.requireValue("constEvalIf const else");
+                            var elseEv = elseResultKept.optUnwrap();
                             var elseCv = elseEv.cv();
                             carriedParts.add(elseCv.code());
                             var elseSeq = seqCode(xx, loc, erb, carriedParts);
@@ -1387,14 +1349,12 @@ public final class ConstEval {
                                 xx.importState,
                                 xx.currentExceptionType,
                                 xx.site);
-                        var bodyResult = constEval(branchXx, ie.body);
-                        if (bodyResult.valueOpt().optIsNone()) {
-                            bodyResult.drainInto(erb.errors());
+                        var bodyResultKept = erb.mustErKeep(constEval(branchXx, ie.body));
+                        if (bodyResultKept.optIsNone()) {
                             branchesFailed = true;
                             continue;
                         }
-                        bodyResult.drainInto(erb.errors());
-                        var bodyEv = bodyResult.requireValue("constEvalIf branch body");
+                        var bodyEv = bodyResultKept.optUnwrap();
                         branchScopes.add(bodyEv.scope());
                         var bodyCvOpt = e.else_().optIsSome()
                                 ? Opt.some(bodyEv.cv())
@@ -1430,14 +1390,13 @@ public final class ConstEval {
                                     xx.importState,
                                     xx.currentExceptionType,
                                     xx.site);
-                            var elseResult = constEval(elseXx, e.else_().optUnwrap());
-                            if (elseResult.valueOpt().optIsNone()) {
-                                elseResult.drainInto(erb.errors());
+                            var elseResultKept =
+                                    erb.mustErKeep(constEval(elseXx, e.else_().optUnwrap()));
+                            if (elseResultKept.optIsNone()) {
                                 branchesFailed = true;
                                 break elseBody;
                             }
-                            elseResult.drainInto(erb.errors());
-                            var elseEv = elseResult.requireValue("constEvalIf else body");
+                            var elseEv = elseResultKept.optUnwrap();
                             branchScopes.add(elseEv.scope());
                             var eCv = elseEv.cv();
                             if (eCv.value().optIsSome()) {
@@ -1533,9 +1492,8 @@ public final class ConstEval {
                     xx.scope.levels.add(catchLevel);
                 }
                 var bodyXx = new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, bodyExcType, xx.site);
-                var bodyResult = constEval(bodyXx, e.body());
-                if (bodyResult.valueOpt().optIsNone()) {
-                    bodyResult.drainInto(erb.errors());
+                var bodyResultKept = erb.mustErKeep(constEval(bodyXx, e.body()));
+                if (bodyResultKept.optIsNone()) {
                     if (catchLevel != null) {
                         popByBox(xx.scope, catchLevel);
                         catchErrors:
@@ -1558,8 +1516,7 @@ public final class ConstEval {
                     }
                     yield EResult.errs(erb.errors());
                 }
-                bodyResult.drainInto(erb.errors());
-                var bodyEv = bodyResult.requireValue("constEvalTry body");
+                var bodyEv = bodyResultKept.optUnwrap();
                 var bodyRanScope = bodyEv.scope();
                 var bodyCv = bodyEv.cv();
                 Type bodyType;
@@ -1583,22 +1540,19 @@ public final class ConstEval {
                     var bnCkOpt = erb.mustRes(Eval.extractConstKey(xx, bnv.value()));
                     if (bnCkOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var catchScope = xx.scope.fork();
-                    var catchBindRes = xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap());
-                    if (catchBindRes.hasErrors()) {
-                        catchBindRes.drainInto(erb.errors());
+                    var catchBindResOk = erb.mustEr(xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap()));
+                    if (catchBindResOk.optIsNone()) {
                         yield EResult.errs(erb.errors());
                     }
-                    var catchBinding = catchBindRes.requireValue("Try: catch initial bind");
+                    var catchBinding = catchBindResOk.optUnwrap();
                     var payloadEntry = catchScope.pushNamed(bnCkOpt.optUnwrap(), catchBinding);
                     var catchXx = new ExprContext(
                             catchScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                    var catchResult = constEval(catchXx, catchObj.body());
-                    if (catchResult.valueOpt().optIsNone()) {
-                        catchResult.drainInto(erb.errors());
+                    var catchResultKept = erb.mustErKeep(constEval(catchXx, catchObj.body()));
+                    if (catchResultKept.optIsNone()) {
                         yield EResult.errs(erb.errors());
                     }
-                    catchResult.drainInto(erb.errors());
-                    var catchEv = catchResult.requireValue("constEvalTry catch body");
+                    var catchEv = catchResultKept.optUnwrap();
                     var catchRanScope = catchEv.scope();
                     var catchCv = catchEv.cv();
                     var payloadSpliceOpt = blocksSplice(catchXx, loc, payloadEntry.scopeLevelEmission().blocks, erb);
@@ -1659,11 +1613,11 @@ public final class ConstEval {
                             nodeRes = xx.target.targetExcCleanup(
                                     xx, loc, pendingEntry.self(), siteOpt.optUnwrap(), key.next());
                         }
-                        if (nodeRes.hasErrors()) {
-                            nodeRes.drainInto(erb.errors());
+                        var nodeResOk = erb.mustEr(nodeRes);
+                        if (nodeResOk.optIsNone()) {
                             yield EResult.errs(erb.errors());
                         }
-                        emission.blocks.add(nodeRes.requireValue("ScopeChains finally block"));
+                        emission.blocks.add(nodeResOk.optUnwrap());
                     }
                     finallyLevel.pending.clear();
                     finallyNormal = Opt.some(normalOpt.optUnwrap());
@@ -1707,22 +1661,17 @@ public final class ConstEval {
                 var erb = new Erb(loc);
                 CodeValue valCv;
                 if (e.value().optIsSome()) {
-                    var vres = constEval(xx, e.value().optUnwrap());
-                    if (vres.valueOpt().optIsNone()) yield vres;
-                    vres.drainInto(erb.errors());
-                    var vev = vres.requireValue("constEvalReturn value");
+                    var vevOpt = erb.mustErKeep(constEval(xx, e.value().optUnwrap()));
+                    if (vevOpt.optIsNone()) yield EResult.errs(erb.errors());
+                    var vev = vevOpt.optUnwrap();
                     xx.scope.adopt(vev.scope());
                     valCv = vev.cv();
                 } else {
                     valCv = new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE);
                 }
-                var retRes = xx.target.targetReturn(xx, loc, valCv);
-                if (retRes.valueOpt().optIsNone()) {
-                    retRes.drainInto(erb.errors());
-                    yield EResult.errs(erb.errors());
-                }
-                retRes.drainInto(erb.errors());
-                valCv = retRes.requireValue("constEvalReturn target return");
+                var retOpt = erb.mustErKeep(xx.target.targetReturn(xx, loc, valCv));
+                if (retOpt.optIsNone()) yield EResult.errs(erb.errors());
+                valCv = retOpt.optUnwrap();
                 Opt<Value> retValue;
                 switch (valCv.outcome()) {
                     case EvalOutcome.HasValue hv -> retValue = Opt.some(hv.value());
@@ -1799,7 +1748,6 @@ public final class ConstEval {
                     yield EResult.errs(erb.errors());
                 }
                 EResult<JumpKey> destRes;
-                exitDestCompute:
                 {
                     var scopeLevels = xx.scope.levels;
                     var cleanups = new TList<ScopeLevel>();
@@ -1835,18 +1783,17 @@ public final class ConstEval {
                                     Opt.some(discriminator),
                                     Opt.<JumpKey>none(),
                                     level.scopeLevelEmission().argumentIntern(xx, argumentFinal)));
-                    if (chainRes.hasErrors()) {
-                        destRes = chainRes.reerr();
-                        break exitDestCompute;
-                    }
-                    destRes = EResult.ok(
-                            chainRes.requireValue("ScopeChains.exitDest chain").optUnwrap());
+                    destRes = switch (chainRes) {
+                        case EResult.Ok<Opt<JumpKey>> ok ->
+                            EResult.ok(ok.value().optUnwrap());
+                        case EResult.Failed<Opt<JumpKey>> f -> f.failedReerr();
+                    };
                 }
-                if (destRes.hasErrors()) {
-                    destRes.drainInto(erb.errors());
+                var destResOk = erb.mustEr(destRes);
+                if (destResOk.optIsNone()) {
                     yield EResult.errs(erb.errors());
                 }
-                var dest = destRes.requireValue("constEvalReturn dest");
+                var dest = destResOk.optUnwrap();
                 target.landing.arrivals.add(new ScopeLevel.Arrival(loc, retValue, xx.scope.fork()));
                 var exitOpt = erb.mustEr(xx.target.targetExit(xx, loc, dest, argument, valCv));
                 if (exitOpt.optIsNone()) yield EResult.errs(erb.errors());
@@ -1880,12 +1827,11 @@ public final class ConstEval {
                     wrapped = Opt.none();
                 } else {
                     var exc = xx.currentExceptionType.optUnwrap();
-                    var destRes = ScopeChains.excDest(xx, loc);
-                    if (destRes.hasErrors()) {
-                        destRes.drainInto(erb.errors());
+                    var destResOk = erb.mustEr(ScopeChains.excDest(xx, loc));
+                    if (destResOk.optIsNone()) {
                         wrapped = Opt.none();
                     } else {
-                        var chainDest = destRes.requireValue("maybeWrapCallException chain dest");
+                        var chainDest = destResOk.optUnwrap();
                         var siteKey = new JumpKey();
                         var blockRes =
                                 erb.mustEr(xx.target.targetCastException(xx, loc, siteKey, excType, exc, chainDest));
@@ -1938,15 +1884,19 @@ public final class ConstEval {
     }
 
     private static EResult<CodeValue> elementResult(ExprContext xx, EResult<EvalRes> r) {
-        var vOpt = r.valueOpt();
-        if (vOpt.optIsNone()) return r.reerr();
-        var v = vOpt.optUnwrap();
-        xx.scope.adopt(v.scope());
-        var errs = r.errorsOpt();
-        if (errs.optIsNone() || errs.optUnwrap().isEmpty()) return EResult.ok(v.cv());
-        var copied = new TList<ExprErr>();
-        copied.addAll(errs.optUnwrap());
-        return EResult.mixed(v.cv(), copied);
+        return switch (r) {
+            case EResult.Ok<EvalRes> ok -> {
+                xx.scope.adopt(ok.value().scope());
+                yield EResult.ok(ok.value().cv());
+            }
+            case EResult.Errs<EvalRes> f -> f.failedReerr();
+            case EResult.Mixed<EvalRes> m -> {
+                xx.scope.adopt(m.value().scope());
+                var copied = new TList<ExprErr>();
+                copied.addAll(m.failedErrors());
+                yield EResult.mixed(m.value().cv(), copied);
+            }
+        };
     }
 
     private static EResult<EvalRes> constEvalOperand(ExprContext xx, Expr expr) {
@@ -1963,13 +1913,9 @@ public final class ConstEval {
     }
 
     private static Opt<Code> constEvalFinally(ExprContext xx, QExprId loc, Expr finExpr, Erb erb) {
-        var finRes = constEvalOperand(xx, finExpr);
-        if (finRes.valueOpt().optIsNone()) {
-            finRes.drainInto(erb.errors());
-            return Opt.none();
-        }
-        finRes.drainInto(erb.errors());
-        var finEv = finRes.valueOpt().optUnwrap();
+        var finEvOpt = erb.mustErKeep(constEvalOperand(xx, finExpr));
+        if (finEvOpt.optIsNone()) return Opt.none();
+        var finEv = finEvOpt.optUnwrap();
         xx.scope.adopt(finEv.scope());
         var finCv = finEv.cv();
         if (finCv.controlEnded()) {
@@ -2024,8 +1970,14 @@ public final class ConstEval {
 
     private static EResult<CodeValue> elementResultPending(ExprContext xx, EResult<EvalRes> r) {
         var res = elementResult(xx, r);
-        if (res.valueOpt().optIsNone()) return res;
-        var cv = res.valueOpt().optUnwrap();
+        CodeValue cv;
+        switch (res) {
+            case EResult.Ok<CodeValue> ok -> cv = ok.value();
+            case EResult.Errs<CodeValue> f -> {
+                return res;
+            }
+            case EResult.Mixed<CodeValue> m -> cv = m.value();
+        }
         if (cv.value().optIsSome()) xx.scope.pushTemp(cv.value().optUnwrap());
         return res;
     }
@@ -2043,12 +1995,11 @@ public final class ConstEval {
         if (current.scopeLevelEmission().id != entry.scopeLevelEmission().id) {
             throw new AssertionError("entry drop: top level is not the expected entry");
         }
-        var dropRes = Eval.dropBinding(xx, loc, current.binding);
-        if (dropRes.hasErrors()) {
-            dropRes.drainInto(erb.errors());
+        var dropResOk = erb.mustEr(Eval.dropBinding(xx, loc, current.binding));
+        if (dropResOk.optIsNone()) {
             return Opt.none();
         }
-        return Opt.some(dropRes.requireValue("entry drop"));
+        return Opt.some(dropResOk.optUnwrap());
     }
 
     private static void popByBox(Scope scope, ScopeLevel level) {
@@ -2059,9 +2010,10 @@ public final class ConstEval {
     }
 
     private static EResult<AspectBind.BindResult> bindValue(ExprContext xx, QExprId loc, CodeValue cv) {
-        var bindRes = GenAspectBind.get(xx, loc, cv.value().optUnwrap().valueType());
-        if (bindRes.hasErrors()) return bindRes.reerr();
-        return bindRes.requireValue("ConstEval::bindValue aspect").aspectBindBind(xx, loc, cv);
+        return switch (GenAspectBind.get(xx, loc, cv.value().optUnwrap().valueType())) {
+            case EResult.Ok<AspectBind> ok -> ok.value().aspectBindBind(xx, loc, cv);
+            case EResult.Failed<AspectBind> f -> f.failedReerr();
+        };
     }
 
     private static Opt<Code> seqCode(ExprContext xx, QExprId loc, Erb erb, TList<Code> parts) {
@@ -2084,13 +2036,13 @@ public final class ConstEval {
 
     private static EResult<EvalRes> labeledConsume(
             ExprContext xx, QExprId loc, ScopeLevel.Labeled level, int baseLevelCount, EResult<EvalRes> innerResult) {
-        if (innerResult.valueOpt().optIsNone()) {
+        var erb = new Erb(loc);
+        var innerOpt = erb.mustErKeep(innerResult);
+        if (innerOpt.optIsNone()) {
             xx.scope.popToLevelCount(baseLevelCount);
             return innerResult;
         }
-        var erb = new Erb(loc);
-        innerResult.drainInto(erb.errors());
-        var inner = innerResult.requireValue("labeledConsume inner");
+        var inner = innerOpt.optUnwrap();
         xx.scope.adopt(inner.scope());
         var topLevelRaw = xx.scope.levels.get(xx.scope.levels.size() - 1);
         ScopeLevel.Labeled top;
@@ -2110,12 +2062,12 @@ public final class ConstEval {
         if (!arrivals.isEmpty()
                 && level.landing.resultType.optIsSome()
                 && innerCv.value().optIsSome()) {
-            var fallConvRes = Eval.typecheckConvert(xx, loc, level.landing.resultType.optUnwrap(), innerCv);
-            if (fallConvRes.hasErrors()) {
-                fallConvRes.drainInto(erb.errors());
+            var fallConvResOk =
+                    erb.mustEr(Eval.typecheckConvert(xx, loc, level.landing.resultType.optUnwrap(), innerCv));
+            if (fallConvResOk.optIsNone()) {
                 return EResult.errs(erb.errors());
             }
-            innerCv = fallConvRes.requireValue("labeledConsume fallthrough convert");
+            innerCv = fallConvResOk.optUnwrap();
         }
         var blocks = level.scopeLevelEmission().blocks;
         boolean fallsThrough =
@@ -2125,12 +2077,11 @@ public final class ConstEval {
                     case EvalOutcome.HasValue hv -> true;
                 };
         if (!arrivals.isEmpty() && fallsThrough && innerCv.value().optIsSome()) {
-            var exitRes = xx.target.targetExitValue(xx, loc, innerCv);
-            if (exitRes.hasErrors()) {
-                exitRes.drainInto(erb.errors());
+            var exitResOk = erb.mustEr(xx.target.targetExitValue(xx, loc, innerCv));
+            if (exitResOk.optIsNone()) {
                 return EResult.errs(erb.errors());
             }
-            var exitValue = exitRes.requireValue("labeledConsume fallthrough exit value");
+            var exitValue = exitResOk.optUnwrap();
             innerCv = exitValue.cv();
             if (exitValue.carries() != level.landing.carries) {
                 erb.errPush("block: the end of the block and a return site yield a runtime and a compile-time"
