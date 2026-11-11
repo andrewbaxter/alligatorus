@@ -6,6 +6,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -37,11 +38,15 @@ public sealed interface TypeObjectCastRule {
 
         @Override
         public EResult<CodeValue> typeObjectCastRuleApply(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-            var sourceRes = DynUtil.valueReg(xx, loc, cv);
-            if (sourceRes.hasErrors()) return sourceRes.reerr();
+            CodeDynamicReg source;
+            switch (DynUtil.valueReg(xx, loc, cv)) {
+                case EResult.Ok<CodeDynamicReg> ok -> source = ok.value();
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return f.failedReerr();
+                }
+            }
             var b = new JavaBytecodeBuilder(loc);
-            var receiver = b.checkcast(
-                    JavaDataDescriptor.fromInternalName(method.owner), b.reg(sourceRes.requireValue("sourceCode")));
+            var receiver = b.checkcast(JavaDataDescriptor.fromInternalName(method.owner), b.reg(source));
             var out = b.invokeVirtual(method, receiver);
             var retDesc = method.descriptor.returnDescriptor();
             if (retDesc.value().charAt(0) == 'L' && !retDesc.value().equals("Ljava/lang/Object;")) {

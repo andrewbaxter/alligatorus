@@ -16,12 +16,10 @@ public final class AspectFieldStringConst implements AspectField {
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var dynType = new TypeStringDynamic();
-        var convertedRes = dynType.typeCastFrom(xx, loc, self);
-        if (convertedRes.hasErrors()) {
-            return convertedRes.reerr();
-        }
-        return GenAspectField.getMaybe(xx, dynType)
-                .optUnwrap()
-                .aspectFieldField(xx, loc, convertedRes.requireValue("TypeStringDynamic::typeCastFrom"), key);
+        return switch (dynType.typeCastFrom(xx, loc, self)) {
+            case EResult.Ok<CodeValue> ok ->
+                GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, ok.value(), key);
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

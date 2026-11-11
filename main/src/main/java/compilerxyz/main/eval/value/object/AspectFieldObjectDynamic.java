@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectField;
@@ -13,12 +14,17 @@ public record AspectFieldObjectDynamic(TypeObjectDynamic type) implements Aspect
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
-        var dynRes = DynUtil.valueReg(xx, loc, self);
-        if (dynRes.hasErrors()) return dynRes.reerr();
+        CodeDynamicReg dyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> dyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         for (var f : type.dataFields()) {
             if (key.equals(new ConstKey.Str(f.langName()))) {
                 var b = new JavaBytecodeBuilder(loc);
-                var selfReg = b.reg(dynRes.requireValue("dyn"));
+                var selfReg = b.reg(dyn);
                 var out =
                         switch (f.access()) {
                             case ObjectDataField.Access.FieldGet fg ->

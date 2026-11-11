@@ -39,8 +39,7 @@ public record AspectFunctionThrowConst(TypeThrowConst type) implements AspectFun
         var payloadOpt = convertedOpt.optIsNone()
                 ? Opt.<CodeDynamicReg>none()
                 : erb.mustEr(DynUtil.materialize(xx, loc, convertedOpt.optUnwrap()));
-        var destRes = ScopeChains.excDest(xx, loc);
-        erb.mustErKeep(destRes);
+        var destOpt = erb.mustErKeep(ScopeChains.excDest(xx, loc));
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var excInternal = JavaInternalName.fromClass(DynException.class);
         var errsType = TypeListDynamic.ofObject(GenExprErr.dynamicType());
@@ -51,7 +50,7 @@ public record AspectFunctionThrowConst(TypeThrowConst type) implements AspectFun
         var exc = b.newInstance(excInternal, ctorDesc, b.reg(payloadOpt.optUnwrap()));
         b.athrow(exc);
         var throwCode = b.code();
-        var dest = destRes.requireValue("throw exc dest");
+        var dest = destOpt.optUnwrap();
         Code outCode;
         if (dest.optIsSome()) {
             outCode = Code.target(new CodeDynamic(loc, new JavaBytecodeGuarded(dest.optUnwrap(), throwCode)));

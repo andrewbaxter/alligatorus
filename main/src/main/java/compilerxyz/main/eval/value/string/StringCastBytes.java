@@ -6,6 +6,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.builtin.BuiltinBodies;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -27,11 +28,16 @@ final class StringCastBytes {
     }
 
     static EResult<CodeValue> cast(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        var stringRes = DynUtil.materialize(xx, loc, new TypeStringDynamic(), cv);
-        if (stringRes.hasErrors()) return stringRes.reerr();
+        CodeDynamicReg stringDyn;
+        switch (DynUtil.materialize(xx, loc, new TypeStringDynamic(), cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> stringDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var stringDesc = JavaDataDescriptor.fromClass(String.class);
         var b = new JavaBytecodeBuilder(loc);
-        var string = b.checkcast(stringDesc, b.reg(stringRes.requireValue("StringCastBytes string")));
+        var string = b.checkcast(stringDesc, b.reg(stringDyn));
         var bytes = b.invokeStatic(
                 JavaInternalName.fromClass(BuiltinBodies.class),
                 "strUtf8",

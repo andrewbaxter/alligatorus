@@ -21,10 +21,9 @@ public record ArtifactExporterObjectConstPayload(Type payloadType) implements Ar
     @Override
     public EResult<Object> artifactExporterImportFromData(
             ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-        var exporterRes = Exporters.exporterOfType(xx, loc, TypeForms.constForm(xx, payloadType));
-        if (exporterRes.hasErrors()) return exporterRes.reerr();
-        return exporterRes
-                .requireValue("ArtifactExporterObjectConstPayload::import exporter")
-                .artifactExporterImportFromData(xx, loc, id, data);
+        return switch (Exporters.exporterOfType(xx, loc, TypeForms.constForm(xx, payloadType))) {
+            case EResult.Ok<ArtifactExporter> ok -> ok.value().artifactExporterImportFromData(xx, loc, id, data);
+            case EResult.Failed<ArtifactExporter> f -> f.failedReerr();
+        };
     }
 }

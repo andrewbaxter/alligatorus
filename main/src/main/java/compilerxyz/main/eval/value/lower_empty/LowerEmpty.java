@@ -29,9 +29,14 @@ public record LowerEmpty(Type type) {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var value = MustCast.mustCast(LowerEmpty.class, self);
-            var typeRes = Exporters.exportType(xx, loc, value.type);
-            if (typeRes.hasErrors()) return typeRes.reerr();
-            var body = new ArtifactLowerEmpty(typeRes.requireValue("LowerEmpty::export type"));
+            Artifact typeValue;
+            switch (Exporters.exportType(xx, loc, value.type)) {
+                case EResult.Ok<Artifact> ok -> typeValue = ok.value();
+                case EResult.Failed<Artifact> f -> {
+                    return f.failedReerr();
+                }
+            }
+            var body = new ArtifactLowerEmpty(typeValue);
             return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactLowerEmptyCodec.toValue(body))));
         }
 
@@ -44,10 +49,10 @@ public record LowerEmpty(Type type) {
             } catch (Json.DeserializationException e) {
                 throw new CacheDamaged("LowerEmpty data: failed to parse ArtifactLowerEmpty: " + e.getMessage());
             }
-            var typeRes = ArtifactSupport.importArtifact(xx, loc, body.type());
-            if (typeRes.hasErrors()) return typeRes.reerr();
-            return EResult.ok(
-                    new LowerEmpty(MustCast.mustCast(Type.class, typeRes.requireValue("LowerEmpty::import type"))));
+            return switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
+                case EResult.Ok<Object> ok -> EResult.ok(new LowerEmpty(MustCast.mustCast(Type.class, ok.value())));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 }

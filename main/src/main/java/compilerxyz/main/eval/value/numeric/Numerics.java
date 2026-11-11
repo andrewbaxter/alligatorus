@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.numeric;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
@@ -12,6 +13,7 @@ import compilerxyz.main.eval.NumericKind;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeImmutable;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -245,17 +247,26 @@ public final class Numerics {
         var r = ((Opt.Some<Operand>) rClassOpt).value();
 
         if (op.shift() && r.isConst()) {
-            var adopted = constAdopt(xx, loc, op, r, NumericKind.INT);
-            if (adopted.hasErrors()) return adopted.reerr();
-            r = adopted.requireValue("Numerics::constAdopt shift amount");
+            switch (constAdopt(xx, loc, op, r, NumericKind.INT)) {
+                case EResult.Ok<Operand> ok -> r = ok.value();
+                case EResult.Failed<Operand> f -> {
+                    return f.failedReerr();
+                }
+            }
         } else if (!op.shift() && b.isConst() && !r.isConst()) {
-            var adopted = constAdopt(xx, loc, op, b, r.kind());
-            if (adopted.hasErrors()) return adopted.reerr();
-            b = adopted.requireValue("Numerics::constAdopt left");
+            switch (constAdopt(xx, loc, op, b, r.kind())) {
+                case EResult.Ok<Operand> ok -> b = ok.value();
+                case EResult.Failed<Operand> f -> {
+                    return f.failedReerr();
+                }
+            }
         } else if (!op.shift() && r.isConst() && !b.isConst()) {
-            var adopted = constAdopt(xx, loc, op, r, b.kind());
-            if (adopted.hasErrors()) return adopted.reerr();
-            r = adopted.requireValue("Numerics::constAdopt right");
+            switch (constAdopt(xx, loc, op, r, b.kind())) {
+                case EResult.Ok<Operand> ok -> r = ok.value();
+                case EResult.Failed<Operand> f -> {
+                    return f.failedReerr();
+                }
+            }
         }
 
         NumericKind kind;
@@ -515,20 +526,26 @@ public final class Numerics {
                                         : EResult.ok(constValue(NumericKind.ULONG, ((Opt.Some<Long>) v).value()));
                             }
                         };
-                if (foldedRes.hasErrors()) return foldedRes.reerr();
-                result = foldedRes.requireValue("Numerics::foldArith");
+                switch (foldedRes) {
+                    case EResult.Ok<Value> ok -> result = ok.value();
+                    case EResult.Failed<Value> f -> {
+                        return f.failedReerr();
+                    }
+                }
             }
-            var concatRes = Eval.codeConcat(xx, loc, base.code(), reference.code());
-            if (concatRes.hasErrors()) return concatRes.reerr();
-            return EResult.ok(new CodeValue(concatRes.requireValue("concat"), EvalOutcome.ofValue(result)));
+            return switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
+                case EResult.Ok<Code> ok -> EResult.ok(new CodeValue(ok.value(), EvalOutcome.ofValue(result)));
+                case EResult.Failed<Code> f -> f.failedReerr();
+            };
         }
 
         var jb = new JavaBytecodeBuilder(loc);
-        var baseRegRes = pushConverted(xx, loc, jb, base, b, compute);
+        var erb = new Erb(loc);
+        var baseRegOpt = erb.mustEr(pushConverted(xx, loc, jb, base, b, compute));
         var refTarget = op.shift() ? NumericKind.INT : compute;
-        var refRegRes = pushConverted(xx, loc, jb, reference, r, refTarget);
-        if (baseRegRes.hasErrors() || refRegRes.hasErrors()) return EResult.errsOf(baseRegRes, refRegRes);
-        var baseReg = baseRegRes.requireValue("Numerics::pushConverted base");
+        var refRegOpt = erb.mustEr(pushConverted(xx, loc, jb, reference, r, refTarget));
+        if (baseRegOpt.optIsNone() || refRegOpt.optIsNone()) return erb.failed();
+        var baseReg = baseRegOpt.optUnwrap();
         if (op == Op.USHR && (kind == NumericKind.BYTE || kind == NumericKind.SHORT)) {
             baseReg = jb.op(
                     Opcodes.IAND,
@@ -536,7 +553,7 @@ public final class Numerics {
                     baseReg,
                     jb.constInt(kind == NumericKind.BYTE ? 0xFF : 0xFFFF));
         }
-        var refReg = refRegRes.requireValue("Numerics::pushConverted reference");
+        var refReg = refRegOpt.optUnwrap();
 
         Type resultType;
         JavaBytecodeReg out;
@@ -739,9 +756,13 @@ public final class Numerics {
         }
 
         var jb = new JavaBytecodeBuilder(loc);
-        var baseRegRes = pushConverted(xx, loc, jb, base, b, compute);
-        if (baseRegRes.hasErrors()) return baseRegRes.reerr();
-        var baseReg = baseRegRes.requireValue("Numerics::unary pushConverted");
+        JavaBytecodeReg baseReg;
+        switch (pushConverted(xx, loc, jb, base, b, compute)) {
+            case EResult.Ok<JavaBytecodeReg> ok -> baseReg = ok.value();
+            case EResult.Failed<JavaBytecodeReg> f -> {
+                return f.failedReerr();
+            }
+        }
         JavaBytecodeReg out;
         if (op == Unary.NEG) {
             out = jb.op(
@@ -890,9 +911,14 @@ public final class Numerics {
                                 + dest.typeDesc()
                                 + " without loss; convert it with wrap, to_float or trunc");
             }
-            var consumed = DynUtil.materialize(xx, loc, cv);
-            if (consumed.hasErrors()) return consumed.reerr();
-            out = convert(jb, src.kind(), to, jb.reg(consumed.requireValue("Numerics::cast consume")));
+            CodeDynamicReg consumed;
+            switch (DynUtil.materialize(xx, loc, cv)) {
+                case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return f.failedReerr();
+                }
+            }
+            out = convert(jb, src.kind(), to, jb.reg(consumed));
         }
         return EResult.ok(DynUtil.regToValue(jb.code(), out, dest));
     }
@@ -923,10 +949,10 @@ public final class Numerics {
                     };
             return EResult.ok(convert(jb, op.kind(), target, natural));
         }
-        var consumed = DynUtil.materialize(xx, loc, cv);
-        if (consumed.hasErrors()) return consumed.reerr();
-        return EResult.ok(
-                convert(jb, op.kind(), target, jb.reg(consumed.requireValue("Numerics::pushConverted consume"))));
+        return switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(convert(jb, op.kind(), target, jb.reg(ok.value())));
+            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+        };
     }
 
     public static JavaBytecodeReg convert(JavaBytecodeBuilder jb, NumericKind from, NumericKind to, JavaBytecodeReg v) {
