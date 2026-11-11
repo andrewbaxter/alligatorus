@@ -2,6 +2,8 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
+import compilerxyz.main.eval.value.eresult.TypeEResultConst;
+import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
@@ -207,6 +209,33 @@ public final class Eval {
 
     public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return xx.target.targetDrop(dropContext(xx), loc, cv);
+    }
+
+    public static boolean isEResult(ExprContext xx, Type type) {
+        return AspectLookup.getMaybe(
+                                xx,
+                                type,
+                                GenTrivialIdentityAspects.TYPE_E_RESULT_DYNAMIC_IDENTITY,
+                                TypeEResultDynamic.class)
+                        .optIsSome()
+                || AspectLookup.getMaybe(
+                                xx,
+                                type,
+                                GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY,
+                                TypeEResultConst.class)
+                        .optIsSome();
+    }
+
+    public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
+        switch (cv.value()) {
+            case Opt.Some<Value> v -> {
+                if (isEResult(xx, v.value().valueType())) {
+                    return EResult.err(loc, "An eresult is discarded: match it (ok, errs, mixed)");
+                }
+            }
+            case Opt.None<Value> none -> {}
+        }
+        return dropValue(xx, loc, cv);
     }
 
     public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding) {

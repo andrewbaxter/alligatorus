@@ -38,10 +38,6 @@ public final class T0230ErrorAggregationTest {
         }
     }
 
-    private static SourceExpr dynamicBool(TestMbShorthand e) {
-        return e.mb.operatorEq(e.dstr("a"), e.dstr("b"));
-    }
-
     @Test
     public void test00000SeqReportsEveryFailedStatement() {
         var e = new TestMbShorthand();
@@ -55,7 +51,11 @@ public final class T0230ErrorAggregationTest {
         var e = new TestMbShorthand();
         var a = e.v("missing_a");
         var b = e.v("missing_b");
-        assertReported(errorExprs(TList.of(e.ifElse(dynamicBool(e), e.seq(a, e.seq()), e.seq(b, e.seq())))), a, b);
+        assertReported(
+                errorExprs(TList.of(
+                        e.ifElse(e.mb.operatorEq(e.dstr("a"), e.dstr("b")), e.seq(a, e.seq()), e.seq(b, e.seq())))),
+                a,
+                b);
     }
 
     @Test
@@ -63,15 +63,18 @@ public final class T0230ErrorAggregationTest {
         var e = new TestMbShorthand();
         var a = e.v("missing_a");
         var b = e.v("missing_b");
+        var c = e.v("missing_c");
         var value = e.eresultOk(e.mb.typesIntBox(), e.mb.as(e.mb.as(e.n(1), e.mb.typesInt()), e.mb.typesIntBox()));
         assertReported(
                 errorExprs(TList.of(e.matchOf(
                         value,
                         "x",
                         new TestMbShorthand.P("ok", e.seq(a, e.seq())),
-                        new TestMbShorthand.P("errs", e.seq(b, e.seq()))))),
+                        new TestMbShorthand.P("errs", e.seq(b, e.seq())),
+                        new TestMbShorthand.P("mixed", e.seq(c, e.seq()))))),
                 a,
-                b);
+                b,
+                c);
     }
 
     @Test

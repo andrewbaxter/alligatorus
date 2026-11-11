@@ -396,6 +396,7 @@ public final class ConstEval {
                 var entries = new TList<ScopeLevel.Entry>();
                 Opt<Value> lastVal = Opt.none();
                 CodeValue pendingDiscard = null;
+                QExprId pendingDiscardLoc = loc;
                 boolean controlEnded = false;
                 boolean failed = false;
                 var sx = xx;
@@ -409,7 +410,8 @@ public final class ConstEval {
                         continue;
                     }
                     if (pendingDiscard != null) {
-                        var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, exprLoc(xx, sub), pendingDiscard));
+                        var dropOpt =
+                                erb.mustErMaybeUnreachable(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
                         if (dropOpt.optIsNone()) {
                             failed = true;
                         } else {
@@ -591,11 +593,12 @@ public final class ConstEval {
                             case EvalOutcome.HasValue hv -> {}
                         }
                         pendingDiscard = new CodeValue(Code.none(exprLoc(xx, sub)), r.outcome());
+                        pendingDiscardLoc = exprLoc(xx, sub);
                     }
                 }
                 if (failed) yield EResult.errs(erb.errors());
                 if (pendingDiscard != null) {
-                    var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, loc, pendingDiscard));
+                    var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
                     if (dropOpt.optIsNone()) yield EResult.errs(erb.errors());
                     codes.add(dropOpt.optUnwrap());
                     pendingDiscard = null;
@@ -952,7 +955,7 @@ public final class ConstEval {
                     xx.scope.adopt(bodyRanScope);
                     var bodyCv = bodyEv.cv();
                     if (bodyCv.value().optIsSome()) {
-                        var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, loc, bodyCv));
+                        var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, loc, bodyCv));
                         if (dropOpt.optIsNone()) {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
@@ -1072,6 +1075,11 @@ public final class ConstEval {
                     }
                     if (exhaustive && e.fallback().optIsSome()) {
                         erb.errPush("Exhaustive match must not have a fallback");
+                        res = EResult.errs(erb.errors());
+                        break matchCompute;
+                    }
+                    if (e.fallback().optIsSome() && Eval.isEResult(xx, baseType)) {
+                        erb.errPush("A match on an eresult names every variant (ok, errs, mixed): no fallback");
                         res = EResult.errs(erb.errors());
                         break matchCompute;
                     }
@@ -1530,7 +1538,23 @@ public final class ConstEval {
                     bodyResult.drainInto(erb.errors());
                     if (catchLevel != null) {
                         popByBox(xx.scope, catchLevel);
-                        tryCatchErrors(xx, loc, erb, e.catchClause().optUnwrap(), bodyExcType.optUnwrap());
+                        catchErrors:
+                        {
+                            var catchObj = e.catchClause().optUnwrap();
+                            var ceNameOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
+                            if (ceNameOpt.optIsNone()) break catchErrors;
+                            var ceName = (Opt.Some<Value>) ceNameOpt.optUnwrap().value();
+                            var ceKeyOpt = erb.mustRes(Eval.extractConstKey(xx, ceName.value()));
+                            if (ceKeyOpt.optIsNone()) break catchErrors;
+                            var ceBindingOpt =
+                                    erb.mustEr(xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap()));
+                            if (ceBindingOpt.optIsNone()) break catchErrors;
+                            var ceScope = xx.scope.fork();
+                            ceScope.pushNamed(ceKeyOpt.optUnwrap(), ceBindingOpt.optUnwrap());
+                            var ceXx = new ExprContext(
+                                    ceScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                            erb.mustErKeep(constEval(ceXx, catchObj.body()));
+                        }
                     }
                     yield EResult.errs(erb.errors());
                 }
@@ -1913,21 +1937,6 @@ public final class ConstEval {
         return withPendingBlocks(xx, loc, erb, wrapped.optUnwrap(), pendingBlocks);
     }
 
-    private static void tryCatchErrors(
-            ExprContext xx, QExprId loc, Erb erb, Expr.TryCatch catchObj, Type exceptionType) {
-        var bnCvOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
-        if (bnCvOpt.optIsNone()) return;
-        var bnv = (Opt.Some<Value>) bnCvOpt.optUnwrap().value();
-        var bnCkOpt = erb.mustRes(Eval.extractConstKey(xx, bnv.value()));
-        if (bnCkOpt.optIsNone()) return;
-        var bindingOpt = erb.mustEr(xx.target.targetInitialBind(xx, loc, exceptionType));
-        if (bindingOpt.optIsNone()) return;
-        var catchScope = xx.scope.fork();
-        catchScope.pushNamed(bnCkOpt.optUnwrap(), bindingOpt.optUnwrap());
-        var catchXx = new ExprContext(catchScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-        erb.mustErKeep(constEval(catchXx, catchObj.body()));
-    }
-
     private static EResult<CodeValue> elementResult(ExprContext xx, EResult<EvalRes> r) {
         var vOpt = r.valueOpt();
         if (vOpt.optIsNone()) return r.reerr();
@@ -1968,7 +1977,7 @@ public final class ConstEval {
             return Opt.none();
         }
         if (finCv.value().optIsNone()) return Opt.some(finCv.code());
-        var dropOpt = erb.mustEr(Eval.dropValue(xx, loc, finCv));
+        var dropOpt = erb.mustEr(Eval.discardValue(xx, loc, finCv));
         if (dropOpt.optIsNone()) return Opt.none();
         var drop = dropOpt.optUnwrap();
         if (drop.codeIsNone()) return Opt.some(finCv.code());

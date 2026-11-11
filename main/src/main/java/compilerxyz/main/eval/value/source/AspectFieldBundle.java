@@ -35,11 +35,18 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
             var requestRes = ImportOverrides.apply(xx, loc, entry);
             if (requestRes.hasErrors()) return requestRes.reerr();
             var request = requestRes.requireValue("bundle entry request");
-            var resolvable = ImportRun.resolvable(xx, request);
             var res = ImportRun.compileRequest(xx, loc, request);
-            if (!resolvable) continue;
             if (res.hasErrors()) return res.reerr();
-            return ImportRun.outcomeValue(xx, loc, res.requireValue("bundle entry"));
+            var outcome = res.requireValue("bundle entry");
+            switch (outcome) {
+                case ImportRun.SpecOutcome.Missing missing -> {
+                    continue;
+                }
+                case ImportRun.SpecOutcome.BundleOut b -> {}
+                case ImportRun.SpecOutcome.ModuleOut m -> {}
+                case ImportRun.SpecOutcome.FileOut f -> {}
+            }
+            return ImportRun.outcomeValue(xx, loc, outcome);
         }
         return EResult.err(loc, "bundle: no entry " + s.value());
     }

@@ -29,13 +29,8 @@ public final class ImportRun {
         record ModuleOut(CompileId compileId, SourceSpecAbsolute abs, CompileRes res) implements SpecOutcome {}
 
         record FileOut(FileHandle handle) implements SpecOutcome {}
-    }
 
-    public static boolean resolvable(ExprContext xx, ImportRequest request) {
-        return switch (xx.vx.ix.gx.sources.sourcesGet(request)) {
-            case Result.Ok<Sources.SourceResolved, String> ok -> true;
-            case Result.Err<Sources.SourceResolved, String> err -> false;
-        };
+        record Missing(SourceSpecAbsolute abs, String reason) implements SpecOutcome {}
     }
 
     public static EResult<SpecOutcome> compileRequest(ExprContext xx, QExprId loc, ImportRequest request) {
@@ -63,7 +58,7 @@ public final class ImportRun {
                     case SourceSpecAbsolute.Remote r -> {}
                     case SourceSpecAbsolute.Virtual v -> {}
                 }
-                return EResult.errs(TList.of(ExprErr.importFailed(loc, abs, err.error())));
+                return EResult.ok(new SpecOutcome.Missing(abs, err.error()));
             }
         }
         var resolved = resolvedResOk.value();
@@ -103,6 +98,8 @@ public final class ImportRun {
 
     public static EResult<CodeValue> outcomeValue(ExprContext xx, QExprId loc, SpecOutcome outcome) {
         return switch (outcome) {
+            case SpecOutcome.Missing missing ->
+                EResult.errs(TList.of(ExprErr.importFailed(loc, missing.abs(), missing.reason())));
             case SpecOutcome.BundleOut b ->
                 EResult.ok(
                         new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ValueEmpty(new TypeBundle(b.base())))));

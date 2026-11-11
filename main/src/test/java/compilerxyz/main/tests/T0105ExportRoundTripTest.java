@@ -532,11 +532,11 @@ public final class T0105ExportRoundTripTest {
         var lib = loweredLib(e, e.eresultOk(e.mb.typesString(), e.dstr("ok-value")));
         var main = e.seq(
                 importLib(e),
-                e.matchOf(
+                e.mb.matchEr(
                         e.fld(e.v("r"), "v"),
                         "x",
-                        e.p("ok", e.call(e.mb.log(), e.v("x"))),
-                        e.p("errs", e.call(e.mb.log(), e.s("errs")))));
+                        e.call(e.mb.log(), e.v("x")),
+                        errs -> e.call(e.mb.log(), e.s("errs"))));
         assertIterableEquals(TList.of("ok-value"), compileLogs(e, lib, main));
     }
 
@@ -551,16 +551,11 @@ public final class T0105ExportRoundTripTest {
                         e.dstr("lib-error")));
         var main = e.seq(
                 importLib(e),
-                e.matchOf(
+                e.mb.matchEr(
                         e.fld(e.v("r"), "v"),
                         "x",
-                        e.p("ok", e.call(e.mb.log(), e.v("x"))),
-                        e.p(
-                                "errs",
-                                e.foreach(
-                                        e.v("x"),
-                                        "err",
-                                        e.call(e.mb.log(), e.callM(e.v("err"), "message", e.tup()))))));
+                        e.call(e.mb.log(), e.v("x")),
+                        errs -> e.foreach(errs, "err", e.call(e.mb.log(), e.callM(e.v("err"), "message", e.tup())))));
         var logs = compileLogs(e, lib, main);
         assertEquals(1, logs.size(), () -> "unexpected: " + logs);
         Assertions.assertTrue(logs.get(0).endsWith("] lib-error"), () -> "unexpected: " + logs);

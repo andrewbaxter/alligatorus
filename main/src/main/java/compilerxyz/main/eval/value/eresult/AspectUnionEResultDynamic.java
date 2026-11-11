@@ -9,25 +9,25 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.gen.AspectUnion;
 import compilerxyz.main.gen.AspectUnion.Variant;
-import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
 
 public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> type) implements AspectUnion {
+    private static final int OK = 0;
+    private static final int ERRS = 1;
 
     @Override
     public TList<Variant> aspectUnionVariants() {
         var out = new TList<Variant>();
         out.add(new Variant(new ConstKey.Str("ok"), type.elementType()));
         out.add(new Variant(new ConstKey.Str("errs"), TypeListDynamic.ofObject(GenExprErr.dynamicType())));
+        out.add(new Variant(new ConstKey.Str("mixed"), new TypeEResultMixedDynamic(type.elementType())));
         return out;
     }
 
@@ -38,10 +38,17 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionEResultDynamic::test base"));
         var hasErrors = b.invokeVirtual(GenCodegenDescriptors.E_RESULT_HAS_ERRORS, baseReg);
-        if (variantIndex == 0) {
-            hasErrors = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, hasErrors, b.constBool(true));
+        var bool = JavaDataDescriptor.DESC_BOOL;
+        if (variantIndex == OK) {
+            return EResult.ok(DynUtil.regToValue(
+                    b.code(), b.op(Opcodes.IXOR, bool, hasErrors, b.constBool(true)), new TypeBoolDynamic()));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), hasErrors, new TypeBoolDynamic()));
+        var hasValue = b.invokeVirtual(GenCodegenDescriptors.E_RESULT_HAS_VALUE, baseReg);
+        if (variantIndex == ERRS) {
+            hasValue = b.op(Opcodes.IXOR, bool, hasValue, b.constBool(true));
+        }
+        return EResult.ok(
+                DynUtil.regToValue(b.code(), b.op(Opcodes.IAND, bool, hasErrors, hasValue), new TypeBoolDynamic()));
     }
 
     @Override
@@ -50,22 +57,8 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
         if (baseRes.hasErrors()) return baseRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("AspectUnionEResultDynamic::extract base"));
-        if (variantIndex == 0) {
-            var what = b.constString("eresult match ok");
-            var value = b.invokeVirtual(GenCodegenDescriptors.E_RESULT_REQUIRE_VALUE, baseReg, what);
-            var elemConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType()));
-            if (elemConsumeRes.hasErrors()) return elemConsumeRes.reerr();
-            var elemDesc = elemConsumeRes
-                    .requireValue("AspectUnionEResultDynamic::extract ok dynamic")
-                    .aspectDynamicJvmClass(xx);
-            if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
-                value = b.checkcast(elemDesc, value);
-            }
-            return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType())));
-        }
-        var errsOpt = b.invokeVirtual(GenCodegenDescriptors.E_RESULT_ERRORS_OPT, baseReg);
-        var errs = b.invokeVirtual(GenCodegenDescriptors.OPT_OPT_UNWRAP, errsOpt);
-        var casted = b.checkcast(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(TList.class)), errs);
-        return EResult.ok(DynUtil.regToValue(b.code(), casted, TypeListDynamic.ofObject(GenExprErr.dynamicType())));
+        if (variantIndex == OK) return EResultVariants.value(xx, loc, b, baseReg, type.elementType(), "eresult ok");
+        if (variantIndex == ERRS) return EResult.ok(EResultVariants.errs(b, baseReg));
+        return EResult.ok(DynUtil.regToValue(b.code(), baseReg, new TypeEResultMixedDynamic(type.elementType())));
     }
 }

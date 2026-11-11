@@ -40,10 +40,6 @@ public final class Erb {
         return false;
     }
 
-    public <T> EResult<T> result(T value) {
-        return errors.isEmpty() ? EResult.ok(value) : EResult.mixed(value, errors);
-    }
-
     public Opt<CodeValue> mustErCv(EResult<CodeValue> r) {
         var cvOpt = mustEr(r);
         if (cvOpt.optIsSome() && cvOpt.optUnwrap().value().optIsNone()) {

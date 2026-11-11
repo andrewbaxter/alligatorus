@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
@@ -79,12 +78,7 @@ public final class T0226DeclaredExceptionTest {
                 e.mb.typesIntBox(),
                 e.call(e.mb.builtin("eval", "expr_loc"), e.stage(e.mb.num(0))),
                 e.s("module-thrown"));
-        var res = failure(TList.of(e.mb.matchOf(
-                failed,
-                e.s("__x"),
-                TList.of(
-                        new TestMb.Branch(e.s("ok"), e.seq()), new TestMb.Branch(e.s("errs"), e.mb.throw_(e.v("__x")))),
-                Opt.none())));
+        var res = failure(TList.of(e.mb.matchEr(failed, "__x", e.seq(), errs -> e.mb.throw_(errs))));
         assertTrue(res.contains("module-thrown"), () -> "the module's thrown errors are its compile errors: " + res);
     }
 }

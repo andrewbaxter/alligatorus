@@ -19,14 +19,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 public final class T0071TryInForeachTest {
     private static SourceExpr tryCall(TestMbShorthand e, SourceExpr errsT, SourceExpr boxT) {
-        return e.matchOf(
+        return e.mb.matchEr(
                 e.mb.tryCatchFinally(
                         e.eresultOk(boxT, e.call(e.lower(e.fld(e.v("fb"), "func")), e.v("arg"))),
                         Opt.some(new TestMb.Catch("__errs", errsT, e.eresultErrs(boxT, e.v("__errs")))),
                         Opt.none()),
                 "__r",
-                e.p("ok", e.v("__r")),
-                e.p("errs", e.mb.return_("m", e.eresultErrs(boxT, e.v("__r")))));
+                e.v("__r"),
+                errs -> e.mb.return_("m", e.eresultErrs(boxT, errs)));
     }
 
     private static void run(Path tmp, String label, boolean inLoop) throws IOException {
@@ -48,11 +48,11 @@ public final class T0071TryInForeachTest {
                         e.let("loc", e.call(e.evalBuiltin("expr_loc"), e.stage(locExpr))),
                         e.ifOnly(
                                 e.v("arg"),
-                                e.matchOf(
+                                e.mb.matchEr(
                                         e.eresultErr(boxT, e.v("loc"), e.s("boom")),
                                         "__x",
-                                        e.p("ok", e.mb.panic(e.s("unreachable"))),
-                                        e.p("errs", e.mb.throw_(e.v("__x"))))),
+                                        e.mb.panic(e.s("unreachable")),
+                                        errs -> e.mb.throw_(errs))),
                         e.ret(e.mb.as(e.n(7), intT))))));
         defs.add(e.let("gb", e.defFunc(e.v("d"), "g")));
         SourceExpr middle = inLoop
@@ -79,14 +79,11 @@ public final class T0071TryInForeachTest {
         var top = new TList<SourceExpr>();
         top.add(e.let("g", e.lower(e.mb.seq(defs))));
         for (var flag : new boolean[] {false, true}) {
-            top.add(e.matchOf(
+            top.add(e.mb.matchEr(
                     e.call(e.v("g"), e.b(flag)),
                     "__u",
-                    e.p("ok", e.call(e.mb.log(), e.cat(e.s("ok "), e.toStr(e.v("__u"))))),
-                    e.p(
-                            "errs",
-                            e.foreach(
-                                    e.v("__u"), "__e", e.call(e.mb.log(), e.callM(e.v("__e"), "message", e.tup()))))));
+                    e.call(e.mb.log(), e.cat(e.s("ok "), e.toStr(e.v("__u")))),
+                    errs -> e.foreach(errs, "__e", e.call(e.mb.log(), e.callM(e.v("__e"), "message", e.tup())))));
         }
         var src = tmp.resolve("src_" + label);
         Files.createDirectories(src);

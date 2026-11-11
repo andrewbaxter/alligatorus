@@ -22,7 +22,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
-import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -64,9 +63,6 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(
                     new AspectUnionEResultDynamic<>(new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType))));
-        }
-        if (key.equals(GenAspectField.AspectId)) {
-            return Opt.some(new AspectFieldEResultConst<>(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindEResultConst<>(this));

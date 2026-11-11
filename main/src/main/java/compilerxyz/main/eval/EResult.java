@@ -73,6 +73,11 @@ public final class EResult<T> {
     }
 
     @CodegenDescriptor
+    public boolean hasValue() {
+        return value.optIsSome();
+    }
+
+    @CodegenDescriptor
     public boolean hasErrors() {
         return errors.optIsSome() && !errors.optUnwrap().isEmpty();
     }

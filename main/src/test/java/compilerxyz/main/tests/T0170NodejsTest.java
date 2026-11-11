@@ -517,17 +517,13 @@ public final class T0170NodejsTest {
                 TList.of(
                         new TestMb.Branch(
                                 mb.str("target"),
-                                mb.matchOf(
+                                mb.matchEr(
                                         mb.call(
                                                 mb.field(mb.scopeUse("__c"), mb.str("cast")),
                                                 mb.lower(mb.field(mb.scopeUse("code"), mb.str("type")))),
-                                        mb.str("__r"),
-                                        TList.of(
-                                                new TestMb.Branch(mb.str("ok"), mb.scopeUse("__r")),
-                                                new TestMb.Branch(
-                                                        mb.str("errs"),
-                                                        mb.panic(mb.str("nodejs: code is not nodejs code")))),
-                                        Opt.none())),
+                                        "__r",
+                                        mb.scopeUse("__r"),
+                                        errs -> mb.panic(mb.str("nodejs: code is not nodejs code")))),
                         new TestMb.Branch(mb.str("none"), mb.panic(mb.str("nodejs: expected code, got none")))),
                 Opt.none());
     }
@@ -588,17 +584,13 @@ public final class T0170NodejsTest {
                                         TList.of(
                                                 new TestMb.Branch(
                                                         mb.str("target"),
-                                                        mb.matchOf(
+                                                        mb.matchEr(
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                mb.str("r"),
-                                                                TList.of(
-                                                                        new TestMb.Branch(
-                                                                                mb.str("ok"), dynStr.apply("ok")),
-                                                                        new TestMb.Branch(
-                                                                                mb.str("errs"), dynStr.apply("errs"))),
-                                                                Opt.none())),
+                                                                "r",
+                                                                dynStr.apply("ok"),
+                                                                errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
                                         Opt.none())))));
         var gx = Helpers.newGx(modules);
@@ -1379,13 +1371,10 @@ public final class T0170NodejsTest {
                                                                                                         mb,
                                                                                                         mb.field(
                                                                                                                 mb
-                                                                                                                        .field(
+                                                                                                                        .erValue(
                                                                                                                                 mb
                                                                                                                                         .scopeUse(
-                                                                                                                                                "res"),
-                                                                                                                                mb
-                                                                                                                                        .str(
-                                                                                                                                                "value")),
+                                                                                                                                                "res")),
                                                                                                                 mb.str(
                                                                                                                         "code")))))))),
                                                         Opt.some(mb.str("")))))))))));

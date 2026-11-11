@@ -199,7 +199,7 @@ public final class T0130DropThrowTest {
                                                                                                 mb.typesEresult(),
                                                                                                 mb.typesCve()),
                                                                                         mb.str("ok")),
-                                                                                mb.matchOf(
+                                                                                mb.matchEr(
                                                                                         mb.call(
                                                                                                 mb
                                                                                                         .evalCodevalueDynamic(),
@@ -222,7 +222,7 @@ public final class T0130DropThrowTest {
                                                                                                                         mb
                                                                                                                                 .field(
                                                                                                                                         mb
-                                                                                                                                                .field(
+                                                                                                                                                .erValue(
                                                                                                                                                         mb
                                                                                                                                                                 .call(
                                                                                                                                                                         mb
@@ -267,10 +267,7 @@ public final class T0130DropThrowTest {
                                                                                                                                                                                                                                                                                 "arg"),
                                                                                                                                                                                                                                                                 mb
                                                                                                                                                                                                                                                                         .str(
-                                                                                                                                                                                                                                                                                "cv")))))))),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "value")),
+                                                                                                                                                                                                                                                                                "cv"))))))))),
                                                                                                                                         mb
                                                                                                                                                 .str(
                                                                                                                                                         "code"))),
@@ -280,18 +277,11 @@ public final class T0130DropThrowTest {
                                                                                                                         mb
                                                                                                                                 .scopeUse(
                                                                                                                                         "outer"))))),
-                                                                                        mb.str("__cvd"),
-                                                                                        TList.of(
-                                                                                                new TestMb.Branch(
-                                                                                                        mb.str("ok"),
-                                                                                                        mb.scopeUse(
-                                                                                                                "__cvd")),
-                                                                                                new TestMb.Branch(
-                                                                                                        mb.str("errs"),
-                                                                                                        mb.panic(
-                                                                                                                mb.str(
-                                                                                                                        "codevalue_dynamic failed")))),
-                                                                                        Opt.none()))),
+                                                                                        "__cvd",
+                                                                                        mb.scopeUse("__cvd"),
+                                                                                        errs -> mb.panic(
+                                                                                                mb.str(
+                                                                                                        "codevalue_dynamic failed"))))),
                                                                 new TestMb.RecordPair(
                                                                         "desc", mb.seqOf(mb.return_(mb.str(name)))),
                                                                 new TestMb.RecordPair(
@@ -667,7 +657,7 @@ public final class T0130DropThrowTest {
                                                                 new TestMb.RecordPair(
                                                                         "use",
                                                                         mb.eresultCveOk(
-                                                                                mb.matchOf(
+                                                                                mb.matchEr(
                                                                                         mb.call(
                                                                                                 mb
                                                                                                         .evalCodevalueDynamic(),
@@ -688,7 +678,7 @@ public final class T0130DropThrowTest {
                                                                                                                         .RecordPair(
                                                                                                                         "code",
                                                                                                                         mb
-                                                                                                                                .matchOf(
+                                                                                                                                .matchEr(
                                                                                                                                         mb
                                                                                                                                                 .call(
                                                                                                                                                         mb
@@ -731,54 +721,32 @@ public final class T0130DropThrowTest {
                                                                                                                                                                                                                                                 ""),
                                                                                                                                                                                                                                 mb
                                                                                                                                                                                                                                         .typesString())))))),
+                                                                                                                                        "__use_p",
                                                                                                                                         mb
-                                                                                                                                                .str(
-                                                                                                                                                        "__use_p"),
-                                                                                                                                        TList
-                                                                                                                                                .of(
-                                                                                                                                                        new TestMb
-                                                                                                                                                                .Branch(
+                                                                                                                                                .field(
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "__use_p"),
+                                                                                                                                                        mb
+                                                                                                                                                                .str(
+                                                                                                                                                                        "code")),
+                                                                                                                                        errs ->
+                                                                                                                                                mb
+                                                                                                                                                        .panic(
                                                                                                                                                                 mb
                                                                                                                                                                         .str(
-                                                                                                                                                                                "ok"),
-                                                                                                                                                                mb
-                                                                                                                                                                        .field(
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .scopeUse(
-                                                                                                                                                                                                "__use_p"),
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .str(
-                                                                                                                                                                                                "code"))),
-                                                                                                                                                        new TestMb
-                                                                                                                                                                .Branch(
-                                                                                                                                                                mb
-                                                                                                                                                                        .str(
-                                                                                                                                                                                "errs"),
-                                                                                                                                                                mb
-                                                                                                                                                                        .panic(
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .str(
-                                                                                                                                                                                                "canary use placeholder failed")))),
-                                                                                                                                        Opt
-                                                                                                                                                .none())),
+                                                                                                                                                                                "canary use placeholder failed")))),
                                                                                                                 new TestMb
                                                                                                                         .RecordPair(
                                                                                                                         "type",
                                                                                                                         mb
                                                                                                                                 .scopeUse(
                                                                                                                                         "outer"))))),
-                                                                                        mb.str("__cvd"),
-                                                                                        TList.of(
-                                                                                                new TestMb.Branch(
-                                                                                                        mb.str("ok"),
-                                                                                                        mb.scopeUse(
-                                                                                                                "__cvd")),
-                                                                                                new TestMb.Branch(
-                                                                                                        mb.str("errs"),
-                                                                                                        mb.panic(
-                                                                                                                mb.str(
-                                                                                                                        "codevalue_dynamic failed")))),
-                                                                                        Opt.none()))),
+                                                                                        "__cvd",
+                                                                                        mb.scopeUse("__cvd"),
+                                                                                        errs -> mb.panic(
+                                                                                                mb.str(
+                                                                                                        "codevalue_dynamic failed"))))),
                                                                 new TestMb.RecordPair("fork", mb.scopeUse("outer")),
                                                                 new TestMb.RecordPair(
                                                                         "merge",

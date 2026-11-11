@@ -39,11 +39,8 @@ public final class T0037ConstHostTest {
                     e.p("some", e.call(e.mb.log(), e.v("v"))),
                     e.p("none", e.call(e.mb.log(), e.s("none")))));
         }
-        out.add(e.matchOf(
-                e.fld(e.v("m"), "r"),
-                "v",
-                e.p("ok", e.call(e.mb.log(), e.v("v"))),
-                e.p("errs", e.call(e.mb.log(), e.s("errs")))));
+        out.add(e.mb.matchEr(
+                e.fld(e.v("m"), "r"), "v", e.call(e.mb.log(), e.v("v")), errs -> e.call(e.mb.log(), e.s("errs"))));
         out.add(e.call(e.mb.log(), e.toStr(e.fld(e.fld(e.v("m"), "bytes"), "len"))));
         for (var x : extra) out.add(x);
         return out;

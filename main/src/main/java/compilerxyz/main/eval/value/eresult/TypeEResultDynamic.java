@@ -29,7 +29,6 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
-import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -81,9 +80,6 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(new AspectUnionEResultDynamic<>(this));
-        }
-        if (key.equals(GenAspectField.AspectId)) {
-            return Opt.some(new AspectFieldEResultDynamic<>(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicEResultDynamic<>(this));

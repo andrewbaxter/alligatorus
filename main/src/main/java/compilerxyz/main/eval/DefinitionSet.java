@@ -338,7 +338,6 @@ public final class DefinitionSet {
         if (!bodyErrors.isEmpty()) return Opt.some(bodyErrors);
         for (var obj : objects) {
             var underlyingType = obj.underlyingType.optUnwrap();
-            var objInternalName = obj.internalName();
             if (obj.compiledClass.optIsNone()) {
                 var internalNameStr = obj.internalName();
                 var soeInternalName = JavaInternalName.of(internalNameStr);
