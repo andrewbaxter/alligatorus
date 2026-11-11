@@ -94,9 +94,13 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "eval.codevalue_dynamic", scopeId = 5039L)
     public static EResult<CodeValue> codevalueDynamic(QExprId loc, Code code, Type type) {
-        var castRes = CodeDynamic.castOpt(loc, code);
-        if (castRes.hasErrors()) return castRes.reerr();
-        var dyn = castRes.requireValue("codevalue_dynamic code");
+        Opt<CodeDynamic> dyn;
+        switch (CodeDynamic.castOpt(loc, code)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> dyn = ok.value();
+            case EResult.Failed<Opt<CodeDynamic>> f -> {
+                return f.failedReerr();
+            }
+        }
         var out = dyn.optIsSome() ? JavaBytecodeUtils.lastOut(dyn.optUnwrap()) : Opt.<JavaBytecodeReg>none();
         if (out.optIsNone()) {
             return EResult.err(loc, "codevalue_dynamic: code defines no value");
@@ -414,11 +418,11 @@ public final class BuiltinBodies {
     }
 
     private static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
-        if (evalResult.valueOpt().optIsNone()) return evalResult.reerr();
-        var cv = evalResult.requireValue("const_eval map").cv();
-        var errs = evalResult.errorsOpt();
-        if (errs.optIsNone() || errs.optUnwrap().isEmpty()) return EResult.ok(cv);
-        return EResult.mixed(cv, errs.optUnwrap());
+        return switch (evalResult) {
+            case EResult.Ok<EvalRes> ok -> EResult.ok(ok.value().cv());
+            case EResult.Mixed<EvalRes> mixed -> EResult.mixed(mixed.value().cv(), mixed.errors());
+            case EResult.Errs<EvalRes> e -> e.failedReerr();
+        };
     }
 
     @BuiltinPath(value = "eval.expr_context", scopeId = 5017L)

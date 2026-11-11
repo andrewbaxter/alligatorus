@@ -38,9 +38,13 @@ public final class ImportOverrides {
                 }
                 override = found.optUnwrap();
             }
-            var loaderRes = override.set().install(xx, loc);
-            if (loaderRes.hasErrors()) return loaderRes.reerr();
-            var loader = loaderRes.requireValue("ImportOverrides::apply install");
+            DefinitionSetClassLoader loader;
+            switch (override.set().install(xx, loc)) {
+                case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
+                case EResult.Failed<DefinitionSetClassLoader> f -> {
+                    return f.failedReerr();
+                }
+            }
             var function = override.function();
             var binaryName = function.compiledClass.optUnwrap().binaryName;
             Method method;

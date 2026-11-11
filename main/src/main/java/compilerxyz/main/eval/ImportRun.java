@@ -133,12 +133,12 @@ public final class ImportRun {
                 yield EResult.ok(finalRes.optUnwrap());
             }
             case SpecOutcome.FileOut f -> {
-                var liftRes = GenAspectLift.get(xx, loc, GenFileHandle.dynamicType());
-                if (liftRes.hasErrors()) yield liftRes.reerr();
-                var valueRes = liftRes.requireValue("import file lift").aspectLiftLift(xx, loc, f.handle());
-                if (valueRes.hasErrors()) yield valueRes.reerr();
-                var constant =
-                        new CodeValue(Code.none(loc), EvalOutcome.ofValue(valueRes.requireValue("import file value")));
+                var erb = new Erb(loc);
+                var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, GenFileHandle.dynamicType()));
+                if (liftOpt.optIsNone()) yield erb.failed();
+                var valueOpt = erb.mustEr(liftOpt.optUnwrap().aspectLiftLift(xx, loc, f.handle()));
+                if (valueOpt.optIsNone()) yield erb.failed();
+                var constant = new CodeValue(Code.none(loc), EvalOutcome.ofValue(valueOpt.optUnwrap()));
                 yield Eval.typecheckConvert(xx, loc, GenFileHandle.dynamicType(), constant);
             }
         };

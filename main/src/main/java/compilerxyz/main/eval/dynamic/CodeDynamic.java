@@ -22,10 +22,12 @@ public record CodeDynamic(CodeLoc loc, JavaBytecode code) implements TargetCode,
     }
 
     public static EResult<CodeDynamic> castRequired(QExprId loc, Code code, String message) {
-        var res = Code.codeCast(loc, code, CodeDynamic.class);
-        if (res.hasErrors()) return res.reerr();
-        var opt = res.requireValue("CodeDynamic::castRequired");
-        if (opt.optIsNone()) return EResult.err(loc, message);
-        return EResult.ok(opt.optUnwrap());
+        return switch (Code.codeCast(loc, code, CodeDynamic.class)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> {
+                if (ok.value().optIsNone()) yield EResult.err(loc, message);
+                yield EResult.ok(ok.value().optUnwrap());
+            }
+            case EResult.Failed<Opt<CodeDynamic>> f -> f.failedReerr();
+        };
     }
 }

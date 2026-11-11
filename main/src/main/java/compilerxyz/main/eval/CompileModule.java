@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import static compilerxyz.prelude.util.MustCast.mustCast;
 
+import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
@@ -132,24 +133,28 @@ public final class CompileModule {
                         cix.importState,
                         Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType())),
                         Opt.none());
-                var res = GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState);
-                if (res.hasErrors()) {
-                    evalResult = new EvalOutcome.Err(res.errorsOpt().optUnwrap());
-                    break evalBlock;
+                Binding binding;
+                switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState)) {
+                    case EResult.Ok<Binding> ok -> binding = ok.value();
+                    case EResult.Failed<Binding> f -> {
+                        evalResult = new EvalOutcome.Err(f.failedErrors());
+                        break evalBlock;
+                    }
                 }
-                var binding = res.requireValue("Eval::eval installRoot");
                 evalXx.vx.ix.builtinScopeRootBinding = Opt.some(binding);
                 var scopeEntries = new TMap<ConstKey, Binding>();
                 scopeEntries.put(new ConstKey.Str(Eval.KEY_BUILTINS), binding);
                 for (var entry : scopeEntries.entrySet()) {
                     evalRootScope.pushNamed(entry.getKey(), entry.getValue());
                 }
-                var cvRes = ConstEval.constEval(evalXx, rootExpr);
-                if (cvRes.hasErrors()) {
-                    evalResult = new EvalOutcome.Err(cvRes.errorsOpt().optUnwrap());
-                    break evalBlock;
+                EvalRes evalRes;
+                switch (ConstEval.constEval(evalXx, rootExpr)) {
+                    case EResult.Ok<EvalRes> ok -> evalRes = ok.value();
+                    case EResult.Failed<EvalRes> f -> {
+                        evalResult = new EvalOutcome.Err(f.failedErrors());
+                        break evalBlock;
+                    }
                 }
-                var evalRes = cvRes.requireValue("Eval::eval constEval");
                 var cv = evalRes.cv();
                 Opt<CodeDynamicReg> stage1Code;
                 Opt<Value> rootValue = cv.value();
@@ -158,12 +163,14 @@ public final class CompileModule {
                                         evalXx, rootValue.optUnwrap().valueType())
                                 .optIsSome();
                 if (!rootDynamic) {
-                    var codeDynCast = CodeDynamic.castOpt(evalRootLoc, cv.code());
-                    if (codeDynCast.hasErrors()) {
-                        evalResult = new EvalOutcome.Err(codeDynCast.errorsOpt().optUnwrap());
-                        break evalBlock;
+                    Opt<CodeDynamic> codeDyn;
+                    switch (CodeDynamic.castOpt(evalRootLoc, cv.code())) {
+                        case EResult.Ok<Opt<CodeDynamic>> ok -> codeDyn = ok.value();
+                        case EResult.Failed<Opt<CodeDynamic>> f -> {
+                            evalResult = new EvalOutcome.Err(f.failedErrors());
+                            break evalBlock;
+                        }
                     }
-                    var codeDyn = codeDynCast.requireValue("codeDyn");
                     if (codeDyn.optIsNone()) {
                         stage1Code = Opt.none();
                     } else {
@@ -172,12 +179,13 @@ public final class CompileModule {
                         stage1Code = Opt.some(nb.code(nb.constNull()));
                     }
                 } else {
-                    var dynamicRes = DynUtil.materialize(evalXx, evalRootLoc, cv);
-                    if (dynamicRes.hasErrors()) {
-                        evalResult = new EvalOutcome.Err(dynamicRes.errorsOpt().optUnwrap());
-                        break evalBlock;
+                    switch (DynUtil.materialize(evalXx, evalRootLoc, cv)) {
+                        case EResult.Ok<CodeDynamicReg> ok -> stage1Code = Opt.some(ok.value());
+                        case EResult.Failed<CodeDynamicReg> f -> {
+                            evalResult = new EvalOutcome.Err(f.failedErrors());
+                            break evalBlock;
+                        }
                     }
-                    stage1Code = Opt.some(dynamicRes.requireValue("Eval::eval materialize"));
                 }
                 if (stage1Code.optIsNone()) {
                     evalResult = new EvalOutcome.Ok(rootValue, new TList<>());
@@ -291,13 +299,13 @@ public final class CompileModule {
                     var bytecode = cw.toByteArray();
                     var dependencyLoaders = new TList<DefinitionSetClassLoader>();
                     for (var ds : refs.defSets().values()) {
-                        var installRes = ds.install(evalXx, evalRootLoc);
-                        if (installRes.hasErrors()) {
-                            evalResult =
-                                    new EvalOutcome.Err(installRes.errorsOpt().optUnwrap());
-                            break evalBlock;
+                        switch (ds.install(evalXx, evalRootLoc)) {
+                            case EResult.Ok<DefinitionSetClassLoader> ok -> dependencyLoaders.add(ok.value());
+                            case EResult.Failed<DefinitionSetClassLoader> f -> {
+                                evalResult = new EvalOutcome.Err(f.failedErrors());
+                                break evalBlock;
+                            }
                         }
-                        dependencyLoaders.add(installRes.requireValue("EvalRoot::run install"));
                     }
                     var loader = DynUtil.classLoaderOrCreate(evalXx.vx.ix, dependencyLoaders);
                     loader.registerClass(evalBinaryName, bytecode);
@@ -314,9 +322,12 @@ public final class CompileModule {
                     try {
                         result = rootClass.getDeclaredMethod("run").invoke(null);
                     } catch (InvocationTargetException e) {
-                        var thrown =
-                                EvalRoot.thrownErrors(loader, evalRootLoc, e, "Generated root class " + evalBinaryName);
-                        evalResult = new EvalOutcome.Err(thrown.errorsOpt().optUnwrap());
+                        switch (EvalRoot.<Object>thrownErrors(
+                                loader, evalRootLoc, e, "Generated root class " + evalBinaryName)) {
+                            case EResult.Ok<Object> unexpected ->
+                                throw new IllegalStateException("EvalRoot.thrownErrors returned a value");
+                            case EResult.Failed<Object> f -> evalResult = new EvalOutcome.Err(f.failedErrors());
+                        }
                         break evalBlock;
                     } catch (ReflectiveOperationException e) {
                         throw new AssertionError("Generated root class " + evalBinaryName + " invoke failed", e);
@@ -327,19 +338,19 @@ public final class CompileModule {
                 if (!rootDynamic) {
                     finalValue = rootValue;
                 } else {
-                    var liftRes = GenAspectLift.get(
-                            evalXx, evalRootLoc, rootValue.optUnwrap().valueType());
-                    if (liftRes.hasErrors()) {
-                        evalResult = new EvalOutcome.Err(liftRes.errorsOpt().optUnwrap());
+                    var liftErb = new Erb(evalRootLoc);
+                    var liftAspect = liftErb.mustEr(GenAspectLift.get(
+                            evalXx, evalRootLoc, rootValue.optUnwrap().valueType()));
+                    if (liftAspect.optIsNone()) {
+                        evalResult = new EvalOutcome.Err(liftErb.errors());
                         break evalBlock;
                     }
-                    var liftAspect = liftRes.requireValue("Eval::eval lift aspect");
-                    var liftedRes = liftAspect.aspectLiftLift(evalXx, evalRootLoc, rawResult);
-                    if (liftedRes.hasErrors()) {
-                        evalResult = new EvalOutcome.Err(liftedRes.errorsOpt().optUnwrap());
+                    var lifted = liftErb.mustEr(liftAspect.optUnwrap().aspectLiftLift(evalXx, evalRootLoc, rawResult));
+                    if (lifted.optIsNone()) {
+                        evalResult = new EvalOutcome.Err(liftErb.errors());
                         break evalBlock;
                     }
-                    finalValue = Opt.some(liftedRes.requireValue("Eval::eval lift result"));
+                    finalValue = lifted;
                 }
                 evalResult = new EvalOutcome.Ok(finalValue, evalVx.logs);
             }
@@ -376,23 +387,22 @@ public final class CompileModule {
                                     cix.localDependencies,
                                     cix.localData);
                         }
-                        var exportErrors = new TList<ExprErr>();
-                        var exportArt =
-                                Exporters.exportValue(xx, rootLoc, ok.value().optUnwrap());
-                        if (exportArt.hasErrors()) {
-                            exportArt.drainInto(exportErrors);
-                            return new CompileModuleResult(
-                                    new CompileRes(
-                                            startMs,
-                                            System.currentTimeMillis(),
-                                            allLogs,
-                                            cix.local(),
-                                            new CompileResResult.Err(exportErrors)),
-                                    cix.dependencies,
-                                    cix.localDependencies,
-                                    cix.localData);
+                        Artifact artifact;
+                        switch (Exporters.exportValue(xx, rootLoc, ok.value().optUnwrap())) {
+                            case EResult.Ok<Artifact> exported -> artifact = exported.value();
+                            case EResult.Failed<Artifact> f -> {
+                                return new CompileModuleResult(
+                                        new CompileRes(
+                                                startMs,
+                                                System.currentTimeMillis(),
+                                                allLogs,
+                                                cix.local(),
+                                                new CompileResResult.Err(f.failedErrors())),
+                                        cix.dependencies,
+                                        cix.localDependencies,
+                                        cix.localData);
+                            }
                         }
-                        var artifact = exportArt.requireValue("ArtifactSupport::exportArtifact artifact");
                         return new CompileModuleResult(
                                 new CompileRes(
                                         startMs,
