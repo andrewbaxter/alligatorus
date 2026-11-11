@@ -23,8 +23,7 @@ public record AspectFieldEResultMixedDynamic(TypeEResultMixedDynamic type) imple
         if (selfRes.hasErrors()) return selfRes.reerr();
         var b = new JavaBytecodeBuilder(loc);
         JavaBytecodeReg selfReg = b.reg(selfRes.requireValue("AspectFieldEResultMixedDynamic self"));
-        if (key.equals(VALUE))
-            return EResultVariants.value(xx, loc, b, selfReg, type.elementType(), "eresult mixed value");
-        return EResult.ok(EResultVariants.errs(b, selfReg));
+        if (key.equals(VALUE)) return EResultVariants.mixedValue(xx, loc, b, selfReg, type.elementType());
+        return EResult.ok(EResultVariants.mixedErrors(b, selfReg));
     }
 }

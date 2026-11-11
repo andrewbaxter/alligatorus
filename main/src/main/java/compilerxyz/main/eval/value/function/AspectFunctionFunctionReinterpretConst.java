@@ -11,13 +11,11 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
 
 public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretConst type) implements AspectFunction {
@@ -41,21 +39,11 @@ public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretCons
         var mismatchKey = new JumpKey();
         var doneKey = new JumpKey();
         b.branch(Opcodes.IFEQ, mismatchKey, isTarget);
-        var ok = b.invokeStatic(
-                JavaInternalName.fromClass(EResult.class),
-                "ok",
-                JavaMethodDescriptor.fromParts(eresultDesc, TList.of(JvmConstants.DESC_OBJECT)),
-                b.checkcast(args.targetJvmClass(), value));
+        var ok = b.invokeStatic(GenCodegenDescriptors.E_RESULT_OK, b.checkcast(args.targetJvmClass(), value));
         b.jump(doneKey, ok);
         b.land(mismatchKey);
         var err = b.invokeStatic(
-                JavaInternalName.fromClass(EResult.class),
-                "err",
-                JavaMethodDescriptor.fromParts(
-                        eresultDesc,
-                        TList.of(
-                                JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(QExprId.class)),
-                                JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(String.class)))),
+                GenCodegenDescriptors.E_RESULT_ERR,
                 errLoc,
                 b.constString("reinterpret: value is not a " + args.targetType().typeDesc()));
         b.jump(doneKey, err);

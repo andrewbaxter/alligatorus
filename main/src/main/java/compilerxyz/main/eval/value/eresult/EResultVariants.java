@@ -20,28 +20,48 @@ import compilerxyz.prelude.util.TList;
 final class EResultVariants {
     private EResultVariants() {}
 
-    static EResult<CodeValue> value(
-            ExprContext xx,
-            QExprId loc,
-            JavaBytecodeBuilder b,
-            JavaBytecodeReg eresult,
-            Type elementType,
-            String what) {
-        var value = b.invokeVirtual(GenCodegenDescriptors.E_RESULT_REQUIRE_VALUE, eresult, b.constString(what));
+    static EResult<CodeValue> okValue(
+            ExprContext xx, QExprId loc, JavaBytecodeBuilder b, JavaBytecodeReg eresult, Type elementType) {
+        var ok = b.checkcast(desc(EResult.Ok.class), eresult);
+        return element(xx, loc, b, b.invokeVirtual(GenCodegenDescriptors.OK_VALUE, ok), elementType);
+    }
+
+    static EResult<CodeValue> mixedValue(
+            ExprContext xx, QExprId loc, JavaBytecodeBuilder b, JavaBytecodeReg eresult, Type elementType) {
+        var mixed = b.checkcast(desc(EResult.Mixed.class), eresult);
+        return element(xx, loc, b, b.invokeVirtual(GenCodegenDescriptors.MIXED_VALUE, mixed), elementType);
+    }
+
+    static CodeValue errsErrors(JavaBytecodeBuilder b, JavaBytecodeReg eresult) {
+        var errs = b.checkcast(desc(EResult.Errs.class), eresult);
+        return errorList(b, b.invokeVirtual(GenCodegenDescriptors.ERRS_ERRORS, errs));
+    }
+
+    static CodeValue mixedErrors(JavaBytecodeBuilder b, JavaBytecodeReg eresult) {
+        var mixed = b.checkcast(desc(EResult.Mixed.class), eresult);
+        return errorList(b, b.invokeVirtual(GenCodegenDescriptors.MIXED_ERRORS, mixed));
+    }
+
+    private static JavaDataDescriptor desc(Class<?> klass) {
+        return JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(klass));
+    }
+
+    private static EResult<CodeValue> element(
+            ExprContext xx, QExprId loc, JavaBytecodeBuilder b, JavaBytecodeReg raw, Type elementType) {
+        var value = raw;
         var registerType = TypeForms.registerForm(xx, elementType);
         var elemDynRes = GenAspectDynamic.get(xx, loc, registerType);
         if (elemDynRes.hasErrors()) return elemDynRes.reerr();
-        var elemDesc = elemDynRes.requireValue("EResultVariants value dynamic").aspectDynamicJvmClass(xx);
+        var elemDesc =
+                elemDynRes.requireValue("EResultVariants element dynamic").aspectDynamicJvmClass(xx);
         if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
             value = b.checkcast(elemDesc, value);
         }
         return EResult.ok(DynUtil.regToValue(b.code(), value, registerType));
     }
 
-    static CodeValue errs(JavaBytecodeBuilder b, JavaBytecodeReg eresult) {
-        var errsOpt = b.invokeVirtual(GenCodegenDescriptors.E_RESULT_ERRORS_OPT, eresult);
-        var errs = b.invokeVirtual(GenCodegenDescriptors.OPT_OPT_UNWRAP, errsOpt);
-        var casted = b.checkcast(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(TList.class)), errs);
+    private static CodeValue errorList(JavaBytecodeBuilder b, JavaBytecodeReg errors) {
+        var casted = b.checkcast(desc(TList.class), errors);
         return DynUtil.regToValue(b.code(), casted, TypeListDynamic.ofObject(GenExprErr.dynamicType()));
     }
 }

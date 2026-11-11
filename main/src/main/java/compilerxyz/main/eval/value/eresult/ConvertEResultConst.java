@@ -8,15 +8,11 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
-import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.MustCast;
-import compilerxyz.prelude.util.TList;
 
 public record ConvertEResultConst<T extends Type>(TypeEResultConst<T> type) {
     public EResult<CodeValue> convertToDynamic(ExprContext xx, QExprId loc, CodeValue cv) {
@@ -38,12 +34,8 @@ public record ConvertEResultConst<T extends Type>(TypeEResultConst<T> type) {
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        var eresultIntname = JavaInternalName.fromClass(EResult.class);
         var out = b.invokeStatic(
-                eresultIntname,
-                "ok",
-                JavaMethodDescriptor.fromParts(
-                        JavaDataDescriptor.fromInternalName(eresultIntname), TList.of(JvmConstants.DESC_OBJECT)),
+                GenCodegenDescriptors.E_RESULT_OK,
                 b.reg(payloadRes.requireValue("TypeEResultConst::toDynamic payload register")));
         return EResult.ok(DynUtil.regToValue(b.code(), out, dynamic));
     }

@@ -5,94 +5,200 @@ import compilerxyz.prelude.util.Assert;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
-public final class EResult<T> {
-    private final Opt<T> value;
-    private final Opt<TList<ExprErr>> errors;
+public sealed interface EResult<T> permits EResult.Ok, EResult.Failed {
+    record Ok<T>(@CodegenDescriptor T value) implements EResult<T> {
+        @Override
+        public Opt<T> valueOpt() {
+            return Opt.some(value);
+        }
 
-    private EResult(Opt<T> value, Opt<TList<ExprErr>> errors) {
-        this.value = value;
-        this.errors = errors;
+        @Override
+        public T requireValue(String context) {
+            return value;
+        }
+
+        @Override
+        public Opt<TList<ExprErr>> errorsOpt() {
+            return Opt.none();
+        }
+
+        @Override
+        public boolean hasErrors() {
+            return false;
+        }
+
+        @Override
+        public void drainInto(TList<ExprErr> sink) {}
+
+        @Override
+        public <U> EResult<U> reerr() {
+            throw new IllegalStateException("EResult::reerr of an ok result");
+        }
     }
 
-    public static <T> EResult<T> ok(T value) {
-        return new EResult<>(Opt.some(value), Opt.none());
+    sealed interface Failed<T> extends EResult<T> permits EResult.Errs, EResult.Mixed {
+        TList<ExprErr> failedErrors();
+
+        <U> EResult<U> failedReerr();
     }
 
-    public static <T> EResult<T> err(QExprId loc, String message) {
+    record Errs<T>(@CodegenDescriptor TList<ExprErr> errors) implements Failed<T> {
+        public Errs {
+            if (errors.isEmpty())
+                throw new IllegalStateException("EResult.Errs: an error result holds at least one error");
+        }
+
+        @Override
+        public TList<ExprErr> failedErrors() {
+            return errors;
+        }
+
+        @Override
+        public <U> EResult<U> failedReerr() {
+            return new Errs<>(errors);
+        }
+
+        @Override
+        public Opt<T> valueOpt() {
+            return Opt.none();
+        }
+
+        @Override
+        public T requireValue(String context) {
+            throw new IllegalStateException(context + " returned errors: " + errors);
+        }
+
+        @Override
+        public Opt<TList<ExprErr>> errorsOpt() {
+            return Opt.some(errors);
+        }
+
+        @Override
+        public boolean hasErrors() {
+            return true;
+        }
+
+        @Override
+        public void drainInto(TList<ExprErr> sink) {
+            EResult.drainErrors(errors, sink);
+        }
+
+        @Override
+        public <U> EResult<U> reerr() {
+            return failedReerr();
+        }
+    }
+
+    record Mixed<T>(@CodegenDescriptor T value, @CodegenDescriptor TList<ExprErr> errors) implements Failed<T> {
+        public Mixed {
+            if (errors.isEmpty())
+                throw new IllegalStateException("EResult.Mixed: a mixed result holds at least one error");
+        }
+
+        @Override
+        public TList<ExprErr> failedErrors() {
+            return errors;
+        }
+
+        @Override
+        public <U> EResult<U> failedReerr() {
+            return new Errs<>(errors);
+        }
+
+        @Override
+        public Opt<T> valueOpt() {
+            return Opt.some(value);
+        }
+
+        @Override
+        public T requireValue(String context) {
+            return value;
+        }
+
+        @Override
+        public Opt<TList<ExprErr>> errorsOpt() {
+            return Opt.some(errors);
+        }
+
+        @Override
+        public boolean hasErrors() {
+            return true;
+        }
+
+        @Override
+        public void drainInto(TList<ExprErr> sink) {
+            EResult.drainErrors(errors, sink);
+        }
+
+        @Override
+        public <U> EResult<U> reerr() {
+            return failedReerr();
+        }
+    }
+
+    @CodegenDescriptor
+    static <T> EResult<T> ok(T value) {
+        return new Ok<>(value);
+    }
+
+    @CodegenDescriptor
+    static <T> EResult<T> err(QExprId loc, String message) {
         var errs = new TList<ExprErr>();
         errs.add(ExprErr.opaque(loc, message));
-        return new EResult<>(Opt.none(), Opt.some(errs));
+        return new Errs<>(errs);
     }
 
-    public static <T> EResult<T> errs(TList<ExprErr> errors) {
-        return new EResult<>(Opt.none(), Opt.some(errors));
+    @CodegenDescriptor
+    static <T> EResult<T> errs(TList<ExprErr> errors) {
+        return new Errs<>(errors);
     }
 
-    public static <T> EResult<TList<T>> collect(TList<EResult<T>> results) {
+    static <T> EResult<T> mixed(T value, TList<ExprErr> errors) {
+        return new Mixed<>(value, errors);
+    }
+
+    static <T> EResult<TList<T>> collect(TList<EResult<T>> results) {
         var values = new TList<T>(results.size());
         var errs = new TList<ExprErr>();
         for (var r : results) {
-            if (r.hasErrors()) {
-                r.drainInto(errs);
-            } else {
-                values.add(r.requireValue("EResult::collect element"));
+            switch (r) {
+                case Ok<T> ok -> values.add(ok.value());
+                case Failed<T> failed -> errs.addAll(failed.failedErrors());
             }
         }
         if (!errs.isEmpty()) return errs(errs);
         return ok(values);
     }
 
-    public static <T> EResult<T> errsOf(EResult<?>... results) {
+    static <T> EResult<T> errsOf(EResult<?>... results) {
         var errs = new TList<ExprErr>();
-        for (var r : results) r.drainInto(errs);
-        return new EResult<>(Opt.none(), Opt.some(errs));
-    }
-
-    public static <T> EResult<T> mixed(T value, TList<ExprErr> errors) {
-        return new EResult<>(Opt.some(value), Opt.some(errors));
-    }
-
-    public Opt<T> valueOpt() {
-        return value;
-    }
-
-    @CodegenDescriptor
-    public T requireValue(String context) {
-        if (value.optIsNone()) {
-            if (errors.optIsSome() && !errors.optUnwrap().isEmpty()) {
-                throw new IllegalStateException(context + " returned errors: " + errors.optUnwrap());
+        for (var r : results) {
+            switch (r) {
+                case Ok<?> ok -> {}
+                case Failed<?> failed -> errs.addAll(failed.failedErrors());
             }
-            throw new IllegalStateException(context + " returned neither value nor errors");
         }
-        return value.optUnwrap();
+        return new Errs<>(errs);
     }
 
-    @CodegenDescriptor
-    public Opt<TList<ExprErr>> errorsOpt() {
-        return errors;
-    }
-
-    @CodegenDescriptor
-    public boolean hasValue() {
-        return value.optIsSome();
-    }
-
-    @CodegenDescriptor
-    public boolean hasErrors() {
-        return errors.optIsSome() && !errors.optUnwrap().isEmpty();
-    }
-
-    public void drainInto(TList<ExprErr> sink) {
-        if (errors.optIsNone()) return;
+    private static void drainErrors(TList<ExprErr> errors, TList<ExprErr> sink) {
         Assert.notSame(
-                errors.optUnwrap(),
+                errors,
                 sink,
                 "EResult.drainInto: sink is this result's own error list; the caller aliased an"
                         + " error accumulator into a result it then drained back into the same accumulator");
-        sink.addAll(errors.optUnwrap());
+        sink.addAll(errors);
     }
 
-    public <U> EResult<U> reerr() {
-        return new EResult<>(Opt.none(), errors);
-    }
+    Opt<T> valueOpt();
+
+    T requireValue(String context);
+
+    Opt<TList<ExprErr>> errorsOpt();
+
+    boolean hasErrors();
+
+    void drainInto(TList<ExprErr> sink);
+
+    <U> EResult<U> reerr();
 }
