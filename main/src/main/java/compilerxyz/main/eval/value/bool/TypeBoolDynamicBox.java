@@ -15,6 +15,7 @@ import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -127,9 +128,14 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
         } else if (sourceType
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_BOOL_DYNAMIC_IDENTITY)
                 .optIsSome()) {
-            var dynRes = DynUtil.valueReg(xx, loc, cv);
-            if (dynRes.hasErrors()) return dynRes.reerr();
-            raw = b.reg(dynRes.requireValue("TypeBoolDynamicBox::typeCastFrom realize"));
+            CodeDynamicReg dynValue;
+            switch (DynUtil.valueReg(xx, loc, cv)) {
+                case EResult.Ok<CodeDynamicReg> ok -> dynValue = ok.value();
+                case EResult.Failed<CodeDynamicReg> failed -> {
+                    return failed.failedReerr();
+                }
+            }
+            raw = b.reg(dynValue);
         } else {
             return EResult.err(loc, "TypeBoolDynamicBox::typeCastFrom: source is not a bool");
         }
@@ -147,14 +153,19 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_BOOL_DYNAMIC_BOX_IDENTITY)
                 .optIsSome()) return EResult.ok(cv);
-        var selfRes = DynUtil.valueReg(xx, loc, cv);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var raw = b.invokeVirtual(
                 JavaInternalName.fromClass(Boolean.class),
                 "booleanValue",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
-                b.reg(selfRes.requireValue("selfDyn")));
+                b.reg(selfDyn));
         return EResult.ok(DynUtil.regToValue(b.code(), raw, new TypeBoolDynamic()));
     }
 

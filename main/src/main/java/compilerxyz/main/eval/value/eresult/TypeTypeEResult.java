@@ -79,10 +79,12 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var tt = MustCast.mustCast(TypeTypeEResult.class, self);
-            var heldRes = Exporters.exportType(xx, loc, tt.type);
-            if (heldRes.hasErrors()) return heldRes.reerr();
-            var body = new ArtifactTypeOfType(heldRes.requireValue("TypeTypeEResult::export held type"));
-            return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactTypeOfTypeCodec.toValue(body))));
+            return switch (Exporters.exportType(xx, loc, tt.type)) {
+                case EResult.Ok<Artifact> heldArt ->
+                    EResult.ok(new Artifact.Inline(
+                            makeBody.apply(ArtifactTypeOfTypeCodec.toValue(new ArtifactTypeOfType(heldArt.value())))));
+                case EResult.Failed<Artifact> failed -> failed.failedReerr();
+            };
         }
 
         @Override
@@ -94,10 +96,14 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
             } catch (Json.DeserializationException e) {
                 throw new CacheDamaged("TypeTypeEResult data: failed to parse ArtifactTypeOfType: " + e.getMessage());
             }
-            var heldRes = ArtifactSupport.importArtifact(xx, loc, body.type());
-            if (heldRes.hasErrors()) return heldRes.reerr();
-            TypeEResultDynamic<Type> held = MustCast.mustCast(
-                    TypeEResultDynamic.class, heldRes.requireValue("TypeTypeEResult::import held type"));
+            Object heldObject;
+            switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
+                case EResult.Ok<Object> ok -> heldObject = ok.value();
+                case EResult.Failed<Object> failed -> {
+                    return failed.failedReerr();
+                }
+            }
+            TypeEResultDynamic<Type> held = MustCast.mustCast(TypeEResultDynamic.class, heldObject);
             return EResult.ok(new TypeTypeEResult<>(held));
         }
     };

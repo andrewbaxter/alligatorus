@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.bool;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -17,13 +18,13 @@ public final class AspectOperatorNeBoolDynamic implements AspectOperatorNe {
 
     @Override
     public EResult<CodeValue> aspectOperatorNeNe(ExprContext xx, QExprId loc, CodeValue base, CodeValue reference) {
-        var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
-        var refRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference);
-        if (baseRes.hasErrors() || refRes.hasErrors()) return EResult.errsOf(baseRes, refRes);
+        var erb = new Erb(loc);
+        var baseDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base));
+        var refDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference));
+        if (baseDynOpt.optIsNone() || refDynOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("bool ne base"));
-        var out = b.op(
-                Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, baseReg, b.reg(refRes.requireValue("bool ne reference")));
+        var baseReg = b.reg(baseDynOpt.optUnwrap());
+        var out = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, baseReg, b.reg(refDynOpt.optUnwrap()));
         return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
     }
 }

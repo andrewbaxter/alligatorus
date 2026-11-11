@@ -120,9 +120,14 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var eresult = MustCast.mustCast(TypeEResultConst.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, eresult.artifactIdCell, () -> {
-                var elementArtRes = Exporters.exportType(xx, loc, eresult.elementType);
-                if (elementArtRes.hasErrors()) return elementArtRes.reerr();
-                var body = new ArtifactEResultType(elementArtRes.requireValue("TypeEResultConst::export element"));
+                Artifact elementArt;
+                switch (Exporters.exportType(xx, loc, eresult.elementType)) {
+                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
+                    case EResult.Failed<Artifact> failed -> {
+                        return failed.failedReerr();
+                    }
+                }
+                var body = new ArtifactEResultType(elementArt);
                 return EResult.ok(makeBody.apply(ArtifactEResultTypeCodec.toValue(body)));
             });
         }
@@ -153,10 +158,15 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                    xx2, loc2, body.elementType());
-                            var out = new TypeEResultConst<>(
-                                    elementRes.requireValue("TypeEResultConst::finalizer element type"));
+                            Type elementT;
+                            switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> ok -> elementT = ok.value();
+                                case EResult.Failed<Type> failed ->
+                                    throw new IllegalStateException(
+                                            "TypeEResultConst::finalizer element type: " + failed.failedErrors());
+                            }
+                            var out = new TypeEResultConst<>(elementT);
                             out.artifactIdCell.set(idValue);
                             return out;
                         };

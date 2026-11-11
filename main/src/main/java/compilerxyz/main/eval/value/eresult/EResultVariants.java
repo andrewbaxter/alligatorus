@@ -12,6 +12,7 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.list.TypeListDynamic;
+import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenExprErr;
@@ -50,10 +51,14 @@ final class EResultVariants {
             ExprContext xx, QExprId loc, JavaBytecodeBuilder b, JavaBytecodeReg raw, Type elementType) {
         var value = raw;
         var registerType = TypeForms.registerForm(xx, elementType);
-        var elemDynRes = GenAspectDynamic.get(xx, loc, registerType);
-        if (elemDynRes.hasErrors()) return elemDynRes.reerr();
-        var elemDesc =
-                elemDynRes.requireValue("EResultVariants element dynamic").aspectDynamicJvmClass(xx);
+        AspectDynamic elemDyn;
+        switch (GenAspectDynamic.get(xx, loc, registerType)) {
+            case EResult.Ok<AspectDynamic> ok -> elemDyn = ok.value();
+            case EResult.Failed<AspectDynamic> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        var elemDesc = elemDyn.aspectDynamicJvmClass(xx);
         if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
             value = b.checkcast(elemDesc, value);
         }

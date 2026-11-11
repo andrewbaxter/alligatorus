@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.function;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
@@ -24,6 +25,7 @@ import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) implements AspectFunction {
 
@@ -33,9 +35,13 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
             return EResult.err(loc, "aspect_lookup: arg has no compile-time value");
         }
         var argVal = argument.value().optUnwrap();
-        var partsRes = Eval.recordParts(xx, loc, argVal, 3, "aspect_lookup (subject, aspect_type, xx)");
-        if (partsRes.hasErrors()) return partsRes.reerr();
-        var parts = partsRes.requireValue("aspect_lookup parts");
+        TList<CodeValue> parts;
+        switch (Eval.recordParts(xx, loc, argVal, 3, "aspect_lookup (subject, aspect_type, xx)")) {
+            case EResult.Ok<TList<CodeValue>> ok -> parts = ok.value();
+            case EResult.Failed<TList<CodeValue>> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var subjectCv = parts.get(0);
         var aspectTypeCv = parts.get(1);
         var xxCv = parts.get(2);
@@ -77,12 +83,13 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
         var auq = aspTaOpt.optUnwrap().typeAspectId();
 
         var anyDyn = GenType.dynamicType();
-        var subjectConvertedRes = Eval.typecheckConvert(xx, loc, anyDyn, subjectCv);
-        EResult<CodeDynamicReg> subjectDynRes = subjectConvertedRes.hasErrors()
-                ? subjectConvertedRes.reerr()
-                : DynUtil.materialize(xx, loc, subjectConvertedRes.requireValue("aspect_lookup subject convert"));
-        var xxDynRes = DynUtil.valueReg(xx, loc, xxCv);
-        if (subjectDynRes.hasErrors() || xxDynRes.hasErrors()) return EResult.errsOf(subjectDynRes, xxDynRes);
+        var erb = new Erb(loc);
+        var subjectConvertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, anyDyn, subjectCv));
+        var subjectDynOpt = subjectConvertedOpt.optIsSome()
+                ? erb.mustEr(DynUtil.materialize(xx, loc, subjectConvertedOpt.optUnwrap()))
+                : Opt.<CodeDynamicReg>none();
+        var xxDynOpt = erb.mustEr(DynUtil.valueReg(xx, loc, xxCv));
+        if (subjectDynOpt.optIsNone() || xxDynOpt.optIsNone()) return erb.failed();
 
         var uniqueEntry =
                 EvalContext.ExternalEntry.of(xx, new BindingId(), type, new External(new ExternalHost.Id(auq)));
@@ -90,8 +97,8 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
         var b = new JavaBytecodeBuilder(loc);
         var argumentAdd = b.addCode(loc, argument.code());
         if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());
-        var subject = b.reg(subjectDynRes.requireValue("aspect_lookup subject toDynamic"));
-        var xxReg = b.reg(xxDynRes.requireValue("xxDyn"));
+        var subject = b.reg(subjectDynOpt.optUnwrap());
+        var xxReg = b.reg(xxDynOpt.optUnwrap());
         var uniqueLoad = b.external(uniqueEntry);
         var out = b.invokeInterface(
                 TypeFunctionAspectConst.INTNAME_TYPE,

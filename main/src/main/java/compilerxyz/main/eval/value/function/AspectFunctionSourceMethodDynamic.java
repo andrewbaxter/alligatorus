@@ -27,8 +27,14 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
                 type.descriptor(),
                 type.isInterface(),
                 type.needsEvalContext());
-        if (callRes.hasErrors() || type.set().optIsNone()) return callRes;
-        var call = callRes.requireValue("TypeSourceMethodDynamic call");
+        if (type.set().optIsNone()) return callRes;
+        CodeValue call;
+        switch (callRes) {
+            case EResult.Ok<CodeValue> ok -> call = ok.value();
+            case EResult.Failed<CodeValue> failed -> {
+                return callRes;
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(type.set().optUnwrap());
         var carryRes = b.addCode(loc, call.code());

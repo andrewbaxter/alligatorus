@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.function;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -34,27 +35,25 @@ public final class TypeMethodShared {
             JavaMethodDescriptor descriptor,
             boolean isInterface,
             boolean needsEvalContext) {
-        var receiverDynRes = DynUtil.valueReg(xx, loc, self);
-        EResult<DynUtil.Positional> argsDynRes;
+        var erb = new Erb(loc);
+        var receiverDynOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
+        Opt<DynUtil.Positional> positionalOpt;
         if (DynUtil.zeroArgSignature(xx, argType)) {
-            argsDynRes = EResult.ok(new DynUtil.Positional(Code.none(loc), new TList<>()));
+            positionalOpt = Opt.some(new DynUtil.Positional(Code.none(loc), new TList<>()));
         } else {
-            var convertedRes = Eval.typecheckConvert(xx, loc, argType, argument);
-            argsDynRes = convertedRes.hasErrors()
-                    ? convertedRes.reerr()
-                    : DynUtil.destructurePositional(
-                            xx, loc, argType, convertedRes.requireValue(what + "::call converted arg"));
+            var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, argType, argument));
+            positionalOpt = convertedOpt.optIsSome()
+                    ? erb.mustEr(DynUtil.destructurePositional(xx, loc, argType, convertedOpt.optUnwrap()))
+                    : Opt.none();
         }
-        if (receiverDynRes.hasErrors() || argsDynRes.hasErrors()) {
-            return EResult.errsOf(receiverDynRes, argsDynRes);
-        }
+        if (receiverDynOpt.optIsNone() || positionalOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
         var regs = new TList<JavaBytecodeReg>();
-        regs.add(b.reg(receiverDynRes.requireValue("receiverDyn")));
+        regs.add(b.reg(receiverDynOpt.optUnwrap()));
         if (needsEvalContext) {
             regs.add(b.reg(EvalRootEmitter.loadEvalContext(loc, xx)));
         }
-        var positional = argsDynRes.requireValue(what + "::call args");
+        var positional = positionalOpt.optUnwrap();
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var args = positional.args();
