@@ -68,9 +68,14 @@ public final class SourceObjectExport {
                     "source object instance data: failed to parse ArtifactValueSourceObject: " + e.getMessage());
         }
         var underlyingRes = ArtifactSupport.importArtifact(xx, loc, body.underlying());
-        if (underlyingRes.hasErrors()) return underlyingRes.reerr();
-        var instance = constructor.sourceObjectConstructorNew(
-                underlyingRes.requireValue("SourceObjectExport::import underlying"));
+        Object underlying;
+        switch (underlyingRes) {
+            case EResult.Ok<Object> ok -> underlying = ok.value();
+            case EResult.Failed<Object> f -> {
+                return f.failedReerr();
+            }
+        }
+        var instance = constructor.sourceObjectConstructorNew(underlying);
         if (id.optIsSome()) {
             MustCast.mustCast(SourceObjectInstance.class, instance)
                     .sourceObjectInstanceArtifactId()

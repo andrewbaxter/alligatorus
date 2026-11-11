@@ -7,6 +7,7 @@ import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -37,15 +38,20 @@ public record AspectFunctionSourceObjectNewDynamic(TypeSourceObjectNewDynamic ty
         }
         var converted = convertedOpt.optUnwrap();
         var underlyingRes = DynUtil.materialize(xx, loc, converted);
-        if (underlyingRes.hasErrors()) return underlyingRes.reerr();
+        CodeDynamicReg underlying;
+        switch (underlyingRes) {
+            case EResult.Ok<CodeDynamicReg> ok -> underlying = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         Type resultType = type.type();
         var klass = JavaInternalName.of(type.type().internalName());
         var underlyingDesc = JvmSort.descriptor(xx, underlyingType);
         var ctorDesc = JavaMethodDescriptor.fromConstructorParts(TList.of(underlyingDesc));
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(set);
-        var out = b.newInstance(
-                klass, ctorDesc, b.reg(underlyingRes.requireValue("TypeSourceObjectNewDynamic::call underlying")));
+        var out = b.newInstance(klass, ctorDesc, b.reg(underlying));
         return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
     }
 

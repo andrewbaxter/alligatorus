@@ -23,6 +23,7 @@ import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.GenAspectBind;
@@ -201,14 +202,26 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                                 ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                                     var defSetAny =
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.defSet());
-                                    var defSetVal = defSetAny.requireValue(
-                                            "TypeSourceInterfaceDynamic::finalizer defSet artifact");
+                                    var defSetVal =
+                                            switch (defSetAny) {
+                                                case EResult.Ok<Object> ok -> ok.value();
+                                                case EResult.Failed<Object> f ->
+                                                    throw new IllegalStateException(
+                                                            "TypeSourceInterfaceDynamic::finalizer defSet artifact: "
+                                                                    + f.failedErrors());
+                                            };
                                     cell.initSetReflectively(MustCast.mustCast(DefinitionSet.class, defSetVal));
                                     var methods = new TList<InterfaceMethodData>();
                                     for (var mArt : user.methods()) {
                                         var mAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, mArt);
-                                        var mVal = mAny.requireValue(
-                                                "TypeSourceInterfaceDynamic::finalizer method artifact");
+                                        var mVal =
+                                                switch (mAny) {
+                                                    case EResult.Ok<Object> ok -> ok.value();
+                                                    case EResult.Failed<Object> f ->
+                                                        throw new IllegalStateException(
+                                                                "TypeSourceInterfaceDynamic::finalizer method artifact: "
+                                                                        + f.failedErrors());
+                                                };
                                         methods.add(MustCast.mustCast(TypeInterfaceMethodDynamic.class, mVal)
                                                 .method());
                                     }
@@ -248,12 +261,15 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.INTERFACE_CELL_IDENTITY)
                 .optIsSome()) {
             var sourceRes = DynUtil.valueReg(xx, loc, cv);
-            if (sourceRes.hasErrors()) return sourceRes.reerr();
-            var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeVirtual(
-                    GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
-                    b.reg(sourceRes.requireValue("sourceCode")));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+            return switch (sourceRes) {
+                case EResult.Ok<CodeDynamicReg> ok -> {
+                    var b = new JavaBytecodeBuilder(loc);
+                    var out = b.invokeVirtual(
+                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL, b.reg(ok.value()));
+                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                }
+                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            };
         }
         return EResult.err(loc, "Cannot cast interface_const to " + destType.typeDesc());
     }

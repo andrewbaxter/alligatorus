@@ -168,18 +168,38 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                 ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                                     var ifaceAny =
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.iface());
-                                    var ifaceVal = ifaceAny.requireValue("TypeInterfaceMethodDynamic::finalizer iface");
+                                    var ifaceVal =
+                                            switch (ifaceAny) {
+                                                case EResult.Ok<Object> ok -> ok.value();
+                                                case EResult.Failed<Object> f ->
+                                                    throw new IllegalStateException(
+                                                            "TypeInterfaceMethodDynamic::finalizer iface: "
+                                                                    + f.failedErrors());
+                                            };
                                     var cell = MustCast.mustCast(TypeSourceInterfaceDynamic.class, ifaceVal)
                                             .cell();
                                     var argRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, user.argType());
-                                    var argVal = argRes.requireValue("TypeInterfaceMethodDynamic::finalizer arg");
+                                    var argVal =
+                                            switch (argRes) {
+                                                case EResult.Ok<Type> ok -> ok.value();
+                                                case EResult.Failed<Type> f ->
+                                                    throw new IllegalStateException(
+                                                            "TypeInterfaceMethodDynamic::finalizer arg: "
+                                                                    + f.failedErrors());
+                                            };
                                     Opt<Type> retVal = Opt.none();
                                     if (user.retType().optIsSome()) {
                                         var retRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                                 xx2, loc2, user.retType().optUnwrap());
                                         retVal = Opt.some(
-                                                retRes.requireValue("TypeInterfaceMethodDynamic::finalizer ret"));
+                                                switch (retRes) {
+                                                    case EResult.Ok<Type> ok -> ok.value();
+                                                    case EResult.Failed<Type> f ->
+                                                        throw new IllegalStateException(
+                                                                "TypeInterfaceMethodDynamic::finalizer ret: "
+                                                                        + f.failedErrors());
+                                                });
                                     }
                                     var method = new InterfaceMethodData(
                                             user.key(),

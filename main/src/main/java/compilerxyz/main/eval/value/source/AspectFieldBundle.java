@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ImportOverrides;
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.ImportRun;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.AspectField;
@@ -33,11 +34,21 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                         case SourceSpecAbsolute.Virtual v -> throw new IllegalStateException("virtual bundle");
                     };
             var requestRes = ImportOverrides.apply(xx, loc, entry);
-            if (requestRes.hasErrors()) return requestRes.reerr();
-            var request = requestRes.requireValue("bundle entry request");
+            ImportRequest request;
+            switch (requestRes) {
+                case EResult.Ok<ImportRequest> ok -> request = ok.value();
+                case EResult.Failed<ImportRequest> f -> {
+                    return f.failedReerr();
+                }
+            }
             var res = ImportRun.compileRequest(xx, loc, request);
-            if (res.hasErrors()) return res.reerr();
-            var outcome = res.requireValue("bundle entry");
+            ImportRun.SpecOutcome outcome;
+            switch (res) {
+                case EResult.Ok<ImportRun.SpecOutcome> ok -> outcome = ok.value();
+                case EResult.Failed<ImportRun.SpecOutcome> f -> {
+                    return f.failedReerr();
+                }
+            }
             switch (outcome) {
                 case ImportRun.SpecOutcome.Missing missing -> {
                     continue;

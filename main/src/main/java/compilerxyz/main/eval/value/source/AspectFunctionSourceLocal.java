@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.source;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -20,11 +21,12 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var argRes = SourceSpecs.argValue(loc, argument, "source.local");
-        if (argRes.hasErrors()) return argRes.reerr();
-        var pathRes = SourceSpecs.constString(xx, loc, argRes.requireValue("source.local arg"), "source.local");
-        if (pathRes.hasErrors()) return pathRes.reerr();
-        var rel = pathRes.requireValue("source.local path");
+        var erb = new Erb(loc);
+        var argOpt = erb.mustEr(SourceSpecs.argValue(loc, argument, "source.local"));
+        if (argOpt.optIsNone()) return erb.failed();
+        var relOpt = erb.mustEr(SourceSpecs.constString(xx, loc, argOpt.optUnwrap(), "source.local"));
+        if (relOpt.optIsNone()) return erb.failed();
+        var rel = relOpt.optUnwrap();
         var path = Path.of(rel);
         SourceSpecAbsolute abs;
         if (path.isAbsolute()) {
@@ -70,9 +72,9 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
                 }
             }
         }
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
-        return EResult.ok(new CodeValue(concatRes.requireValue("concat"), EvalOutcome.ofValue(SourceSpecs.spec(abs))));
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
+        return EResult.ok(new CodeValue(concatOpt.optUnwrap(), EvalOutcome.ofValue(SourceSpecs.spec(abs))));
     }
 
     @Override

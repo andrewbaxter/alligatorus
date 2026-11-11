@@ -69,10 +69,12 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var oc = MustCast.mustCast(TypeTypeSourceObjectConst.class, self);
             var objRes = Exporters.exportType(xx, loc, oc.type);
-            if (objRes.hasErrors()) return objRes.reerr();
-            var body =
-                    new ArtifactDataSourceObjectType(objRes.requireValue("TypeTypeSourceObjectConst::export object"));
-            return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceObjectTypeCodec.toValue(body))));
+            return switch (objRes) {
+                case EResult.Ok<Artifact> ok ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(
+                            ArtifactDataSourceObjectTypeCodec.toValue(new ArtifactDataSourceObjectType(ok.value())))));
+                case EResult.Failed<Artifact> f -> f.failedReerr();
+            };
         }
 
         @Override
@@ -86,9 +88,12 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
                         + e.getMessage());
             }
             var objRes = ArtifactSupport.importArtifact(xx, loc, body.object());
-            if (objRes.hasErrors()) return objRes.reerr();
-            return EResult.ok(new TypeTypeSourceObjectConst(MustCast.mustCast(
-                    TypeSourceObjectDynamic.class, objRes.requireValue("TypeTypeSourceObjectConst::import object"))));
+            return switch (objRes) {
+                case EResult.Ok<Object> ok ->
+                    EResult.ok(new TypeTypeSourceObjectConst(
+                            MustCast.mustCast(TypeSourceObjectDynamic.class, ok.value())));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 

@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source_macro;
 
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalRoot;
 import compilerxyz.main.eval.ExprContext;
@@ -27,8 +28,13 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
                             + " inside the same set, call its func_impl with (xx, loc, argument) instead");
         }
         var loaderRes = set.install(xx, loc);
-        if (loaderRes.hasErrors()) return loaderRes.reerr();
-        var loader = loaderRes.requireValue("TypeSourceMacroConst::call install");
+        DefinitionSetClassLoader loader;
+        switch (loaderRes) {
+            case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
+            case EResult.Failed<DefinitionSetClassLoader> f -> {
+                return f.failedReerr();
+            }
+        }
         var binaryName = function.compiledClass.optUnwrap().binaryName;
         Method method;
         try {
@@ -46,8 +52,10 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
             throw new AssertionError("Const function '" + name + "' invoke failed", e);
         }
         EResult<?> host = MustCast.mustCast(EResult.class, result);
-        if (host.hasErrors()) return host.reerr();
-        return EResult.ok(MustCast.mustCast(CodeValue.class, host.requireValue("TypeSourceMacroConst::call result")));
+        return switch (host) {
+            case EResult.Ok<?> ok -> EResult.ok(MustCast.mustCast(CodeValue.class, ok.value()));
+            case EResult.Failed<?> f -> f.failedReerr();
+        };
     }
 
     @Override

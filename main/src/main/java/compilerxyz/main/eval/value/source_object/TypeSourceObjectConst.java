@@ -115,8 +115,10 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var dynRes = new ConvertSourceObjectConst(this).convertToDynamic(xx, loc, cv);
-        if (dynRes.hasErrors()) return dynRes.reerr();
-        return dynamic.typeCastTo(xx, loc, dynRes.requireValue(typeDesc() + "::typeCastTo materialize"), destType);
+        return switch (dynRes) {
+            case EResult.Ok<CodeValue> ok -> dynamic.typeCastTo(xx, loc, ok.value(), destType);
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 
     @Override
@@ -130,10 +132,12 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var type = MustCast.mustCast(TypeSourceObjectConst.class, self);
             var dynamicArtRes = Exporters.exportType(xx, loc, type.dynamic);
-            if (dynamicArtRes.hasErrors()) return dynamicArtRes.reerr();
-            var body = new ArtifactSourceObjectConstType(
-                    dynamicArtRes.requireValue("TypeSourceObjectConst::export dynamic"));
-            return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactSourceObjectConstTypeCodec.toValue(body))));
+            return switch (dynamicArtRes) {
+                case EResult.Ok<Artifact> ok ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactSourceObjectConstTypeCodec.toValue(
+                            new ArtifactSourceObjectConstType(ok.value())))));
+                case EResult.Failed<Artifact> f -> f.failedReerr();
+            };
         }
 
         @Override
@@ -147,9 +151,11 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
                         "TypeSourceObjectConst data: failed to parse ArtifactSourceObjectConstType: " + e.getMessage());
             }
             var dynamicRes = ArtifactSupport.importArtifact(xx, loc, body.dynamic());
-            if (dynamicRes.hasErrors()) return dynamicRes.reerr();
-            return EResult.ok(new TypeSourceObjectConst(MustCast.mustCast(
-                    TypeSourceObjectDynamic.class, dynamicRes.requireValue("TypeSourceObjectConst::import dynamic"))));
+            return switch (dynamicRes) {
+                case EResult.Ok<Object> ok ->
+                    EResult.ok(new TypeSourceObjectConst(MustCast.mustCast(TypeSourceObjectDynamic.class, ok.value())));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 }

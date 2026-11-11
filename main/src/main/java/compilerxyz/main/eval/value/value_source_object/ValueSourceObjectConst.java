@@ -6,6 +6,7 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
@@ -48,13 +49,12 @@ public final class ValueSourceObjectConst {
                     + "ArtifactValueSourceObject: "
                     + e.getMessage());
         }
-        var typeRes = ArtifactSupport.importArtifact(xx, loc, body.typeArtifact());
-        if (typeRes.hasErrors()) return typeRes.reerr();
-        var dt = MustCast.mustCast(
-                TypeSourceObjectDynamic.class, typeRes.requireValue("ValueSourceObjectConst::import type"));
-        var exporter = dt.exporter(xx, loc);
-        if (exporter.hasErrors()) return exporter.reerr();
-        return exporter.requireValue("ValueSourceObjectConst::import exporter")
-                .artifactExporterImportFromData(xx, loc, id, data);
+        var erb = new Erb(loc);
+        var typeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.typeArtifact()));
+        if (typeOpt.optIsNone()) return erb.failed();
+        var dt = MustCast.mustCast(TypeSourceObjectDynamic.class, typeOpt.optUnwrap());
+        var exporterOpt = erb.mustEr(dt.exporter(xx, loc));
+        if (exporterOpt.optIsNone()) return erb.failed();
+        return exporterOpt.optUnwrap().artifactExporterImportFromData(xx, loc, id, data);
     }
 }

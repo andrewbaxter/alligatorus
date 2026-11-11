@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -32,17 +33,20 @@ public record AspectFunctionSourceUnionNewDynamic(TypeSourceUnionNewDynamic type
         var variantBinaryName =
                 SourceUnionEmitter.variantBinaryNameFor(type.type().baseBinaryName, type.variantIndex());
         var underlyingRes = DynUtil.materialize(xx, loc, underlyingType, argument);
-        if (underlyingRes.hasErrors()) return underlyingRes.reerr();
+        CodeDynamicReg underlying;
+        switch (underlyingRes) {
+            case EResult.Ok<CodeDynamicReg> ok -> underlying = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         Type resultType = type.type().withActiveVariants(TList.of(type.variantIndex()));
         var variantInternal = JavaInternalName.of(variantBinaryName.replace('.', '/'));
         var payloadDesc = SourceUnionEmitter.payloadDescriptor(xx, underlyingType);
         var ctorDesc = JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID, TList.of(payloadDesc));
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(type.type().set);
-        var out = b.newInstance(
-                variantInternal,
-                ctorDesc,
-                b.reg(underlyingRes.requireValue("TypeSourceUnionNewDynamic::call underlying")));
+        var out = b.newInstance(variantInternal, ctorDesc, b.reg(underlying));
         return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
     }
 

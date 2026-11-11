@@ -6,6 +6,7 @@ import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Expr;
@@ -116,57 +117,46 @@ public final class SourceFunctionData {
         var bodyScope = new Scope(innerVx);
         bodyScope.pushAll(Eval.bodyBuiltinScope(xx));
 
+        var erb = new Erb(bodyLoc);
         var argSlots = new TList<DefSetFunctionsEmitter.ArgSlot>();
         var recordOpt = GenAspectRecord.getMaybe(xx, argT);
         if (recordOpt.optIsSome()) {
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
-            var bindErrors = new TList<ExprErr>();
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             for (var entry : fieldTypes.entrySet()) {
                 var et = entry.getValue();
                 var slotId = new BindingId();
                 argSlots.add(new DefSetFunctionsEmitter.ArgSlot(slotId, jvmDescFor(xx, et)));
-                var bRes = DynUtil.initialBind(xx, bodyLoc, et, slotId);
-                if (bRes.hasErrors()) {
-                    bRes.drainInto(bindErrors);
-                    continue;
-                }
-                fields.put(
-                        entry.getKey(),
-                        new ArgumentEntry(bRes.requireValue("SourceFunctionData record field binding"), et));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, et, slotId));
+                if (bOpt.optIsNone()) continue;
+                fields.put(entry.getKey(), new ArgumentEntry(bOpt.optUnwrap(), et));
             }
-            if (!bindErrors.isEmpty()) return Opt.some(bindErrors);
+            if (!erb.errors().isEmpty()) return Opt.some(erb.errors());
             bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentRecordBinding(fields));
         } else {
             var slotId = new BindingId();
             argSlots.add(new DefSetFunctionsEmitter.ArgSlot(slotId, jvmDescFor(xx, argT)));
-            var bRes = DynUtil.initialBind(xx, bodyLoc, argT, slotId);
-            if (bRes.hasErrors()) return bRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("arg"), bRes.requireValue("SourceFunctionData arg binding"));
+            var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, argT, slotId));
+            if (bOpt.optIsNone()) return Opt.some(erb.errors());
+            bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
         }
         var funcXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, exceptionType, Opt.none());
 
-        var implResult = ConstEval.constEval(funcXx, implExprAst);
-        if (implResult.hasErrors()) {
-            return implResult.errorsOpt();
-        }
-        var implEv = implResult.requireValue("SourceFunctionData::compile constEval");
-        var implCv = implEv.cv();
+        var implEvOpt = erb.mustEr(ConstEval.constEval(funcXx, implExprAst));
+        if (implEvOpt.optIsNone()) return Opt.some(erb.errors());
+        var implCv = implEvOpt.optUnwrap().cv();
         var convertedResult = retT.optIsSome()
                 ? Eval.typecheckConvert(funcXx, bodyLoc, TypeForms.registerForm(funcXx, retT.optUnwrap()), implCv)
                 : EResult.ok(implCv);
-        if (convertedResult.hasErrors()) {
-            return convertedResult.errorsOpt();
-        }
-        var convertedCv = convertedResult.requireValue("SourceFunctionData::compile typecheckConvert");
+        var convertedOpt = erb.mustEr(convertedResult);
+        if (convertedOpt.optIsNone()) return Opt.some(erb.errors());
+        var convertedCv = convertedOpt.optUnwrap();
         CodeDynamic bodyCode;
         Opt<JavaBytecodeReg> bodyResult;
         if (convertedCv.value().optIsSome()) {
-            var dynResult = DynUtil.materialize(funcXx, bodyLoc, convertedCv);
-            if (dynResult.hasErrors()) {
-                return dynResult.errorsOpt();
-            }
-            var dyn = dynResult.requireValue("SourceFunctionData::compile materialize");
+            var dynOpt = erb.mustEr(DynUtil.materialize(funcXx, bodyLoc, convertedCv));
+            if (dynOpt.optIsNone()) return Opt.some(erb.errors());
+            var dyn = dynOpt.optUnwrap();
             bodyCode = dyn.code();
             bodyResult = Opt.some(dyn.reg());
         } else {
@@ -174,8 +164,9 @@ public final class SourceFunctionData {
                     bodyLoc,
                     convertedCv.code(),
                     "Definition set function '" + nameStr + "' body produced no compile-time value");
-            if (bodyCodeRes.hasErrors()) return bodyCodeRes.errorsOpt();
-            bodyCode = bodyCodeRes.requireValue("bodyCode");
+            var bodyCodeOpt = erb.mustEr(bodyCodeRes);
+            if (bodyCodeOpt.optIsNone()) return Opt.some(erb.errors());
+            bodyCode = bodyCodeOpt.optUnwrap();
             if (retT.optIsSome()) {
                 return Opt.some(TList.of(ExprErr.opaque(
                         bodyLoc,

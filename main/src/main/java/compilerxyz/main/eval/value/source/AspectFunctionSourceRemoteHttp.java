@@ -21,13 +21,12 @@ public record AspectFunctionSourceRemoteHttp(TypeSourceRemoteHttp type) implemen
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var argRes = SourceSpecs.argValue(loc, argument, "source.remote.http");
-        if (argRes.hasErrors()) return argRes.reerr();
-        var val = argRes.requireValue("source.remote.http arg");
-        var partsRes = Eval.recordParts(xx, loc, val, 2, "source.remote.http (url, hash)");
-        if (partsRes.hasErrors()) return partsRes.reerr();
         var erb = new Erb(loc);
-        var parts = partsRes.requireValue("source.remote.http parts");
+        var argOpt = erb.mustEr(SourceSpecs.argValue(loc, argument, "source.remote.http"));
+        if (argOpt.optIsNone()) return erb.failed();
+        var partsOpt = erb.mustEr(Eval.recordParts(xx, loc, argOpt.optUnwrap(), 2, "source.remote.http (url, hash)"));
+        if (partsOpt.optIsNone()) return erb.failed();
+        var parts = partsOpt.optUnwrap();
         for (var part : parts) {
             if (part.value().optIsNone()) erb.errPush("source.remote.http: tuple element has no value");
         }
@@ -46,10 +45,10 @@ public record AspectFunctionSourceRemoteHttp(TypeSourceRemoteHttp type) implemen
                 HashValue.class,
                 MustCast.mustCast(ValueObjectConst.class, hashValue).data());
         var remote = new RemoteOrigin.Http(urlOpt.optUnwrap(), hv);
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
+                concatOpt.optUnwrap(),
                 EvalOutcome.ofValue(SourceSpecs.spec(new SourceSpecAbsolute.Remote(remote, "")))));
     }
 
