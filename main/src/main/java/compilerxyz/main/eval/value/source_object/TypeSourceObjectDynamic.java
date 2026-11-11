@@ -368,12 +368,10 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, argT.optUnwrap()));
                     Opt<Artifact> retArt = Opt.none();
                     if (retT.optIsSome()) {
-                        var retArtOpt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, retT.optUnwrap()));
-                        if (retArtOpt.optIsNone()) continue;
-                        retArt = retArtOpt;
+                        retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, retT.optUnwrap()));
                     }
                     var ext = erb.mustErMaybeUnreachable(ExternalCodec.exportExternals(xx, loc, m.capturedExternals));
-                    if (argArt.optIsNone() || ext.optIsNone()) continue;
+                    if (argArt.optIsNone() || ext.optIsNone() || retT.optIsSome() && retArt.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
                             m.key, argArt.optUnwrap(), retArt, m.jvmMethodName, ext.optUnwrap()));
                 }

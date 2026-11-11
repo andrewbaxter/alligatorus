@@ -28,9 +28,8 @@ public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretCons
         if (elementsRes.hasErrors()) return elementsRes.reerr();
         var elements = elementsRes.requireValue("reinterpret elements");
         var errLocRes = DynUtil.materialize(xx, loc, GenQExprId.dynamicType(), elements.get(0));
-        if (errLocRes.hasErrors()) return errLocRes.reerr();
         var argsRes = ReinterpretArgs.parse(xx, loc, "reinterpret", elements.get(1), elements.get(2));
-        if (argsRes.hasErrors()) return argsRes.reerr();
+        if (errLocRes.hasErrors() || argsRes.hasErrors()) return EResult.errsOf(errLocRes, argsRes);
         var args = argsRes.requireValue("reinterpret args");
         var eresultDesc = JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(EResult.class));
         var b = new JavaBytecodeBuilder(loc);

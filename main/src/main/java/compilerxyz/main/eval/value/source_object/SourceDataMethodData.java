@@ -91,16 +91,24 @@ public final class SourceDataMethodData {
         outerBindingId = Opt.some(outerId);
         var bodyScope = new Scope(innerVx);
         bodyScope.pushAll(Eval.bodyBuiltinScope(xx));
+        var selfBindErrors = new TList<ExprErr>();
         if (GenAspectInitialBind.getMaybe(xx, outerType).optIsSome()) {
             var outerRes = DynUtil.initialBind(xx, bodyLoc, outerType, outerId);
-            if (outerRes.hasErrors()) return outerRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("outer"), outerRes.requireValue("outer binding"));
+            if (outerRes.hasErrors()) {
+                outerRes.drainInto(selfBindErrors);
+            } else {
+                bodyScope.pushNamed(new ConstKey.Str("outer"), outerRes.requireValue("outer binding"));
+            }
         }
         if (GenAspectInitialBind.getMaybe(xx, underlyingType).optIsSome()) {
             var selfRes = DynUtil.initialBind(xx, bodyLoc, underlyingType, selfId);
-            if (selfRes.hasErrors()) return selfRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("inner"), selfRes.requireValue("inner binding"));
+            if (selfRes.hasErrors()) {
+                selfRes.drainInto(selfBindErrors);
+            } else {
+                bodyScope.pushNamed(new ConstKey.Str("inner"), selfRes.requireValue("inner binding"));
+            }
         }
+        if (!selfBindErrors.isEmpty()) return Opt.some(selfBindErrors);
         Opt<TList<ArgSignatureSlot>> argSlotsOut = Opt.none();
         Opt<TList<BindingId>> argSlotIdsOut = Opt.none();
         if (argType.optIsSome()) {
@@ -113,18 +121,23 @@ public final class SourceDataMethodData {
             argSlotIdsOut = Opt.some(argSlotIds);
             var recordOpt = GenAspectRecord.getMaybe(xx, argT);
             if (recordOpt.optIsSome()) {
+                var bindErrors = new TList<ExprErr>();
                 var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
                 for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
                     var slotId = new BindingId();
                     argSlotIds.add(slotId);
                     var bRes = DynUtil.initialBind(xx, bodyLoc, entry.getValue(), slotId);
-                    if (bRes.hasErrors()) return bRes.errorsOpt();
+                    if (bRes.hasErrors()) {
+                        bRes.drainInto(bindErrors);
+                        continue;
+                    }
                     fields.put(
                             entry.getKey(),
                             new ArgumentEntry(
                                     bRes.requireValue("SourceDataMethodData::finish record field binding"),
                                     entry.getValue()));
                 }
+                if (!bindErrors.isEmpty()) return Opt.some(bindErrors);
                 bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentRecordBinding(fields));
             } else {
                 var slotId = new BindingId();

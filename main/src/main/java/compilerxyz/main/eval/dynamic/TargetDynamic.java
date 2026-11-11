@@ -431,13 +431,9 @@ public final class TargetDynamic implements Target {
     }
 
     private EResult<TList<CodeValue>> sourceArms(ExprContext xx, QExprId loc, TList<CodeValue> arms) {
-        var out = new TList<CodeValue>(arms.size());
-        for (var arm : arms) {
-            var sourcedRes = targetSourceValue(xx, loc, arm);
-            if (sourcedRes.hasErrors()) return sourcedRes.reerr();
-            out.add(sourcedRes.requireValue("sourceArms arm"));
-        }
-        return EResult.ok(out);
+        var out = new TList<EResult<CodeValue>>(arms.size());
+        for (var arm : arms) out.add(targetSourceValue(xx, loc, arm));
+        return EResult.collect(out);
     }
 
     @Override
@@ -470,21 +466,23 @@ public final class TargetDynamic implements Target {
         var shape = shapeRes.requireValue("targetIf shape");
         var b = new JavaBytecodeBuilder(loc);
         var endKey = new JumpKey();
+        var armErb = new Erb(loc);
         for (int i = 0; i < conditions.size(); i++) {
             var branch = conditions.get(i);
-            var condRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), branch.condition);
-            if (condRes.hasErrors()) return condRes.reerr();
-            var cond = b.reg(condRes.requireValue("targetIf condition"));
+            var condOpt = armErb.mustEr(DynUtil.materialize(xx, loc, new TypeBoolDynamic(), branch.condition));
+            if (condOpt.optIsNone()) continue;
+            var cond = b.reg(condOpt.optUnwrap());
             var nextKey = new JumpKey();
             b.branch(Opcodes.IFEQ, nextKey, cond);
             var bodyRes = emitBranchBody(xx, loc, b, arms.get(i), shape, endKey);
-            if (bodyRes.optIsSome()) return EResult.errs(bodyRes.optUnwrap());
+            if (bodyRes.optIsSome()) armErb.errors().addAll(bodyRes.optUnwrap());
             b.land(nextKey);
         }
         if (else_.optIsSome()) {
             var elseRes = emitBranchBody(xx, loc, b, arms.get(conditions.size()), shape, endKey);
-            if (elseRes.optIsSome()) return EResult.errs(elseRes.optUnwrap());
+            if (elseRes.optIsSome()) armErb.errors().addAll(elseRes.optUnwrap());
         }
+        if (!armErb.errors().isEmpty()) return EResult.errs(armErb.errors());
         return EResult.ok(finishArms(xx, b, shape, endKey));
     }
 
@@ -504,21 +502,24 @@ public final class TargetDynamic implements Target {
         var baseCodeRes = b.addCode(loc, base.code());
         if (baseCodeRes.optIsSome()) return EResult.errs(baseCodeRes.optUnwrap());
         var endKey = new JumpKey();
+        var armErb = new Erb(loc);
         for (int ci = 0; ci < cases.size(); ci++) {
             var branch = cases.get(ci);
             var nextCaseKey = new JumpKey();
-            var testRes = DynUtil.materialize(xx, loc, branch.test);
-            if (testRes.hasErrors()) return testRes.reerr();
-            var test = b.reg(testRes.requireValue("targetMatch variant test"));
+            var testOpt = armErb.mustEr(DynUtil.materialize(xx, loc, branch.test));
+            if (testOpt.optIsNone()) continue;
+            var test = b.reg(testOpt.optUnwrap());
             b.branch(Opcodes.IFEQ, nextCaseKey, test);
             var bodyRes = emitBranchBody(xx, loc, b, arms.get(ci), shape, endKey);
-            if (bodyRes.optIsSome()) return EResult.errs(bodyRes.optUnwrap());
+            if (bodyRes.optIsSome()) armErb.errors().addAll(bodyRes.optUnwrap());
             b.land(nextCaseKey);
         }
         if (fallback.optIsSome()) {
             var fbRes = emitBranchBody(xx, loc, b, arms.get(cases.size()), shape, endKey);
-            if (fbRes.optIsSome()) return EResult.errs(fbRes.optUnwrap());
-        } else {
+            if (fbRes.optIsSome()) armErb.errors().addAll(fbRes.optUnwrap());
+        }
+        if (!armErb.errors().isEmpty()) return EResult.errs(armErb.errors());
+        if (fallback.optIsNone()) {
             var err = b.newInstance(
                     JavaInternalName.of("java/lang/AssertionError"),
                     JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID));
@@ -550,18 +551,26 @@ public final class TargetDynamic implements Target {
                 xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(treeCell)));
         var b = new JavaBytecodeBuilder(loc);
         var treeReg = b.external(treeEntry);
+        var stageErb = new Erb(loc);
         var restElements = new TList<JavaBytecodeReg>();
         for (var lowerCv : lowerValues) {
             if (lowerCv.value().optIsNone()) {
-                return EResult.err(loc, "TargetDynamic::stage: lower CodeValue has no value");
+                stageErb.errPush("TargetDynamic::stage: lower CodeValue has no value");
+                continue;
             }
             var sourcedRes = targetSourceValue(xx, loc, lowerCv);
-            if (sourcedRes.hasErrors()) return sourcedRes.reerr();
+            if (sourcedRes.hasErrors()) {
+                sourcedRes.drainInto(stageErb.errors());
+                continue;
+            }
             var cv = sourcedRes.requireValue("TargetDynamic::stage lower sourced");
             if (GenAspectDynamic.getMaybe(xx, cv.value().optUnwrap().valueType())
                     .optIsNone()) {
                 var carryRes = b.addCode(loc, cv.code());
-                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+                if (carryRes.optIsSome()) {
+                    stageErb.errors().addAll(carryRes.optUnwrap());
+                    continue;
+                }
                 var cell = new StagedExprCell(cv.value().optUnwrap());
                 var entry = EvalContext.ExternalEntry.of(
                         xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
@@ -578,13 +587,19 @@ public final class TargetDynamic implements Target {
                     case Opt.Some<AspectDynamicBoxed> boxed -> {
                         var boxRes =
                                 Eval.typecheckConvert(xx, loc, boxed.value().aspectDynamicBoxedBoxedForm(), cv);
-                        if (boxRes.hasErrors()) return boxRes.reerr();
+                        if (boxRes.hasErrors()) {
+                            boxRes.drainInto(stageErb.errors());
+                            continue;
+                        }
                         hostCv = boxRes.requireValue("TargetDynamic::stage boxed lower value");
                     }
                     case Opt.None<AspectDynamicBoxed> unboxedNone -> hostCv = cv;
                 }
                 var innerRes = DynUtil.materialize(xx, loc, hostCv);
-                if (innerRes.hasErrors()) return innerRes.reerr();
+                if (innerRes.hasErrors()) {
+                    innerRes.drainInto(stageErb.errors());
+                    continue;
+                }
                 restElements.add(b.external(liftEntry));
                 restElements.add(b.reg(innerRes.requireValue("stage lower value")));
             }
@@ -598,10 +613,14 @@ public final class TargetDynamic implements Target {
                 restElements.add(b.external(entry));
             } else {
                 if (cv.value().optIsNone()) {
-                    return EResult.err(loc, "TargetDynamic::stage: dynamic graft CodeValue has no value");
+                    stageErb.errPush("TargetDynamic::stage: dynamic graft CodeValue has no value");
+                    continue;
                 }
                 var innerRes = DynUtil.materialize(xx, loc, cv);
-                if (innerRes.hasErrors()) return innerRes.reerr();
+                if (innerRes.hasErrors()) {
+                    innerRes.drainInto(stageErb.errors());
+                    continue;
+                }
                 var graftReg = b.reg(innerRes.requireValue("stage graft value"));
                 var graftType = cv.value().optUnwrap().valueType();
                 if (graftType
@@ -613,6 +632,7 @@ public final class TargetDynamic implements Target {
                 }
             }
         }
+        if (!stageErb.errors().isEmpty()) return EResult.errs(stageErb.errors());
         var countReg = b.constInt(lowerValues.size());
         var arrayReg = b.newObjectArray(restElements);
         var staged = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE, treeReg, countReg, arrayReg);

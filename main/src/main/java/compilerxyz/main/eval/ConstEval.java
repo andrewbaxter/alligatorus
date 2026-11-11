@@ -617,19 +617,17 @@ public final class ConstEval {
                     if (current.scopeLevelEmission().id != entries.get(i).scopeLevelEmission().id) {
                         throw new AssertionError("seq unwind: top level is not the expected entry");
                     }
-                    var dropRes = Eval.dropBinding(xx, loc, current.binding);
-                    if (dropRes.hasErrors()) {
-                        dropRes.drainInto(erb.errors());
-                        yield EResult.errs(erb.errors());
-                    }
-                    var code = dropRes.requireValue("entryClose drop");
+                    var dropOpt = erb.mustEr(Eval.dropBinding(xx, loc, current.binding));
                     var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks, erb);
-                    if (spliceOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    var splice = spliceOpt.optUnwrap();
-                    codes.add(code);
-                    codes.add(splice);
                     xx.scope.levels.removeLast();
+                    if (dropOpt.optIsNone() || spliceOpt.optIsNone()) {
+                        failed = true;
+                        continue;
+                    }
+                    codes.add(dropOpt.optUnwrap());
+                    codes.add(spliceOpt.optUnwrap());
                 }
+                if (failed) yield EResult.errs(erb.errors());
                 var seqOpt = erb.mustErMaybeUnreachable(xx.target.targetSeq(loc, codes));
                 if (seqOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var innerCv = new CodeValue(

@@ -121,17 +121,22 @@ public final class SourceFunctionData {
         var recordOpt = GenAspectRecord.getMaybe(xx, argT);
         if (recordOpt.optIsSome()) {
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
+            var bindErrors = new TList<ExprErr>();
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             for (var entry : fieldTypes.entrySet()) {
                 var et = entry.getValue();
                 var slotId = new BindingId();
                 argSlots.add(new DefSetFunctionsEmitter.ArgSlot(slotId, jvmDescFor(xx, et)));
                 var bRes = DynUtil.initialBind(xx, bodyLoc, et, slotId);
-                if (bRes.hasErrors()) return bRes.errorsOpt();
+                if (bRes.hasErrors()) {
+                    bRes.drainInto(bindErrors);
+                    continue;
+                }
                 fields.put(
                         entry.getKey(),
                         new ArgumentEntry(bRes.requireValue("SourceFunctionData record field binding"), et));
             }
+            if (!bindErrors.isEmpty()) return Opt.some(bindErrors);
             bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentRecordBinding(fields));
         } else {
             var slotId = new BindingId();

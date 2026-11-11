@@ -21,10 +21,10 @@ public record AspectSetSourceUnionDynamic(TypeSourceUnionDynamic type) implement
         var newOpt =
                 TypeSourceUnionDynamic.unionOf(xx, value.value().optUnwrap().valueType());
         var out = DynUtil.dynamicSet(xx, loc, base, value);
-        if (out.hasErrors()) return out;
         if (newOpt.optIsNone() || !newOpt.optUnwrap().identity.equals(type.identity)) {
-            return EResult.err(loc, "set: assigned value is not a value of this union");
+            return EResult.errsOf(out, EResult.err(loc, "set: assigned value is not a value of this union"));
         }
+        if (out.hasErrors()) return out;
         var selfDyn = MustCast.mustCast(ValueDynamic.class, base.value().optUnwrap());
         switch (selfDyn.source()) {
             case ValueDynamicSource.Slot slot -> {

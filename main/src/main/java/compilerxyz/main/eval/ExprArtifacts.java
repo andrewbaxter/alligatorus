@@ -16,9 +16,8 @@ public final class ExprArtifacts {
         switch (v) {
             case ArtifactExpr.Variant.As a -> {
                 var base = exprFromArtifact(xx, a.base());
-                if (base.hasErrors()) return base.reerr();
                 var target = exprFromArtifact(xx, a.target());
-                if (target.hasErrors()) return target.reerr();
+                if (base.hasErrors() || target.hasErrors()) return EResult.errsOf(base, target);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.As(
@@ -27,9 +26,8 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Bind b -> {
                 var base = exprFromArtifact(xx, b.base());
-                if (base.hasErrors()) return base.reerr();
                 var value = exprFromArtifact(xx, b.value());
-                if (value.hasErrors()) return value.reerr();
+                if (base.hasErrors() || value.hasErrors()) return EResult.errsOf(base, value);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.Bind(
@@ -38,9 +36,8 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Call c -> {
                 var func = exprFromArtifact(xx, c.func());
-                if (func.hasErrors()) return func.reerr();
                 var arg = exprFromArtifact(xx, c.arg());
-                if (arg.hasErrors()) return arg.reerr();
+                if (func.hasErrors() || arg.hasErrors()) return EResult.errsOf(func, arg);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.Call(
@@ -49,11 +46,9 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Pipe p -> {
                 var self = exprFromArtifact(xx, p.self());
-                if (self.hasErrors()) return self.reerr();
                 var func = exprFromArtifact(xx, p.func());
-                if (func.hasErrors()) return func.reerr();
                 var arg = exprFromArtifact(xx, p.arg());
-                if (arg.hasErrors()) return arg.reerr();
+                if (self.hasErrors() || func.hasErrors() || arg.hasErrors()) return EResult.errsOf(self, func, arg);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.Pipe(
@@ -63,9 +58,8 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Field f -> {
                 var base = exprFromArtifact(xx, f.base());
-                if (base.hasErrors()) return base.reerr();
                 var key = exprFromArtifact(xx, f.key());
-                if (key.hasErrors()) return key.reerr();
+                if (base.hasErrors() || key.hasErrors()) return EResult.errsOf(base, key);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.Field(
@@ -87,15 +81,20 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.If i -> {
                 var conds = new TList<Expr.ConditionBranch>(i.conditions().size());
+                var loopErb1 = new Erb(loc);
                 for (var b : i.conditions()) {
                     var c = exprFromArtifact(xx, b.condition());
-                    if (c.hasErrors()) return c.reerr();
                     var bo = exprFromArtifact(xx, b.body());
-                    if (bo.hasErrors()) return bo.reerr();
+                    if (c.hasErrors() || bo.hasErrors()) {
+                        c.drainInto(loopErb1.errors());
+                        bo.drainInto(loopErb1.errors());
+                        continue;
+                    }
                     conds.add(new Expr.ConditionBranch(
                             c.requireValue("ExprArtifacts::exprFromArtifact If condition"),
                             bo.requireValue("ExprArtifacts::exprFromArtifact If branch body")));
                 }
+                if (!loopErb1.errors().isEmpty()) return EResult.errs(loopErb1.errors());
                 Opt<Expr> else_;
                 if (i.else_().optIsSome()) {
                     var e = exprFromArtifact(xx, i.else_().optUnwrap());
@@ -149,15 +148,20 @@ public final class ExprArtifacts {
                 var base = exprFromArtifact(xx, m.base());
                 if (base.hasErrors()) return base.reerr();
                 var cases = new TList<Expr.MatchBranch>(m.cases().size());
+                var loopErb2 = new Erb(loc);
                 for (var c : m.cases()) {
                     var cond = exprFromArtifact(xx, c.condition());
-                    if (cond.hasErrors()) return cond.reerr();
                     var body = exprFromArtifact(xx, c.body());
-                    if (body.hasErrors()) return body.reerr();
+                    if (cond.hasErrors() || body.hasErrors()) {
+                        cond.drainInto(loopErb2.errors());
+                        body.drainInto(loopErb2.errors());
+                        continue;
+                    }
                     cases.add(new Expr.MatchBranch(
                             cond.requireValue("ExprArtifacts::exprFromArtifact Match cond"),
                             body.requireValue("ExprArtifacts::exprFromArtifact Match body")));
                 }
+                if (!loopErb2.errors().isEmpty()) return EResult.errs(loopErb2.errors());
                 var elementKey = exprFromArtifact(xx, m.elementKey());
                 if (elementKey.hasErrors()) return elementKey.reerr();
                 Opt<Expr> fallback;
@@ -178,9 +182,8 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.OperatorBinary oa -> {
                 var base = exprFromArtifact(xx, oa.base());
-                if (base.hasErrors()) return base.reerr();
                 var reference = exprFromArtifact(xx, oa.reference());
-                if (reference.hasErrors()) return reference.reerr();
+                if (base.hasErrors() || reference.hasErrors()) return EResult.errsOf(base, reference);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.OperatorBinary(
@@ -198,15 +201,20 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Record r -> {
                 var entries = new TList<Expr.RecordEntry>(r.entries().size());
+                var loopErb3 = new Erb(loc);
                 for (var e : r.entries()) {
                     var k = exprFromArtifact(xx, e.key());
-                    if (k.hasErrors()) return k.reerr();
                     var val = exprFromArtifact(xx, e.value());
-                    if (val.hasErrors()) return val.reerr();
+                    if (k.hasErrors() || val.hasErrors()) {
+                        k.drainInto(loopErb3.errors());
+                        val.drainInto(loopErb3.errors());
+                        continue;
+                    }
                     entries.add(new Expr.RecordEntry(
                             k.requireValue("ExprArtifacts::exprFromArtifact Record key"),
                             val.requireValue("ExprArtifacts::exprFromArtifact Record value")));
                 }
+                if (!loopErb3.errors().isEmpty()) return EResult.errs(loopErb3.errors());
                 return EResult.ok(new Expr(loc, new Expr.Record(entries)));
             }
             case ArtifactExpr.Variant.ScopeUse su -> {
@@ -217,18 +225,22 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Seq s -> {
                 var exprs = new TList<Expr>(s.exprs().size());
+                var loopErb4 = new Erb(loc);
                 for (var e : s.exprs()) {
                     var r = exprFromArtifact(xx, e);
-                    if (r.hasErrors()) return r.reerr();
+                    if (r.hasErrors()) {
+                        r.drainInto(loopErb4.errors());
+                        continue;
+                    }
                     exprs.add(r.requireValue("ExprArtifacts::exprFromArtifact Seq element"));
                 }
+                if (!loopErb4.errors().isEmpty()) return EResult.errs(loopErb4.errors());
                 return EResult.ok(new Expr(loc, new Expr.Seq(exprs, s.returnStop())));
             }
             case ArtifactExpr.Variant.Set se -> {
                 var base = exprFromArtifact(xx, se.base());
-                if (base.hasErrors()) return base.reerr();
                 var value = exprFromArtifact(xx, se.value());
-                if (value.hasErrors()) return value.reerr();
+                if (base.hasErrors() || value.hasErrors()) return EResult.errsOf(base, value);
                 return EResult.ok(new Expr(
                         loc,
                         new Expr.Set(
@@ -262,11 +274,9 @@ public final class ExprArtifacts {
                 if (t.catchClause().optIsSome()) {
                     var c = t.catchClause().optUnwrap();
                     var name = exprFromArtifact(xx, c.bindingName());
-                    if (name.hasErrors()) return name.reerr();
                     var ex = exprFromArtifact(xx, c.exceptionType());
-                    if (ex.hasErrors()) return ex.reerr();
                     var b = exprFromArtifact(xx, c.body());
-                    if (b.hasErrors()) return b.reerr();
+                    if (name.hasErrors() || ex.hasErrors() || b.hasErrors()) return EResult.errsOf(name, ex, b);
                     catchClause = Opt.some(new Expr.TryCatch(
                             name.requireValue("ExprArtifacts::exprFromArtifact Try catch name"),
                             ex.requireValue("ExprArtifacts::exprFromArtifact Try catch exceptionType"),
@@ -291,11 +301,16 @@ public final class ExprArtifacts {
             }
             case ArtifactExpr.Variant.Tuple tu -> {
                 var elements = new TList<Expr>(tu.elements().size());
+                var loopErb5 = new Erb(loc);
                 for (var e : tu.elements()) {
                     var r = exprFromArtifact(xx, e);
-                    if (r.hasErrors()) return r.reerr();
+                    if (r.hasErrors()) {
+                        r.drainInto(loopErb5.errors());
+                        continue;
+                    }
                     elements.add(r.requireValue("ExprArtifacts::exprFromArtifact Tuple element"));
                 }
+                if (!loopErb5.errors().isEmpty()) return EResult.errs(loopErb5.errors());
                 return EResult.ok(new Expr(loc, new Expr.Tuple(elements)));
             }
         }
@@ -307,9 +322,8 @@ public final class ExprArtifacts {
         switch (v) {
             case Expr.As a -> {
                 var base = exprToArtifact(xx, a.base());
-                if (base.hasErrors()) return base.reerr();
                 var target = exprToArtifact(xx, a.target());
-                if (target.hasErrors()) return target.reerr();
+                if (base.hasErrors() || target.hasErrors()) return EResult.errsOf(base, target);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.As(
@@ -318,9 +332,8 @@ public final class ExprArtifacts {
             }
             case Expr.Bind b -> {
                 var base = exprToArtifact(xx, b.base());
-                if (base.hasErrors()) return base.reerr();
                 var value = exprToArtifact(xx, b.value());
-                if (value.hasErrors()) return value.reerr();
+                if (base.hasErrors() || value.hasErrors()) return EResult.errsOf(base, value);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.Bind(
@@ -329,9 +342,8 @@ public final class ExprArtifacts {
             }
             case Expr.Call c -> {
                 var func = exprToArtifact(xx, c.func());
-                if (func.hasErrors()) return func.reerr();
                 var arg = exprToArtifact(xx, c.arg());
-                if (arg.hasErrors()) return arg.reerr();
+                if (func.hasErrors() || arg.hasErrors()) return EResult.errsOf(func, arg);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.Call(
@@ -340,11 +352,9 @@ public final class ExprArtifacts {
             }
             case Expr.Pipe p -> {
                 var self = exprToArtifact(xx, p.self());
-                if (self.hasErrors()) return self.reerr();
                 var func = exprToArtifact(xx, p.func());
-                if (func.hasErrors()) return func.reerr();
                 var arg = exprToArtifact(xx, p.arg());
-                if (arg.hasErrors()) return arg.reerr();
+                if (self.hasErrors() || func.hasErrors() || arg.hasErrors()) return EResult.errsOf(self, func, arg);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.Pipe(
@@ -354,9 +364,8 @@ public final class ExprArtifacts {
             }
             case Expr.Field f -> {
                 var base = exprToArtifact(xx, f.base());
-                if (base.hasErrors()) return base.reerr();
                 var key = exprToArtifact(xx, f.key());
-                if (key.hasErrors()) return key.reerr();
+                if (base.hasErrors() || key.hasErrors()) return EResult.errsOf(base, key);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.Field(
@@ -386,15 +395,20 @@ public final class ExprArtifacts {
             }
             case Expr.If i -> {
                 var conds = new TList<ArtifactExpr.CondBranch>(i.conditions().size());
+                var loopErb6 = new Erb(expr.loc());
                 for (var b : i.conditions()) {
                     var c = exprToArtifact(xx, b.condition());
-                    if (c.hasErrors()) return c.reerr();
                     var bo = exprToArtifact(xx, b.body());
-                    if (bo.hasErrors()) return bo.reerr();
+                    if (c.hasErrors() || bo.hasErrors()) {
+                        c.drainInto(loopErb6.errors());
+                        bo.drainInto(loopErb6.errors());
+                        continue;
+                    }
                     conds.add(new ArtifactExpr.CondBranch(
                             c.requireValue("ExprArtifacts::exprToArtifact If condition"),
                             bo.requireValue("ExprArtifacts::exprToArtifact If branch body")));
                 }
+                if (!loopErb6.errors().isEmpty()) return EResult.errs(loopErb6.errors());
                 Opt<ArtifactExpr> else_;
                 if (i.else_().optIsSome()) {
                     var e = exprToArtifact(xx, i.else_().optUnwrap());
@@ -450,15 +464,20 @@ public final class ExprArtifacts {
                 var base = exprToArtifact(xx, m.base());
                 if (base.hasErrors()) return base.reerr();
                 var cases = new TList<ArtifactExpr.MatchBranchA>(m.cases().size());
+                var loopErb7 = new Erb(expr.loc());
                 for (var c : m.cases()) {
                     var cond = exprToArtifact(xx, c.condition());
-                    if (cond.hasErrors()) return cond.reerr();
                     var body = exprToArtifact(xx, c.body());
-                    if (body.hasErrors()) return body.reerr();
+                    if (cond.hasErrors() || body.hasErrors()) {
+                        cond.drainInto(loopErb7.errors());
+                        body.drainInto(loopErb7.errors());
+                        continue;
+                    }
                     cases.add(new ArtifactExpr.MatchBranchA(
                             cond.requireValue("ExprArtifacts::exprToArtifact Match cond"),
                             body.requireValue("ExprArtifacts::exprToArtifact Match body")));
                 }
+                if (!loopErb7.errors().isEmpty()) return EResult.errs(loopErb7.errors());
                 var elementKey = exprToArtifact(xx, m.elementKey());
                 if (elementKey.hasErrors()) return elementKey.reerr();
                 Opt<ArtifactExpr> fallback;
@@ -479,9 +498,8 @@ public final class ExprArtifacts {
             }
             case Expr.OperatorBinary oa -> {
                 var base = exprToArtifact(xx, oa.base());
-                if (base.hasErrors()) return base.reerr();
                 var reference = exprToArtifact(xx, oa.reference());
-                if (reference.hasErrors()) return reference.reerr();
+                if (base.hasErrors() || reference.hasErrors()) return EResult.errsOf(base, reference);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.OperatorBinary(
@@ -499,15 +517,20 @@ public final class ExprArtifacts {
             }
             case Expr.Record r -> {
                 var entries = new TList<ArtifactExpr.RecordEntryA>(r.entries().size());
+                var loopErb8 = new Erb(expr.loc());
                 for (var e : r.entries()) {
                     var k = exprToArtifact(xx, e.key());
-                    if (k.hasErrors()) return k.reerr();
                     var val = exprToArtifact(xx, e.value());
-                    if (val.hasErrors()) return val.reerr();
+                    if (k.hasErrors() || val.hasErrors()) {
+                        k.drainInto(loopErb8.errors());
+                        val.drainInto(loopErb8.errors());
+                        continue;
+                    }
                     entries.add(new ArtifactExpr.RecordEntryA(
                             k.requireValue("ExprArtifacts::exprToArtifact Record key"),
                             val.requireValue("ExprArtifacts::exprToArtifact Record value")));
                 }
+                if (!loopErb8.errors().isEmpty()) return EResult.errs(loopErb8.errors());
                 return EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Record(entries)));
             }
             case Expr.ScopeUse su -> {
@@ -520,18 +543,22 @@ public final class ExprArtifacts {
             }
             case Expr.Seq s -> {
                 var exprs = new TList<ArtifactExpr>(s.exprs().size());
+                var loopErb9 = new Erb(expr.loc());
                 for (var e : s.exprs()) {
                     var r = exprToArtifact(xx, e);
-                    if (r.hasErrors()) return r.reerr();
+                    if (r.hasErrors()) {
+                        r.drainInto(loopErb9.errors());
+                        continue;
+                    }
                     exprs.add(r.requireValue("ExprArtifacts::exprToArtifact Seq element"));
                 }
+                if (!loopErb9.errors().isEmpty()) return EResult.errs(loopErb9.errors());
                 return EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Seq(exprs, s.returnStop())));
             }
             case Expr.Set se -> {
                 var base = exprToArtifact(xx, se.base());
-                if (base.hasErrors()) return base.reerr();
                 var value = exprToArtifact(xx, se.value());
-                if (value.hasErrors()) return value.reerr();
+                if (base.hasErrors() || value.hasErrors()) return EResult.errsOf(base, value);
                 return EResult.ok(new ArtifactExpr(
                         loc,
                         new ArtifactExpr.Variant.Set(
@@ -568,11 +595,9 @@ public final class ExprArtifacts {
                 if (t.catchClause().optIsSome()) {
                     var c = t.catchClause().optUnwrap();
                     var name = exprToArtifact(xx, c.bindingName());
-                    if (name.hasErrors()) return name.reerr();
                     var ex = exprToArtifact(xx, c.exceptionType());
-                    if (ex.hasErrors()) return ex.reerr();
                     var b = exprToArtifact(xx, c.body());
-                    if (b.hasErrors()) return b.reerr();
+                    if (name.hasErrors() || ex.hasErrors() || b.hasErrors()) return EResult.errsOf(name, ex, b);
                     catchClause = Opt.some(new ArtifactExpr.TryCatchA(
                             name.requireValue("ExprArtifacts::exprToArtifact Try catch name"),
                             ex.requireValue("ExprArtifacts::exprToArtifact Try catch exceptionType"),
@@ -597,11 +622,16 @@ public final class ExprArtifacts {
             }
             case Expr.Tuple tu -> {
                 var elements = new TList<ArtifactExpr>(tu.elements().size());
+                var loopErb10 = new Erb(expr.loc());
                 for (var e : tu.elements()) {
                     var r = exprToArtifact(xx, e);
-                    if (r.hasErrors()) return r.reerr();
+                    if (r.hasErrors()) {
+                        r.drainInto(loopErb10.errors());
+                        continue;
+                    }
                     elements.add(r.requireValue("ExprArtifacts::exprToArtifact Tuple element"));
                 }
+                if (!loopErb10.errors().isEmpty()) return EResult.errs(loopErb10.errors());
                 return EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Tuple(elements)));
             }
         }

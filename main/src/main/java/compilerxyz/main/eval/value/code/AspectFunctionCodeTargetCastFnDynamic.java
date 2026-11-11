@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.code;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
@@ -40,14 +41,15 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var consumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, destType));
         if (consumeRes.hasErrors()) return consumeRes.reerr();
         var destDesc = consumeRes.requireValue("code.target.cast dest dynamic").aspectDynamicJvmClass(xx);
+        var erb = new Erb(loc);
         if (!destDesc.isReference() || destDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
-            return EResult.err(
-                    loc,
-                    "code.target.cast: destination type " + destType.typeDesc()
-                            + " has no distinguishing host class; cast to a concrete object type");
+            erb.errPush("code.target.cast: destination type " + destType.typeDesc()
+                    + " has no distinguishing host class; cast to a concrete object type");
         }
+        erb.mustEr(DynUtil.requireBoxedTypeArgument(xx, loc, "code cast target type", destType));
         var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        erb.mustEr(selfRes);
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var locEntry = EvalContext.ExternalEntry.of(
                 xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
         var b = new JavaBytecodeBuilder(loc);
@@ -65,8 +67,6 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
                 new LdcInsnNode(org.objectweb.asm.Type.getType(destDesc.value())),
                 JavaDataDescriptor.fromClass(Class.class));
         var out = b.invokeStatic(GenCodegenDescriptors.CODE_CAST_TARGET_CODE, selfReg, locReg, classReg);
-        var destRes = DynUtil.requireBoxedTypeArgument(xx, loc, "code cast target type", destType);
-        if (destRes.hasErrors()) return destRes.reerr();
         Type resultType = new TypeEResultDynamic<>(destType);
         return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
     }

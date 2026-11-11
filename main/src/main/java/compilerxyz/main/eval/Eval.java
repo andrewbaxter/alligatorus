@@ -61,35 +61,36 @@ public final class Eval {
                 .optIsSome()) {
             var record = MustCast.mustCast(Record.class, v);
             var entries = new TOrderedMap<ConstKey, ConstKey>();
+            var problems = new TList<String>();
             for (var field : record.fields()) {
                 var fieldKey = field.getKey();
                 switch (field.getValue()) {
-                    case RecordField.Dynamic d -> {
-                        return Result.err("field " + fieldKey.constKeyToCanonical()
+                    case RecordField.Dynamic d ->
+                        problems.add("field " + fieldKey.constKeyToCanonical()
                                 + " of a record key has no compile-time value");
-                    }
                     case RecordField.EvalRes er -> {
                         var cvOpt = er.result().valueOpt();
                         if (er.result().hasErrors()
                                 || cvOpt.optIsNone()
                                 || cvOpt.optUnwrap().value().optIsNone()) {
-                            return Result.err("field " + fieldKey.constKeyToCanonical()
+                            problems.add("field " + fieldKey.constKeyToCanonical()
                                     + " of a record key has no compile-time value");
-                        }
-                        if (!cvOpt.optUnwrap().code().codeIsNone()) {
-                            return Result.err("field " + fieldKey.constKeyToCanonical()
+                        } else if (!cvOpt.optUnwrap().code().codeIsNone()) {
+                            problems.add("field " + fieldKey.constKeyToCanonical()
                                     + " of a record key runs code; key fields are constants");
-                        }
-                        switch (extractConstKey(xx, cvOpt.optUnwrap().value().optUnwrap())) {
-                            case Result.Ok<ConstKey, String> ok -> entries.put(fieldKey, ok.value());
-                            case Result.Err<ConstKey, String> err -> {
-                                return Result.err(
-                                        "field " + fieldKey.constKeyToCanonical() + " of a record key: " + err.error());
+                        } else {
+                            switch (extractConstKey(
+                                    xx, cvOpt.optUnwrap().value().optUnwrap())) {
+                                case Result.Ok<ConstKey, String> ok -> entries.put(fieldKey, ok.value());
+                                case Result.Err<ConstKey, String> err ->
+                                    problems.add("field " + fieldKey.constKeyToCanonical() + " of a record key: "
+                                            + err.error());
                             }
                         }
                     }
                 }
             }
+            if (!problems.isEmpty()) return Result.err(String.join("; ", problems));
             return Result.ok(ConstKey.record(entries));
         }
         return Result.err("a " + type.typeDesc()

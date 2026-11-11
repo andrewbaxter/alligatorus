@@ -6,6 +6,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -149,20 +150,22 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
                 var carryRes = b.addCode(loc, cv.code());
                 if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
                 var elems = new TList<JavaBytecodeReg>();
+                var erb = new Erb(loc);
                 for (var part : recordOpt
                         .optUnwrap()
                         .aspectRecordTakeFields(xx, loc, sourceValue)
                         .entrySet()) {
-                    var keyReg = emitKey(xx, loc, b, part.getKey());
-                    if (keyReg.hasErrors()) return keyReg.reerr();
-                    if (part.getValue().hasErrors()) return part.getValue().reerr();
-                    var partKey = typeCastFrom(xx, loc, part.getValue().requireValue("constkey record part"));
-                    if (partKey.hasErrors()) return partKey.reerr();
-                    var partReg = DynUtil.materialize(xx, loc, partKey.requireValue("constkey record part key"));
-                    if (partReg.hasErrors()) return partReg.reerr();
-                    elems.add(keyReg.requireValue("constkey record part name"));
-                    elems.add(b.reg(partReg.requireValue("constkey record part reg")));
+                    var keyReg = erb.mustEr(emitKey(xx, loc, b, part.getKey()));
+                    var partCv = erb.mustEr(part.getValue());
+                    if (partCv.optIsNone()) continue;
+                    var partKey = erb.mustEr(typeCastFrom(xx, loc, partCv.optUnwrap()));
+                    if (partKey.optIsNone()) continue;
+                    var partReg = erb.mustEr(DynUtil.materialize(xx, loc, partKey.optUnwrap()));
+                    if (keyReg.optIsNone() || partReg.optIsNone()) continue;
+                    elems.add(keyReg.optUnwrap());
+                    elems.add(b.reg(partReg.optUnwrap()));
                 }
+                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_RECORD, b.newObjectArray(elems));
                 return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
             }
@@ -205,14 +208,15 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             }
             case ConstKey.Record r -> {
                 var elems = new TList<JavaBytecodeReg>(r.entries().size() * 2);
+                var erb = new Erb(loc);
                 for (var e : r.entries()) {
-                    var k = emitKey(xx, loc, b, e.key());
-                    if (k.hasErrors()) yield k.reerr();
-                    var v = emitKey(xx, loc, b, e.value());
-                    if (v.hasErrors()) yield v.reerr();
-                    elems.add(k.requireValue("TypeConstkeyDynamic::emitKey record key"));
-                    elems.add(v.requireValue("TypeConstkeyDynamic::emitKey record value"));
+                    var k = erb.mustEr(emitKey(xx, loc, b, e.key()));
+                    var v = erb.mustEr(emitKey(xx, loc, b, e.value()));
+                    if (k.optIsNone() || v.optIsNone()) continue;
+                    elems.add(k.optUnwrap());
+                    elems.add(v.optUnwrap());
                 }
+                if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
                 yield EResult.ok(
                         b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_RECORD, b.newObjectArray(elems)));
             }

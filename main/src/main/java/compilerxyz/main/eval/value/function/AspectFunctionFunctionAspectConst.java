@@ -12,6 +12,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeAspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.object.TypeObjectConst;
@@ -77,12 +78,11 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
 
         var anyDyn = GenType.dynamicType();
         var subjectConvertedRes = Eval.typecheckConvert(xx, loc, anyDyn, subjectCv);
-        if (subjectConvertedRes.hasErrors()) return subjectConvertedRes.reerr();
-        var subjectConverted = subjectConvertedRes.requireValue("aspect_lookup subject convert");
-        var subjectDynRes = DynUtil.materialize(xx, loc, subjectConverted);
-        if (subjectDynRes.hasErrors()) return subjectDynRes.reerr();
+        EResult<CodeDynamicReg> subjectDynRes = subjectConvertedRes.hasErrors()
+                ? subjectConvertedRes.reerr()
+                : DynUtil.materialize(xx, loc, subjectConvertedRes.requireValue("aspect_lookup subject convert"));
         var xxDynRes = DynUtil.valueReg(xx, loc, xxCv);
-        if (xxDynRes.hasErrors()) return xxDynRes.reerr();
+        if (subjectDynRes.hasErrors() || xxDynRes.hasErrors()) return EResult.errsOf(subjectDynRes, xxDynRes);
 
         var uniqueEntry =
                 EvalContext.ExternalEntry.of(xx, new BindingId(), type, new External(new ExternalHost.Id(auq)));

@@ -2,17 +2,16 @@ package compilerxyz.main.eval.value.source;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.Value;
 import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 
 public record AspectFunctionSourceRemoteGit(TypeSourceRemoteGit type) implements AspectFunction {
 
@@ -23,22 +22,23 @@ public record AspectFunctionSourceRemoteGit(TypeSourceRemoteGit type) implements
         var val = argRes.requireValue("source.remote.git arg");
         var partsRes = Eval.recordParts(xx, loc, val, 2, "source.remote.git (url, commit)");
         if (partsRes.hasErrors()) return partsRes.reerr();
-        var elements = new TList<Value>(2);
-        for (var part : partsRes.requireValue("source.remote.git parts")) {
-            if (part.value().optIsNone()) {
-                return EResult.err(loc, "source.remote.git: tuple element has no value");
-            }
-            elements.add(part.value().optUnwrap());
+        var erb = new Erb(loc);
+        var parts = partsRes.requireValue("source.remote.git parts");
+        for (var part : parts) {
+            if (part.value().optIsNone()) erb.errPush("source.remote.git: tuple element has no value");
         }
-        var urlRes = SourceSpecs.constString(xx, loc, elements.get(0), "source.remote.git url");
-        if (urlRes.hasErrors()) return urlRes.reerr();
-        var commitRes = SourceSpecs.constString(xx, loc, elements.get(1), "source.remote.git commit");
-        if (commitRes.hasErrors()) return commitRes.reerr();
-        var commit = commitRes.requireValue("source.remote.git commit");
-        if (!RemoteOrigin.Git.COMMIT.matcher(commit).matches()) {
-            return EResult.err(loc, "source.remote.git: commit must be a full 40-digit hex object id, got " + commit);
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        var urlOpt =
+                erb.mustEr(SourceSpecs.constString(xx, loc, parts.get(0).value().optUnwrap(), "source.remote.git url"));
+        var commitOpt = erb.mustEr(
+                SourceSpecs.constString(xx, loc, parts.get(1).value().optUnwrap(), "source.remote.git commit"));
+        if (commitOpt.optIsSome()
+                && !RemoteOrigin.Git.COMMIT.matcher(commitOpt.optUnwrap()).matches()) {
+            erb.errPush(
+                    "source.remote.git: commit must be a full 40-digit hex object id, got " + commitOpt.optUnwrap());
         }
-        var remote = new RemoteOrigin.Git(urlRes.requireValue("source.remote.git url"), commit);
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        var remote = new RemoteOrigin.Git(urlOpt.optUnwrap(), commitOpt.optUnwrap());
         var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
         if (concatRes.hasErrors()) return concatRes.reerr();
         return EResult.ok(new CodeValue(

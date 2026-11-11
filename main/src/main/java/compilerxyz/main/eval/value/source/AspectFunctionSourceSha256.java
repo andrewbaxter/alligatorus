@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.source;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -38,22 +39,26 @@ public final class AspectFunctionSourceSha256 implements AspectFunction {
         if (elementsRes.hasErrors()) return elementsRes.reerr();
         var elements = elementsRes.requireValue("source.sha256 elements");
         var bytes = new byte[elements.size()];
+        var erb = new Erb(loc);
         for (var i = 0; i < elements.size(); i++) {
             var elem = elements.get(i);
             Opt.Some<AspectNumericConst> byteSome;
             switch (GenAspectNumericConst.getMaybe(xx, elem.valueType())) {
                 case Opt.Some<AspectNumericConst> s -> byteSome = s;
                 case Opt.None<AspectNumericConst> n -> {
-                    return EResult.err(loc, "source.sha256: list element is not a byte");
+                    erb.errPush("source.sha256: list element " + i + " is not a byte");
+                    continue;
                 }
             }
             if (byteSome.value().aspectNumericConstKind() != NumericKind.BYTE) {
-                return EResult.err(loc, "source.sha256: list element is not a byte");
+                erb.errPush("source.sha256: list element " + i + " is not a byte");
+                continue;
             }
             bytes[i] = byteSome.value().aspectNumericConstGet(elem).byteValue();
         }
-        if (bytes.length != 32) {
-            return EResult.err(loc, "source.sha256: expected 32 bytes, got " + bytes.length);
+        if (bytes.length != 32) erb.errPush("source.sha256: expected 32 bytes, got " + bytes.length);
+        if (!erb.errors().isEmpty()) {
+            return EResult.errs(erb.errors());
         }
         var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
         if (concatRes.hasErrors()) return concatRes.reerr();

@@ -77,17 +77,25 @@ public final class SourceObjectInterfaceMethodImplData {
         var bodyScope = new Scope(innerVx);
         bodyScope.pushAll(Eval.bodyBuiltinScope(xx));
         TypeSourceObjectDynamic outerType = dtData;
+        var selfBindErrors = new TList<ExprErr>();
         if (GenAspectInitialBind.getMaybe(xx, outerType).optIsSome()) {
             var outerRes = DynUtil.initialBind(xx, bodyLoc, outerType, outerId);
-            if (outerRes.hasErrors()) return outerRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("outer"), outerRes.requireValue("outer binding"));
+            if (outerRes.hasErrors()) {
+                outerRes.drainInto(selfBindErrors);
+            } else {
+                bodyScope.pushNamed(new ConstKey.Str("outer"), outerRes.requireValue("outer binding"));
+            }
         }
 
         if (GenAspectInitialBind.getMaybe(xx, underlyingType).optIsSome()) {
             var selfRes = DynUtil.initialBind(xx, bodyLoc, underlyingType, selfId);
-            if (selfRes.hasErrors()) return selfRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("inner"), selfRes.requireValue("inner binding"));
+            if (selfRes.hasErrors()) {
+                selfRes.drainInto(selfBindErrors);
+            } else {
+                bodyScope.pushNamed(new ConstKey.Str("inner"), selfRes.requireValue("inner binding"));
+            }
         }
+        if (!selfBindErrors.isEmpty()) return Opt.some(selfBindErrors);
         var methodArgType = ifaceMethod.argType;
         var slotsRes = DynUtil.argSignatureSlots(xx, methodArgType);
         if (slotsRes.hasErrors()) return slotsRes.errorsOpt();
@@ -100,11 +108,16 @@ public final class SourceObjectInterfaceMethodImplData {
         }
         var recordOpt = GenAspectRecord.getMaybe(xx, methodArgType);
         if (recordOpt.optIsSome()) {
+            var bindErrors = new TList<ExprErr>();
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             int i = 0;
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
                 var bRes = DynUtil.initialBind(xx, bodyLoc, entry.getValue(), argParamIds.get(i));
-                if (bRes.hasErrors()) return bRes.errorsOpt();
+                if (bRes.hasErrors()) {
+                    bRes.drainInto(bindErrors);
+                    i++;
+                    continue;
+                }
                 fields.put(
                         entry.getKey(),
                         new ArgumentEntry(
@@ -112,6 +125,7 @@ public final class SourceObjectInterfaceMethodImplData {
                                 entry.getValue()));
                 i++;
             }
+            if (!bindErrors.isEmpty()) return Opt.some(bindErrors);
             bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentRecordBinding(fields));
         } else {
             if (GenAspectInitialBind.getMaybe(xx, methodArgType).optIsSome()) {
