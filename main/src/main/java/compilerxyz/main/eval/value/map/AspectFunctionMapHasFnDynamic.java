@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.map;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -17,16 +18,17 @@ public record AspectFunctionMapHasFnDynamic(TypeMapHasFnDynamic type) implements
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var keyConvertedRes = Eval.typecheckConvert(xx, loc, type.keyType(), argument);
-        if (keyConvertedRes.hasErrors()) return keyConvertedRes.reerr();
-        var keyConverted = keyConvertedRes.requireValue("has key converted");
-        var keyRes = DynUtil.materialize(xx, loc, keyConverted);
-        if (keyRes.hasErrors()) return keyRes.reerr();
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        var erb = new Erb(loc);
+        var keyConvertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, type.keyType(), argument));
+        if (keyConvertedOpt.optIsNone()) return erb.failed();
+        var keyConverted = keyConvertedOpt.optUnwrap();
+        var keyOpt = erb.mustEr(DynUtil.materialize(xx, loc, keyConverted));
+        if (keyOpt.optIsNone()) return erb.failed();
+        var selfOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
+        if (selfOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var selfReg = b.reg(selfRes.requireValue("selfDyn"));
-        var k = b.reg(keyRes.requireValue("toDynamic key"));
+        var selfReg = b.reg(selfOpt.optUnwrap());
+        var k = b.reg(keyOpt.optUnwrap());
         var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_MAP_HAS, selfReg, k);
         return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
     }

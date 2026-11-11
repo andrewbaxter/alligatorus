@@ -43,9 +43,13 @@ public final class AspectUnionCodeConst implements AspectUnion {
         if (variantIndex == 0) {
             return EResult.ok(new CodeValue(base.code(), EvalOutcome.ofValue(Record.empty())));
         }
-        var dynamicRes = Eval.typecheckConvert(xx, loc, new TypeCodeDynamic(), base);
-        if (dynamicRes.hasErrors()) return dynamicRes.reerr();
-        return AspectUnionCodeDynamic.INSTANCE.aspectUnionExtract(
-                xx, loc, dynamicRes.requireValue("AspectUnionCodeConst::extract dynamic"), variantIndex);
+        CodeValue dynamic;
+        switch (Eval.typecheckConvert(xx, loc, new TypeCodeDynamic(), base)) {
+            case EResult.Ok<CodeValue> ok -> dynamic = ok.value();
+            case EResult.Failed<CodeValue> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        return AspectUnionCodeDynamic.INSTANCE.aspectUnionExtract(xx, loc, dynamic, variantIndex);
     }
 }

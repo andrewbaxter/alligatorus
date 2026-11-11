@@ -24,6 +24,7 @@ import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.composite.ValueCompositeDynamic;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
+import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.AspectDynamicBoxed;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectDropDynamic;
@@ -103,21 +104,26 @@ public final class TargetDynamic implements Target {
 
     @Override
     public EResult<ExitValue> targetExitValue(ExprContext xx, QExprId loc, CodeValue cv) {
-        var sourcedRes = targetSourceValue(xx, loc, cv);
-        if (sourcedRes.hasErrors()) return sourcedRes.reerr();
-        var sourced = sourcedRes.requireValue("targetExitValue sourced");
-        var carries = sourced.value().optIsSome()
-                && DynUtil.sourceOf(sourced.value().optUnwrap()).optIsSome();
-        return EResult.ok(new ExitValue(carries, sourced));
+        return switch (targetSourceValue(xx, loc, cv)) {
+            case EResult.Ok<CodeValue> ok -> {
+                var carries = ok.value().value().optIsSome()
+                        && DynUtil.sourceOf(ok.value().value().optUnwrap()).optIsSome();
+                yield EResult.ok(new ExitValue(carries, ok.value()));
+            }
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 
     @Override
     public EResult<Code> targetExit(ExprContext xx, QExprId loc, JumpKey dest, Opt<Type> argument, CodeValue value) {
         var b = new JavaBytecodeBuilder(loc);
         if (argument.optIsSome()) {
-            var valueRes = DynUtil.valueReg(xx, loc, value);
-            if (valueRes.hasErrors()) return valueRes.reerr();
-            b.jump(dest, b.reg(valueRes.requireValue("targetExit value")));
+            switch (DynUtil.valueReg(xx, loc, value)) {
+                case EResult.Ok<CodeDynamicReg> ok -> b.jump(dest, b.reg(ok.value()));
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return f.failedReerr();
+                }
+            }
         } else {
             var codeRes = b.addCode(loc, value.code());
             if (codeRes.optIsSome()) return EResult.errs(codeRes.optUnwrap());
@@ -182,11 +188,13 @@ public final class TargetDynamic implements Target {
             b.land(isExcKey);
             var dynExc = b.checkcast(JavaDataDescriptor.fromInternalName(INTNAME_DYN_EXCEPTION), exc);
             var payload = b.getField(INTNAME_DYN_EXCEPTION, "payload", JvmConstants.DESC_OBJECT, dynExc);
-            var payloadConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, clause.excType));
-            if (payloadConsumeRes.hasErrors()) return payloadConsumeRes.reerr();
-            var payloadDesc = payloadConsumeRes
-                    .requireValue("try/catch payload AspectDynamic")
-                    .aspectDynamicJvmClass(xx);
+            JavaDataDescriptor payloadDesc;
+            switch (GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, clause.excType))) {
+                case EResult.Ok<AspectDynamic> ok -> payloadDesc = ok.value().aspectDynamicJvmClass(xx);
+                case EResult.Failed<AspectDynamic> f -> {
+                    return f.failedReerr();
+                }
+            }
             if (payloadDesc.value().startsWith("L") && !payloadDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
                 payload = b.checkcast(payloadDesc, payload);
             }
@@ -209,10 +217,12 @@ public final class TargetDynamic implements Target {
             outcome = EvalOutcome.NO_VALUE;
         }
         if (finallyNormal.optIsSome()) {
-            var finCast = CodeDynamic.castOpt(loc, finallyNormal.optUnwrap());
-            if (finCast.hasErrors()) return finCast.reerr();
-            var finDyn = finCast.requireValue("finDyn");
-            if (finDyn.optIsSome()) b.add(finDyn.optUnwrap());
+            switch (CodeDynamic.castOpt(loc, finallyNormal.optUnwrap())) {
+                case EResult.Ok<Opt<CodeDynamic>> ok -> b.add(ok.value());
+                case EResult.Failed<Opt<CodeDynamic>> f -> {
+                    return f.failedReerr();
+                }
+            }
         }
         CodeValue out;
         if (resultParam.optIsSome()) {
@@ -241,9 +251,12 @@ public final class TargetDynamic implements Target {
                 b.jump(joinKey, b.constDefault(JvmSort.descriptor(xx, resultType.optUnwrap())));
                 return Opt.none();
             }
-            var valueRes = DynUtil.materialize(xx, loc, resultType.optUnwrap(), arm);
-            if (valueRes.hasErrors()) return valueRes.errorsOpt();
-            b.jump(joinKey, b.reg(valueRes.requireValue(what + " value")));
+            switch (DynUtil.materialize(xx, loc, resultType.optUnwrap(), arm)) {
+                case EResult.Ok<CodeDynamicReg> ok -> b.jump(joinKey, b.reg(ok.value()));
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return Opt.some(f.failedErrors());
+                }
+            }
             return Opt.none();
         }
         if (arm.value().optIsSome()) {
@@ -259,14 +272,16 @@ public final class TargetDynamic implements Target {
     public EResult<Code> targetSeq(QExprId loc, TList<Code> entries) {
         var seq = new JavaBytecodeSequence();
         boolean any = false;
+        var erb = new Erb(loc);
         for (var entry : entries) {
-            var dynCast = CodeDynamic.castOpt(loc, entry);
-            if (dynCast.hasErrors()) return dynCast.reerr();
-            if (dynCast.requireValue("dyn").optIsNone()) continue;
-            var dyn = dynCast.requireValue("dyn").optUnwrap();
-            seq.add(dyn);
+            var dynCast = erb.mustEr(CodeDynamic.castOpt(loc, entry));
+            if (dynCast.optIsNone()) continue;
+            var dyn = dynCast.optUnwrap();
+            if (dyn.optIsNone()) continue;
+            seq.add(dyn.optUnwrap());
             any = true;
         }
+        if (!erb.errors().isEmpty()) return erb.failed();
         if (!any) {
             return EResult.ok(Code.none(loc));
         }
@@ -280,13 +295,14 @@ public final class TargetDynamic implements Target {
 
     @Override
     public EResult<Code> targetGuarded(QExprId loc, JumpKey dest, Code inner) {
-        var innerDynCast = CodeDynamic.castOpt(loc, inner);
-        if (innerDynCast.hasErrors()) return innerDynCast.reerr();
-        if (innerDynCast.requireValue("innerDyn").optIsNone()) {
-            return EResult.ok(inner);
-        }
-        var innerDyn = innerDynCast.requireValue("innerDyn").optUnwrap();
-        return EResult.ok(Code.target(new CodeDynamic(loc, new JavaBytecodeGuarded(dest, innerDyn))));
+        return switch (CodeDynamic.castOpt(loc, inner)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> {
+                if (ok.value().optIsNone()) yield EResult.ok(inner);
+                yield EResult.ok(Code.target(new CodeDynamic(
+                        loc, new JavaBytecodeGuarded(dest, ok.value().optUnwrap()))));
+            }
+            case EResult.Failed<Opt<CodeDynamic>> f -> f.failedReerr();
+        };
     }
 
     @Override
@@ -295,11 +311,11 @@ public final class TargetDynamic implements Target {
         var b = new JavaBytecodeBuilder(loc);
         var exc = new JavaBytecodeReg(DESC_THROWABLE);
         b.land(self, exc);
-        var cleanupDynCast = CodeDynamic.castOpt(loc, cleanup);
-        if (cleanupDynCast.hasErrors()) return cleanupDynCast.reerr();
-        var cleanupDyn = cleanupDynCast.requireValue("cleanupDyn");
-        if (cleanupDyn.optIsSome()) {
-            b.add(cleanupDyn.optUnwrap());
+        switch (CodeDynamic.castOpt(loc, cleanup)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> b.add(ok.value());
+            case EResult.Failed<Opt<CodeDynamic>> f -> {
+                return f.failedReerr();
+            }
         }
         if (parent.optIsSome()) {
             b.jump(parent.optUnwrap(), exc);
@@ -321,11 +337,11 @@ public final class TargetDynamic implements Target {
         } else {
             b.land(self);
         }
-        var cleanupDynCast = CodeDynamic.castOpt(loc, cleanup);
-        if (cleanupDynCast.hasErrors()) return cleanupDynCast.reerr();
-        var cleanupDyn = cleanupDynCast.requireValue("cleanupDyn");
-        if (cleanupDyn.optIsSome()) {
-            b.add(cleanupDyn.optUnwrap());
+        switch (CodeDynamic.castOpt(loc, cleanup)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> b.add(ok.value());
+            case EResult.Failed<Opt<CodeDynamic>> f -> {
+                return f.failedReerr();
+            }
         }
         if (carry.optIsSome()) {
             b.jump(next, carry.optUnwrap());
@@ -399,9 +415,12 @@ public final class TargetDynamic implements Target {
             return b.addCode(loc, body.code());
         }
         if (shape.carries()) {
-            var valueRes = DynUtil.valueReg(xx, loc, body);
-            if (valueRes.hasErrors()) return valueRes.errorsOpt();
-            b.jump(endKey, b.reg(valueRes.requireValue("branch value")));
+            switch (DynUtil.valueReg(xx, loc, body)) {
+                case EResult.Ok<CodeDynamicReg> ok -> b.jump(endKey, b.reg(ok.value()));
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return Opt.some(f.failedErrors());
+                }
+            }
             return Opt.none();
         }
         var codeRes = b.addCode(loc, body.code());
@@ -431,13 +450,9 @@ public final class TargetDynamic implements Target {
     }
 
     private EResult<TList<CodeValue>> sourceArms(ExprContext xx, QExprId loc, TList<CodeValue> arms) {
-        var out = new TList<CodeValue>(arms.size());
-        for (var arm : arms) {
-            var sourcedRes = targetSourceValue(xx, loc, arm);
-            if (sourcedRes.hasErrors()) return sourcedRes.reerr();
-            out.add(sourcedRes.requireValue("sourceArms arm"));
-        }
-        return EResult.ok(out);
+        var out = new TList<EResult<CodeValue>>(arms.size());
+        for (var arm : arms) out.add(targetSourceValue(xx, loc, arm));
+        return EResult.collect(out);
     }
 
     @Override
@@ -462,29 +477,31 @@ public final class TargetDynamic implements Target {
         var rawArms = new TList<CodeValue>();
         for (var branch : conditions) rawArms.add(branch.body);
         if (else_.optIsSome()) rawArms.add(else_.optUnwrap());
-        var armsRes = sourceArms(xx, loc, rawArms);
-        if (armsRes.hasErrors()) return armsRes.reerr();
-        var arms = armsRes.requireValue("targetIf arms");
-        var shapeRes = armsShape(xx, loc, arms, else_.optIsNone(), "If");
-        if (shapeRes.hasErrors()) return shapeRes.reerr();
-        var shape = shapeRes.requireValue("targetIf shape");
+        var armErb = new Erb(loc);
+        var armsOpt = armErb.mustEr(sourceArms(xx, loc, rawArms));
+        if (armsOpt.optIsNone()) return armErb.failed();
+        var arms = armsOpt.optUnwrap();
+        var shapeOpt = armErb.mustEr(armsShape(xx, loc, arms, else_.optIsNone(), "If"));
+        if (shapeOpt.optIsNone()) return armErb.failed();
+        var shape = shapeOpt.optUnwrap();
         var b = new JavaBytecodeBuilder(loc);
         var endKey = new JumpKey();
         for (int i = 0; i < conditions.size(); i++) {
             var branch = conditions.get(i);
-            var condRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), branch.condition);
-            if (condRes.hasErrors()) return condRes.reerr();
-            var cond = b.reg(condRes.requireValue("targetIf condition"));
+            var condOpt = armErb.mustEr(DynUtil.materialize(xx, loc, new TypeBoolDynamic(), branch.condition));
+            if (condOpt.optIsNone()) continue;
+            var cond = b.reg(condOpt.optUnwrap());
             var nextKey = new JumpKey();
             b.branch(Opcodes.IFEQ, nextKey, cond);
             var bodyRes = emitBranchBody(xx, loc, b, arms.get(i), shape, endKey);
-            if (bodyRes.optIsSome()) return EResult.errs(bodyRes.optUnwrap());
+            if (bodyRes.optIsSome()) armErb.errors().addAll(bodyRes.optUnwrap());
             b.land(nextKey);
         }
         if (else_.optIsSome()) {
             var elseRes = emitBranchBody(xx, loc, b, arms.get(conditions.size()), shape, endKey);
-            if (elseRes.optIsSome()) return EResult.errs(elseRes.optUnwrap());
+            if (elseRes.optIsSome()) armErb.errors().addAll(elseRes.optUnwrap());
         }
+        if (!armErb.errors().isEmpty()) return EResult.errs(armErb.errors());
         return EResult.ok(finishArms(xx, b, shape, endKey));
     }
 
@@ -494,12 +511,13 @@ public final class TargetDynamic implements Target {
         var rawArms = new TList<CodeValue>();
         for (var branch : cases) rawArms.add(branch.body);
         if (fallback.optIsSome()) rawArms.add(fallback.optUnwrap());
-        var armsRes = sourceArms(xx, loc, rawArms);
-        if (armsRes.hasErrors()) return armsRes.reerr();
-        var arms = armsRes.requireValue("targetMatch arms");
-        var shapeRes = armsShape(xx, loc, arms, false, "Match");
-        if (shapeRes.hasErrors()) return shapeRes.reerr();
-        var shape = shapeRes.requireValue("targetMatch shape");
+        var armErb = new Erb(loc);
+        var armsOpt = armErb.mustEr(sourceArms(xx, loc, rawArms));
+        if (armsOpt.optIsNone()) return armErb.failed();
+        var arms = armsOpt.optUnwrap();
+        var shapeOpt = armErb.mustEr(armsShape(xx, loc, arms, false, "Match"));
+        if (shapeOpt.optIsNone()) return armErb.failed();
+        var shape = shapeOpt.optUnwrap();
         var b = new JavaBytecodeBuilder(loc);
         var baseCodeRes = b.addCode(loc, base.code());
         if (baseCodeRes.optIsSome()) return EResult.errs(baseCodeRes.optUnwrap());
@@ -507,18 +525,20 @@ public final class TargetDynamic implements Target {
         for (int ci = 0; ci < cases.size(); ci++) {
             var branch = cases.get(ci);
             var nextCaseKey = new JumpKey();
-            var testRes = DynUtil.materialize(xx, loc, branch.test);
-            if (testRes.hasErrors()) return testRes.reerr();
-            var test = b.reg(testRes.requireValue("targetMatch variant test"));
+            var testOpt = armErb.mustEr(DynUtil.materialize(xx, loc, branch.test));
+            if (testOpt.optIsNone()) continue;
+            var test = b.reg(testOpt.optUnwrap());
             b.branch(Opcodes.IFEQ, nextCaseKey, test);
             var bodyRes = emitBranchBody(xx, loc, b, arms.get(ci), shape, endKey);
-            if (bodyRes.optIsSome()) return EResult.errs(bodyRes.optUnwrap());
+            if (bodyRes.optIsSome()) armErb.errors().addAll(bodyRes.optUnwrap());
             b.land(nextCaseKey);
         }
         if (fallback.optIsSome()) {
             var fbRes = emitBranchBody(xx, loc, b, arms.get(cases.size()), shape, endKey);
-            if (fbRes.optIsSome()) return EResult.errs(fbRes.optUnwrap());
-        } else {
+            if (fbRes.optIsSome()) armErb.errors().addAll(fbRes.optUnwrap());
+        }
+        if (!armErb.errors().isEmpty()) return EResult.errs(armErb.errors());
+        if (fallback.optIsNone()) {
             var err = b.newInstance(
                     JavaInternalName.of("java/lang/AssertionError"),
                     JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID));
@@ -550,18 +570,23 @@ public final class TargetDynamic implements Target {
                 xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(treeCell)));
         var b = new JavaBytecodeBuilder(loc);
         var treeReg = b.external(treeEntry);
+        var stageErb = new Erb(loc);
         var restElements = new TList<JavaBytecodeReg>();
         for (var lowerCv : lowerValues) {
             if (lowerCv.value().optIsNone()) {
-                return EResult.err(loc, "TargetDynamic::stage: lower CodeValue has no value");
+                stageErb.errPush("TargetDynamic::stage: lower CodeValue has no value");
+                continue;
             }
-            var sourcedRes = targetSourceValue(xx, loc, lowerCv);
-            if (sourcedRes.hasErrors()) return sourcedRes.reerr();
-            var cv = sourcedRes.requireValue("TargetDynamic::stage lower sourced");
+            var sourcedOpt = stageErb.mustEr(targetSourceValue(xx, loc, lowerCv));
+            if (sourcedOpt.optIsNone()) continue;
+            var cv = sourcedOpt.optUnwrap();
             if (GenAspectDynamic.getMaybe(xx, cv.value().optUnwrap().valueType())
                     .optIsNone()) {
                 var carryRes = b.addCode(loc, cv.code());
-                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+                if (carryRes.optIsSome()) {
+                    stageErb.errors().addAll(carryRes.optUnwrap());
+                    continue;
+                }
                 var cell = new StagedExprCell(cv.value().optUnwrap());
                 var entry = EvalContext.ExternalEntry.of(
                         xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
@@ -576,17 +601,17 @@ public final class TargetDynamic implements Target {
                 CodeValue hostCv;
                 switch (GenAspectDynamicBoxed.getMaybe(xx, vtype)) {
                     case Opt.Some<AspectDynamicBoxed> boxed -> {
-                        var boxRes =
-                                Eval.typecheckConvert(xx, loc, boxed.value().aspectDynamicBoxedBoxedForm(), cv);
-                        if (boxRes.hasErrors()) return boxRes.reerr();
-                        hostCv = boxRes.requireValue("TargetDynamic::stage boxed lower value");
+                        var boxOpt = stageErb.mustEr(
+                                Eval.typecheckConvert(xx, loc, boxed.value().aspectDynamicBoxedBoxedForm(), cv));
+                        if (boxOpt.optIsNone()) continue;
+                        hostCv = boxOpt.optUnwrap();
                     }
                     case Opt.None<AspectDynamicBoxed> unboxedNone -> hostCv = cv;
                 }
-                var innerRes = DynUtil.materialize(xx, loc, hostCv);
-                if (innerRes.hasErrors()) return innerRes.reerr();
+                var innerOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, hostCv));
+                if (innerOpt.optIsNone()) continue;
                 restElements.add(b.external(liftEntry));
-                restElements.add(b.reg(innerRes.requireValue("stage lower value")));
+                restElements.add(b.reg(innerOpt.optUnwrap()));
             }
         }
         for (var cv : graftValues) {
@@ -598,11 +623,12 @@ public final class TargetDynamic implements Target {
                 restElements.add(b.external(entry));
             } else {
                 if (cv.value().optIsNone()) {
-                    return EResult.err(loc, "TargetDynamic::stage: dynamic graft CodeValue has no value");
+                    stageErb.errPush("TargetDynamic::stage: dynamic graft CodeValue has no value");
+                    continue;
                 }
-                var innerRes = DynUtil.materialize(xx, loc, cv);
-                if (innerRes.hasErrors()) return innerRes.reerr();
-                var graftReg = b.reg(innerRes.requireValue("stage graft value"));
+                var innerOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, cv));
+                if (innerOpt.optIsNone()) continue;
+                var graftReg = b.reg(innerOpt.optUnwrap());
                 var graftType = cv.value().optUnwrap().valueType();
                 if (graftType
                         .typeAspect(xx, GenTrivialIdentityAspects.CODE_VALUE_IDENTITY)
@@ -613,6 +639,7 @@ public final class TargetDynamic implements Target {
                 }
             }
         }
+        if (!stageErb.errors().isEmpty()) return EResult.errs(stageErb.errors());
         var countReg = b.constInt(lowerValues.size());
         var arrayReg = b.newObjectArray(restElements);
         var staged = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE, treeReg, countReg, arrayReg);
@@ -626,8 +653,9 @@ public final class TargetDynamic implements Target {
         var bindingOpt = erb.mustEr(targetInitialBind(xx, loc, calleeExc));
         if (bindingOpt.optIsNone()) return EResult.errs(erb.errors());
         var binding = bindingOpt.optUnwrap();
-        var boundCv = binding.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc));
-        var castCvOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, callerExc, boundCv));
+        var boundCvOpt = erb.mustEr(binding.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc)));
+        if (boundCvOpt.optIsNone()) return EResult.errs(erb.errors());
+        var castCvOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, callerExc, boundCvOpt.optUnwrap()));
         if (castCvOpt.optIsNone()) return EResult.errs(erb.errors());
         var castCv = castCvOpt.optUnwrap();
         if (castCv.code().codeIsNone()) {
@@ -637,9 +665,9 @@ public final class TargetDynamic implements Target {
         var exc = new JavaBytecodeReg(DESC_THROWABLE);
         b.land(self, exc);
         b.store(initialBindSlot(binding), exc);
-        var castRes = DynUtil.materialize(xx, loc, castCv);
-        if (castRes.hasErrors()) return castRes.reerr();
-        var casted = b.reg(castRes.requireValue("cast exception value"));
+        var castedOpt = erb.mustEr(DynUtil.materialize(xx, loc, castCv));
+        if (castedOpt.optIsNone()) return erb.failed();
+        var casted = b.reg(castedOpt.optUnwrap());
         if (next.optIsSome()) {
             b.jump(next.optUnwrap(), casted);
         } else {

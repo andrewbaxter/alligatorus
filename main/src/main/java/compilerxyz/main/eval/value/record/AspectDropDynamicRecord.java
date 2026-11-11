@@ -12,8 +12,9 @@ public record AspectDropDynamicRecord(Record type) implements AspectDropDynamic 
 
     @Override
     public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
-        var res = type.accessOrDrop(xx, loc, cv, Opt.none());
-        if (res.hasErrors()) return res.reerr();
-        return EResult.ok(res.requireValue("Record::drop").code());
+        return switch (type.accessOrDrop(xx, loc, cv, Opt.none())) {
+            case EResult.Ok<CodeValue> ok -> EResult.ok(ok.value().code());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

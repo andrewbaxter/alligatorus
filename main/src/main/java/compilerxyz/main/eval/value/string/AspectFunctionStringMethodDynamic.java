@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
@@ -16,14 +17,19 @@ public record AspectFunctionStringMethodDynamic(TypeStringMethodDynamic type) im
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.invokeVirtual(
                 JvmConstants.INTNAME_STRING,
                 type.methodName(),
                 JavaMethodDescriptor.fromParts(JvmConstants.DESC_STRING),
-                b.reg(selfRes.requireValue("selfDyn")));
+                b.reg(selfDyn));
         return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeStringDynamic()));
     }
 

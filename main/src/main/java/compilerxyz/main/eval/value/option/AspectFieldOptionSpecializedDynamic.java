@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -24,10 +25,15 @@ public record AspectFieldOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var ck = key;
         if (ck.equals(VALUE) || ck.equals(IS_SOME)) {
-            var selfRes = DynUtil.valueReg(xx, loc, self);
-            if (selfRes.hasErrors()) return selfRes.reerr();
+            CodeDynamicReg selfDyn;
+            switch (DynUtil.valueReg(xx, loc, self)) {
+                case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return f.failedReerr();
+                }
+            }
             var b = new JavaBytecodeBuilder(loc);
-            var selfReg = b.reg(selfRes.requireValue("selfDyn"));
+            var selfReg = b.reg(selfDyn);
             Type resultType;
             JavaBytecodeReg out;
             if (ck.equals(VALUE)) {

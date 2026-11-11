@@ -26,6 +26,7 @@ import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -121,12 +122,15 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.INTERFACE_CELL_IDENTITY)
                 .optIsSome()) {
             var sourceRes = DynUtil.materialize(xx, loc, cv);
-            if (sourceRes.hasErrors()) return sourceRes.reerr();
-            var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeVirtual(
-                    GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
-                    b.reg(sourceRes.requireValue("sourceCode")));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+            return switch (sourceRes) {
+                case EResult.Ok<CodeDynamicReg> ok -> {
+                    var b = new JavaBytecodeBuilder(loc);
+                    var out = b.invokeVirtual(
+                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL, b.reg(ok.value()));
+                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                }
+                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            };
         }
         return EResult.err(loc, "Cannot cast interface to " + destType.typeDesc());
     }
@@ -190,8 +194,12 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
             Opt<Artifact> ifaceArt = Opt.none();
             if (tt.type.optIsSome()) {
                 var iRes = Exporters.exportType(xx, loc, tt.type.optUnwrap());
-                if (iRes.hasErrors()) return iRes.reerr();
-                ifaceArt = Opt.some(iRes.requireValue("TypeTypeSourceInterfaceDynamic::export interface"));
+                switch (iRes) {
+                    case EResult.Ok<Artifact> ok -> ifaceArt = Opt.some(ok.value());
+                    case EResult.Failed<Artifact> f -> {
+                        return f.failedReerr();
+                    }
+                }
             }
             var body = new ArtifactDataSourceInterfaceType(ifaceArt);
             return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceInterfaceTypeCodec.toValue(body))));
@@ -210,10 +218,12 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
             }
             if (body.interface_().optIsNone()) return EResult.ok(GENERIC);
             var iRes = ArtifactSupport.importArtifact(xx, loc, body.interface_().optUnwrap());
-            if (iRes.hasErrors()) return iRes.reerr();
-            return EResult.ok(new TypeTypeSourceInterfaceDynamic(Opt.some(MustCast.mustCast(
-                    TypeSourceInterfaceDynamic.class,
-                    iRes.requireValue("TypeTypeSourceInterfaceDynamic::import interface")))));
+            return switch (iRes) {
+                case EResult.Ok<Object> ok ->
+                    EResult.ok(new TypeTypeSourceInterfaceDynamic(
+                            Opt.some(MustCast.mustCast(TypeSourceInterfaceDynamic.class, ok.value()))));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 }

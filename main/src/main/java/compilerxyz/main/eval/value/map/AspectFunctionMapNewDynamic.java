@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.map;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -19,10 +20,10 @@ public record AspectFunctionMapNewDynamic(TypeMapNewDynamic type) implements Asp
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var keyRes = DynUtil.requireBoxedTypeArgument(xx, loc, "map key type", type.keyType());
-        if (keyRes.hasErrors()) return keyRes.reerr();
-        var valueRes = DynUtil.requireBoxedTypeArgument(xx, loc, "map value type", type.valueType());
-        if (valueRes.hasErrors()) return valueRes.reerr();
+        var erb = new Erb(loc);
+        erb.mustDrain(DynUtil.requireBoxedTypeArgument(xx, loc, "map key type", type.keyType()));
+        erb.mustDrain(DynUtil.requireBoxedTypeArgument(xx, loc, "map value type", type.valueType()));
+        if (!erb.errors().isEmpty()) return erb.failed();
         var instanceType = new TypeMapDynamic(type.keyType(), type.valueType());
         if (argument.value().optIsNone()) {
             return EResult.err(loc, "TypeMapNewDynamic::call: argument has no compile-time value");

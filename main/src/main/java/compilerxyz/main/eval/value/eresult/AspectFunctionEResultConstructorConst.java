@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.eresult;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -12,6 +13,7 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenAspectType;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.Opt;
 
 public final class AspectFunctionEResultConstructorConst implements AspectFunction {
@@ -25,20 +27,28 @@ public final class AspectFunctionEResultConstructorConst implements AspectFuncti
             return EResult.err(loc, "TypeEResultConstructorConst::call: argument must have a compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        var argMeta = argValue.valueType();
-        var aspectTypeRes = GenAspectType.get(xx, loc, argMeta);
-        if (aspectTypeRes.hasErrors()) return aspectTypeRes.reerr();
-        var elementType = aspectTypeRes
-                .requireValue("TypeEResultConstructorConst::call AspectType")
-                .aspectTypeType(argValue);
-        var elementRes = DynUtil.requireBoxedTypeArgument(xx, loc, "eresult element type", elementType);
-        if (elementRes.hasErrors()) return elementRes.reerr();
+        var aspectTypeOpt = GenAspectType.getMaybe(xx, argValue.valueType());
+        if (aspectTypeOpt.optIsNone()) {
+            return DynUtil.typeConstructRuntime(
+                    xx, loc, self, argument, GenCodegenDescriptors.DYN_RUNTIME_ERESULT_TYPE);
+        }
+        var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
+        switch (DynUtil.requireBoxedTypeArgument(xx, loc, "eresult element type", elementType)) {
+            case EResult.Ok<Type> ok -> {}
+            case EResult.Failed<Type> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var eresultType = new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType));
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        Code concat;
+        switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
+            case EResult.Ok<Code> ok -> concat = ok.value();
+            case EResult.Failed<Code> failed -> {
+                return failed.failedReerr();
+            }
+        }
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeEResult<>(eresultType), eresultType))));
+                concat, EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeEResult<>(eresultType), eresultType))));
     }
 
     @Override

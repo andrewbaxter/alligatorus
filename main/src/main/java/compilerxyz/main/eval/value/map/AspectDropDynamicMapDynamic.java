@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -40,6 +41,7 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
         var entryDesc = JavaDataDescriptor.fromInternalName(entryClassName);
 
         var body = new JavaBytecodeBuilder(loc);
+        var dropErrors = new TList<ExprErr>();
         if (keyDropOpt.optIsSome()) {
             var access = new JavaBytecodeBuilder(loc);
             var key = TypeMapEntryDynamic.fieldReg(
@@ -47,13 +49,16 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                     access,
                     access.load(entrySlot, entryDesc),
                     type.entryType().keySpec());
-            var keyDropRes = keyDropOpt
+            switch (keyDropOpt
                     .optUnwrap()
-                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType));
-            if (keyDropRes.hasErrors()) return keyDropRes.reerr();
-            body.add(access.code());
-            var r = body.addCode(loc, keyDropRes.requireValue("map key drop"));
-            if (r.optIsSome()) return EResult.errs(r.optUnwrap());
+                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType))) {
+                case EResult.Ok<Code> ok -> {
+                    body.add(access.code());
+                    var r = body.addCode(loc, ok.value());
+                    if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+                }
+                case EResult.Failed<Code> f -> dropErrors.addAll(f.failedErrors());
+            }
         }
         if (valDropOpt.optIsSome()) {
             var access = new JavaBytecodeBuilder(loc);
@@ -62,14 +67,18 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                     access,
                     access.load(entrySlot, entryDesc),
                     type.entryType().valueSpec());
-            var valDropRes = valDropOpt
+            switch (valDropOpt
                     .optUnwrap()
-                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType));
-            if (valDropRes.hasErrors()) return valDropRes.reerr();
-            body.add(access.code());
-            var r = body.addCode(loc, valDropRes.requireValue("map value drop"));
-            if (r.optIsSome()) return EResult.errs(r.optUnwrap());
+                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType))) {
+                case EResult.Ok<Code> ok -> {
+                    body.add(access.code());
+                    var r = body.addCode(loc, ok.value());
+                    if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+                }
+                case EResult.Failed<Code> f -> dropErrors.addAll(f.failedErrors());
+            }
         }
+        if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
 
         var mapName = JavaInternalName.fromClass(TOrderedMap.class);
         var setName = JavaInternalName.fromClass(Set.class);

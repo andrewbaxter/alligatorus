@@ -1,8 +1,10 @@
 package compilerxyz.main.eval.value.constkey;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -38,23 +40,28 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
         var bk = constOf(xx, base);
         var rk = constOf(xx, reference);
         if (bk.optIsSome() && rk.optIsSome()) {
-            var concatRes = Eval.codeConcat(xx, loc, base.code(), reference.code());
-            if (concatRes.hasErrors()) return concatRes.reerr();
+            Code concat;
+            switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
+                case EResult.Ok<Code> ok -> concat = ok.value();
+                case EResult.Failed<Code> failed -> {
+                    return failed.failedReerr();
+                }
+            }
             return EResult.ok(new CodeValue(
-                    concatRes.requireValue("constkey eq code"),
+                    concat,
                     EvalOutcome.ofValue(new ValueObjectConst(
                             new TypeBoolConst(), bk.optUnwrap().equals(rk.optUnwrap())))));
         }
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "constkey ==: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, new TypeConstkeyDynamic(), base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
-        var refRes = DynUtil.materialize(xx, loc, new TypeConstkeyDynamic(), reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        var erb = new Erb(loc);
+        var baseDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeConstkeyDynamic(), base));
+        var refDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeConstkeyDynamic(), reference));
+        if (baseDynOpt.optIsNone() || refDynOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("constkey eq base"));
-        var refReg = b.reg(refRes.requireValue("constkey eq reference"));
+        var baseReg = b.reg(baseDynOpt.optUnwrap());
+        var refReg = b.reg(refDynOpt.optUnwrap());
         var out = b.invokeVirtual(
                 JavaInternalName.fromClass(Object.class),
                 "equals",

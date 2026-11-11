@@ -16,6 +16,7 @@ import static org.objectweb.asm.Opcodes.PUTFIELD;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.DefinitionSet;
+import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
@@ -51,9 +52,12 @@ public final class JavaBytecodeBuilder {
     }
 
     public Opt<TList<ExprErr>> addCode(QExprId at, Code code) {
-        var cast = CodeDynamic.castOpt(at, code);
-        if (cast.hasErrors()) return cast.errorsOpt();
-        add(cast.requireValue("JavaBytecodeBuilder.addCode"));
+        switch (CodeDynamic.castOpt(at, code)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> add(ok.value());
+            case EResult.Failed<Opt<CodeDynamic>> f -> {
+                return Opt.some(f.failedErrors());
+            }
+        }
         return Opt.none();
     }
 

@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ImportOverrides;
+import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.ImportRun;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.AspectField;
@@ -22,7 +23,6 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                 return EResult.err(loc, "bundle: field key must be a string");
             }
         }
-        EResult<ImportRun.SpecOutcome> res = EResult.err(loc, "bundle: no entry " + s.value());
         for (var name : new String[] {s.value(), s.value() + ".at", s.value() + ".atz"}) {
             var entry =
                     switch (type.base()) {
@@ -34,12 +34,31 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                         case SourceSpecAbsolute.Virtual v -> throw new IllegalStateException("virtual bundle");
                     };
             var requestRes = ImportOverrides.apply(xx, loc, entry);
-            res = requestRes.hasErrors()
-                    ? requestRes.reerr()
-                    : ImportRun.compileRequest(xx, loc, requestRes.requireValue("bundle entry request"));
-            if (!res.hasErrors()) break;
+            ImportRequest request;
+            switch (requestRes) {
+                case EResult.Ok<ImportRequest> ok -> request = ok.value();
+                case EResult.Failed<ImportRequest> f -> {
+                    return f.failedReerr();
+                }
+            }
+            var res = ImportRun.compileRequest(xx, loc, request);
+            ImportRun.SpecOutcome outcome;
+            switch (res) {
+                case EResult.Ok<ImportRun.SpecOutcome> ok -> outcome = ok.value();
+                case EResult.Failed<ImportRun.SpecOutcome> f -> {
+                    return f.failedReerr();
+                }
+            }
+            switch (outcome) {
+                case ImportRun.SpecOutcome.Missing missing -> {
+                    continue;
+                }
+                case ImportRun.SpecOutcome.BundleOut b -> {}
+                case ImportRun.SpecOutcome.ModuleOut m -> {}
+                case ImportRun.SpecOutcome.FileOut f -> {}
+            }
+            return ImportRun.outcomeValue(xx, loc, outcome);
         }
-        if (res.hasErrors()) return res.reerr();
-        return ImportRun.outcomeValue(xx, loc, res.requireValue("bundle entry"));
+        return EResult.err(loc, "bundle: no entry " + s.value());
     }
 }

@@ -12,6 +12,7 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.definition_set.ArtifactDataDefSet;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.CodeLoc;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
@@ -91,14 +92,12 @@ public final class DefinitionSet {
 
     public EResult<DefinitionSetClassLoader> install(ExprContext xx, QExprId loc) {
         var depLoaders = new TList<DefinitionSetClassLoader>();
+        var erb = new Erb(loc);
         for (var dep : dependencies.values()) {
-            var depResult = dep.install(xx, loc);
-            if (depResult.hasErrors()) {
-                return depResult.reerr();
-            }
-            var depLoader = depResult.requireValue("DefinitionSet::install dependency loader");
-            depLoaders.add(depLoader);
+            var depLoader = erb.mustEr(dep.install(xx, loc));
+            if (depLoader.optIsSome()) depLoaders.add(depLoader.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var loader = DynUtil.classLoaderOrCreate(xx.vx.ix, depLoaders);
         if (!xx.vx.ix.installedDefSets.add(defSetId)) {
             return EResult.ok(loader);
@@ -233,44 +232,44 @@ public final class DefinitionSet {
         return false;
     }
 
-    public Opt<String> incomplete() {
+    public TList<String> incomplete() {
+        var out = new TList<String>();
         if (finished) {
-            return Opt.none();
+            return out;
         }
         for (var func : functions) {
             var r = func.incomplete();
-            if (r.optIsSome()) return r;
+            if (r.optIsSome()) out.add(r.optUnwrap());
         }
         for (var obj : objects) {
             var objName = obj.name.optUnwrapOr("(unnamed)");
             if (obj.underlyingType.optIsNone()) {
-                return Opt.some("Object '" + objName + "' has no inner type (impl was not called)");
+                out.add("Object '" + objName + "' has no inner type (impl was not called)");
             }
             for (var method : obj.methods) {
                 var r = method.incomplete(objName);
-                if (r.optIsSome()) return r;
+                if (r.optIsSome()) out.add(r.optUnwrap());
             }
             if (objectImplements(obj, Value.class) && objectImplements(obj, Type.class)) {
-                return Opt.some("Object '" + objName
+                out.add("Object '" + objName
                         + "' implements both eval.value and eval.type: a value's type must be distinct from the value");
             }
         }
         for (var record : records) {
             if (record.composite.optIsNone()) {
-                return Opt.some("Record '" + record.name + "' has no fields (impl was not called)");
+                out.add("Record '" + record.name + "' has no fields (impl was not called)");
             }
         }
         for (var iface : interfaces) {
             if (!iface.building().implProvided) {
-                return Opt.some("Interface '" + iface.description().optUnwrapOr("(unnamed)")
+                out.add("Interface '" + iface.description().optUnwrapOr("(unnamed)")
                         + "' has no impl (impl was not called)");
             }
         }
         for (var dep : dependencies.values()) {
-            var r = dep.incomplete();
-            if (r.optIsSome()) return r;
+            out.addAll(dep.incomplete());
         }
-        return Opt.none();
+        return out;
     }
 
     public Opt<TList<ExprErr>> finish(ExprContext xx) {
@@ -311,9 +310,10 @@ public final class DefinitionSet {
             iface.freeze(new InterfaceData(
                     building.description, building.isAspect, building.aspectId, IList.from(sieMethods), Opt.none()));
         }
+        var bodyErrors = new TList<ExprErr>();
         for (var func : functions) {
             var r = func.finish(xx);
-            if (r.optIsSome()) return r;
+            if (r.optIsSome()) bodyErrors.addAll(r.optUnwrap());
         }
         for (var obj : objects) {
             if (obj.underlyingType.optIsNone()) {
@@ -325,16 +325,20 @@ public final class DefinitionSet {
             for (var method : obj.methods) {
                 var nameStr = obj.name.optUnwrapOr("(unnamed)");
                 var r = method.finish(xx, nameStr, obj, underlyingType, objInternalName);
-                if (r.optIsSome()) return r;
+                if (r.optIsSome()) bodyErrors.addAll(r.optUnwrap());
             }
             for (int idx = 0; idx < obj.interfaceImpls.size(); idx++) {
                 var impl = obj.interfaceImpls.get(idx);
                 impl.materialize("_iface" + idx);
                 for (var m : impl.methodImpls) {
                     var r = m.finish(xx, obj, underlyingType);
-                    if (r.optIsSome()) return r;
+                    if (r.optIsSome()) bodyErrors.addAll(r.optUnwrap());
                 }
             }
+        }
+        if (!bodyErrors.isEmpty()) return Opt.some(bodyErrors);
+        for (var obj : objects) {
+            var underlyingType = obj.underlyingType.optUnwrap();
             if (obj.compiledClass.optIsNone()) {
                 var internalNameStr = obj.internalName();
                 var soeInternalName = JavaInternalName.of(internalNameStr);
@@ -661,9 +665,15 @@ public final class DefinitionSet {
                                         }
                                         var hostArgCv = DynUtil.regToValue(
                                                 new CodeDynamic(ehaLoc, new JavaBytecodeSequence()), raw, hostArgType);
-                                        var argDyn = DynUtil.materialize(
-                                                        xx, ehiM.compiledBodyLoc.optUnwrap(), ehaArgType, hostArgCv)
-                                                .requireValue("SourceObjectEmitter.emitHostAdapter: arg convert");
+                                        CodeDynamicReg argDyn;
+                                        switch (DynUtil.materialize(
+                                                xx, ehiM.compiledBodyLoc.optUnwrap(), ehaArgType, hostArgCv)) {
+                                            case EResult.Ok<CodeDynamicReg> ok -> argDyn = ok.value();
+                                            case EResult.Failed<CodeDynamicReg> failed ->
+                                                throw new IllegalStateException(
+                                                        "SourceObjectEmitter.emitHostAdapter: arg convert: "
+                                                                + failed.failedErrors());
+                                        }
                                         calleeArgs.add(eb.reg(argDyn));
                                         hostSlot += hostParamDesc.slotWidth();
                                         argIdx++;
@@ -693,9 +703,15 @@ public final class DefinitionSet {
                                             new CodeDynamic(ehaLoc, new JavaBytecodeSequence()),
                                             calleeRet.optUnwrap(),
                                             TypeForms.registerForm(xx, calleeRetType));
-                                    var hostDyn = DynUtil.materialize(
-                                                    xx, ehiM.compiledBodyLoc.optUnwrap(), hostRetType, calleeCv)
-                                            .requireValue("SourceObjectEmitter.emitHostAdapter: ret convert");
+                                    CodeDynamicReg hostDyn;
+                                    switch (DynUtil.materialize(
+                                            xx, ehiM.compiledBodyLoc.optUnwrap(), hostRetType, calleeCv)) {
+                                        case EResult.Ok<CodeDynamicReg> ok -> hostDyn = ok.value();
+                                        case EResult.Failed<CodeDynamicReg> failed ->
+                                            throw new IllegalStateException(
+                                                    "SourceObjectEmitter.emitHostAdapter: ret convert: "
+                                                            + failed.failedErrors());
+                                    }
                                     eb.ret(eb.reg(hostDyn));
                                 } else {
                                     eb.ret(calleeRet.optUnwrap());
@@ -1073,13 +1089,14 @@ public final class DefinitionSet {
         }
         finishFunctions();
         finished = true;
+        var depErrors = new TList<ExprErr>();
         for (var dep : dependencies.values()) {
             var incompleteDep = dep.incomplete();
-            if (incompleteDep.optIsSome()) throw new IllegalStateException(incompleteDep.optUnwrap());
+            if (!incompleteDep.isEmpty()) throw new IllegalStateException(String.join("\n", incompleteDep));
             var r = dep.finish(xx);
-            if (r.optIsSome()) return r;
+            if (r.optIsSome()) depErrors.addAll(r.optUnwrap());
         }
-        return Opt.none();
+        return depErrors.isEmpty() ? Opt.none() : Opt.some(depErrors);
     }
 
     public Opt<DefSetFunctionsEmitter.EmittedFunctions> finishFunctions() {
@@ -1258,14 +1275,26 @@ public final class DefinitionSet {
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             for (var dtArt : body.objects()) {
                                 var any = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, dtArt);
-                                var v = any.requireValue("DefinitionSet::finalizer object artifact");
+                                Object v;
+                                switch (any) {
+                                    case EResult.Ok<Object> ok -> v = ok.value();
+                                    case EResult.Failed<Object> failed ->
+                                        throw new IllegalStateException(
+                                                "DefinitionSet::finalizer object artifact: " + failed.failedErrors());
+                                }
                                 TypeSourceObjectDynamic dtData;
                                 dtData = mustCast(TypeSourceObjectDynamic.class, v);
                                 set.objects.add(dtData);
                             }
                             for (var fArt : body.functions()) {
                                 var any = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, fArt);
-                                var v = any.requireValue("DefinitionSet::finalizer function artifact");
+                                Object v;
+                                switch (any) {
+                                    case EResult.Ok<Object> ok -> v = ok.value();
+                                    case EResult.Failed<Object> failed ->
+                                        throw new IllegalStateException(
+                                                "DefinitionSet::finalizer function artifact: " + failed.failedErrors());
+                                }
                                 SourceFunctionData fData;
                                 fData = mustCast(TypeSourceFunctionConst.class, v)
                                         .data();
@@ -1273,20 +1302,38 @@ public final class DefinitionSet {
                             }
                             for (var iArt : body.interfaces()) {
                                 var any = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, iArt);
-                                var v = any.requireValue("DefinitionSet::finalizer interface artifact");
+                                Object v;
+                                switch (any) {
+                                    case EResult.Ok<Object> ok -> v = ok.value();
+                                    case EResult.Failed<Object> failed ->
+                                        throw new IllegalStateException("DefinitionSet::finalizer interface artifact: "
+                                                + failed.failedErrors());
+                                }
                                 set.interfaces.add(mustCast(TypeSourceInterfaceDynamic.class, v)
                                         .cell());
                             }
                             for (var uArt : body.unions()) {
                                 var any = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, uArt);
-                                var v = any.requireValue("DefinitionSet::finalizer union artifact");
+                                Object v;
+                                switch (any) {
+                                    case EResult.Ok<Object> ok -> v = ok.value();
+                                    case EResult.Failed<Object> failed ->
+                                        throw new IllegalStateException(
+                                                "DefinitionSet::finalizer union artifact: " + failed.failedErrors());
+                                }
                                 TypeSourceUnionDynamic uData;
                                 uData = mustCast(TypeSourceUnionDynamic.class, v);
                                 set.unions.add(uData);
                             }
                             for (var dep : body.dependencies()) {
                                 var any = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, dep);
-                                var v = any.requireValue("DefinitionSet::finalizer dependency artifact");
+                                Object v;
+                                switch (any) {
+                                    case EResult.Ok<Object> ok -> v = ok.value();
+                                    case EResult.Failed<Object> failed ->
+                                        throw new IllegalStateException("DefinitionSet::finalizer dependency artifact: "
+                                                + failed.failedErrors());
+                                }
                                 var depSet = mustCast(DefinitionSet.class, v);
                                 set.dependencies.putIfAbsent(depSet.defSetId, depSet);
                             }

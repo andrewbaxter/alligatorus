@@ -12,6 +12,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
@@ -254,16 +255,17 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var sourceType = value.valueType();
         var storeCtor = JavaMethodDescriptor.fromConstructorParts(TList.of());
         if (Eval.recordElementTypes(xx, sourceType).optIsSome()) {
-            var elementsRes = Eval.recordElements(xx, loc, value, typeDesc() + " from a tuple");
-            if (elementsRes.hasErrors()) return elementsRes.reerr();
+            var erb = new Erb(loc);
+            var elementsOpt = erb.mustEr(Eval.recordElements(xx, loc, value, typeDesc() + " from a tuple"));
+            if (elementsOpt.optIsNone()) return erb.failed();
             var elements = new TList<CodeDynamicReg>();
-            for (var elementRes : elementsRes.requireValue("TypeListDynamic::castFrom elements")) {
-                if (elementRes.hasErrors()) return elementRes.reerr();
-                var dynRes = DynUtil.materialize(
-                        xx, loc, elementType, elementRes.requireValue("TypeListDynamic::castFrom tuple element"));
-                if (dynRes.hasErrors()) return dynRes.reerr();
-                elements.add(dynRes.requireValue("TypeListDynamic::castFrom tuple element dynamic"));
+            for (var elementRes : elementsOpt.optUnwrap()) {
+                var elementOpt = erb.mustEr(elementRes);
+                if (elementOpt.optIsNone()) continue;
+                var dynOpt = erb.mustEr(DynUtil.materialize(xx, loc, elementType, elementOpt.optUnwrap()));
+                if (dynOpt.optIsSome()) elements.add(dynOpt.optUnwrap());
             }
+            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
@@ -274,15 +276,20 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var sourceElementDesc = JvmSort.descriptor(xx, sourceElementType);
         var arrayDesc = sourceElementDesc.arrayOf();
         var storeDesc = storeDescriptor();
-        var baseRes = DynUtil.materialize(xx, loc, cv);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg base;
+        switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var baseSlot = new BindingId();
         var indexSlot = new BindingId();
         var listSlot = new BindingId();
         var loopKey = new JumpKey();
         var doneKey = new JumpKey();
         var b = new JavaBytecodeBuilder(loc);
-        b.store(baseSlot, b.reg(baseRes.requireValue("TypeListDynamic::castFrom array")));
+        b.store(baseSlot, b.reg(base));
         b.store(indexSlot, b.constInt(0));
         b.store(listSlot, b.newInstance(storeName, storeCtor));
         b.land(loopKey);
@@ -295,16 +302,16 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 sourceElementDesc,
                 eb.load(baseSlot, arrayDesc),
                 eb.load(indexSlot, JavaDataDescriptor.DESC_INT));
-        var elementRes = DynUtil.materialize(
-                xx, loc, elementType, DynUtil.regToValue(eb.code(), sourceElement, sourceElementType));
-        if (elementRes.hasErrors()) return elementRes.reerr();
+        CodeDynamicReg element;
+        switch (DynUtil.materialize(
+                xx, loc, elementType, DynUtil.regToValue(eb.code(), sourceElement, sourceElementType))) {
+            case EResult.Ok<CodeDynamicReg> ok -> element = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var list = b.load(listSlot, storeDesc);
-        b.invokeVirtualVoid(
-                storeName,
-                "add",
-                addDesc,
-                list,
-                b.reg(elementRes.requireValue("TypeListDynamic::castFrom array element")));
+        b.invokeVirtualVoid(storeName, "add", addDesc, list, b.reg(element));
         b.store(
                 indexSlot,
                 b.op(
@@ -353,9 +360,14 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var list = MustCast.mustCast(TypeListDynamic.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, list.artifactIdCell, () -> {
-                var elementArtRes = Exporters.exportType(xx, loc, list.elementType);
-                if (elementArtRes.hasErrors()) return elementArtRes.reerr();
-                var body = new ArtifactListType(elementArtRes.requireValue("TypeListDynamic::export element"));
+                Artifact elementArt;
+                switch (Exporters.exportType(xx, loc, list.elementType)) {
+                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
+                    case EResult.Failed<Artifact> f -> {
+                        return f.failedReerr();
+                    }
+                }
+                var body = new ArtifactListType(elementArt);
                 return EResult.ok(makeBody.apply(ArtifactListTypeCodec.toValue(body)));
             });
         }
@@ -386,9 +398,14 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                    xx2, loc2, body.elementType());
-                            var elementT = elementRes.requireValue("TypeListDynamic::finalizer element type");
+                            var elementT =
+                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, body.elementType())) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeListDynamic::finalizer element type: " + f.failedErrors());
+                                    };
                             var out = GenLists.listDynamic(xx2, elementT);
                             out.artifactIdCell.set(idValue);
                             return out;

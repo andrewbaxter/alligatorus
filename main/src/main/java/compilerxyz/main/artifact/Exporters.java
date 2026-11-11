@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.gen.AspectArtifact;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.Value;
 
@@ -26,14 +27,16 @@ public final class Exporters {
     }
 
     public static EResult<Artifact> exportData(ExprContext xx, QExprId loc, Type type, Object data) {
-        var exporterRes = exporterOfType(xx, loc, type);
-        if (exporterRes.hasErrors()) return exporterRes.reerr();
-        return exporterRes.requireValue("Exporters::exportData exporter").artifactExporterExport(xx, loc, data);
+        return switch (exporterOfType(xx, loc, type)) {
+            case EResult.Ok<ArtifactExporter> ok -> ok.value().artifactExporterExport(xx, loc, data);
+            case EResult.Failed<ArtifactExporter> f -> f.failedReerr();
+        };
     }
 
     public static EResult<ArtifactExporter> exporterOfType(ExprContext xx, QExprId loc, Type type) {
-        var asp = GenAspectArtifact.get(xx, loc, TypeForms.registerForm(xx, type));
-        if (asp.hasErrors()) return asp.reerr();
-        return EResult.ok(asp.requireValue("Exporters::exporterOfType aspect").aspectArtifactExporter());
+        return switch (GenAspectArtifact.get(xx, loc, TypeForms.registerForm(xx, type))) {
+            case EResult.Ok<AspectArtifact> ok -> EResult.ok(ok.value().aspectArtifactExporter());
+            case EResult.Failed<AspectArtifact> f -> f.failedReerr();
+        };
     }
 }

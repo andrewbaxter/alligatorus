@@ -13,9 +13,11 @@ public record AspectFieldArrayConst<T extends Type>(TypeArrayConst<T> type) impl
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
-        var dynRes = new ConvertArrayConst<>(type).convertToDynamic(xx, loc, self);
-        if (dynRes.hasErrors()) return dynRes.reerr();
-        return new AspectFieldArrayDynamic<>(new TypeArrayDynamic<>(TypeForms.dynamicForm(xx, type.elementType)))
-                .aspectFieldField(xx, loc, dynRes.requireValue("TypeArrayConst::field self"), key);
+        return switch (new ConvertArrayConst<>(type).convertToDynamic(xx, loc, self)) {
+            case EResult.Ok<CodeValue> dynOk ->
+                new AspectFieldArrayDynamic<>(new TypeArrayDynamic<>(TypeForms.dynamicForm(xx, type.elementType)))
+                        .aspectFieldField(xx, loc, dynOk.value(), key);
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

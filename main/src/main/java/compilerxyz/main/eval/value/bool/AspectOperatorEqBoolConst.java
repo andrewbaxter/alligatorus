@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.bool;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -25,13 +26,17 @@ public final class AspectOperatorEqBoolConst implements AspectOperatorEq {
         var baseConst = GenAspectBoolConst.getMaybe(xx, baseValue.valueType());
         var refConst = GenAspectBoolConst.getMaybe(xx, refValue.valueType());
         if (baseConst.optIsSome() && refConst.optIsSome()) {
-            var concatRes = Eval.codeConcat(xx, loc, base.code(), reference.code());
-            if (concatRes.hasErrors()) return concatRes.reerr();
+            Code concat;
+            switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
+                case EResult.Ok<Code> ok -> concat = ok.value();
+                case EResult.Failed<Code> failed -> {
+                    return failed.failedReerr();
+                }
+            }
             var equal = baseConst.optUnwrap().aspectBoolConstGet(baseValue)
                     == refConst.optUnwrap().aspectBoolConstGet(refValue);
-            return EResult.ok(new CodeValue(
-                    concatRes.requireValue("concat"),
-                    EvalOutcome.ofValue(new ValueObjectConst(new TypeBoolConst(), equal))));
+            return EResult.ok(
+                    new CodeValue(concat, EvalOutcome.ofValue(new ValueObjectConst(new TypeBoolConst(), equal))));
         }
         return AspectOperatorEqBoolDynamic.INSTANCE.aspectOperatorEqEq(xx, loc, base, reference);
     }

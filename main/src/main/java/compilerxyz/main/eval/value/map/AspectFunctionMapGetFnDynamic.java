@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.map;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -18,20 +19,21 @@ public record AspectFunctionMapGetFnDynamic(TypeMapGetFnDynamic type) implements
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var keyConvertedRes = Eval.typecheckConvert(xx, loc, type.keyType(), argument);
-        if (keyConvertedRes.hasErrors()) return keyConvertedRes.reerr();
-        var keyConverted = keyConvertedRes.requireValue("get key converted");
-        var keyRes = DynUtil.materialize(xx, loc, keyConverted);
-        if (keyRes.hasErrors()) return keyRes.reerr();
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        var erb = new Erb(loc);
+        var keyConvertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, type.keyType(), argument));
+        if (keyConvertedOpt.optIsNone()) return erb.failed();
+        var keyConverted = keyConvertedOpt.optUnwrap();
+        var keyOpt = erb.mustEr(DynUtil.materialize(xx, loc, keyConverted));
+        if (keyOpt.optIsNone()) return erb.failed();
+        var selfOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
+        if (selfOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var selfReg = b.reg(selfRes.requireValue("selfDyn"));
-        var k = b.reg(keyRes.requireValue("toDynamic key"));
+        var selfReg = b.reg(selfOpt.optUnwrap());
+        var k = b.reg(keyOpt.optUnwrap());
         var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_MAP_GET, selfReg, k);
-        var valueConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.valueType()));
-        if (valueConsumeRes.hasErrors()) return valueConsumeRes.reerr();
-        var valueDesc = valueConsumeRes.requireValue("AspectDynamic.get value").aspectDynamicJvmClass(xx);
+        var valueConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.valueType())));
+        if (valueConsumeOpt.optIsNone()) return erb.failed();
+        var valueDesc = valueConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
         if (valueDesc.value().startsWith("L") && !valueDesc.value().equals("Ljava/lang/Object;")) {
             out = b.checkcast(valueDesc, out);
         }

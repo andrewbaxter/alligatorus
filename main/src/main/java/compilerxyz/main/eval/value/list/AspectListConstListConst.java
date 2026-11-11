@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.list;
 
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -22,15 +23,16 @@ public record AspectListConstListConst<T extends Type>(TypeListConst<T> type) im
     public EResult<TList<Value>> aspectListConstElements(ExprContext xx, QExprId loc, Value value) {
         var hosts = TypeListConst.hostElements(
                 MustCast.mustCast(ValueObjectConst.class, value).data());
-        var liftRes = GenAspectLift.get(xx, loc, type.elementType);
-        if (liftRes.hasErrors()) return liftRes.reerr();
-        var lift = liftRes.requireValue("TypeListConst::elements lift aspect");
+        var erb = new Erb(loc);
+        var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, type.elementType));
+        if (liftOpt.optIsNone()) return erb.failed();
+        var lift = liftOpt.optUnwrap();
         var out = new TList<Value>(hosts.size());
         for (var host : hosts) {
-            var elementRes = lift.aspectLiftLift(xx, loc, host);
-            if (elementRes.hasErrors()) return elementRes.reerr();
-            out.add(elementRes.requireValue("TypeListConst::elements lift"));
+            var elementOpt = erb.mustEr(lift.aspectLiftLift(xx, loc, host));
+            if (elementOpt.optIsSome()) out.add(elementOpt.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         return EResult.ok(out);
     }
 }

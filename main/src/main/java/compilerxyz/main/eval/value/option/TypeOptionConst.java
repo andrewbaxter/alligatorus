@@ -124,9 +124,14 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var option = MustCast.mustCast(TypeOptionConst.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, option.artifactIdCell, () -> {
-                var elementArtRes = Exporters.exportType(xx, loc, option.elementType);
-                if (elementArtRes.hasErrors()) return elementArtRes.reerr();
-                var body = new ArtifactOptionType(elementArtRes.requireValue("TypeOptionConst::export element"));
+                Artifact elementArt;
+                switch (Exporters.exportType(xx, loc, option.elementType)) {
+                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
+                    case EResult.Failed<Artifact> f -> {
+                        return f.failedReerr();
+                    }
+                }
+                var body = new ArtifactOptionType(elementArt);
                 return EResult.ok(makeBody.apply(ArtifactOptionTypeCodec.toValue(body)));
             });
         }
@@ -157,10 +162,15 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                    xx2, loc2, body.elementType());
-                            var out = new TypeOptionConst<>(
-                                    elementRes.requireValue("TypeOptionConst::finalizer element type"));
+                            var elementT =
+                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, body.elementType())) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeOptionConst::finalizer element type: " + f.failedErrors());
+                                    };
+                            var out = new TypeOptionConst<>(elementT);
                             out.artifactIdCell.set(idValue);
                             return out;
                         };
@@ -196,11 +206,16 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        var dynamicRes = new ConvertOptionConst<>(this).convertToDynamic(xx, loc, cv);
-        if (dynamicRes.hasErrors()) return dynamicRes.reerr();
+        CodeValue dynamicCv;
+        switch (new ConvertOptionConst<>(this).convertToDynamic(xx, loc, cv)) {
+            case EResult.Ok<CodeValue> ok -> dynamicCv = ok.value();
+            case EResult.Failed<CodeValue> f -> {
+                return f.failedReerr();
+            }
+        }
         var dynamic = GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
-        if (dynamic.typeIsEqual(xx, destType)) return dynamicRes;
-        return dynamic.typeCastTo(xx, loc, dynamicRes.requireValue("TypeOptionConst::castTo dynamic"), destType);
+        if (dynamic.typeIsEqual(xx, destType)) return EResult.ok(dynamicCv);
+        return dynamic.typeCastTo(xx, loc, dynamicCv, destType);
     }
 
     @Override

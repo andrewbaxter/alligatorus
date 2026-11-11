@@ -1,5 +1,6 @@
 package compilerxyz.main.eval;
 
+import compilerxyz.prelude.util.Assert;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -22,11 +23,58 @@ public final class Erb {
     }
 
     public <T> Opt<T> mustEr(EResult<T> r) {
-        if (r.hasErrors()) {
-            r.drainInto(this.errors);
-            return Opt.none();
+        return switch (r) {
+            case EResult.Ok<T> ok -> Opt.some(ok.value());
+            case EResult.Failed<T> failed -> {
+                addFailed(failed);
+                yield Opt.none();
+            }
+        };
+    }
+
+    public <T> Opt<T> mustErKeep(EResult<T> r) {
+        return switch (r) {
+            case EResult.Ok<T> ok -> Opt.some(ok.value());
+            case EResult.Errs<T> errs -> {
+                addFailed(errs);
+                yield Opt.none();
+            }
+            case EResult.Mixed<T> mixed -> {
+                addFailed(mixed);
+                yield Opt.some(mixed.value());
+            }
+        };
+    }
+
+    public void mustDrain(EResult<?> r) {
+        switch (r) {
+            case EResult.Ok<?> ok -> {}
+            case EResult.Failed<?> failed -> addFailed(failed);
         }
-        return Opt.some(r.requireValue("Erb::mustEr value"));
+    }
+
+    public <T> EResult<T> result(T value) {
+        if (errors.isEmpty()) return EResult.ok(value);
+        return EResult.mixed(value, errors);
+    }
+
+    public <T> EResult<T> failed() {
+        return EResult.errs(errors);
+    }
+
+    private void addFailed(EResult.Failed<?> failed) {
+        Assert.notSame(
+                failed.failedErrors(),
+                errors,
+                "Erb: the result's own error list is this accumulator; the caller aliased the accumulator into a result"
+                        + " it then drained back into it");
+        errors.addAll(failed.failedErrors());
+    }
+
+    public boolean mustMerge(Opt<TList<ExprErr>> mergeErrors) {
+        if (mergeErrors.optIsNone()) return true;
+        errors.addAll(mergeErrors.optUnwrap());
+        return false;
     }
 
     public Opt<CodeValue> mustErCv(EResult<CodeValue> r) {
@@ -40,19 +88,13 @@ public final class Erb {
     }
 
     public <T> Opt<T> mustErMaybeUnreachable(EResult<T> r) {
-        if (r.hasErrors()) {
-            r.drainInto(this.errors);
-            return Opt.none();
-        }
-        return Opt.some(r.requireValue("Erb::mustErMaybeUnreachable value"));
+        return mustEr(r);
     }
 
     public Opt<CodeValue> mustCv(ExprContext xx, EResult<EvalRes> r) {
-        if (r.hasErrors()) {
-            r.drainInto(this.errors);
-            return Opt.none();
-        }
-        var res = r.requireValue("Erb::mustCv value");
+        var resOpt = mustEr(r);
+        if (resOpt.optIsNone()) return Opt.none();
+        var res = resOpt.optUnwrap();
         xx.scope.adopt(res.scope());
         if (res.cv().value().optIsNone()) {
             errPush("Expression yields no value (a statement, a block falling through without a return, or one"

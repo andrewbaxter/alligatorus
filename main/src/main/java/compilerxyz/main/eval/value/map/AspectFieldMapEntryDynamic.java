@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectField;
@@ -19,10 +20,13 @@ public record AspectFieldMapEntryDynamic(TypeMapEntryDynamic type) implements As
             return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on map entry");
         }
         var spec = specOpt.optUnwrap();
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
-        var b = new JavaBytecodeBuilder(loc);
-        var out = TypeMapEntryDynamic.fieldReg(xx, b, b.reg(selfRes.requireValue("selfDyn")), spec);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, spec.type()));
+        return switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> {
+                var b = new JavaBytecodeBuilder(loc);
+                var out = TypeMapEntryDynamic.fieldReg(xx, b, b.reg(ok.value()), spec);
+                yield EResult.ok(DynUtil.regToValue(b.code(), out, spec.type()));
+            }
+            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+        };
     }
 }

@@ -9,8 +9,8 @@ import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.GenType;
@@ -23,7 +23,6 @@ import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinFull(uniqueId = 6213L, lift = false)
@@ -43,15 +42,11 @@ public record ValueObjectConst(Type type, Object data) implements Value {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var voc = MustCast.mustCast(ValueObjectConst.class, self);
-            var errors = new TList<ExprErr>();
-            var typeRes = Exporters.exportType(xx, loc, voc.type());
-            typeRes.drainInto(errors);
-            var dataRes = Exporters.exportData(xx, loc, voc.type(), voc.data());
-            dataRes.drainInto(errors);
-            if (!errors.isEmpty()) return EResult.errs(errors);
-            var body = new ArtifactValueObjectConst(
-                    typeRes.requireValue("ValueObjectConst::export type"),
-                    dataRes.requireValue("ValueObjectConst::export data"));
+            var erb = new Erb(loc);
+            var typeOpt = erb.mustEr(Exporters.exportType(xx, loc, voc.type()));
+            var dataOpt = erb.mustEr(Exporters.exportData(xx, loc, voc.type(), voc.data()));
+            if (typeOpt.optIsNone() || dataOpt.optIsNone()) return erb.failed();
+            var body = new ArtifactValueObjectConst(typeOpt.optUnwrap(), dataOpt.optUnwrap());
             return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactValueObjectConstCodec.toValue(body))));
         }
 
@@ -65,15 +60,12 @@ public record ValueObjectConst(Type type, Object data) implements Value {
                 throw new CacheDamaged(
                         "ValueObjectConst data: failed to parse ArtifactValueObjectConst: " + e.getMessage());
             }
-            var errors = new TList<ExprErr>();
-            var typeRes = ArtifactSupport.importArtifact(xx, loc, body.type());
-            typeRes.drainInto(errors);
-            var dataRes = ArtifactSupport.importArtifact(xx, loc, body.data());
-            dataRes.drainInto(errors);
-            if (!errors.isEmpty()) return EResult.errs(errors);
-            return EResult.ok(new ValueObjectConst(
-                    MustCast.mustCast(Type.class, typeRes.requireValue("ValueObjectConst::import type")),
-                    dataRes.requireValue("ValueObjectConst::import data")));
+            var erb = new Erb(loc);
+            var typeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.type()));
+            var dataOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.data()));
+            if (typeOpt.optIsNone() || dataOpt.optIsNone()) return erb.failed();
+            return EResult.ok(
+                    new ValueObjectConst(MustCast.mustCast(Type.class, typeOpt.optUnwrap()), dataOpt.optUnwrap()));
         }
     };
 

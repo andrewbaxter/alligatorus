@@ -1,8 +1,8 @@
 package compilerxyz.main.artifact;
 
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -41,10 +41,13 @@ public final class ArtifactSupport {
                 }
             }
             var imported = importArtifactBody(xx, loc, id, body);
-            if (id.optIsSome()
-                    && !imported.hasErrors()
-                    && scope.imported.getOpt(id.optUnwrap()).optIsNone()) {
-                scope.imported.put(id.optUnwrap(), imported.requireValue("ArtifactSupport::importArtifact imported"));
+            switch (imported) {
+                case EResult.Ok<Object> ok -> {
+                    if (id.optIsSome() && scope.imported.getOpt(id.optUnwrap()).optIsNone()) {
+                        scope.imported.put(id.optUnwrap(), ok.value());
+                    }
+                }
+                case EResult.Failed<Object> f -> {}
             }
             return imported;
         } finally {
@@ -70,7 +73,6 @@ public final class ArtifactSupport {
 
     private static EResult<Object> importArtifactBody(
             ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, ArtifactBody body) {
-        var errors = new TList<ExprErr>();
         ArtifactExporter exporter = null;
         ArtifactBodyExporter bex = body.exporter();
         switch (bex) {
@@ -78,13 +80,12 @@ public final class ArtifactSupport {
                 exporter = ExporterRoot.ROOT;
             }
             case ArtifactBodyExporter.Body bb -> {
-                var nested = importArtifactBody(xx, loc, Opt.none(), bb.inner());
-                if (nested.hasErrors()) {
-                    nested.drainInto(errors);
-                    return errsOrEmpty(errors);
+                switch (importArtifactBody(xx, loc, Opt.none(), bb.inner())) {
+                    case EResult.Ok<Object> ok -> exporter = MustCast.mustCast(ArtifactExporter.class, ok.value());
+                    case EResult.Failed<Object> f -> {
+                        return f.failedReerr();
+                    }
                 }
-                var v = nested.requireValue("ArtifactSupport::importArtifactBody Body nested");
-                exporter = MustCast.mustCast(ArtifactExporter.class, v);
             }
             case ArtifactBodyExporter.SourceRef sr -> {
                 Object exporterAny;
@@ -92,12 +93,12 @@ public final class ArtifactSupport {
                 if (imported.optIsSome()) {
                     exporterAny = imported.optUnwrap();
                 } else {
-                    var inner = importArtifactBody(xx, loc, Opt.some(sr.id()), artifactBody(xx, sr.id()));
-                    if (inner.hasErrors()) {
-                        inner.drainInto(errors);
-                        return errsOrEmpty(errors);
+                    switch (importArtifactBody(xx, loc, Opt.some(sr.id()), artifactBody(xx, sr.id()))) {
+                        case EResult.Ok<Object> ok -> exporterAny = ok.value();
+                        case EResult.Failed<Object> f -> {
+                            return f.failedReerr();
+                        }
                     }
-                    exporterAny = inner.requireValue("ArtifactSupport::importArtifactBody SourceRef inner");
                 }
                 exporter = MustCast.mustCast(ArtifactExporter.class, exporterAny);
             }
@@ -113,13 +114,16 @@ public final class ArtifactSupport {
         var artifacts = xx.vx.ix.artifacts;
         var id = artifacts.artifactsReserveId(xx.vx.ix.compileId());
         cell.set(id);
-        var bodyRes = produce.get();
-        if (bodyRes.hasErrors()) {
-            cell.clear();
-            return bodyRes.reerr();
-        }
-        artifacts.artifactsSet(id, bodyRes.requireValue("ArtifactSupport::implExportIndependentArtifact body"));
-        return EResult.ok(new Artifact.Ref(id));
+        return switch (produce.get()) {
+            case EResult.Ok<ArtifactBody> ok -> {
+                artifacts.artifactsSet(id, ok.value());
+                yield EResult.ok(new Artifact.Ref(id));
+            }
+            case EResult.Failed<ArtifactBody> f -> {
+                cell.clear();
+                yield f.failedReerr();
+            }
+        };
     }
 
     public static <T> EResult<Object> implImportIndependentArtifact(
@@ -148,14 +152,13 @@ public final class ArtifactSupport {
         if (triple.early().optIsSome()) {
             xx.vx.ix.artifactImportScope.imported.put(id, triple.early().optUnwrap());
         }
-        var errors = new TList<ExprErr>();
+        var erb = new Erb(loc);
         for (var dep : triple.dependencies()) {
-            var depRes = importArtifact(xx, loc, dep);
-            depRes.drainInto(errors);
+            erb.mustDrain(importArtifact(xx, loc, dep));
         }
         var value = triple.finalizer().finalizerRun(xx, loc);
         xx.vx.ix.artifactImportScope.imported.put(id, value);
-        return errors.isEmpty() ? EResult.ok(value) : EResult.mixed(value, errors);
+        return erb.result(value);
     }
 
     public static EResult<Object> independentFinalizeImportArtifact(ExprContext xx, QExprId loc, Artifact artifact) {
@@ -166,14 +169,10 @@ public final class ArtifactSupport {
     }
 
     public static EResult<Type> independentFinalizeImportTypeArtifact(ExprContext xx, QExprId loc, Artifact artifact) {
-        var errors = new TList<ExprErr>();
-        var res = independentFinalizeImportArtifact(xx, loc, artifact);
-        if (res.hasErrors()) {
-            res.drainInto(errors);
-            return errsOrEmpty(errors);
-        }
-        return EResult.ok(MustCast.mustCast(
-                Type.class, res.requireValue("ArtifactSupport::independentFinalizeImportTypeArtifact imported")));
+        return switch (independentFinalizeImportArtifact(xx, loc, artifact)) {
+            case EResult.Ok<Object> ok -> EResult.ok(MustCast.mustCast(Type.class, ok.value()));
+            case EResult.Failed<Object> f -> f.failedReerr();
+        };
     }
 
     private static Object lookupRef(ExprContext xx, ArtifactIdSource id) {
@@ -186,36 +185,29 @@ public final class ArtifactSupport {
     }
 
     private static EResult<Object> walkBody(ExprContext xx, QExprId loc, ArtifactBody body) {
-        var errors = new TList<ExprErr>();
         return switch (body.exporter()) {
-            case ArtifactBodyExporter.Root r -> {
-                var res = ExporterRoot.ROOT.artifactExporterImportFromData(xx, loc, Opt.none(), body.data());
-                res.drainInto(errors);
-                yield errors.isEmpty() ? res : EResult.errs(errors);
-            }
-            case ArtifactBodyExporter.Body bb -> {
-                var inner = walkBody(xx, loc, bb.inner());
-                if (inner.hasErrors()) {
-                    inner.drainInto(errors);
-                    yield errsOrEmpty(errors);
-                }
-                var v = inner.requireValue("ArtifactSupport::walkBody Body inner");
-                var exporter = MustCast.mustCast(ArtifactExporter.class, v);
-                var res = exporter.artifactExporterImportFromData(xx, loc, Opt.none(), body.data());
-                res.drainInto(errors);
-                yield errors.isEmpty() ? res : EResult.errs(errors);
-            }
+            case ArtifactBodyExporter.Root r ->
+                failedAsErrs(ExporterRoot.ROOT.artifactExporterImportFromData(xx, loc, Opt.none(), body.data()));
+            case ArtifactBodyExporter.Body bb ->
+                switch (walkBody(xx, loc, bb.inner())) {
+                    case EResult.Ok<Object> ok -> {
+                        var exporter = MustCast.mustCast(ArtifactExporter.class, ok.value());
+                        yield failedAsErrs(exporter.artifactExporterImportFromData(xx, loc, Opt.none(), body.data()));
+                    }
+                    case EResult.Failed<Object> f -> f.failedReerr();
+                };
             case ArtifactBodyExporter.SourceRef sr -> {
                 var exporter = MustCast.mustCast(ArtifactExporter.class, lookupRef(xx, sr.id()));
-                var res = exporter.artifactExporterImportFromData(xx, loc, Opt.none(), body.data());
-                res.drainInto(errors);
-                yield errors.isEmpty() ? res : EResult.errs(errors);
+                yield failedAsErrs(exporter.artifactExporterImportFromData(xx, loc, Opt.none(), body.data()));
             }
         };
     }
 
-    private static <T> EResult<T> errsOrEmpty(TList<ExprErr> errors) {
-        return EResult.errs(errors);
+    private static EResult<Object> failedAsErrs(EResult<Object> res) {
+        return switch (res) {
+            case EResult.Ok<Object> ok -> ok;
+            case EResult.Failed<Object> f -> f.failedReerr();
+        };
     }
 
     @BuiltinFull(uniqueId = 6413L)

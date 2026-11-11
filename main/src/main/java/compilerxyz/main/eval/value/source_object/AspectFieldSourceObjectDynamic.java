@@ -60,8 +60,13 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
             retJvmDesc = JavaDataDescriptor.DESC_VOID;
         }
         var slotsRes = DynUtil.argSignatureSlots(xx, argType);
-        if (slotsRes.hasErrors()) return slotsRes.reerr();
-        var slots = slotsRes.requireValue("TypeSourceObjectDynamic::field argSignatureSlots");
+        TList<DynUtil.ArgSignatureSlot> slots;
+        switch (slotsRes) {
+            case EResult.Ok<TList<DynUtil.ArgSignatureSlot>> ok -> slots = ok.value();
+            case EResult.Failed<TList<DynUtil.ArgSignatureSlot>> f -> {
+                return f.failedReerr();
+            }
+        }
         var argDescs = new TList<JavaDataDescriptor>(slots.size());
         for (var s : slots) argDescs.add(s.jvmDesc());
         var descObjObj = JavaMethodDescriptor.fromParts(retJvmDesc, argDescs);

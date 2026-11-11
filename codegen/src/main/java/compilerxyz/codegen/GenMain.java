@@ -338,12 +338,18 @@ public final class GenMain {
                                                     JavaAspectExtractor.typeNameOf(
                                                             p.getType(), effectiveImports, pkg)));
                                         }
+                                        if (JavaAspectExtractor.throwsCompileErrors(m)) {
+                                            throw new IllegalStateException(simpleName + "." + m.getNameAsString()
+                                                    + ": an interface method returns its errors as an EResult; it"
+                                                    + " cannot declare DynException");
+                                        }
                                         methods.add(new Method(
                                                 sourceName,
                                                 m.getNameAsString(),
                                                 params,
                                                 JavaAspectExtractor.typeNameOf(m.getType(), effectiveImports, pkg),
                                                 true,
+                                                false,
                                                 false));
                                     }
                                     var permitted = new TList<String>();
@@ -834,7 +840,7 @@ public final class GenMain {
                             var methodVar = "method_" + suffix;
                             dispatchRoots.add(hostClass.reflectionName() + "#" + method.hostMethodName());
                             b.addStatement(
-                                    "var $L = new $T($N, $L, $L, $L, $S, $L, $T.class.isInterface(), $L)",
+                                    "var $L = new $T($N, $L, $L, $L, $S, $L, $T.class.isInterface(), $L, $L)",
                                     methodVar,
                                     BuiltinMethodEmit.TYPE_METHOD_DYNAMIC,
                                     receiverVar,
@@ -844,7 +850,8 @@ public final class GenMain {
                                     method.hostMethodName(),
                                     descName,
                                     hostClass,
-                                    method.needsEvalContext());
+                                    method.needsEvalContext(),
+                                    method.throwsCompileErrors());
                             b.addStatement(
                                     "$L.add(new $T($S, $L))",
                                     methodsVar,

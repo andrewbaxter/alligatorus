@@ -41,12 +41,14 @@ public final class ScopeChains {
     public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
         var levels = xx.scope.levels;
         var codes = new TList<Code>();
+        var erb = new Erb(loc);
         for (int i = levels.size() - 1; i >= 0; i--) {
-            var dropRes = levelDrop(xx, loc, levels.get(i), fork);
-            if (dropRes.hasErrors()) return dropRes.reerr();
-            var code = dropRes.requireValue("ScopeChains.dropScope level");
+            var codeOpt = erb.mustEr(levelDrop(xx, loc, levels.get(i), fork));
+            if (codeOpt.optIsNone()) continue;
+            var code = codeOpt.optUnwrap();
             if (code.optIsSome()) codes.add(code.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return erb.failed();
         return xx.target.targetSeq(loc, codes);
     }
 
@@ -55,15 +57,16 @@ public final class ScopeChains {
             case ScopeLevel.Entry entry -> {
                 if (entry.stackOnly) yield EResult.ok(Opt.none());
                 var binding = fork ? entry.binding.bindingFork() : entry.binding;
-                var r = Eval.dropBinding(xx, loc, binding);
-                if (r.hasErrors()) yield r.reerr();
-                yield EResult.ok(Opt.some(r.requireValue("ScopeChains.levelDrop entry")));
+                yield switch (Eval.dropBinding(xx, loc, binding)) {
+                    case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
+                    case EResult.Failed<Code> f -> f.failedReerr();
+                };
             }
-            case ScopeLevel.Temp temp -> {
-                var r = Eval.dropValue(xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(temp.value)));
-                if (r.hasErrors()) yield r.reerr();
-                yield EResult.ok(Opt.some(r.requireValue("ScopeChains.levelDrop temp")));
-            }
+            case ScopeLevel.Temp temp ->
+                switch (Eval.dropValue(xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(temp.value)))) {
+                    case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
+                    case EResult.Failed<Code> f -> f.failedReerr();
+                };
             case ScopeLevel.Labeled labeled -> EResult.ok(Opt.none());
             case ScopeLevel.Catch catch_ -> EResult.ok(Opt.none());
             case ScopeLevel.Finally finally_ -> EResult.ok(Opt.none());
@@ -77,11 +80,12 @@ public final class ScopeChains {
     public static EResult<Opt<JumpKey>> chain(
             ExprContext xx, QExprId loc, TList<ScopeLevel> cleanups, Opt<JumpKey> terminal, KeyFor keyFor) {
         var drops = new TList<Opt<Code>>(cleanups.size());
+        var erb = new Erb(loc);
         for (var level : cleanups) {
-            var dropRes = levelDrop(xx, loc, level, false);
-            if (dropRes.hasErrors()) return dropRes.reerr();
-            drops.add(dropRes.requireValue("ScopeChains.chain drop"));
+            var dropOpt = erb.mustEr(levelDrop(xx, loc, level, false));
+            if (dropOpt.optIsSome()) drops.add(dropOpt.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return erb.failed();
         var parent = terminal;
         for (int i = cleanups.size() - 1; i >= 0; i--) {
             var level = cleanups.get(i);
@@ -121,8 +125,12 @@ public final class ScopeChains {
                 } else {
                     nodeRes = xx.target.targetExcCleanup(xx, loc, self, cleanup, key.next());
                 }
-                if (nodeRes.hasErrors()) return nodeRes.reerr();
-                emission.blocks.add(nodeRes.requireValue("ScopeChains node block"));
+                switch (nodeRes) {
+                    case EResult.Ok<Code> ok -> emission.blocks.add(ok.value());
+                    case EResult.Failed<Code> f -> {
+                        return f.failedReerr();
+                    }
+                }
                 resolved = Opt.some(self);
             }
             emission.dests.put(key, resolved);

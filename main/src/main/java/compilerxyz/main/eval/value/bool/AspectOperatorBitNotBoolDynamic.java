@@ -4,6 +4,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -17,14 +18,15 @@ public final class AspectOperatorBitNotBoolDynamic implements AspectOperatorBitN
 
     @Override
     public EResult<CodeValue> aspectOperatorBitNotBitNot(ExprContext xx, QExprId loc, CodeValue base) {
-        var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base)) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var out = b.op(
-                Opcodes.IXOR,
-                JavaDataDescriptor.DESC_BOOL,
-                b.reg(baseRes.requireValue("bool not base")),
-                b.constBool(true));
+        var out = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, b.reg(baseDyn), b.constBool(true));
         return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
     }
 }

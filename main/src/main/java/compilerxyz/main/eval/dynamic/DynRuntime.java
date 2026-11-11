@@ -4,6 +4,7 @@ import static compilerxyz.prelude.util.MustCast.mustCast;
 
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.Expr;
@@ -13,7 +14,9 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
+import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenLists;
@@ -37,6 +40,15 @@ public final class DynRuntime {
     @CodegenDescriptor
     public static Type optionType(ExprContext xx, Type elementType) {
         return GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
+    }
+
+    @CodegenDescriptor
+    public static Type eresultType(ExprContext xx, Type elementType) {
+        if (GenAspectDynamicBoxed.getMaybe(xx, elementType).optIsSome()) {
+            throw new DynPanic("eresult element type cannot be the unboxed primitive " + elementType.typeDesc()
+                    + "; use its boxed type (e.g. types.int_box)");
+        }
+        return new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType));
     }
 
     @CodegenDescriptor
@@ -71,22 +83,24 @@ public final class DynRuntime {
                         liftCell.importState(),
                         liftCell.currentExceptionType(),
                         liftCell.loc().site());
-                var liftRes = GenAspectLift.get(liftXx, liftCell.loc(), liftCell.sourceType());
-                if (liftRes.hasErrors()) {
-                    throw new IllegalStateException("__stage: AspectLift lookup failed for source type "
-                            + liftCell.sourceType().typeDesc()
-                            + ": "
-                            + liftRes.errorsOpt().optUnwrapOr(new TList<>()));
+                AspectLift liftAspect;
+                switch (GenAspectLift.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
+                    case EResult.Ok<AspectLift> ok -> liftAspect = ok.value();
+                    case EResult.Failed<AspectLift> f ->
+                        throw new IllegalStateException("__stage: AspectLift lookup failed for source type "
+                                + liftCell.sourceType().typeDesc()
+                                + ": "
+                                + f.failedErrors());
                 }
-                var liftAspect = liftRes.requireValue("DynRuntime::__stage AspectLift.get");
-                var liftedRes = liftAspect.aspectLiftLift(liftXx, liftCell.loc(), valArg);
-                if (liftedRes.hasErrors()) {
-                    throw new IllegalStateException("__stage: AspectLift.lift failed for source type "
-                            + liftCell.sourceType().typeDesc()
-                            + ": "
-                            + liftedRes.errorsOpt().optUnwrapOr(new TList<>()));
+                Value lifted;
+                switch (liftAspect.aspectLiftLift(liftXx, liftCell.loc(), valArg)) {
+                    case EResult.Ok<Value> ok -> lifted = ok.value();
+                    case EResult.Failed<Value> f ->
+                        throw new IllegalStateException("__stage: AspectLift.lift failed for source type "
+                                + liftCell.sourceType().typeDesc()
+                                + ": "
+                                + f.failedErrors());
                 }
-                var lifted = liftedRes.requireValue("DynRuntime::__stage AspectLift.lift");
                 values.add(new StageLowerValue.Val(lifted));
             }
         }

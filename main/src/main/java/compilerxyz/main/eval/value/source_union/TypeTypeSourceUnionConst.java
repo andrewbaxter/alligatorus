@@ -101,9 +101,12 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var uc = MustCast.mustCast(TypeTypeSourceUnionConst.class, self);
             var uRes = Exporters.exportType(xx, loc, uc.type);
-            if (uRes.hasErrors()) return uRes.reerr();
-            var body = new ArtifactDataSourceUnionType(uRes.requireValue("TypeTypeSourceUnionConst::export union"));
-            return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceUnionTypeCodec.toValue(body))));
+            return switch (uRes) {
+                case EResult.Ok<Artifact> ok ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(
+                            ArtifactDataSourceUnionTypeCodec.toValue(new ArtifactDataSourceUnionType(ok.value())))));
+                case EResult.Failed<Artifact> f -> f.failedReerr();
+            };
         }
 
         @Override
@@ -117,9 +120,12 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
                         + e.getMessage());
             }
             var uRes = ArtifactSupport.importArtifact(xx, loc, body.union());
-            if (uRes.hasErrors()) return uRes.reerr();
-            return EResult.ok(new TypeTypeSourceUnionConst(MustCast.mustCast(
-                    TypeSourceUnionDynamic.class, uRes.requireValue("TypeTypeSourceUnionConst::import union"))));
+            return switch (uRes) {
+                case EResult.Ok<Object> ok ->
+                    EResult.ok(
+                            new TypeTypeSourceUnionConst(MustCast.mustCast(TypeSourceUnionDynamic.class, ok.value())));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 }

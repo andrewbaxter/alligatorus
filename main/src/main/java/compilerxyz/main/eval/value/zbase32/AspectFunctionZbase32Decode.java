@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.zbase32;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -8,6 +9,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.builtin.Zbase32;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.byte_.TypeByteConst;
@@ -46,17 +48,22 @@ public final class AspectFunctionZbase32Decode implements AspectFunction {
             var store = new ListStoreByte();
             for (var b : bytes) store.add(b);
             var listType = new TypeListConst<>(new TypeByteConst());
-            var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-            if (concatRes.hasErrors()) return concatRes.reerr();
-            return EResult.ok(new CodeValue(
-                    concatRes.requireValue("concat"), EvalOutcome.ofValue(new ValueObjectConst(listType, store))));
+            return switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
+                case EResult.Ok<Code> ok ->
+                    EResult.ok(new CodeValue(ok.value(), EvalOutcome.ofValue(new ValueObjectConst(listType, store))));
+                case EResult.Failed<Code> f -> f.failedReerr();
+            };
         }
         if (GenAspectStringDynamic.getMaybe(xx, argType).optIsSome()) {
-            var argRes = DynUtil.materialize(xx, loc, argument);
-            if (argRes.hasErrors()) return argRes.reerr();
+            CodeDynamicReg argDyn;
+            switch (DynUtil.materialize(xx, loc, argument)) {
+                case EResult.Ok<CodeDynamicReg> ok -> argDyn = ok.value();
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return f.failedReerr();
+                }
+            }
             var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeStatic(
-                    GenCodegenDescriptors.ZBASE32_DECODE_TO_STORE, b.reg(argRes.requireValue("zbase32.decode arg")));
+            var out = b.invokeStatic(GenCodegenDescriptors.ZBASE32_DECODE_TO_STORE, b.reg(argDyn));
             var listType = GenLists.listDynamic(xx, new TypeByteDynamic());
             return EResult.ok(DynUtil.regToValue(b.code(), out, listType));
         }

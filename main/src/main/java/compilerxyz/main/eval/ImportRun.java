@@ -29,6 +29,8 @@ public final class ImportRun {
         record ModuleOut(CompileId compileId, SourceSpecAbsolute abs, CompileRes res) implements SpecOutcome {}
 
         record FileOut(FileHandle handle) implements SpecOutcome {}
+
+        record Missing(SourceSpecAbsolute abs, String reason) implements SpecOutcome {}
     }
 
     public static EResult<SpecOutcome> compileRequest(ExprContext xx, QExprId loc, ImportRequest request) {
@@ -56,7 +58,7 @@ public final class ImportRun {
                     case SourceSpecAbsolute.Remote r -> {}
                     case SourceSpecAbsolute.Virtual v -> {}
                 }
-                return EResult.errs(TList.of(ExprErr.importFailed(loc, abs, err.error())));
+                return EResult.ok(new SpecOutcome.Missing(abs, err.error()));
             }
         }
         var resolved = resolvedResOk.value();
@@ -96,6 +98,8 @@ public final class ImportRun {
 
     public static EResult<CodeValue> outcomeValue(ExprContext xx, QExprId loc, SpecOutcome outcome) {
         return switch (outcome) {
+            case SpecOutcome.Missing missing ->
+                EResult.errs(TList.of(ExprErr.importFailed(loc, missing.abs(), missing.reason())));
             case SpecOutcome.BundleOut b ->
                 EResult.ok(
                         new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ValueEmpty(new TypeBundle(b.base())))));
@@ -129,12 +133,12 @@ public final class ImportRun {
                 yield EResult.ok(finalRes.optUnwrap());
             }
             case SpecOutcome.FileOut f -> {
-                var liftRes = GenAspectLift.get(xx, loc, GenFileHandle.dynamicType());
-                if (liftRes.hasErrors()) yield liftRes.reerr();
-                var valueRes = liftRes.requireValue("import file lift").aspectLiftLift(xx, loc, f.handle());
-                if (valueRes.hasErrors()) yield valueRes.reerr();
-                var constant =
-                        new CodeValue(Code.none(loc), EvalOutcome.ofValue(valueRes.requireValue("import file value")));
+                var erb = new Erb(loc);
+                var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, GenFileHandle.dynamicType()));
+                if (liftOpt.optIsNone()) yield erb.failed();
+                var valueOpt = erb.mustEr(liftOpt.optUnwrap().aspectLiftLift(xx, loc, f.handle()));
+                if (valueOpt.optIsNone()) yield erb.failed();
+                var constant = new CodeValue(Code.none(loc), EvalOutcome.ofValue(valueOpt.optUnwrap()));
                 yield Eval.typecheckConvert(xx, loc, GenFileHandle.dynamicType(), constant);
             }
         };

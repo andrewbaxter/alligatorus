@@ -13,10 +13,12 @@ public record AspectFieldMapConst<K extends Type, V extends Type>(TypeMapConst<K
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
-        var dynRes = new ConvertMapConst<>(type).convertToDynamic(xx, loc, self);
-        if (dynRes.hasErrors()) return dynRes.reerr();
-        return new AspectFieldMapDynamic<>(new TypeMapDynamic<>(
-                        TypeForms.dynamicForm(xx, type.keyType), TypeForms.dynamicForm(xx, type.valueType)))
-                .aspectFieldField(xx, loc, dynRes.requireValue("TypeMapConst::field self"), key);
+        return switch (new ConvertMapConst<>(type).convertToDynamic(xx, loc, self)) {
+            case EResult.Ok<CodeValue> ok ->
+                new AspectFieldMapDynamic<>(new TypeMapDynamic<>(
+                                TypeForms.dynamicForm(xx, type.keyType), TypeForms.dynamicForm(xx, type.valueType)))
+                        .aspectFieldField(xx, loc, ok.value(), key);
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

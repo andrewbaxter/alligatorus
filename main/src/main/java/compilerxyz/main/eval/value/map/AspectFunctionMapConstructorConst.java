@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.map;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -32,9 +33,10 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
             }
         }
         var argValue = argSome.value();
-        var partsRes = Eval.recordParts(xx, loc, argValue, 2, "map (key_type, value_type)");
-        if (partsRes.hasErrors()) return partsRes.reerr();
-        var parts = partsRes.requireValue("map parts");
+        var erb = new Erb(loc);
+        var partsOpt = erb.mustEr(Eval.recordParts(xx, loc, argValue, 2, "map (key_type, value_type)"));
+        if (partsOpt.optIsNone()) return erb.failed();
+        var parts = partsOpt.optUnwrap();
         var keyCv = parts.get(0);
         var valueCv = parts.get(1);
         Opt.Some<Value> keySome;
@@ -56,15 +58,15 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
         var keyAtOpt = GenAspectType.getMaybe(xx, keyValue.valueType());
         var valueAtOpt = GenAspectType.getMaybe(xx, valueValue.valueType());
         if (keyAtOpt.optIsNone() || valueAtOpt.optIsNone()) {
-            var keyMat = DynUtil.materialize(xx, loc, GenType.dynamicType(), keyCv);
-            if (keyMat.hasErrors()) return keyMat.reerr();
-            var valueMat = DynUtil.materialize(xx, loc, GenType.dynamicType(), valueCv);
-            if (valueMat.hasErrors()) return valueMat.reerr();
+            var keyMatOpt = erb.mustEr(DynUtil.materialize(xx, loc, GenType.dynamicType(), keyCv));
+            if (keyMatOpt.optIsNone()) return erb.failed();
+            var valueMatOpt = erb.mustEr(DynUtil.materialize(xx, loc, GenType.dynamicType(), valueCv));
+            if (valueMatOpt.optIsNone()) return erb.failed();
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, self.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var keyReg = b.reg(keyMat.requireValue("map constructor key"));
-            var valueReg = b.reg(valueMat.requireValue("map constructor value"));
+            var keyReg = b.reg(keyMatOpt.optUnwrap());
+            var valueReg = b.reg(valueMatOpt.optUnwrap());
             var xxReg = b.getStatic(
                     TargetDynamic.evalRootOf(xx),
                     EvalRootEmitter.EXPR_CONTEXT_FIELD,
@@ -74,16 +76,14 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
         }
         var keyType = keyAtOpt.optUnwrap().aspectTypeType(keyValue);
         var valueType = valueAtOpt.optUnwrap().aspectTypeType(valueValue);
-        var keyBoxedRes = DynUtil.requireBoxedTypeArgument(xx, loc, "map key type", keyType);
-        if (keyBoxedRes.hasErrors()) return keyBoxedRes.reerr();
-        var valueBoxedRes = DynUtil.requireBoxedTypeArgument(xx, loc, "map value type", valueType);
-        if (valueBoxedRes.hasErrors()) return valueBoxedRes.reerr();
+        erb.mustDrain(DynUtil.requireBoxedTypeArgument(xx, loc, "map key type", keyType));
+        erb.mustDrain(DynUtil.requireBoxedTypeArgument(xx, loc, "map value type", valueType));
+        if (!erb.errors().isEmpty()) return erb.failed();
         var mapType = new TypeMapDynamic<>(TypeForms.dynamicForm(xx, keyType), TypeForms.dynamicForm(xx, valueType));
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeMap<>(mapType), mapType))));
+                concatOpt.optUnwrap(), EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeMap<>(mapType), mapType))));
     }
 
     @Override

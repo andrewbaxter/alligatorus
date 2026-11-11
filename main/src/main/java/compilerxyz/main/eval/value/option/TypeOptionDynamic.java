@@ -171,9 +171,14 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
             var option = MustCast.mustCast(OptionDynamic.class, self);
             var cell = option.optionDynamicArtifactIdCell();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
-                var elementArtRes = Exporters.exportType(xx, loc, option.optionDynamicElementType());
-                if (elementArtRes.hasErrors()) return elementArtRes.reerr();
-                var body = new ArtifactOptionType(elementArtRes.requireValue("TypeOptionDynamic::export element"));
+                Artifact elementArt;
+                switch (Exporters.exportType(xx, loc, option.optionDynamicElementType())) {
+                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
+                    case EResult.Failed<Artifact> f -> {
+                        return f.failedReerr();
+                    }
+                }
+                var body = new ArtifactOptionType(elementArt);
                 return EResult.ok(makeBody.apply(ArtifactOptionTypeCodec.toValue(body)));
             });
         }
@@ -204,9 +209,14 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                    xx2, loc2, body.elementType());
-                            var elementT = elementRes.requireValue("TypeOptionDynamic::finalizer element type");
+                            var elementT =
+                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, body.elementType())) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeOptionDynamic::finalizer element type: " + f.failedErrors());
+                                    };
                             var out = GenOptions.optionDynamic(xx2, elementT);
                             out.optionDynamicArtifactIdCell().set(idValue);
                             return out;

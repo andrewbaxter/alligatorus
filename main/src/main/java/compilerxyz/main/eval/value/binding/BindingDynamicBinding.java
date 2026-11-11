@@ -25,9 +25,9 @@ public record BindingDynamicBinding(BindingId dynamicKey, Type type) implements 
     }
 
     @Override
-    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+    public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
         Value value = new ValueDynamic(new ValueDynamicSource.Slot(dynamicKey, setter), type);
-        return new CodeValue(code, EvalOutcome.ofValue(value));
+        return EResult.ok(new CodeValue(code, EvalOutcome.ofValue(value)));
     }
 
     @Override

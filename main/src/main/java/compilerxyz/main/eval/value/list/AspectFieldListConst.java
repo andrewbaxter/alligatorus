@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.list;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -15,12 +16,12 @@ public record AspectFieldListConst<T extends Type>(TypeListConst<T> type) implem
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
-        var dynRes = type.dynamicCv(xx, loc, self);
-        if (dynRes.hasErrors()) return dynRes.reerr();
-        var fieldRes =
-                GenAspectField.get(xx, loc, GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType)));
-        if (fieldRes.hasErrors()) return fieldRes.reerr();
-        return fieldRes.requireValue("TypeListConst::field AspectField")
-                .aspectFieldField(xx, loc, dynRes.requireValue("TypeListConst::field self"), key);
+        var erb = new Erb(loc);
+        var dynOpt = erb.mustEr(type.dynamicCv(xx, loc, self));
+        if (dynOpt.optIsNone()) return erb.failed();
+        var fieldOpt = erb.mustEr(
+                GenAspectField.get(xx, loc, GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType))));
+        if (fieldOpt.optIsNone()) return erb.failed();
+        return fieldOpt.optUnwrap().aspectFieldField(xx, loc, dynOpt.optUnwrap(), key);
     }
 }

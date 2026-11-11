@@ -42,29 +42,28 @@ record ReinterpretArgs(CodeDynamicReg value, Type targetType, JavaDataDescriptor
             }
         }
         var typeValue = typeSome.value();
+        Opt<CodeDynamicReg> sourceRegOpt = Opt.none();
+        if (valueCv.value().optIsNone()) {
+            erb.errPush(name + ": value has no compile-time value");
+        } else {
+            sourceRegOpt = erb.mustEr(DynUtil.materialize(xx, loc, valueCv));
+        }
         var typeAtOpt = erb.mustEr(GenAspectType.get(xx, loc, typeValue.valueType()));
         if (typeAtOpt.optIsNone()) return EResult.errs(erb.errors());
         var targetType = typeAtOpt.optUnwrap().aspectTypeType(typeValue);
-
-        if (valueCv.value().optIsNone()) {
-            return EResult.err(loc, name + ": value has no compile-time value");
-        }
-        var sourceRegOpt = erb.mustEr(DynUtil.materialize(xx, loc, valueCv));
-        if (sourceRegOpt.optIsNone()) return EResult.errs(erb.errors());
 
         var targetConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, targetType)));
         if (targetConsumeOpt.optIsNone()) return EResult.errs(erb.errors());
         var targetJvmClass = targetConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
         if (!targetJvmClass.isObject()) {
-            return EResult.err(
-                    loc,
-                    name
-                            + ": target type "
-                            + targetType.typeDesc()
-                            + " has non-object runtime representation "
-                            + targetJvmClass.value()
-                            + "; only object-shaped targets are supported");
+            erb.errPush(name
+                    + ": target type "
+                    + targetType.typeDesc()
+                    + " has non-object runtime representation "
+                    + targetJvmClass.value()
+                    + "; only object-shaped targets are supported");
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         return EResult.ok(new ReinterpretArgs(sourceRegOpt.optUnwrap(), targetType, targetJvmClass));
     }
 }

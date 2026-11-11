@@ -11,6 +11,7 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -21,34 +22,39 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var argType = type.arg();
         var argList = new TList<CodeDynamicReg>();
-        EResult<DynUtil.Positional> argsDynRes;
+        DynUtil.Positional positional;
         if (DynUtil.zeroArgSignature(xx, argType)) {
-            argsDynRes = EResult.ok(new DynUtil.Positional(Code.none(loc), new TList<>()));
+            positional = new DynUtil.Positional(Code.none(loc), new TList<>());
         } else {
-            var convertedRes = Eval.typecheckConvert(xx, loc, argType, argument);
-            if (convertedRes.hasErrors()) return convertedRes.reerr();
-            var converted = convertedRes.requireValue("TypeFunctionConst::call converted arg");
-            argsDynRes = DynUtil.destructurePositional(xx, loc, argType, converted);
-            if (argsDynRes.hasErrors()) return argsDynRes.reerr();
+            CodeValue converted;
+            switch (Eval.typecheckConvert(xx, loc, argType, argument)) {
+                case EResult.Ok<CodeValue> ok -> converted = ok.value();
+                case EResult.Failed<CodeValue> failed -> {
+                    return failed.failedReerr();
+                }
+            }
+            switch (DynUtil.destructurePositional(xx, loc, argType, converted)) {
+                case EResult.Ok<DynUtil.Positional> ok -> positional = ok.value();
+                case EResult.Failed<DynUtil.Positional> failed -> {
+                    return failed.failedReerr();
+                }
+            }
         }
-        var positional = argsDynRes.requireValue("TypeFunctionConst::call positional args");
         for (var c : positional.args()) {
             argList.add(c);
         }
-        var descRes = TypeFunctionConst.descriptorFor(xx, type.arg(), type.ret(), type.needsEvalContext());
-        if (descRes.hasErrors()) return descRes.reerr();
+        JavaMethodDescriptor desc;
+        switch (TypeFunctionConst.descriptorFor(xx, type.arg(), type.ret(), type.needsEvalContext())) {
+            case EResult.Ok<JavaMethodDescriptor> ok -> desc = ok.value();
+            case EResult.Failed<JavaMethodDescriptor> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var invocation = DynUtil.invokeStaticFunction(
-                xx,
-                loc,
-                b,
-                type.klass(),
-                type.methodName(),
-                descRes.requireValue("TypeFunctionConst::emit desc"),
-                type.needsEvalContext(),
-                argList);
+                xx, loc, b, type.klass(), type.methodName(), desc, type.needsEvalContext(), argList);
         if (type.ret().optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }

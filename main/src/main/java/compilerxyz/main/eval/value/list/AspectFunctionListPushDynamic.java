@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.list;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -19,16 +20,18 @@ public record AspectFunctionListPushDynamic(TypeListPushDynamic type) implements
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var elementType = type.listType().elementType;
-        var convertedRes = Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, elementType), argument);
-        if (convertedRes.hasErrors()) return convertedRes.reerr();
-        var converted = convertedRes.requireValue("typecheckConvert");
-        var argRes = DynUtil.materialize(xx, loc, converted);
-        if (argRes.hasErrors()) return argRes.reerr();
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        var erb = new Erb(loc);
+        var convertedOpt =
+                erb.mustEr(Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, elementType), argument));
+        if (convertedOpt.optIsNone()) return erb.failed();
+        var converted = convertedOpt.optUnwrap();
+        var argOpt = erb.mustEr(DynUtil.materialize(xx, loc, converted));
+        if (argOpt.optIsNone()) return erb.failed();
+        var selfOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
+        if (selfOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var selfReg = b.reg(selfRes.requireValue("selfDyn"));
-        var argReg = b.reg(argRes.requireValue("toDynamic"));
+        var selfReg = b.reg(selfOpt.optUnwrap());
+        var argReg = b.reg(argOpt.optUnwrap());
         b.invokeVirtualVoid(type.listType().storeName, "add", type.listType().addDescriptor(xx), selfReg, argReg);
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }

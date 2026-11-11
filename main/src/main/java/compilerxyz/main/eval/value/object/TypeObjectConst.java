@@ -167,12 +167,20 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
         for (var rule : castRules()) {
             if (rule.typeObjectCastRuleMatches(xx, destType)) {
                 CodeValue materialized = cv;
-                var codeCast = CodeDynamic.castOpt(loc, cv.code());
-                if (codeCast.hasErrors()) return codeCast.reerr();
-                if (codeCast.requireValue("code").optIsNone()) {
-                    var dynRes = new ConvertObjectConst(this).convertToDynamic(xx, loc, cv);
-                    if (dynRes.hasErrors()) return dynRes.reerr();
-                    materialized = dynRes.requireValue(typeDesc() + "::typeCastTo materialize");
+                Opt<CodeDynamic> codeCast;
+                switch (CodeDynamic.castOpt(loc, cv.code())) {
+                    case EResult.Ok<Opt<CodeDynamic>> ok -> codeCast = ok.value();
+                    case EResult.Failed<Opt<CodeDynamic>> failed -> {
+                        return failed.failedReerr();
+                    }
+                }
+                if (codeCast.optIsNone()) {
+                    switch (new ConvertObjectConst(this).convertToDynamic(xx, loc, cv)) {
+                        case EResult.Ok<CodeValue> ok -> materialized = ok.value();
+                        case EResult.Failed<CodeValue> failed -> {
+                            return failed.failedReerr();
+                        }
+                    }
                 }
                 return rule.typeObjectCastRuleApply(xx, loc, materialized, destType);
             }

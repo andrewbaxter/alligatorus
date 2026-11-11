@@ -1,6 +1,8 @@
 package compilerxyz.main.eval.value.record;
 
+import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.Value;
@@ -22,8 +24,13 @@ public record AspectTypeRecord(IOrderedMap<ConstKey, AspectType> fieldAspects) i
                     throw new IllegalArgumentException("Record::type_: field '"
                             + entry.getKey().constKeyToCanonical() + "' has no compile-time value");
             }
-            var fieldValue =
-                    er.result().requireValue("Record::type_ field").value().optUnwrap();
+            var fieldCv =
+                    switch (er.result()) {
+                        case EResult.Ok<CodeValue> ok -> ok.value();
+                        case EResult.Failed<CodeValue> f ->
+                            throw new IllegalStateException("Record::type_ field: " + f.failedErrors());
+                    };
+            var fieldValue = fieldCv.value().optUnwrap();
             var fieldType = fieldAspects.getOpt(entry.getKey()).optUnwrap().aspectTypeType(fieldValue);
             fieldTypes.put(entry.getKey(), new RecordField.Dynamic(fieldType));
         }

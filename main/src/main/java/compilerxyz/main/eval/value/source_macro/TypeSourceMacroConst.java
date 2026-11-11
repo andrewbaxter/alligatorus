@@ -123,14 +123,26 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
                                     ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.function());
                             var function = MustCast.mustCast(
                                     TypeSourceFunctionConst.class,
-                                    functionAny.requireValue("TypeSourceMacroConst::finalizer function artifact"));
+                                    switch (functionAny) {
+                                        case EResult.Ok<Object> ok -> ok.value();
+                                        case EResult.Failed<Object> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceMacroConst::finalizer function artifact: "
+                                                            + f.failedErrors());
+                                    });
                             var macroData = new SourceMacroData(DynRuntime.freshUnique(xx2.vx), function.data());
                             macroData.artifactIdCell.set(idValue);
                             if (body.exceptionType().optIsSome()) {
                                 var exceptionRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                         xx2, loc2, body.exceptionType().optUnwrap());
                                 macroData.exceptionType = Opt.some(
-                                        exceptionRes.requireValue("TypeSourceMacroConst::finalizer exception type"));
+                                        switch (exceptionRes) {
+                                            case EResult.Ok<Type> ok -> ok.value();
+                                            case EResult.Failed<Type> f ->
+                                                throw new IllegalStateException(
+                                                        "TypeSourceMacroConst::finalizer exception type: "
+                                                                + f.failedErrors());
+                                        });
                             }
                             macroData.description = body.description();
                             return new TypeSourceMacroConst(macroData);
