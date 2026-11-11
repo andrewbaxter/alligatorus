@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -31,10 +32,15 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
 
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, type, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (DynUtil.materialize(xx, loc, type, base)) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionEResultDynamic::test base"));
+        var baseReg = b.reg(baseDyn);
         var variantClass =
                 variantIndex == OK ? EResult.Ok.class : variantIndex == ERRS ? EResult.Errs.class : EResult.Mixed.class;
         var is = b.instanceOf(JavaInternalName.fromClass(variantClass), baseReg);
@@ -43,10 +49,15 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, type, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (DynUtil.materialize(xx, loc, type, base)) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionEResultDynamic::extract base"));
+        var baseReg = b.reg(baseDyn);
         if (variantIndex == OK) return EResultVariants.okValue(xx, loc, b, baseReg, type.elementType());
         if (variantIndex == ERRS) return EResult.ok(EResultVariants.errsErrors(b, baseReg));
         return EResult.ok(DynUtil.regToValue(b.code(), baseReg, new TypeEResultMixedDynamic(type.elementType())));

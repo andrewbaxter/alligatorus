@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.eresult;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -32,14 +33,22 @@ public final class AspectFunctionEResultConstructorConst implements AspectFuncti
                     xx, loc, self, argument, GenCodegenDescriptors.DYN_RUNTIME_ERESULT_TYPE);
         }
         var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
-        var elementRes = DynUtil.requireBoxedTypeArgument(xx, loc, "eresult element type", elementType);
-        if (elementRes.hasErrors()) return elementRes.reerr();
+        switch (DynUtil.requireBoxedTypeArgument(xx, loc, "eresult element type", elementType)) {
+            case EResult.Ok<Type> ok -> {}
+            case EResult.Failed<Type> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var eresultType = new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType));
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        Code concat;
+        switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
+            case EResult.Ok<Code> ok -> concat = ok.value();
+            case EResult.Failed<Code> failed -> {
+                return failed.failedReerr();
+            }
+        }
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeEResult<>(eresultType), eresultType))));
+                concat, EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeEResult<>(eresultType), eresultType))));
     }
 
     @Override

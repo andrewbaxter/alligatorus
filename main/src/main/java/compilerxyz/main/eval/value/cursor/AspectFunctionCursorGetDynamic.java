@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectFunction;
@@ -14,11 +15,16 @@ import compilerxyz.prelude.util.Opt;
 public record AspectFunctionCursorGetDynamic(TypeCursorGetDynamic type) implements AspectFunction {
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var cursorType = type.cursorType();
         var b = new JavaBytecodeBuilder(loc);
-        var cursor = b.reg(selfRes.requireValue("get receiver"));
+        var cursor = b.reg(selfDyn);
         var element =
                 switch (cursorType.kind()) {
                     case TypeCursorDynamic.Kind.OfList l -> {

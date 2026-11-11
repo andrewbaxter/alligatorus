@@ -17,6 +17,7 @@ import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -123,12 +124,22 @@ public record TypeFloatDynamicBox() implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        var unboxedCast = Numerics.castTo(xx, loc, cv, NumericKind.FLOAT, new TypeFloatDynamic());
-        if (unboxedCast.hasErrors()) return unboxedCast.reerr();
-        var castRes = DynUtil.valueReg(xx, loc, unboxedCast.requireValue("TypeFloatDynamicBox::typeCastFrom cast"));
-        if (castRes.hasErrors()) return castRes.reerr();
+        CodeValue unboxedCv;
+        switch (Numerics.castTo(xx, loc, cv, NumericKind.FLOAT, new TypeFloatDynamic())) {
+            case EResult.Ok<CodeValue> ok -> unboxedCv = ok.value();
+            case EResult.Failed<CodeValue> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        CodeDynamicReg castDyn;
+        switch (DynUtil.valueReg(xx, loc, unboxedCv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> castDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var boxed = Numerics.box(b, NumericKind.FLOAT, b.reg(castRes.requireValue("cast")));
+        var boxed = Numerics.box(b, NumericKind.FLOAT, b.reg(castDyn));
         return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
     }
 
@@ -136,10 +147,15 @@ public record TypeFloatDynamicBox() implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_BOX_IDENTITY)
                 .optIsSome()) return EResult.ok(cv);
-        var selfRes = DynUtil.valueReg(xx, loc, cv);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var raw = Numerics.unbox(b, NumericKind.FLOAT, b.reg(selfRes.requireValue("selfDyn")));
+        var raw = Numerics.unbox(b, NumericKind.FLOAT, b.reg(selfDyn));
         var unboxed = DynUtil.regToValue(b.code(), raw, new TypeFloatDynamic());
         var kkOpt = Numerics.kindOf(xx, destType);
         if (kkOpt.optIsSome()) {

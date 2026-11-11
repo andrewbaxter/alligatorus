@@ -7,6 +7,7 @@ import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.eresult.TypeEResultVariantConstructorDynamic.Kind;
@@ -31,31 +32,43 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
         if (type.kind() == Kind.OK) {
             var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, type.elementType(), argument));
             if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
-            var innerRes = DynUtil.materialize(xx, loc, convertedOpt.optUnwrap());
-            if (innerRes.hasErrors()) return innerRes.reerr();
+            CodeDynamicReg inner;
+            switch (DynUtil.materialize(xx, loc, convertedOpt.optUnwrap())) {
+                case EResult.Ok<CodeDynamicReg> ok -> inner = ok.value();
+                case EResult.Failed<CodeDynamicReg> failed -> {
+                    return failed.failedReerr();
+                }
+            }
             var b = new JavaBytecodeBuilder(loc);
-            var out =
-                    b.invokeStatic(GenCodegenDescriptors.E_RESULT_OK, b.reg(innerRes.requireValue("eresult ok value")));
+            var out = b.invokeStatic(GenCodegenDescriptors.E_RESULT_OK, b.reg(inner));
             return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
         }
         if (type.kind() == Kind.ERRS) {
             var errsArgType = TypeListDynamic.ofObject(GenExprErr.dynamicType());
             var convertedErrsOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, errsArgType, argument));
             if (convertedErrsOpt.optIsNone()) return EResult.errs(erb.errors());
-            var listRes = DynUtil.materialize(xx, loc, convertedErrsOpt.optUnwrap());
-            if (listRes.hasErrors()) return listRes.reerr();
+            CodeDynamicReg list;
+            switch (DynUtil.materialize(xx, loc, convertedErrsOpt.optUnwrap())) {
+                case EResult.Ok<CodeDynamicReg> ok -> list = ok.value();
+                case EResult.Failed<CodeDynamicReg> failed -> {
+                    return failed.failedReerr();
+                }
+            }
             var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeStatic(
-                    GenCodegenDescriptors.E_RESULT_ERRS, b.reg(listRes.requireValue("eresult errs list")));
+            var out = b.invokeStatic(GenCodegenDescriptors.E_RESULT_ERRS, b.reg(list));
             return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
         }
         var argTupleType = Record.positional(TList.of(
                 new RecordField.Dynamic(GenQExprId.dynamicType()), new RecordField.Dynamic(new TypeStringDynamic())));
         var convertedOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, argTupleType, argument));
         if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
-        var slotsRes = DynUtil.destructurePositional(xx, loc, argTupleType, convertedOpt.optUnwrap());
-        if (slotsRes.hasErrors()) return slotsRes.reerr();
-        var positional = slotsRes.requireValue("TypeEResultVariantConstructorDynamic::call destructure");
+        DynUtil.Positional positional;
+        switch (DynUtil.destructurePositional(xx, loc, argTupleType, convertedOpt.optUnwrap())) {
+            case EResult.Ok<DynUtil.Positional> ok -> positional = ok.value();
+            case EResult.Failed<DynUtil.Positional> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var slots = positional.args();
         if (slots.size() != 2) {
             throw new AssertionError(

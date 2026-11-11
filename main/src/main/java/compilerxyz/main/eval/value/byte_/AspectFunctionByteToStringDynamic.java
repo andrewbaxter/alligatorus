@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
@@ -19,11 +20,15 @@ public final class AspectFunctionByteToStringDynamic implements AspectFunction {
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var out = b.invokeStatic(
-                GenCodegenDescriptors.NUMERIC_FORMAT_FORMAT_BYTE, b.reg(selfRes.requireValue("selfDyn")));
+        var out = b.invokeStatic(GenCodegenDescriptors.NUMERIC_FORMAT_FORMAT_BYTE, b.reg(selfDyn));
         return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeStringDynamic()));
     }
 

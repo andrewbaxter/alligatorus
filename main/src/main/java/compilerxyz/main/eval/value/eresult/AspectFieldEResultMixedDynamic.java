@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -19,10 +20,15 @@ public record AspectFieldEResultMixedDynamic(TypeEResultMixedDynamic type) imple
         if (!key.equals(VALUE) && !key.equals(ERRS)) {
             return EResult.err(loc, "Field " + key.constKeyToCanonical() + " not found on a mixed eresult");
         }
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        JavaBytecodeReg selfReg = b.reg(selfRes.requireValue("AspectFieldEResultMixedDynamic self"));
+        JavaBytecodeReg selfReg = b.reg(selfDyn);
         if (key.equals(VALUE)) return EResultVariants.mixedValue(xx, loc, b, selfReg, type.elementType());
         return EResult.ok(EResultVariants.mixedErrors(b, selfReg));
     }

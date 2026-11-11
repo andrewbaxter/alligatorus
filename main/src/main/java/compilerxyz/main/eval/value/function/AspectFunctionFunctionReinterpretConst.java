@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.function;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
@@ -16,24 +17,30 @@ import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
 
 public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretConst type) implements AspectFunction {
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var elementsRes = ReinterpretArgs.elements(xx, loc, "reinterpret", "(loc, value, type)", argument);
-        if (elementsRes.hasErrors()) return elementsRes.reerr();
-        var elements = elementsRes.requireValue("reinterpret elements");
-        var errLocRes = DynUtil.materialize(xx, loc, GenQExprId.dynamicType(), elements.get(0));
-        var argsRes = ReinterpretArgs.parse(xx, loc, "reinterpret", elements.get(1), elements.get(2));
-        if (errLocRes.hasErrors() || argsRes.hasErrors()) return EResult.errsOf(errLocRes, argsRes);
-        var args = argsRes.requireValue("reinterpret args");
+        TList<CodeValue> elements;
+        switch (ReinterpretArgs.elements(xx, loc, "reinterpret", "(loc, value, type)", argument)) {
+            case EResult.Ok<TList<CodeValue>> ok -> elements = ok.value();
+            case EResult.Failed<TList<CodeValue>> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        var erb = new Erb(loc);
+        var errLocOpt = erb.mustEr(DynUtil.materialize(xx, loc, GenQExprId.dynamicType(), elements.get(0)));
+        var argsOpt = erb.mustEr(ReinterpretArgs.parse(xx, loc, "reinterpret", elements.get(1), elements.get(2)));
+        if (errLocOpt.optIsNone() || argsOpt.optIsNone()) return erb.failed();
+        var args = argsOpt.optUnwrap();
         var eresultDesc = JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(EResult.class));
         var b = new JavaBytecodeBuilder(loc);
         var argumentAdd = b.addCode(loc, argument.code());
         if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());
-        var errLoc = b.reg(errLocRes.requireValue("reinterpret loc"));
+        var errLoc = b.reg(errLocOpt.optUnwrap());
         var value = b.reg(args.value());
         var isTarget = b.instanceOf(args.targetJvmClass().internalName(), value);
         var mismatchKey = new JumpKey();

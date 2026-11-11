@@ -22,24 +22,24 @@ public record ArtifactExporterEResultConst<T extends Type>(TypeEResultConst<T> t
 
     @Override
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
-        var host = MustCast.mustCast(EResult.class, self);
+        EResult<?> host = MustCast.mustCast(EResult.class, self);
         var erb = new Erb(loc);
         var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType));
         Opt<Artifact> okArt = Opt.none();
         var errArts = new TList<Artifact>();
-        if (host.hasErrors()) {
-            for (var e : MustCast.mustCast(TList.class, host.errorsOpt().optUnwrap())) {
-                var art = erb.mustErMaybeUnreachable(
-                        Exporters.exportData(xx, loc, TypeForms.constForm(xx, GenExprErr.dynamicType()), e));
-                if (art.optIsSome()) errArts.add(art.optUnwrap());
+        switch (host) {
+            case EResult.Failed<?> failed -> {
+                for (var e : failed.failedErrors()) {
+                    var art = erb.mustErMaybeUnreachable(
+                            Exporters.exportData(xx, loc, TypeForms.constForm(xx, GenExprErr.dynamicType()), e));
+                    if (art.optIsSome()) errArts.add(art.optUnwrap());
+                }
             }
-        } else {
-            var art = erb.mustErMaybeUnreachable(Exporters.exportData(
-                    xx,
-                    loc,
-                    TypeForms.registerForm(xx, type.elementType),
-                    host.requireValue("TypeEResultConst::export ok host")));
-            if (art.optIsSome()) okArt = Opt.some(art.optUnwrap());
+            case EResult.Ok<?> ok -> {
+                var art = erb.mustErMaybeUnreachable(
+                        Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType), ok.value()));
+                if (art.optIsSome()) okArt = Opt.some(art.optUnwrap());
+            }
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var body = new ArtifactEResultValue(elementTypeArt.optUnwrap(), okArt, errArts);

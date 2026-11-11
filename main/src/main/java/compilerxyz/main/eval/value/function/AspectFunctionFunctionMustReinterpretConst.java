@@ -9,18 +9,27 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 public record AspectFunctionFunctionMustReinterpretConst(TypeFunctionMustReinterpretConst type)
         implements AspectFunction {
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var elementsRes = ReinterpretArgs.elements(xx, loc, "must_reinterpret", "(value, type)", argument);
-        if (elementsRes.hasErrors()) return elementsRes.reerr();
-        var elements = elementsRes.requireValue("must_reinterpret elements");
-        var argsRes = ReinterpretArgs.parse(xx, loc, "must_reinterpret", elements.get(0), elements.get(1));
-        if (argsRes.hasErrors()) return argsRes.reerr();
-        var args = argsRes.requireValue("must_reinterpret args");
+        TList<CodeValue> elements;
+        switch (ReinterpretArgs.elements(xx, loc, "must_reinterpret", "(value, type)", argument)) {
+            case EResult.Ok<TList<CodeValue>> ok -> elements = ok.value();
+            case EResult.Failed<TList<CodeValue>> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        ReinterpretArgs args;
+        switch (ReinterpretArgs.parse(xx, loc, "must_reinterpret", elements.get(0), elements.get(1))) {
+            case EResult.Ok<ReinterpretArgs> ok -> args = ok.value();
+            case EResult.Failed<ReinterpretArgs> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var argumentAdd = b.addCode(loc, argument.code());
         if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());

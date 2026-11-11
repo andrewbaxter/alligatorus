@@ -18,7 +18,9 @@ import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
+import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
@@ -35,20 +37,29 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
             return EResult.err(loc, "code.target.cast: argument must be a compile-time type");
         }
         var argValue = argument.value().optUnwrap();
-        var aspectTypeRes = GenAspectType.get(xx, loc, argValue.valueType());
-        if (aspectTypeRes.hasErrors()) return aspectTypeRes.reerr();
-        var destType = aspectTypeRes.requireValue("code.target.cast AspectType").aspectTypeType(argValue);
-        var consumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, destType));
-        if (consumeRes.hasErrors()) return consumeRes.reerr();
-        var destDesc = consumeRes.requireValue("code.target.cast dest dynamic").aspectDynamicJvmClass(xx);
+        AspectType aspectType;
+        switch (GenAspectType.get(xx, loc, argValue.valueType())) {
+            case EResult.Ok<AspectType> ok -> aspectType = ok.value();
+            case EResult.Failed<AspectType> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        var destType = aspectType.aspectTypeType(argValue);
+        AspectDynamic consume;
+        switch (GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, destType))) {
+            case EResult.Ok<AspectDynamic> ok -> consume = ok.value();
+            case EResult.Failed<AspectDynamic> failed -> {
+                return failed.failedReerr();
+            }
+        }
+        var destDesc = consume.aspectDynamicJvmClass(xx);
         var erb = new Erb(loc);
         if (!destDesc.isReference() || destDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
             erb.errPush("code.target.cast: destination type " + destType.typeDesc()
                     + " has no distinguishing host class; cast to a concrete object type");
         }
         erb.mustEr(DynUtil.requireBoxedTypeArgument(xx, loc, "code cast target type", destType));
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        erb.mustEr(selfRes);
+        var selfDynOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var locEntry = EvalContext.ExternalEntry.of(
                 xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
@@ -59,7 +70,7 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
                 GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_DYNAMIC_IDENTITY,
                 TypeSourceObjectDynamic.class);
         if (destObjectOpt.optIsSome() && destObjectOpt.optUnwrap().set != null) b.defSet(destObjectOpt.optUnwrap().set);
-        var selfReg = b.reg(selfRes.requireValue("selfDyn"));
+        var selfReg = b.reg(selfDynOpt.optUnwrap());
         var argRes = b.addCode(loc, argument.code());
         if (argRes.optIsSome()) return EResult.errs(argRes.optUnwrap());
         var locReg = b.external(locEntry);

@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynCursorIndexed;
 import compilerxyz.main.eval.dynamic.DynCursorIterator;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -37,11 +38,16 @@ public record AspectFunctionIterDynamic(TypeIterDynamic type) implements AspectF
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var cursorType = type.cursorType();
         var b = new JavaBytecodeBuilder(loc);
-        var container = b.reg(selfRes.requireValue("iter receiver"));
+        var container = b.reg(selfDyn);
         var cursor =
                 switch (cursorType.kind()) {
                     case TypeCursorDynamic.Kind.OfList l -> b.newInstance(INDEXED, INDEXED_CTOR, container);
