@@ -135,9 +135,14 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
             var list = MustCast.mustCast(TypeListConst.class, self);
             var cell = list.artifactIdCell;
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
-                var elementArtRes = Exporters.exportType(xx, loc, list.elementType());
-                if (elementArtRes.hasErrors()) return elementArtRes.reerr();
-                var body = new ArtifactListType(elementArtRes.requireValue("TypeListConst::export element"));
+                Artifact elementArt;
+                switch (Exporters.exportType(xx, loc, list.elementType())) {
+                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
+                    case EResult.Failed<Artifact> f -> {
+                        return f.failedReerr();
+                    }
+                }
+                var body = new ArtifactListType(elementArt);
                 return EResult.ok(makeBody.apply(ArtifactListTypeCodec.toValue(body)));
             });
         }
@@ -168,9 +173,14 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                    xx2, loc2, body.elementType());
-                            var elementT = elementRes.requireValue("TypeListConst::finalizer element type");
+                            var elementT =
+                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, body.elementType())) {
+                                        case EResult.Ok<Type> ok -> ok.value();
+                                        case EResult.Failed<Type> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeListConst::finalizer element type: " + f.failedErrors());
+                                    };
                             var out = new TypeListConst<>(elementT);
                             out.artifactIdCell.set(idValue);
                             return out;

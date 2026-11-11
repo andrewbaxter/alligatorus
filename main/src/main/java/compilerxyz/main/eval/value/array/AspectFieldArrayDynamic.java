@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic.FieldSpec;
@@ -22,13 +23,15 @@ public record AspectFieldArrayDynamic<T extends Type>(TypeArrayDynamic<T> type) 
             return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on array");
         }
         return switch (specOpt.optUnwrap()) {
-            case FieldSpec.Length() -> {
-                var selfRes = DynUtil.valueReg(xx, loc, self);
-                if (selfRes.hasErrors()) yield selfRes.reerr();
-                var b = new JavaBytecodeBuilder(loc);
-                var out = type.length(b, b.reg(selfRes.requireValue("selfDyn")));
-                yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
-            }
+            case FieldSpec.Length() ->
+                switch (DynUtil.valueReg(xx, loc, self)) {
+                    case EResult.Ok<CodeDynamicReg> selfDynOk -> {
+                        var b = new JavaBytecodeBuilder(loc);
+                        var out = type.length(b, b.reg(selfDynOk.value()));
+                        yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+                    }
+                    case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                };
             case FieldSpec.Method m -> EResult.ok(DynUtil.methodRefOn(self, m.type()));
         };
     }

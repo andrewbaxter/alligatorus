@@ -31,7 +31,12 @@ public record AspectBindRecord(Record type) implements AspectBind {
                             throw new IllegalStateException("Record::bind: field '" + key.constKeyToCanonical()
                                     + "' of a record value has no value");
                     };
-            var fieldCv = result.requireValue("Record::bind field");
+            var fieldCv =
+                    switch (result) {
+                        case EResult.Ok<CodeValue> ok -> ok.value();
+                        case EResult.Failed<CodeValue> f ->
+                            throw new IllegalStateException("Record::bind field: " + f.failedErrors());
+                    };
             var bindOpt = erb.mustEr(
                     GenAspectBind.get(xx, loc, fieldCv.value().optUnwrap().valueType()));
             if (bindOpt.optIsNone()) continue;
@@ -42,8 +47,8 @@ public record AspectBindRecord(Record type) implements AspectBind {
             scope.put(key, new RecordScopeField.Scope(binding.binding()));
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var code = xx.target.targetSeq(loc, codes);
-        if (code.hasErrors()) return code.reerr();
-        return EResult.ok(new BindResult(code.requireValue("Record::bind code"), new BindingRecord(scope)));
+        var codeOpt = erb.mustEr(xx.target.targetSeq(loc, codes));
+        if (codeOpt.optIsNone()) return erb.failed();
+        return EResult.ok(new BindResult(codeOpt.optUnwrap(), new BindingRecord(scope)));
     }
 }

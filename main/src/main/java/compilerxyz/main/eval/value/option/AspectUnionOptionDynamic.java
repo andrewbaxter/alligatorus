@@ -4,10 +4,12 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -34,10 +36,15 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
 
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, type, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (DynUtil.materialize(xx, loc, type, base)) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionOptionDynamic::test base"));
+        var baseReg = b.reg(baseDyn);
         var isSome = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), baseReg);
         if (variantIndex == 1) {
             isSome = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, isSome, b.constBool(true));
@@ -47,21 +54,20 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, type, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        var erb = new Erb(loc);
+        var baseOpt = erb.mustEr(DynUtil.materialize(xx, loc, type, base));
+        if (baseOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionOptionDynamic::extract base"));
+        var baseReg = b.reg(baseOpt.optUnwrap());
         if (variantIndex == 1) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
         }
         var some =
                 b.checkcast(JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Opt.Some.class)), baseReg);
         var value = b.invokeVirtual(GenCodegenDescriptors.SOME_VALUE, some);
-        var elemConsumeRes = GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType));
-        if (elemConsumeRes.hasErrors()) return elemConsumeRes.reerr();
-        var elemDesc = elemConsumeRes
-                .requireValue("AspectUnionOptionDynamic::extract some dynamic")
-                .aspectDynamicJvmClass(xx);
+        var elemConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType)));
+        if (elemConsumeOpt.optIsNone()) return erb.failed();
+        var elemDesc = elemConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
         if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
             value = b.checkcast(elemDesc, value);
         }

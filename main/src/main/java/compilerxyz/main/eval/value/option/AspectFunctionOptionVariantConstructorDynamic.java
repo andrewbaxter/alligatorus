@@ -29,10 +29,10 @@ public record AspectFunctionOptionVariantConstructorDynamic(TypeOptionVariantCon
             return EResult.errs(erb.errors());
         }
         var converted = convertedOpt.optUnwrap();
-        var underlyingRes = DynUtil.materialize(xx, loc, converted);
-        if (underlyingRes.hasErrors()) return underlyingRes.reerr();
+        var underlyingOpt = erb.mustEr(DynUtil.materialize(xx, loc, converted));
+        if (underlyingOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var underlying = b.reg(underlyingRes.requireValue("TypeOptionVariantConstructorDynamic::call underlying"));
+        var underlying = b.reg(underlyingOpt.optUnwrap());
         var resultType = GenOptions.optionDynamic(xx, type.elementType());
         var newOpt = b.reg(resultType.optionDynamicConstruct(
                 xx, loc, type.isSome() ? Opt.some(underlying) : Opt.<JavaBytecodeReg>none()));

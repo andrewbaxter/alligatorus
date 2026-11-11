@@ -31,13 +31,16 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
             var access = new JavaBytecodeBuilder(loc);
             var child = TypeMapEntryDynamic.fieldReg(xx, access, DynUtil.sourceReg(xx, access, vd), spec);
             var childCv = DynUtil.regToValue(access.code(), child, spec.type());
-            var childDropRes = dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv);
-            if (childDropRes.hasErrors()) {
-                childDropRes.drainInto(dropErrors);
-                continue;
+            Code childDrop;
+            switch (dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv)) {
+                case EResult.Ok<Code> ok -> childDrop = ok.value();
+                case EResult.Failed<Code> f -> {
+                    dropErrors.addAll(f.failedErrors());
+                    continue;
+                }
             }
             b.add(access.code());
-            var dropRes = b.addCode(loc, childDropRes.requireValue("map entry child drop"));
+            var dropRes = b.addCode(loc, childDrop);
             if (dropRes.optIsSome()) dropErrors.addAll(dropRes.optUnwrap());
             any = true;
         }

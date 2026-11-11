@@ -4,6 +4,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -17,9 +18,10 @@ public record AspectDropDynamicArrayDynamic<T extends Type>(TypeArrayDynamic<T> 
 
     @Override
     public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
-        var elemDropRes = GenAspectDropDynamic.get(xx, loc, type.elementType);
-        if (elemDropRes.hasErrors()) return elemDropRes.reerr();
-        var elemDrop = elemDropRes.requireValue("TypeArrayDynamic::drop element AspectDropDynamic");
+        var erb = new Erb(loc);
+        var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
+        if (elemDropOpt.optIsNone()) return erb.failed();
+        var elemDrop = elemDropOpt.optUnwrap();
         var vdOpt = DynUtil.runtimeValue(cv);
         if (vdOpt.optIsNone()) {
             return EResult.ok(Code.none(loc));
@@ -30,18 +32,12 @@ public record AspectDropDynamicArrayDynamic<T extends Type>(TypeArrayDynamic<T> 
         var element = type.loopElement(xx, elementLoad, slots);
         var elementLoadCode = elementLoad.code();
         var elementCv = DynUtil.regToValue(new JavaBytecodeBuilder(loc).code(), element, type.elementType);
-        var elemDropCodeRes = elemDrop.aspectDropDynamicDrop(xx, loc, elementCv);
-        if (elemDropCodeRes.hasErrors()) return elemDropCodeRes.reerr();
+        var elemDropCodeOpt = erb.mustEr(elemDrop.aspectDropDynamicDrop(xx, loc, elementCv));
+        if (elemDropCodeOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var loopRes = type.foreach(
-                xx,
-                loc,
-                b,
-                DynUtil.sourceReg(xx, b, vd),
-                slots,
-                elementLoadCode,
-                elemDropCodeRes.requireValue("TypeArrayDynamic::drop element drop"));
-        if (loopRes.hasErrors()) return loopRes.reerr();
-        return EResult.ok(loopRes.requireValue("loop").code());
+        var loopOpt = erb.mustEr(type.foreach(
+                xx, loc, b, DynUtil.sourceReg(xx, b, vd), slots, elementLoadCode, elemDropCodeOpt.optUnwrap()));
+        if (loopOpt.optIsNone()) return erb.failed();
+        return EResult.ok(loopOpt.optUnwrap().code());
     }
 }

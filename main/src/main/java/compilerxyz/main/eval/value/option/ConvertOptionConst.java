@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -38,9 +39,14 @@ public record ConvertOptionConst<T extends Type>(TypeOptionConst<T> type) {
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         Opt<JavaBytecodeReg> payloadReg = Opt.none();
         if (payload.optIsSome()) {
-            var payloadRes = ConstHost.elementRegister(xx, loc, elementType, payload.optUnwrap());
-            if (payloadRes.hasErrors()) return payloadRes.reerr();
-            payloadReg = Opt.some(b.reg(payloadRes.requireValue("TypeOptionConst::toDynamic payload")));
+            CodeDynamicReg payloadDyn;
+            switch (ConstHost.elementRegister(xx, loc, elementType, payload.optUnwrap())) {
+                case EResult.Ok<CodeDynamicReg> ok -> payloadDyn = ok.value();
+                case EResult.Failed<CodeDynamicReg> f -> {
+                    return f.failedReerr();
+                }
+            }
+            payloadReg = Opt.some(b.reg(payloadDyn));
         }
         var made = dynamic.optionDynamicConstruct(xx, loc, payloadReg);
         return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), dynamic));
