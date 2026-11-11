@@ -30,16 +30,15 @@ public final class CompositeClassEmitter {
 
     public static Object construct(ExprContext xx, TList<Type> sortedTypes, Object[] slotValues) {
         var klass = getOrEmit(xx, sortedTypes);
-        for (var ctor : klass.getConstructors()) {
-            if (ctor.getParameterCount() != slotValues.length) continue;
-            try {
-                return ctor.newInstance(slotValues);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException(
-                        "CompositeClassEmitter: " + klass.getName() + " construction failed", e);
+        try {
+            var obj = klass.getConstructor().newInstance();
+            for (int i = 0; i < slotValues.length; i++) {
+                klass.getField(slotFieldName(i)).set(obj, slotValues[i]);
             }
+            return obj;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("CompositeClassEmitter: " + klass.getName() + " construction failed", e);
         }
-        throw new IllegalStateException("CompositeClassEmitter: " + klass.getName() + " has no slot constructor");
     }
 
     public static Class<?> getOrEmit(ExprContext xx, TList<Type> sortedTypes) {
@@ -100,25 +99,12 @@ public final class CompositeClassEmitter {
                     .visitEnd();
         }
 
-        var ctor = cw.visitMethod(
-                Opcodes.ACC_PUBLIC,
-                "<init>",
-                JavaMethodDescriptor.fromConstructorParts(slotDescs).value(),
-                null,
-                null);
+        var ctor = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", JavaMethodDescriptor.VOID_NOARGS.value(), null, null);
         ctor.visitCode();
 
         var b = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
         var self = b.loadIndexed(0, JavaDataDescriptor.fromInternalName(ownName));
         b.invokeSpecialVoid(JvmConstants.INTNAME_OBJECT, "<init>", JavaMethodDescriptor.VOID_NOARGS, self);
-        int localSlot = 1;
-        for (int i = 0; i < slotDescs.size(); i++) {
-            var desc = slotDescs.get(i);
-            var selfAgain = b.loadIndexed(0, JavaDataDescriptor.fromInternalName(ownName));
-            var value = b.loadIndexed(localSlot, desc);
-            b.putField(ownName, slotFieldName(i), desc, selfAgain, value);
-            localSlot += desc.slotWidth();
-        }
         b.retVoid();
         var seq = new JavaBytecodeSequence();
         seq.add(b.code());

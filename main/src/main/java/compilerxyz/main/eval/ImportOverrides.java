@@ -42,7 +42,7 @@ public final class ImportOverrides {
             if (loaderRes.hasErrors()) return loaderRes.reerr();
             var loader = loaderRes.requireValue("ImportOverrides::apply install");
             var function = override.function();
-            var binaryName = function.compiledClassName.optUnwrap();
+            var binaryName = function.compiledClass.optUnwrap().binaryName;
             Method method;
             try {
                 method = Class.forName(binaryName, true, loader)

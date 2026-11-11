@@ -205,12 +205,6 @@ public final class BuiltinBodies {
         }
     }
 
-    @BuiltinPath(value = "eval.import_file", scopeId = 5046L)
-    @BuiltinEvalContext
-    public static FileHandle importFile(EvalContext vx, String specKey) {
-        return vx.ix.importFile(specKey);
-    }
-
     @BuiltinPath(value = "source.same", scopeId = 5079L)
     public static boolean sourceSame(SourceSpecAbsolute a, SourceSpecAbsolute b) {
         return a.sourceSpecAbsoluteSpecKey().equals(b.sourceSpecAbsoluteSpecKey());
@@ -269,7 +263,12 @@ public final class BuiltinBodies {
         try {
             Files.createDirectory(fs);
             for (var entry : files.entrySet()) {
-                var target = ExecRun.sandboxPath(fs, entry.getKey(), "exec");
+                var rel = Path.of(entry.getKey());
+                if (rel.isAbsolute()) throw new DynPanic("exec: path must be relative: " + entry.getKey());
+                var target = fs.resolve(rel).normalize();
+                if (!target.startsWith(fs) || target.equals(fs)) {
+                    throw new DynPanic("exec: path escapes the sandbox directory: " + entry.getKey());
+                }
                 var parent = target.getParent();
                 if (parent != null) Files.createDirectories(parent);
                 Files.write(target, entry.getValue());

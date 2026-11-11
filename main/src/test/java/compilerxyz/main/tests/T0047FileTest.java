@@ -98,14 +98,13 @@ public final class T0047FileTest {
     }
 
     @Test
-    public void test00050HandleStaysInItsEvaluation(@TempDir Path tmp) throws IOException {
+    public void test00050HandleLowersIntoAStage(@TempDir Path tmp) throws IOException {
         var mb = new TestMb();
         Files.write(tmp.resolve("data.bin"), new byte[] {1, 2, 3});
         var main = tmp.resolve("main.at");
         writeModule(
                 main, TList.of(mb.bind("f", open(mb, "data.bin")), mb.bind("s", mb.stage(mb.lower(mb.scopeUse("f"))))));
-        var errs = expectErr(compile(tmp.resolve("cache"), main));
-        assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
+        expectOk(compile(tmp.resolve("cache"), main));
     }
 
     @Test

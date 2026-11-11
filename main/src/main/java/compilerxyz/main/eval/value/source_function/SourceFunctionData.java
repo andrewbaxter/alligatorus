@@ -15,10 +15,10 @@ import compilerxyz.main.eval.Scope;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
+import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JvmSort;
@@ -48,8 +48,7 @@ public final class SourceFunctionData {
     public Opt<Type> retType = Opt.none();
     public final String jvmMethodName;
 
-    public Opt<String> compiledClassName = Opt.none();
-    public Opt<JavaClassCompiled> compiledClass = Opt.none();
+    public Opt<DefSetFunctionsClass> compiledClass = Opt.none();
 
     public Opt<DefSetFunctionsEmitter.FunctionSpec> functionSpec = Opt.none();
 
@@ -84,7 +83,7 @@ public final class SourceFunctionData {
     }
 
     public Opt<String> incomplete() {
-        if (functionSpec.optIsSome() || compiledClassName.optIsSome() || implExpr.optIsSome()) {
+        if (functionSpec.optIsSome() || compiledClass.optIsSome() || implExpr.optIsSome()) {
             return Opt.none();
         }
         return Opt.some("Definition set function '" + name.optUnwrapOr("(unnamed)")
@@ -92,7 +91,7 @@ public final class SourceFunctionData {
     }
 
     public Opt<TList<ExprErr>> finish(ExprContext xx) {
-        if (functionSpec.optIsSome() || compiledClassName.optIsSome()) {
+        if (functionSpec.optIsSome() || compiledClass.optIsSome()) {
             return Opt.none();
         }
         var nameStr = name.optUnwrapOr("(unnamed)");

@@ -22,7 +22,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
-import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
+import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
 import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.gen.Binding;
@@ -99,19 +99,20 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         "Function '" + data.name.optUnwrapOr("(unnamed)")
                                 + "' cannot be exported: its definition set has not been finished (d.finish())");
             }
-            if (data.argType.optIsNone() || data.compiledClassName.optIsNone() || data.compiledClass.optIsNone()) {
+            if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
                 throw new AssertionError(
                         "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
             }
             var argType = data.argType.optUnwrap();
             var retType = data.retType;
             var exceptionType = data.exceptionType;
-            var compiledClassName = data.compiledClassName;
-            var compiledClass = data.compiledClass;
+            var compiledClass = data.compiledClass.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt =
                         erb.mustErMaybeUnreachable(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                var classArt = erb.mustErMaybeUnreachable(
+                        ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
                 var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, argType));
                 Opt<Artifact> retArt = Opt.none();
                 if (retType.optIsSome()) {
@@ -132,8 +133,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         retArt,
                         excArt,
                         data.jvmMethodName,
-                        compiledClassName,
-                        compiledClass.optMap(ArtifactJavaClassCompiled::fromCompiled),
+                        classArt.optUnwrap(),
                         externals.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
@@ -166,11 +166,10 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         var funcData = new SourceFunctionData(
                                 body.name(), DynRuntime.freshUnique(xx.vx), body.jvmMethodName());
                         funcData.artifactIdCell.set(idValue);
-                        funcData.compiledClassName = body.compiledClassName();
-                        funcData.compiledClass = body.compiledClass().optMap(ArtifactJavaClassCompiled::toCompiled);
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());
+                        deps.add(body.compiledClass());
                         deps.add(body.argType());
                         if (body.retType().optIsSome()) deps.add(body.retType().optUnwrap());
                         if (body.exceptionType().optIsSome())
@@ -196,6 +195,11 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                     defSetAny.requireValue("TypeSourceFunctionConst::finalizer defSet artifact");
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             funcData.initSetReflectively(set);
+                            var classAny =
+                                    ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.compiledClass());
+                            funcData.compiledClass = Opt.some(MustCast.mustCast(
+                                    DefSetFunctionsClass.class,
+                                    classAny.requireValue("TypeSourceFunctionConst::finalizer compiled class")));
                             var argRes =
                                     ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.argType());
                             var argVal = argRes.requireValue("TypeSourceFunctionConst::finalizer arg type");

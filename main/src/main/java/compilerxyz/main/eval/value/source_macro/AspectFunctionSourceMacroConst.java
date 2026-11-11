@@ -29,7 +29,7 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
         var loaderRes = set.install(xx, loc);
         if (loaderRes.hasErrors()) return loaderRes.reerr();
         var loader = loaderRes.requireValue("TypeSourceMacroConst::call install");
-        var binaryName = function.compiledClassName.optUnwrap();
+        var binaryName = function.compiledClass.optUnwrap().binaryName;
         Method method;
         try {
             method = Class.forName(binaryName, true, loader)

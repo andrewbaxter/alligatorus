@@ -2,6 +2,8 @@ package compilerxyz.main.eval.builtin;
 
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,16 +25,6 @@ public final class ExecRun {
         this.process = process;
         this.command = command;
         this.successCodes = successCodes;
-    }
-
-    static Path sandboxPath(Path fs, String path, String what) {
-        var rel = Path.of(path);
-        if (rel.isAbsolute()) throw new DynPanic(what + ": path must be relative: " + path);
-        var resolved = fs.resolve(rel).normalize();
-        if (!resolved.startsWith(fs) || resolved.equals(fs)) {
-            throw new DynPanic(what + ": path escapes the sandbox directory: " + path);
-        }
-        return resolved;
     }
 
     private int await() {
@@ -73,6 +65,21 @@ public final class ExecRun {
 
     public DirHandle dir() {
         await();
-        return new DirHandle(fs);
+        var files = new TOrderedMap<String, byte[]>();
+        var directories = new TList<String>();
+        try (var entries = Files.walk(fs)) {
+            for (var entry : entries.sorted().toList()) {
+                if (entry.equals(fs)) continue;
+                var relative = fs.relativize(entry).toString();
+                if (Files.isRegularFile(entry)) {
+                    files.put(relative, Files.readAllBytes(entry));
+                } else if (Files.isDirectory(entry)) {
+                    directories.add(relative);
+                }
+            }
+        } catch (IOException e) {
+            throw new DynPanic("exec: cannot read the sandbox directory: " + e.getMessage());
+        }
+        return new DirHandle(files, directories);
     }
 }
