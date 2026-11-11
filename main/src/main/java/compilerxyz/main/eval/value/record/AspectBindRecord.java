@@ -4,6 +4,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.AspectBind;
@@ -20,6 +21,7 @@ public record AspectBindRecord(Record type) implements AspectBind {
         var scope = new TOrderedMap<ConstKey, RecordScopeField>();
         var codes = new TList<Code>();
         codes.add(cv.code());
+        var erb = new Erb(loc);
         for (var entry : record.fields()) {
             var key = entry.getKey();
             var result =
@@ -30,14 +32,16 @@ public record AspectBindRecord(Record type) implements AspectBind {
                                     + "' of a record value has no value");
                     };
             var fieldCv = result.requireValue("Record::bind field");
-            var bindRes = GenAspectBind.get(xx, loc, fieldCv.value().optUnwrap().valueType());
-            if (bindRes.hasErrors()) return bindRes.reerr();
-            var bound = bindRes.requireValue("Record::bind field aspect").aspectBindBind(xx, loc, fieldCv);
-            if (bound.hasErrors()) return bound.reerr();
-            var binding = bound.requireValue("Record::bind field binding");
+            var bindOpt = erb.mustEr(
+                    GenAspectBind.get(xx, loc, fieldCv.value().optUnwrap().valueType()));
+            if (bindOpt.optIsNone()) continue;
+            var boundOpt = erb.mustEr(bindOpt.optUnwrap().aspectBindBind(xx, loc, fieldCv));
+            if (boundOpt.optIsNone()) continue;
+            var binding = boundOpt.optUnwrap();
             codes.add(binding.code());
             scope.put(key, new RecordScopeField.Scope(binding.binding()));
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var code = xx.target.targetSeq(loc, codes);
         if (code.hasErrors()) return code.reerr();
         return EResult.ok(new BindResult(code.requireValue("Record::bind code"), new BindingRecord(scope)));

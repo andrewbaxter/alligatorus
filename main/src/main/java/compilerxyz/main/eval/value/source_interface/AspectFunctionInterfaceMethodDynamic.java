@@ -8,6 +8,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -32,20 +33,20 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
         var split = splitRes.requireValue("TypeInterfaceMethodDynamic split");
         var ifaceType = new TypeSourceInterfaceDynamic(type.iface());
         var receiverRes = Eval.typecheckConvert(xx, loc, ifaceType, split.receiver());
-        if (receiverRes.hasErrors()) return receiverRes.reerr();
-        var receiverDynRes =
-                DynUtil.materialize(xx, loc, receiverRes.requireValue("TypeInterfaceMethodDynamic receiver"));
-        if (receiverDynRes.hasErrors()) return receiverDynRes.reerr();
+        EResult<CodeDynamicReg> receiverDynRes = receiverRes.hasErrors()
+                ? receiverRes.reerr()
+                : DynUtil.materialize(xx, loc, receiverRes.requireValue("TypeInterfaceMethodDynamic receiver"));
         EResult<DynUtil.Positional> argsRes;
         if (DynUtil.zeroArgSignature(xx, argType)) {
             argsRes = EResult.ok(new DynUtil.Positional(Code.none(loc), new TList<>()));
         } else {
             var convertedRes = Eval.typecheckConvert(xx, loc, argType, split.methodArgs());
-            if (convertedRes.hasErrors()) return convertedRes.reerr();
-            argsRes = DynUtil.destructurePositional(
-                    xx, loc, argType, convertedRes.requireValue("TypeInterfaceMethodDynamic typecheckConvert"));
-            if (argsRes.hasErrors()) return argsRes.reerr();
+            argsRes = convertedRes.hasErrors()
+                    ? convertedRes.reerr()
+                    : DynUtil.destructurePositional(
+                            xx, loc, argType, convertedRes.requireValue("TypeInterfaceMethodDynamic typecheckConvert"));
         }
+        if (receiverDynRes.hasErrors() || argsRes.hasErrors()) return EResult.errsOf(receiverDynRes, argsRes);
         var positional = argsRes.requireValue("TypeInterfaceMethodDynamic args");
 
         var b = new JavaBytecodeBuilder(loc);

@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.map;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -39,14 +40,15 @@ public record ConvertMapConst<K extends Type, V extends Type>(TypeMapConst<K, V>
         var putDesc = JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID, TList.of(descObject, descObject));
         var keyRegs = new TList<JavaBytecodeReg>(data.size());
         var valueRegs = new TList<JavaBytecodeReg>(data.size());
+        var erb = new Erb(loc);
         for (var entry : data.entrySet()) {
-            var keyRes = ConstHost.elementRegister(xx, loc, keyType, entry.getKey());
-            if (keyRes.hasErrors()) return keyRes.reerr();
-            var valueRes = ConstHost.elementRegister(xx, loc, valueType, entry.getValue());
-            if (valueRes.hasErrors()) return valueRes.reerr();
-            keyRegs.add(b.reg(keyRes.requireValue("TypeMapConst::toDynamic key")));
-            valueRegs.add(b.reg(valueRes.requireValue("TypeMapConst::toDynamic value")));
+            var keyOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, keyType, entry.getKey()));
+            var valueOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, valueType, entry.getValue()));
+            if (keyOpt.optIsNone() || valueOpt.optIsNone()) continue;
+            keyRegs.add(b.reg(keyOpt.optUnwrap()));
+            valueRegs.add(b.reg(valueOpt.optUnwrap()));
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var map = b.newInstance(mapIntname, JavaMethodDescriptor.fromConstructorParts(TList.of()));
         for (int i = 0; i < keyRegs.size(); i++) {
             b.invokeVirtualVoid(mapIntname, "put", putDesc, map, keyRegs.get(i), valueRegs.get(i));

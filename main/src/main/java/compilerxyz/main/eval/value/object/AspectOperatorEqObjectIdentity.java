@@ -24,9 +24,8 @@ public final class AspectOperatorEqObjectIdentity implements AspectOperatorEq {
             return EResult.err(loc, "identity eq: operand has no value");
         }
         var baseRes = DynUtil.materialize(xx, loc, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
         var refRes = DynUtil.materialize(xx, loc, reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        if (baseRes.hasErrors() || refRes.hasErrors()) return EResult.errsOf(baseRes, refRes);
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("eq base"));
         var refReg = b.reg(refRes.requireValue("eq reference"));

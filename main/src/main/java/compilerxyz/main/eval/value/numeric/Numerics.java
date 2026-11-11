@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.numeric;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -234,11 +235,11 @@ public final class Numerics {
         }
         var bClassOpt = classify(xx, ((Opt.Some<Value>) bvOpt).value());
         var rClassOpt = classify(xx, ((Opt.Some<Value>) rvOpt).value());
-        if (bClassOpt.optIsNone()) {
-            return EResult.err(loc, "Numerics::" + op.symbol() + ": left operand is not numeric");
-        }
-        if (rClassOpt.optIsNone()) {
-            return EResult.err(loc, "Numerics::" + op.symbol() + ": right operand is not numeric");
+        if (bClassOpt.optIsNone() || rClassOpt.optIsNone()) {
+            var erb = new Erb(loc);
+            if (bClassOpt.optIsNone()) erb.errPush("Numerics::" + op.symbol() + ": left operand is not numeric");
+            if (rClassOpt.optIsNone()) erb.errPush("Numerics::" + op.symbol() + ": right operand is not numeric");
+            return EResult.errs(erb.errors());
         }
         var b = ((Opt.Some<Operand>) bClassOpt).value();
         var r = ((Opt.Some<Operand>) rClassOpt).value();
@@ -259,11 +260,13 @@ public final class Numerics {
 
         NumericKind kind;
         if (op.shift()) {
-            if (!b.kind().integral()) {
-                return EResult.err(loc, "Numerics::" + op.symbol() + ": shift requires an integral value");
-            }
-            if (!r.kind().integral()) {
-                return EResult.err(loc, "Numerics::" + op.symbol() + ": shift amount must be integral");
+            if (!b.kind().integral() || !r.kind().integral()) {
+                var erb = new Erb(loc);
+                if (!b.kind().integral()) {
+                    erb.errPush("Numerics::" + op.symbol() + ": shift requires an integral value");
+                }
+                if (!r.kind().integral()) erb.errPush("Numerics::" + op.symbol() + ": shift amount must be integral");
+                return EResult.errs(erb.errors());
             }
             kind = b.isConst() && r.isConst() ? NumericKind.unaryPromote(b.kind()) : b.kind();
         } else if (b.isConst() && r.isConst()) {
@@ -522,7 +525,9 @@ public final class Numerics {
 
         var jb = new JavaBytecodeBuilder(loc);
         var baseRegRes = pushConverted(xx, loc, jb, base, b, compute);
-        if (baseRegRes.hasErrors()) return baseRegRes.reerr();
+        var refTarget = op.shift() ? NumericKind.INT : compute;
+        var refRegRes = pushConverted(xx, loc, jb, reference, r, refTarget);
+        if (baseRegRes.hasErrors() || refRegRes.hasErrors()) return EResult.errsOf(baseRegRes, refRegRes);
         var baseReg = baseRegRes.requireValue("Numerics::pushConverted base");
         if (op == Op.USHR && (kind == NumericKind.BYTE || kind == NumericKind.SHORT)) {
             baseReg = jb.op(
@@ -531,9 +536,6 @@ public final class Numerics {
                     baseReg,
                     jb.constInt(kind == NumericKind.BYTE ? 0xFF : 0xFFFF));
         }
-        var refTarget = op.shift() ? NumericKind.INT : compute;
-        var refRegRes = pushConverted(xx, loc, jb, reference, r, refTarget);
-        if (refRegRes.hasErrors()) return refRegRes.reerr();
         var refReg = refRegRes.requireValue("Numerics::pushConverted reference");
 
         Type resultType;

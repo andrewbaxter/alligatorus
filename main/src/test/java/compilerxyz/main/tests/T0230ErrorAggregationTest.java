@@ -81,4 +81,34 @@ public final class T0230ErrorAggregationTest {
         var b = e.v("missing_b");
         assertReported(errorExprs(TList.of(e.let("s", e.stage(e.tup(e.lower(a), e.lower(b)))))), a, b);
     }
+
+    @Test
+    public void test00040DefinitionSetReportsEveryFailedBody() {
+        var e = new TestMbShorthand();
+        var a = e.v("missing_a");
+        var b = e.v("missing_b");
+        assertReported(
+                errorExprs(TList.of(e.let(
+                        "k",
+                        e.lower(e.seq(
+                                e.let("d", e.define()),
+                                e.let("f", e.defFunc(e.v("d"), "f")),
+                                e.funcImpl(
+                                        e.v("f"),
+                                        e.tup(),
+                                        e.retSome(e.mb.typesString()),
+                                        e.mb.optNoneType(),
+                                        e.stage(a)),
+                                e.let("g", e.defFunc(e.v("d"), "g")),
+                                e.funcImpl(
+                                        e.v("g"),
+                                        e.tup(),
+                                        e.retSome(e.mb.typesString()),
+                                        e.mb.optNoneType(),
+                                        e.stage(b)),
+                                e.finish(e.v("d")),
+                                e.ret(e.tup())))))),
+                a,
+                b);
+    }
 }

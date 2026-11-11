@@ -5,6 +5,7 @@ import static compilerxyz.prelude.util.MustCast.mustCast;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source_interface.InterfaceCell;
@@ -52,19 +53,20 @@ public final class SourceObjectBuilder {
             impls.put(entry.getKey(), mustCast(Expr.class, entry.getValue().value()));
         }
         var names = new TList<ConstKey>();
+        var problems = new TList<String>();
         for (var key : ifaceRef.methodKeys()) {
             if (impls.getOpt(key).optIsNone()) {
-                throw new IllegalStateException(
-                        "Missing implementation for interface method " + key.constKeyToCanonical());
+                problems.add("Missing implementation for interface method " + key.constKeyToCanonical());
             }
             names.add(key);
         }
-        var extra = new TList<String>();
         for (var key : impls.keySet()) {
-            if (!names.contains(key)) extra.add(key.constKeyToCanonical());
+            if (!names.contains(key)) {
+                problems.add("Implementation of a method not on the interface: " + key.constKeyToCanonical());
+            }
         }
-        if (!extra.isEmpty()) {
-            throw new IllegalStateException("Implementation of methods not on the interface: " + extra);
+        if (!problems.isEmpty()) {
+            throw new DynPanic(String.join("\n", problems));
         }
         ifaceRef.markImplemented();
         this.object.interfaceImpls.add(new SourceObjectInterfaceImplData(ifaceRef, impls));

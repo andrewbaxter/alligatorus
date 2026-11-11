@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.array;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -30,11 +31,12 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var n = Array.getLength(data);
         var regs = new TList<JavaBytecodeReg>(n);
+        var erb = new Erb(loc);
         for (int i = 0; i < n; i++) {
-            var elementRes = ConstHost.elementRegister(xx, loc, elementType, Array.get(data, i));
-            if (elementRes.hasErrors()) return elementRes.reerr();
-            regs.add(b.reg(elementRes.requireValue("TypeArrayConst::toDynamic element")));
+            var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, Array.get(data, i)));
+            if (elementOpt.optIsSome()) regs.add(b.reg(elementOpt.optUnwrap()));
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var made = b.newArray(JvmSort.descriptor(xx, elementType), regs);
         return EResult.ok(DynUtil.regToValue(b.code(), made, dynamic));
     }

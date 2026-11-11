@@ -75,9 +75,8 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
         var keyType = keyAtOpt.optUnwrap().aspectTypeType(keyValue);
         var valueType = valueAtOpt.optUnwrap().aspectTypeType(valueValue);
         var keyBoxedRes = DynUtil.requireBoxedTypeArgument(xx, loc, "map key type", keyType);
-        if (keyBoxedRes.hasErrors()) return keyBoxedRes.reerr();
         var valueBoxedRes = DynUtil.requireBoxedTypeArgument(xx, loc, "map value type", valueType);
-        if (valueBoxedRes.hasErrors()) return valueBoxedRes.reerr();
+        if (keyBoxedRes.hasErrors() || valueBoxedRes.hasErrors()) return EResult.errsOf(keyBoxedRes, valueBoxedRes);
         var mapType = new TypeMapDynamic<>(TypeForms.dynamicForm(xx, keyType), TypeForms.dynamicForm(xx, valueType));
         var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
         if (concatRes.hasErrors()) return concatRes.reerr();

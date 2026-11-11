@@ -18,9 +18,8 @@ public final class AspectOperatorNeBoolDynamic implements AspectOperatorNe {
     @Override
     public EResult<CodeValue> aspectOperatorNeNe(ExprContext xx, QExprId loc, CodeValue base, CodeValue reference) {
         var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
         var refRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        if (baseRes.hasErrors() || refRes.hasErrors()) return EResult.errsOf(baseRes, refRes);
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("bool ne base"));
         var out = b.op(

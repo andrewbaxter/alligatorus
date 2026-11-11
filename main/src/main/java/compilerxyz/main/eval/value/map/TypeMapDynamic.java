@@ -205,20 +205,16 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             var fieldKey = entry.getKey();
             var inner = entry.getValue();
             var keyCv = new CodeValue(Code.none(loc), EvalOutcome.ofValue(Eval.constKeyValue(loc, fieldKey)));
-            var keyRes = DynUtil.materialize(xx, loc, keyType, keyCv);
-            if (keyRes.hasErrors()) return keyRes.reerr();
-            if (inner.hasErrors()) {
-                inner.drainInto(erb.errors());
-                erb.errPush("Record entry '" + fieldKey.constKeyToCanonical() + "' failed to evaluate");
-                return EResult.errs(erb.errors());
-            }
-            var entryCv = inner.requireValue("TypeMapDynamic::construct record entry");
-            var valRes = DynUtil.materialize(xx, loc, valueType, entryCv);
-            if (valRes.hasErrors()) return valRes.reerr();
-            var k = b.reg(keyRes.requireValue("map key"));
-            var v = b.reg(valRes.requireValue("map value"));
+            var keyOpt = erb.mustEr(DynUtil.materialize(xx, loc, keyType, keyCv));
+            var entryOpt = erb.mustEr(inner);
+            if (entryOpt.optIsNone()) continue;
+            var valOpt = erb.mustEr(DynUtil.materialize(xx, loc, valueType, entryOpt.optUnwrap()));
+            if (keyOpt.optIsNone() || valOpt.optIsNone()) continue;
+            var k = b.reg(keyOpt.optUnwrap());
+            var v = b.reg(valOpt.optUnwrap());
             b.invokeVirtualVoid(torderedMapIntname, "put", putDesc, map, k, v);
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         return EResult.ok(DynUtil.regToValue(b.code(), map, this));
     }
 

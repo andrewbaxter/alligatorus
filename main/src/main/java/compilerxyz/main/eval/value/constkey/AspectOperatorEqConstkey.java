@@ -49,9 +49,8 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
             return EResult.err(loc, "constkey ==: operand has no value");
         }
         var baseRes = DynUtil.materialize(xx, loc, new TypeConstkeyDynamic(), base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
         var refRes = DynUtil.materialize(xx, loc, new TypeConstkeyDynamic(), reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        if (baseRes.hasErrors() || refRes.hasErrors()) return EResult.errsOf(baseRes, refRes);
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseRes.requireValue("constkey eq base"));
         var refReg = b.reg(refRes.requireValue("constkey eq reference"));

@@ -147,12 +147,7 @@ public final class Eval {
         if (elements.size() != count) {
             return EResult.err(loc, what + ": expected " + count + " parts, got " + elements.size());
         }
-        var out = new TList<CodeValue>(count);
-        for (var element : elements) {
-            if (element.hasErrors()) return element.reerr();
-            out.add(element.requireValue("Eval::recordParts part"));
-        }
-        return EResult.ok(out);
+        return EResult.collect(elements);
     }
 
     public static Opt<TList<Type>> recordElementTypes(ExprContext xx, Type type) {

@@ -207,6 +207,8 @@ public final class ConstEval {
                                     EResult.ok(new CodeValue(Code.none(loc), arg.outcome())))));
                 } else {
                     var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal.value());
+                    for (var fieldRes : fieldCvs.values()) fieldRes.drainInto(erb.errors());
+                    if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
                     var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
                     if (ConstKey.allInts(fieldCvs.keySet())) {
                         fields.put(ConstKey.ofIndex(0), EResult.ok(selfElement));

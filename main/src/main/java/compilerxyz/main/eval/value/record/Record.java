@@ -16,6 +16,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
@@ -84,6 +85,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                 if (carryRes.optIsSome()) yield EResult.errs(carryRes.optUnwrap());
                 EvalOutcome accessedOutcome = null;
                 var held = new TList<CodeValue>();
+                var fieldErrors = new TList<ExprErr>();
                 for (var entry : record.fields()) {
                     var k = entry.getKey();
                     var f = entry.getValue();
@@ -100,9 +102,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                     }
                     var res = er.result();
                     if (res.hasErrors()) {
-                        if (isAccessed) {
-                            yield EResult.err(loc, "Field '" + k.constKeyToCanonical() + "' evaluated to error");
-                        }
+                        res.drainInto(fieldErrors);
                         continue;
                     }
                     var cv = res.valueOpt();
@@ -135,17 +135,23 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                     if (fieldAdd.optIsSome()) yield EResult.errs(fieldAdd.optUnwrap());
                     held.add(fieldCv);
                 }
+                if (!fieldErrors.isEmpty()) yield EResult.errs(fieldErrors);
+                var dropErrors = new TList<ExprErr>();
                 for (int hi = held.size() - 1; hi >= 0; hi--) {
                     var heldCv = held.get(hi);
                     var fullDropOpt = GenAspectDropDynamic.getMaybe(
                             xx, heldCv.value().optUnwrap().valueType());
                     if (fullDropOpt.optIsSome()) {
                         var dropRes = fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv);
-                        if (dropRes.hasErrors()) yield dropRes.reerr();
+                        if (dropRes.hasErrors()) {
+                            dropRes.drainInto(dropErrors);
+                            continue;
+                        }
                         var dropAdd = b.addCode(loc, dropRes.requireValue("Record::accessOrDropSourceless drop"));
-                        if (dropAdd.optIsSome()) yield EResult.errs(dropAdd.optUnwrap());
+                        if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
                     }
                 }
+                if (!dropErrors.isEmpty()) yield EResult.errs(dropErrors);
                 if (accessKey.optIsSome()) {
                     if (accessedOutcome == null) {
                         yield EResult.err(
@@ -414,12 +420,12 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             var key = destEntry.getKey();
             var srcFieldOpt = srcFields.getOpt(key);
             if (srcFieldOpt.optIsNone()) {
-                return EResult.err(
-                        loc, "Record::typeCastFrom: source missing field '" + key.constKeyToCanonical() + "'");
+                erb.errPush("Record::typeCastFrom: source missing field '" + key.constKeyToCanonical() + "'");
+                continue;
             }
             var srcField = srcFieldOpt.optUnwrap();
             if (srcField.hasErrors()) {
-                converted.put(key, srcField);
+                srcField.drainInto(erb.errors());
                 continue;
             }
             var convOpt = erb.mustErCv(Eval.typecheckConvert(
@@ -480,23 +486,25 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                         + cv.value().optUnwrap().getClass());
         }
         var elems = new TList<JavaBytecodeReg>();
+        var erb = new Erb(loc);
         for (var entry : fieldResults.entrySet()) {
             var key = entry.getKey();
-            var elemRes = entry.getValue();
-            if (elemRes.hasErrors()) return elemRes.reerr();
-            var elemCv = elemRes.requireValue("Record::typeCastTo field");
+            var elemOpt = erb.mustEr(entry.getValue());
+            if (elemOpt.optIsNone()) continue;
+            var elemCv = elemOpt.optUnwrap();
             if (elemCv.value().optIsNone()) {
-                return EResult.err(loc, "Record::typeCastTo: field '" + key.constKeyToCanonical() + "' has no value");
+                erb.errPush("Record::typeCastTo: field '" + key.constKeyToCanonical() + "' has no value");
+                continue;
             }
-            var fieldCast = elemCv.value().optUnwrap().valueType().typeCastTo(xx, loc, elemCv, destType);
-            if (fieldCast.hasErrors()) return fieldCast.reerr();
-            var fieldReg = DynUtil.materialize(xx, loc, fieldCast.requireValue("Record::typeCastTo field cast"));
-            if (fieldReg.hasErrors()) return fieldReg.reerr();
-            var keyReg = TypeConstkeyDynamic.emitKey(xx, loc, b, key);
-            if (keyReg.hasErrors()) return keyReg.reerr();
-            elems.add(keyReg.requireValue("Record::typeCastTo key"));
-            elems.add(b.reg(fieldReg.requireValue("Record::typeCastTo field reg")));
+            var fieldCast = erb.mustEr(elemCv.value().optUnwrap().valueType().typeCastTo(xx, loc, elemCv, destType));
+            if (fieldCast.optIsNone()) continue;
+            var fieldReg = erb.mustEr(DynUtil.materialize(xx, loc, fieldCast.optUnwrap()));
+            var keyReg = erb.mustEr(TypeConstkeyDynamic.emitKey(xx, loc, b, key));
+            if (fieldReg.optIsNone() || keyReg.optIsNone()) continue;
+            elems.add(keyReg.optUnwrap());
+            elems.add(b.reg(fieldReg.optUnwrap()));
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var array = b.newObjectArray(elems);
         var out = b.invokeStatic(GenCodegenDescriptors.RECORD_NEW_DYNAMIC, array);
         return EResult.ok(DynUtil.regToValue(b.code(), out, destType));

@@ -22,7 +22,6 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                 return EResult.err(loc, "bundle: field key must be a string");
             }
         }
-        EResult<ImportRun.SpecOutcome> res = EResult.err(loc, "bundle: no entry " + s.value());
         for (var name : new String[] {s.value(), s.value() + ".at", s.value() + ".atz"}) {
             var entry =
                     switch (type.base()) {
@@ -34,12 +33,14 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                         case SourceSpecAbsolute.Virtual v -> throw new IllegalStateException("virtual bundle");
                     };
             var requestRes = ImportOverrides.apply(xx, loc, entry);
-            res = requestRes.hasErrors()
-                    ? requestRes.reerr()
-                    : ImportRun.compileRequest(xx, loc, requestRes.requireValue("bundle entry request"));
-            if (!res.hasErrors()) break;
+            if (requestRes.hasErrors()) return requestRes.reerr();
+            var request = requestRes.requireValue("bundle entry request");
+            var resolvable = ImportRun.resolvable(xx, request);
+            var res = ImportRun.compileRequest(xx, loc, request);
+            if (!resolvable) continue;
+            if (res.hasErrors()) return res.reerr();
+            return ImportRun.outcomeValue(xx, loc, res.requireValue("bundle entry"));
         }
-        if (res.hasErrors()) return res.reerr();
-        return ImportRun.outcomeValue(xx, loc, res.requireValue("bundle entry"));
+        return EResult.err(loc, "bundle: no entry " + s.value());
     }
 }

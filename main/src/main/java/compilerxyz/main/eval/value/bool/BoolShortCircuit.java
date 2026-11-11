@@ -16,9 +16,8 @@ final class BoolShortCircuit {
     static EResult<CodeValue> shortCircuit(
             ExprContext xx, QExprId loc, CodeValue base, CodeValue reference, int decidedBranch, boolean decided) {
         var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
         var refRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        if (baseRes.hasErrors() || refRes.hasErrors()) return EResult.errsOf(baseRes, refRes);
         var b = new JavaBytecodeBuilder(loc);
         var decidedKey = new JumpKey();
         var end = new JumpKey();

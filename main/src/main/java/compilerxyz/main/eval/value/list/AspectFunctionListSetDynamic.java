@@ -8,6 +8,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -28,16 +29,18 @@ public record AspectFunctionListSetDynamic(TypeListSetDynamic type) implements A
         if (partsRes.hasErrors()) return partsRes.reerr();
         var parts = partsRes.requireValue("list.set parts");
         var indexConvertedRes = Eval.typecheckConvert(xx, loc, new TypeIntDynamic(), parts.get(0));
-        if (indexConvertedRes.hasErrors()) return indexConvertedRes.reerr();
-        var indexDynRes = DynUtil.materialize(xx, loc, indexConvertedRes.requireValue("set index converted"));
-        if (indexDynRes.hasErrors()) return indexDynRes.reerr();
+        EResult<CodeDynamicReg> indexDynRes = indexConvertedRes.hasErrors()
+                ? indexConvertedRes.reerr()
+                : DynUtil.materialize(xx, loc, indexConvertedRes.requireValue("set index converted"));
         var listType = type.listType();
         var valueConvertedRes = Eval.typecheckConvert(xx, loc, listType.elementType, parts.get(1));
-        if (valueConvertedRes.hasErrors()) return valueConvertedRes.reerr();
-        var valueDynRes = DynUtil.materialize(xx, loc, valueConvertedRes.requireValue("set value converted"));
-        if (valueDynRes.hasErrors()) return valueDynRes.reerr();
+        EResult<CodeDynamicReg> valueDynRes = valueConvertedRes.hasErrors()
+                ? valueConvertedRes.reerr()
+                : DynUtil.materialize(xx, loc, valueConvertedRes.requireValue("set value converted"));
         var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        if (indexDynRes.hasErrors() || valueDynRes.hasErrors() || selfRes.hasErrors()) {
+            return EResult.errsOf(indexDynRes, valueDynRes, selfRes);
+        }
         var b = new JavaBytecodeBuilder(loc);
         var list = b.reg(selfRes.requireValue("selfDyn"));
         var argumentAdd = b.addCode(loc, argument.code());

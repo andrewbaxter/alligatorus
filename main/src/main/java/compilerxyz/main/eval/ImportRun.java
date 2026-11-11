@@ -30,6 +30,13 @@ public final class ImportRun {
         record FileOut(ImportRequest request) implements SpecOutcome {}
     }
 
+    public static boolean resolvable(ExprContext xx, ImportRequest request) {
+        return switch (xx.vx.ix.gx.sources.sourcesGet(request)) {
+            case Result.Ok<Sources.SourceResolved, String> ok -> true;
+            case Result.Err<Sources.SourceResolved, String> err -> false;
+        };
+    }
+
     public static EResult<SpecOutcome> compileRequest(ExprContext xx, QExprId loc, ImportRequest request) {
         var ix = xx.vx.ix;
         var gx = ix.gx;

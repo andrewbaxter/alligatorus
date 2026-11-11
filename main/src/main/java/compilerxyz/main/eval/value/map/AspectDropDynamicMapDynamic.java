@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -40,6 +41,7 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
         var entryDesc = JavaDataDescriptor.fromInternalName(entryClassName);
 
         var body = new JavaBytecodeBuilder(loc);
+        var dropErrors = new TList<ExprErr>();
         if (keyDropOpt.optIsSome()) {
             var access = new JavaBytecodeBuilder(loc);
             var key = TypeMapEntryDynamic.fieldReg(
@@ -50,10 +52,13 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
             var keyDropRes = keyDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType));
-            if (keyDropRes.hasErrors()) return keyDropRes.reerr();
-            body.add(access.code());
-            var r = body.addCode(loc, keyDropRes.requireValue("map key drop"));
-            if (r.optIsSome()) return EResult.errs(r.optUnwrap());
+            if (keyDropRes.hasErrors()) {
+                keyDropRes.drainInto(dropErrors);
+            } else {
+                body.add(access.code());
+                var r = body.addCode(loc, keyDropRes.requireValue("map key drop"));
+                if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+            }
         }
         if (valDropOpt.optIsSome()) {
             var access = new JavaBytecodeBuilder(loc);
@@ -65,11 +70,15 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
             var valDropRes = valDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType));
-            if (valDropRes.hasErrors()) return valDropRes.reerr();
-            body.add(access.code());
-            var r = body.addCode(loc, valDropRes.requireValue("map value drop"));
-            if (r.optIsSome()) return EResult.errs(r.optUnwrap());
+            if (valDropRes.hasErrors()) {
+                valDropRes.drainInto(dropErrors);
+            } else {
+                body.add(access.code());
+                var r = body.addCode(loc, valDropRes.requireValue("map value drop"));
+                if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
+            }
         }
+        if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
 
         var mapName = JavaInternalName.fromClass(TOrderedMap.class);
         var setName = JavaInternalName.fromClass(Set.class);

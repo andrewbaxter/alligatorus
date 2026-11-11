@@ -12,6 +12,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
@@ -257,13 +258,14 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var elementsRes = Eval.recordElements(xx, loc, value, typeDesc() + " from a tuple");
             if (elementsRes.hasErrors()) return elementsRes.reerr();
             var elements = new TList<CodeDynamicReg>();
+            var erb = new Erb(loc);
             for (var elementRes : elementsRes.requireValue("TypeListDynamic::castFrom elements")) {
-                if (elementRes.hasErrors()) return elementRes.reerr();
-                var dynRes = DynUtil.materialize(
-                        xx, loc, elementType, elementRes.requireValue("TypeListDynamic::castFrom tuple element"));
-                if (dynRes.hasErrors()) return dynRes.reerr();
-                elements.add(dynRes.requireValue("TypeListDynamic::castFrom tuple element dynamic"));
+                var elementOpt = erb.mustEr(elementRes);
+                if (elementOpt.optIsNone()) continue;
+                var dynOpt = erb.mustEr(DynUtil.materialize(xx, loc, elementType, elementOpt.optUnwrap()));
+                if (dynOpt.optIsSome()) elements.add(dynOpt.optUnwrap());
             }
+            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());

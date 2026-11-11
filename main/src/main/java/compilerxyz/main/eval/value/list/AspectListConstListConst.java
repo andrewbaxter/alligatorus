@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.list;
 
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -26,11 +27,12 @@ public record AspectListConstListConst<T extends Type>(TypeListConst<T> type) im
         if (liftRes.hasErrors()) return liftRes.reerr();
         var lift = liftRes.requireValue("TypeListConst::elements lift aspect");
         var out = new TList<Value>(hosts.size());
+        var erb = new Erb(loc);
         for (var host : hosts) {
-            var elementRes = lift.aspectLiftLift(xx, loc, host);
-            if (elementRes.hasErrors()) return elementRes.reerr();
-            out.add(elementRes.requireValue("TypeListConst::elements lift"));
+            var elementOpt = erb.mustEr(lift.aspectLiftLift(xx, loc, host));
+            if (elementOpt.optIsSome()) out.add(elementOpt.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         return EResult.ok(out);
     }
 }

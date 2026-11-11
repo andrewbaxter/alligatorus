@@ -28,6 +28,26 @@ public final class EResult<T> {
         return new EResult<>(Opt.none(), Opt.some(errors));
     }
 
+    public static <T> EResult<TList<T>> collect(TList<EResult<T>> results) {
+        var values = new TList<T>(results.size());
+        var errs = new TList<ExprErr>();
+        for (var r : results) {
+            if (r.hasErrors()) {
+                r.drainInto(errs);
+            } else {
+                values.add(r.requireValue("EResult::collect element"));
+            }
+        }
+        if (!errs.isEmpty()) return errs(errs);
+        return ok(values);
+    }
+
+    public static <T> EResult<T> errsOf(EResult<?>... results) {
+        var errs = new TList<ExprErr>();
+        for (var r : results) r.drainInto(errs);
+        return new EResult<>(Opt.none(), Opt.some(errs));
+    }
+
     public static <T> EResult<T> mixed(T value, TList<ExprErr> errors) {
         return new EResult<>(Opt.some(value), Opt.some(errors));
     }

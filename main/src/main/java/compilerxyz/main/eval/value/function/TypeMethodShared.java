@@ -35,16 +35,18 @@ public final class TypeMethodShared {
             boolean isInterface,
             boolean needsEvalContext) {
         var receiverDynRes = DynUtil.valueReg(xx, loc, self);
-        if (receiverDynRes.hasErrors()) return receiverDynRes.reerr();
         EResult<DynUtil.Positional> argsDynRes;
         if (DynUtil.zeroArgSignature(xx, argType)) {
             argsDynRes = EResult.ok(new DynUtil.Positional(Code.none(loc), new TList<>()));
         } else {
             var convertedRes = Eval.typecheckConvert(xx, loc, argType, argument);
-            if (convertedRes.hasErrors()) return convertedRes.reerr();
-            var converted = convertedRes.requireValue(what + "::call converted arg");
-            argsDynRes = DynUtil.destructurePositional(xx, loc, argType, converted);
-            if (argsDynRes.hasErrors()) return argsDynRes.reerr();
+            argsDynRes = convertedRes.hasErrors()
+                    ? convertedRes.reerr()
+                    : DynUtil.destructurePositional(
+                            xx, loc, argType, convertedRes.requireValue(what + "::call converted arg"));
+        }
+        if (receiverDynRes.hasErrors() || argsDynRes.hasErrors()) {
+            return EResult.errsOf(receiverDynRes, argsDynRes);
         }
         var b = new JavaBytecodeBuilder(loc);
         var regs = new TList<JavaBytecodeReg>();

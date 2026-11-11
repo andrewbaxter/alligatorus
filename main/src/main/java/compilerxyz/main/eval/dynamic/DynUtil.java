@@ -9,6 +9,7 @@ import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -379,21 +380,20 @@ public final class DynUtil {
                         "DynUtil::destructurePositional: record fieldTypes/takeFields size mismatch");
             }
             var args = new TList<CodeDynamicReg>(fieldTypes.size());
+            var erb = new Erb(loc);
             for (var entry : fieldTypes.entrySet()) {
                 var cvResOpt = fieldCvs.getOpt(entry.getKey());
                 if (cvResOpt.optIsNone()) {
-                    return EResult.err(
-                            loc,
-                            "DynUtil::destructurePositional: record missing field '"
-                                    + entry.getKey().constKeyToCanonical() + "'");
+                    erb.errPush("DynUtil::destructurePositional: record missing field '"
+                            + entry.getKey().constKeyToCanonical() + "'");
+                    continue;
                 }
-                var cvRes = cvResOpt.optUnwrap();
-                if (cvRes.hasErrors()) return cvRes.reerr();
-                var argDyn = materialize(
-                        xx, loc, entry.getValue(), cvRes.requireValue("DynUtil::destructurePositional element"));
-                if (argDyn.hasErrors()) return argDyn.reerr();
-                args.add(argDyn.requireValue("DynUtil::destructurePositional elem"));
+                var cvOpt = erb.mustEr(cvResOpt.optUnwrap());
+                if (cvOpt.optIsNone()) continue;
+                var argDyn = erb.mustEr(materialize(xx, loc, entry.getValue(), cvOpt.optUnwrap()));
+                if (argDyn.optIsSome()) args.add(argDyn.optUnwrap());
             }
+            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             return EResult.ok(new Positional(converted.code(), args));
         }
         var argDyn = materialize(xx, loc, converted);

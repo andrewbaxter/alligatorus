@@ -8,6 +8,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -32,16 +33,17 @@ public record AspectFunctionMapPutFnDynamic(TypeMapPutFnDynamic type) implements
         var parts = partsRes.requireValue("map.put parts");
 
         var keyConvertedRes = Eval.typecheckConvert(xx, loc, type.keyType(), parts.get(0));
-        if (keyConvertedRes.hasErrors()) return keyConvertedRes.reerr();
-        var keyConverted = keyConvertedRes.requireValue("put key converted");
-        var keyDynRes = DynUtil.materialize(xx, loc, keyConverted);
-        if (keyDynRes.hasErrors()) return keyDynRes.reerr();
+        EResult<CodeDynamicReg> keyDynRes = keyConvertedRes.hasErrors()
+                ? keyConvertedRes.reerr()
+                : DynUtil.materialize(xx, loc, keyConvertedRes.requireValue("put key converted"));
         var valConvertedRes = Eval.typecheckConvert(xx, loc, type.valueType(), parts.get(1));
-        if (valConvertedRes.hasErrors()) return valConvertedRes.reerr();
-        var valDynRes = DynUtil.materialize(xx, loc, valConvertedRes.requireValue("put value converted"));
-        if (valDynRes.hasErrors()) return valDynRes.reerr();
+        EResult<CodeDynamicReg> valDynRes = valConvertedRes.hasErrors()
+                ? valConvertedRes.reerr()
+                : DynUtil.materialize(xx, loc, valConvertedRes.requireValue("put value converted"));
         var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        if (keyDynRes.hasErrors() || valDynRes.hasErrors() || selfRes.hasErrors()) {
+            return EResult.errsOf(keyDynRes, valDynRes, selfRes);
+        }
         var mapName = JavaInternalName.fromClass(TOrderedMap.class);
         var putDesc = JavaMethodDescriptor.fromParts(
                 JavaDataDescriptor.DESC_VOID, TList.of(JvmConstants.DESC_OBJECT, JvmConstants.DESC_OBJECT));
