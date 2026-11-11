@@ -10,6 +10,8 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
+import compilerxyz.main.eval.builtin.DirHandle;
+import compilerxyz.main.eval.builtin.FileHandle;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
@@ -305,6 +307,18 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return Dir.DELEGATE;
+        }
+    },
+    FILE_HANDLE("file_handle") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return FileHandle.DELEGATE;
+        }
+    },
+    DIR_HANDLE("dir_handle") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return DirHandle.DELEGATE;
         }
     },
     EXPR_STAGED_PLACEHOLDER("expr_staged_placeholder") {

@@ -417,9 +417,6 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var sort = slotSort(xx);
-        var ctorArgs = new TList<JavaDataDescriptor>(sort.sortedTypes().size());
-        for (var t : sort.sortedTypes()) ctorArgs.add(CompositeClassEmitter.slotDescriptor(xx, t));
-        var constructorDesc = JavaMethodDescriptor.fromConstructorParts(ctorArgs);
         var regs = new JavaBytecodeReg[sort.sortedTypes().size()];
         var erb = new Erb(loc);
         for (var entry : fields) {
@@ -436,7 +433,18 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
             }
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var obj = b.newInstance(klass(xx), constructorDesc, regs);
+        var sortedTypes = sort.sortedTypes();
+        var klass = JavaInternalName.of(
+                CompositeClassEmitter.getOrEmit(xx, sortedTypes).getName().replace('.', '/'));
+        var obj = b.newInstance(klass, JavaMethodDescriptor.VOID_NOARGS, new TList<>());
+        for (int i = 0; i < sortedTypes.size(); i++) {
+            b.putField(
+                    klass,
+                    CompositeClassEmitter.slotFieldName(i),
+                    CompositeClassEmitter.slotDescriptor(xx, sortedTypes.get(i)),
+                    obj,
+                    regs[i]);
+        }
         return EResult.ok(new CodeValue(
                 Code.target(b.code()), EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(obj), this))));
     }

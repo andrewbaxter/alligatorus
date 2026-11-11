@@ -2,11 +2,12 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactSupport;
+import compilerxyz.main.eval.builtin.FileHandle;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.source.TypeBundle;
-import compilerxyz.main.eval.value.string.TypeStringConst;
+import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
+import compilerxyz.main.gen.GenFileHandle;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.SourceModuleToModule;
@@ -27,7 +28,7 @@ public final class ImportRun {
 
         record ModuleOut(CompileId compileId, SourceSpecAbsolute abs, CompileRes res) implements SpecOutcome {}
 
-        record FileOut(ImportRequest request) implements SpecOutcome {}
+        record FileOut(FileHandle handle) implements SpecOutcome {}
     }
 
     public static EResult<SpecOutcome> compileRequest(ExprContext xx, QExprId loc, ImportRequest request) {
@@ -62,7 +63,19 @@ public final class ImportRun {
         var importState = xx.importState;
         return switch (resolved) {
             case Sources.SourceResolved.Bundle b -> EResult.ok(new SpecOutcome.BundleOut(b.base()));
-            case Sources.SourceResolved.File f -> EResult.ok(new SpecOutcome.FileOut(request));
+            case Sources.SourceResolved.File f -> {
+                switch (gx.sources.sourcesGetData(request)) {
+                    case Result.Ok<Sources.SourceData, String> ok -> {
+                        var data = ok.value();
+                        if (data.local().optIsSome())
+                            ix.localDataAdd(data.local().optUnwrap());
+                        yield EResult.ok(new SpecOutcome.FileOut(new FileHandle(data.bytes())));
+                    }
+                    case Result.Err<Sources.SourceData, String> err -> {
+                        yield EResult.errs(TList.of(ExprErr.importFailed(loc, abs, err.error())));
+                    }
+                }
+            }
             case Sources.SourceResolved.Module m -> {
                 var compileId = new CompileId(importState, m.id());
                 if (ix.compilePath.contains(compileId)) {
@@ -116,31 +129,14 @@ public final class ImportRun {
                 yield EResult.ok(finalRes.optUnwrap());
             }
             case SpecOutcome.FileOut f -> {
-                var specKey = f.request().spec().sourceSpecAbsoluteSpecKey();
-                xx.vx.ix.fileImportRequestPut(specKey, f.request());
-                var scope = new Scope(xx.vx);
-                for (var entry : Eval.bodyBuiltinScope(xx).entrySet())
-                    scope.pushNamed(entry.getKey(), entry.getValue());
-                var sx = new ExprContext(scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                var fn = new Expr(
-                        loc,
-                        new Expr.Field(
-                                new Expr(
-                                        loc,
-                                        new Expr.Field(
-                                                new Expr(loc, new Expr.ScopeUse(constString(loc, Eval.KEY_BUILTINS))),
-                                                constString(loc, "eval"))),
-                                constString(loc, "import_file")));
-                var call = new Expr(loc, new Expr.Call(fn, constString(loc, specKey)));
-                var res = ConstEval.constEval(sx, call);
-                if (res.hasErrors()) yield res.reerr();
-                yield EResult.ok(res.requireValue("import file").cv());
+                var liftRes = GenAspectLift.get(xx, loc, GenFileHandle.dynamicType());
+                if (liftRes.hasErrors()) yield liftRes.reerr();
+                var valueRes = liftRes.requireValue("import file lift").aspectLiftLift(xx, loc, f.handle());
+                if (valueRes.hasErrors()) yield valueRes.reerr();
+                var constant =
+                        new CodeValue(Code.none(loc), EvalOutcome.ofValue(valueRes.requireValue("import file value")));
+                yield Eval.typecheckConvert(xx, loc, GenFileHandle.dynamicType(), constant);
             }
         };
-    }
-
-    private static Expr constString(QExprId loc, String value) {
-        return new Expr(
-                loc, new Expr.Lowered(new Expr.LoweredValue(new ValueObjectConst(new TypeStringConst(), value))));
     }
 }
