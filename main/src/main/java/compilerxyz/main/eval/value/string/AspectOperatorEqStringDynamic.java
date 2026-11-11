@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.string;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -23,12 +24,13 @@ public final class AspectOperatorEqStringDynamic implements AspectOperatorEq {
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "string eq: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, new TypeStringDynamic(), base);
-        var refRes = DynUtil.materialize(xx, loc, new TypeStringDynamic(), reference);
-        if (baseRes.hasErrors() || refRes.hasErrors()) return EResult.errsOf(baseRes, refRes);
+        var erb = new Erb(loc);
+        var baseOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeStringDynamic(), base));
+        var refOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeStringDynamic(), reference));
+        if (baseOpt.optIsNone() || refOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("eq base"));
-        var refReg = b.reg(refRes.requireValue("eq reference"));
+        var baseReg = b.reg(baseOpt.optUnwrap());
+        var refReg = b.reg(refOpt.optUnwrap());
         var out = b.invokeVirtual(
                 JavaInternalName.fromClass(String.class),
                 "equals",

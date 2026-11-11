@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.unique;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -21,12 +22,14 @@ public final class AspectOperatorEqUniqueConst implements AspectOperatorEq {
         var b = TypeUniqueConst.extractUnique(base);
         var r = TypeUniqueConst.extractUnique(reference);
         if (b.optIsSome() && r.optIsSome()) {
-            var concatRes = Eval.codeConcat(xx, loc, base.code(), reference.code());
-            if (concatRes.hasErrors()) return concatRes.reerr();
-            return EResult.ok(new CodeValue(
-                    concatRes.requireValue("concat"),
-                    EvalOutcome.ofValue(new ValueObjectConst(
-                            new TypeBoolConst(), b.optUnwrap().equals(r.optUnwrap())))));
+            return switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
+                case EResult.Ok<Code> ok ->
+                    EResult.ok(new CodeValue(
+                            ok.value(),
+                            EvalOutcome.ofValue(new ValueObjectConst(
+                                    new TypeBoolConst(), b.optUnwrap().equals(r.optUnwrap())))));
+                case EResult.Failed<Code> f -> f.failedReerr();
+            };
         }
         return GenAspectOperatorEq.getMaybe(xx, new TypeUniqueDynamic())
                 .optUnwrap()

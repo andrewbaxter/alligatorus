@@ -19,6 +19,7 @@ import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -342,12 +343,15 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         if (interfaceRepresented.optIsSome()
                 && destType.typeAspect(xx, GenTrivialIdentityAspects.INTERFACE_CELL_IDENTITY)
                         .optIsSome()) {
-            var sourceRes = DynUtil.valueReg(xx, loc, cv);
-            if (sourceRes.hasErrors()) return sourceRes.reerr();
+            CodeDynamicReg source;
+            switch (DynUtil.valueReg(xx, loc, cv)) {
+                case EResult.Ok<CodeDynamicReg> ok -> source = ok.value();
+                case EResult.Failed<CodeDynamicReg> failed -> {
+                    return failed.failedReerr();
+                }
+            }
             var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeVirtual(
-                    GenCodegenDescriptors.TYPE_OBJECT_DYNAMIC_GET_INTERFACE_CELL,
-                    b.reg(sourceRes.requireValue("sourceCode")));
+            var out = b.invokeVirtual(GenCodegenDescriptors.TYPE_OBJECT_DYNAMIC_GET_INTERFACE_CELL, b.reg(source));
             return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
         }
         for (var idAspect : trivialIdentityAspects()) {
