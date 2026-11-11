@@ -5,7 +5,7 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.Scope;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.DynCompileErrors;
+import compilerxyz.main.eval.dynamic.DynException;
 import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
@@ -95,14 +95,14 @@ public final class DefinitionSetBuilder {
     }
 
     @BuiltinEvalContext
-    public void finish(EvalContext vx) {
+    public void finish(EvalContext vx) throws DynException {
         var incomplete = this.inner.incomplete();
         if (incomplete.optIsSome()) {
             throw new IllegalStateException(incomplete.optUnwrap());
         }
         var r = this.inner.finish(builderContext(vx));
         if (r.optIsSome()) {
-            throw new DynCompileErrors(r.optUnwrap());
+            throw new DynException(r.optUnwrap());
         }
     }
 

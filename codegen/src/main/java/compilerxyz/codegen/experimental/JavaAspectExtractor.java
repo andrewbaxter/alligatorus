@@ -5,6 +5,7 @@ import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.EnumDeclaration;
+import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.RecordDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
@@ -142,7 +143,8 @@ public final class JavaAspectExtractor {
                     methodParams,
                     typeNameOf(m.getType(), classImports, pkg),
                     true,
-                    needsEvalContext));
+                    needsEvalContext,
+                    throwsCompileErrors(m)));
         }
         {
             var identityToken = clsDecl.getAnnotationByName("IdentityToken").isPresent()
@@ -231,7 +233,8 @@ public final class JavaAspectExtractor {
                     methodParams,
                     typeNameOf(m.getType(), importMap, pkg),
                     true,
-                    needsEvalContext));
+                    needsEvalContext,
+                    throwsCompileErrors(m)));
         }
         return Opt.some(new BuiltinInterfacesGen.BuiltinSpec(
                 simpleName,
@@ -257,6 +260,19 @@ public final class JavaAspectExtractor {
             throw new IllegalStateException(
                     where + ": parameter name 'self' is reserved for the receiver of a method ref call");
         }
+    }
+
+    public static boolean throwsCompileErrors(MethodDeclaration m) {
+        var declared = false;
+        for (var thrown : m.getThrownExceptions()) {
+            var name = thrown.asString();
+            if (!name.equals("DynException") && !name.endsWith(".DynException")) {
+                throw new IllegalStateException(m.getNameAsString()
+                        + ": a builtin method declares only DynException (its compile errors), not " + name);
+            }
+            declared = true;
+        }
+        return declared;
     }
 
     public static boolean injectsEvalContext(NodeWithAnnotations<?> m, List<Parameter> params, String where) {

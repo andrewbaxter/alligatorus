@@ -17,11 +17,13 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
+import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenBuiltinTree;
+import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
@@ -123,8 +125,13 @@ public final class CompileModule {
                 var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
                 var evalTarget = new TargetDynamic(
                         Opt.some(JavaInternalName.of(EvalRootEmitter.toInternalName(evalBinaryName))));
-                var evalXx =
-                        new ExprContext(evalRootScope, evalTarget, evalVx, cix.importState, Opt.none(), Opt.none());
+                var evalXx = new ExprContext(
+                        evalRootScope,
+                        evalTarget,
+                        evalVx,
+                        cix.importState,
+                        Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType())),
+                        Opt.none());
                 var res = GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState);
                 if (res.hasErrors()) {
                     evalResult = new EvalOutcome.Err(res.errorsOpt().optUnwrap());
