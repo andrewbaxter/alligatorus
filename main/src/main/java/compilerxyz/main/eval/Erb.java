@@ -29,6 +29,21 @@ public final class Erb {
         return Opt.some(r.requireValue("Erb::mustEr value"));
     }
 
+    public <T> Opt<T> mustErKeep(EResult<T> r) {
+        r.drainInto(this.errors);
+        return r.valueOpt();
+    }
+
+    public boolean mustMerge(Opt<TList<ExprErr>> mergeErrors) {
+        if (mergeErrors.optIsNone()) return true;
+        errors.addAll(mergeErrors.optUnwrap());
+        return false;
+    }
+
+    public <T> EResult<T> result(T value) {
+        return errors.isEmpty() ? EResult.ok(value) : EResult.mixed(value, errors);
+    }
+
     public Opt<CodeValue> mustErCv(EResult<CodeValue> r) {
         var cvOpt = mustEr(r);
         if (cvOpt.optIsSome() && cvOpt.optUnwrap().value().optIsNone()) {
