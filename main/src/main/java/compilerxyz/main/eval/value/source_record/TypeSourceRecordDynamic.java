@@ -138,12 +138,12 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
             return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
         }
         var fields = composite.optUnwrap();
-        var converted = fields.typeCastFrom(xx, loc, cv);
-        if (converted.hasErrors()) return converted.reerr();
-        var instance = fields.instantiate(xx, loc, converted.requireValue("TypeSourceRecordDynamic::typeCastFrom"));
-        if (instance.hasErrors()) return instance.reerr();
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(
-                instance.requireValue("TypeSourceRecordDynamic::typeCastFrom instance"), this));
+        var erb = new Erb(loc);
+        var convertedOpt = erb.mustEr(fields.typeCastFrom(xx, loc, cv));
+        if (convertedOpt.optIsNone()) return erb.failed();
+        var instanceOpt = erb.mustEr(fields.instantiate(xx, loc, convertedOpt.optUnwrap()));
+        if (instanceOpt.optIsNone()) return erb.failed();
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(instanceOpt.optUnwrap(), this));
     }
 
     @Override
@@ -210,9 +210,14 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                             for (var entry : body.fields().entrySet()) {
                                 fields.put(
                                         entry.getKey(),
-                                        ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                                        xx2, loc2, entry.getValue())
-                                                .requireValue("TypeSourceRecordDynamic::finalizer field type"));
+                                        switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                                xx2, loc2, entry.getValue())) {
+                                            case EResult.Ok<Type> ok -> ok.value();
+                                            case EResult.Failed<Type> f ->
+                                                throw new IllegalStateException(
+                                                        "TypeSourceRecordDynamic::finalizer field type: "
+                                                                + f.failedErrors());
+                                        });
                             }
                             record.composite = Opt.some(compositeOfFields(fields));
                             return record;

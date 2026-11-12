@@ -38,7 +38,8 @@ public record TypeMethodDynamic(
         String methodName,
         JavaMethodDescriptor descriptor,
         boolean isInterface,
-        boolean needsEvalContext)
+        boolean needsEvalContext,
+        boolean throwsCompileErrors)
         implements Aspect, Type {
 
     @Override

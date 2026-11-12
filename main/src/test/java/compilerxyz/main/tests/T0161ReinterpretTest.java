@@ -72,16 +72,12 @@ public final class T0161ReinterpretTest {
                         e.let("l", lib(e)),
                         e.let("av", e.call(e.fld(e.v("l"), "mk_a"), e.s("hi"))),
                         e.let("loc", e.call(e.evalBuiltin("expr_loc"), e.stage(e.tup()))),
-                        e.matchOf(
+                        e.mb.matchEr(
                                 e.call(e.mb.reinterpret(), e.tup(e.v("loc"), e.v("av"), e.fld(e.v("l"), targetType))),
                                 "r",
-                                e.p("ok", e.call(e.mb.log(), e.callM0(e.v("r"), "get"))),
-                                e.p(
-                                        "errs",
-                                        e.foreach(
-                                                e.v("r"),
-                                                "err",
-                                                e.call(e.mb.log(), e.callM(e.v("err"), "message", e.tup()))))))));
+                                e.call(e.mb.log(), e.callM0(e.v("r"), "get")),
+                                errs -> e.foreach(
+                                        errs, "err", e.call(e.mb.log(), e.callM(e.v("err"), "message", e.tup())))))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {

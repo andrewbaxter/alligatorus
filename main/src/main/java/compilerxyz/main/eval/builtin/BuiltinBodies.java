@@ -95,9 +95,13 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "eval.codevalue_dynamic", scopeId = 5039L)
     public static EResult<CodeValue> codevalueDynamic(QExprId loc, Code code, Type type) {
-        var castRes = CodeDynamic.castOpt(loc, code);
-        if (castRes.hasErrors()) return castRes.reerr();
-        var dyn = castRes.requireValue("codevalue_dynamic code");
+        Opt<CodeDynamic> dyn;
+        switch (CodeDynamic.castOpt(loc, code)) {
+            case EResult.Ok<Opt<CodeDynamic>> ok -> dyn = ok.value();
+            case EResult.Failed<Opt<CodeDynamic>> f -> {
+                return f.failedReerr();
+            }
+        }
         var out = dyn.optIsSome() ? JavaBytecodeUtils.lastOut(dyn.optUnwrap()) : Opt.<JavaBytecodeReg>none();
         if (out.optIsNone()) {
             return EResult.err(loc, "codevalue_dynamic: code defines no value");
@@ -110,7 +114,7 @@ public final class BuiltinBodies {
     public static ValueDynamic valueDynamic(EvalContext vx, ValueDynamicSource source, Type type) {
         if (GenAspectDynamic.getMaybe(DefinitionSetBuilder.builderContext(vx), type)
                 .optIsNone()) {
-            throw new IllegalArgumentException("eval.value_dynamic: type " + type.typeDesc()
+            throw new DynPanic("eval.value_dynamic: type " + type.typeDesc()
                     + " has no runtime form; a register is typed by a dynamic type");
         }
         return new ValueDynamic(source, type);
@@ -415,11 +419,11 @@ public final class BuiltinBodies {
     }
 
     private static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
-        if (evalResult.valueOpt().optIsNone()) return evalResult.reerr();
-        var cv = evalResult.requireValue("const_eval map").cv();
-        var errs = evalResult.errorsOpt();
-        if (errs.optIsNone() || errs.optUnwrap().isEmpty()) return EResult.ok(cv);
-        return EResult.mixed(cv, errs.optUnwrap());
+        return switch (evalResult) {
+            case EResult.Ok<EvalRes> ok -> EResult.ok(ok.value().cv());
+            case EResult.Mixed<EvalRes> mixed -> EResult.mixed(mixed.value().cv(), mixed.errors());
+            case EResult.Errs<EvalRes> e -> e.failedReerr();
+        };
     }
 
     @BuiltinPath(value = "eval.expr_context", scopeId = 5017L)
@@ -441,7 +445,7 @@ public final class BuiltinBodies {
     public static String constNumericToStr(ExprContext xx, Value value) {
         var aspOpt = GenAspectNumericConst.getMaybe(xx, value.valueType());
         if (aspOpt.optIsNone()) {
-            throw new IllegalStateException("const_numeric_to_str: value type "
+            throw new DynPanic("const_numeric_to_str: value type "
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
         return aspOpt.optUnwrap().aspectNumericConstGet(value).toString();
@@ -578,7 +582,7 @@ public final class BuiltinBodies {
     public static double constNumericToDouble(ExprContext xx, Value value) {
         var aspOpt = GenAspectNumericConst.getMaybe(xx, value.valueType());
         if (aspOpt.optIsNone()) {
-            throw new IllegalStateException("const_numeric_to_double: value type "
+            throw new DynPanic("const_numeric_to_double: value type "
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
         var asp = aspOpt.optUnwrap();

@@ -4,6 +4,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
@@ -41,14 +42,14 @@ public final class ConstHost {
     }
 
     public static EResult<CodeDynamicReg> elementRegister(ExprContext xx, QExprId loc, Type dynamicType, Object data) {
-        var liftRes = GenAspectLift.get(xx, loc, dynamicType);
-        if (liftRes.hasErrors()) return liftRes.reerr();
-        var constRes = liftRes.requireValue("ConstHost::elementRegister lift").aspectLiftLift(xx, loc, data);
-        if (constRes.hasErrors()) return constRes.reerr();
-        var constCv = new CodeValue(
-                Code.none(loc), EvalOutcome.ofValue(constRes.requireValue("ConstHost::elementRegister constant")));
-        var converted = Eval.typecheckConvert(xx, loc, dynamicType, constCv);
-        if (converted.hasErrors()) return converted.reerr();
-        return DynUtil.materialize(xx, loc, converted.requireValue("ConstHost::elementRegister converted"));
+        var erb = new Erb(loc);
+        var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, dynamicType));
+        if (liftOpt.optIsNone()) return erb.failed();
+        var constOpt = erb.mustEr(liftOpt.optUnwrap().aspectLiftLift(xx, loc, data));
+        if (constOpt.optIsNone()) return erb.failed();
+        var constCv = new CodeValue(Code.none(loc), EvalOutcome.ofValue(constOpt.optUnwrap()));
+        var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, dynamicType, constCv));
+        if (convertedOpt.optIsNone()) return erb.failed();
+        return DynUtil.materialize(xx, loc, convertedOpt.optUnwrap());
     }
 }

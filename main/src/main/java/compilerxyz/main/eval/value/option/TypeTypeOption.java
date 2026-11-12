@@ -79,9 +79,14 @@ public record TypeTypeOption(OptionDynamic type) implements Aspect, Type {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var tt = MustCast.mustCast(TypeTypeOption.class, self);
-            var heldRes = Exporters.exportType(xx, loc, tt.type);
-            if (heldRes.hasErrors()) return heldRes.reerr();
-            var body = new ArtifactTypeOfType(heldRes.requireValue("TypeTypeOption::export held type"));
+            Artifact held;
+            switch (Exporters.exportType(xx, loc, tt.type)) {
+                case EResult.Ok<Artifact> ok -> held = ok.value();
+                case EResult.Failed<Artifact> f -> {
+                    return f.failedReerr();
+                }
+            }
+            var body = new ArtifactTypeOfType(held);
             return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactTypeOfTypeCodec.toValue(body))));
         }
 
@@ -94,10 +99,14 @@ public record TypeTypeOption(OptionDynamic type) implements Aspect, Type {
             } catch (Json.DeserializationException e) {
                 throw new CacheDamaged("TypeTypeOption data: failed to parse ArtifactTypeOfType: " + e.getMessage());
             }
-            var heldRes = ArtifactSupport.importArtifact(xx, loc, body.type());
-            if (heldRes.hasErrors()) return heldRes.reerr();
-            return EResult.ok(new TypeTypeOption(
-                    MustCast.mustCast(OptionDynamic.class, heldRes.requireValue("TypeTypeOption::import held type"))));
+            Object held;
+            switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
+                case EResult.Ok<Object> ok -> held = ok.value();
+                case EResult.Failed<Object> f -> {
+                    return f.failedReerr();
+                }
+            }
+            return EResult.ok(new TypeTypeOption(MustCast.mustCast(OptionDynamic.class, held)));
         }
     };
 

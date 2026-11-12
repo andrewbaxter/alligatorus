@@ -31,10 +31,12 @@ public record ValueEmpty(Type type) implements Value {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var value = MustCast.mustCast(ValueEmpty.class, self);
-            var typeRes = Exporters.exportType(xx, loc, value.type);
-            if (typeRes.hasErrors()) return typeRes.reerr();
-            var body = new ArtifactValueEmpty(typeRes.requireValue("ValueEmpty::export type"));
-            return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactValueEmptyCodec.toValue(body))));
+            return switch (Exporters.exportType(xx, loc, value.type)) {
+                case EResult.Ok<Artifact> typeArt ->
+                    EResult.ok(new Artifact.Inline(
+                            makeBody.apply(ArtifactValueEmptyCodec.toValue(new ArtifactValueEmpty(typeArt.value())))));
+                case EResult.Failed<Artifact> failed -> failed.failedReerr();
+            };
         }
 
         @Override
@@ -46,10 +48,11 @@ public record ValueEmpty(Type type) implements Value {
             } catch (Json.DeserializationException e) {
                 throw new CacheDamaged("ValueEmpty data: failed to parse ArtifactValueEmpty: " + e.getMessage());
             }
-            var typeRes = ArtifactSupport.importArtifact(xx, loc, body.type());
-            if (typeRes.hasErrors()) return typeRes.reerr();
-            return EResult.ok(
-                    new ValueEmpty(MustCast.mustCast(Type.class, typeRes.requireValue("ValueEmpty::import type"))));
+            return switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
+                case EResult.Ok<Object> imported ->
+                    EResult.ok(new ValueEmpty(MustCast.mustCast(Type.class, imported.value())));
+                case EResult.Failed<Object> failed -> failed.failedReerr();
+            };
         }
     };
 

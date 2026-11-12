@@ -172,9 +172,13 @@ public final class Scope {
                             }
                         }
                     }
-                    var mergedRes = entry.binding.bindingMerge(xx, loc, branchBindings);
-                    if (mergedRes.hasErrors()) return mergedRes.errorsOpt();
-                    var mergedBinding = mergedRes.requireValue("Scope.merge binding");
+                    Binding mergedBinding;
+                    switch (entry.binding.bindingMerge(xx, loc, branchBindings)) {
+                        case EResult.Ok<Binding> ok -> mergedBinding = ok.value();
+                        case EResult.Failed<Binding> f -> {
+                            return Opt.some(f.failedErrors());
+                        }
+                    }
                     if (!anyStateDiffers) {
                         merged.add(Opt.some(new MergedEntry(mergedBinding, entry.state, entry.dropState)));
                     } else {

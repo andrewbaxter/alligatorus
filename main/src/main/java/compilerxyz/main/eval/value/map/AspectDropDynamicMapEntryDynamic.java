@@ -4,6 +4,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -23,19 +24,27 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
         var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
         var b = new JavaBytecodeBuilder(loc);
         boolean any = false;
+        var dropErrors = new TList<ExprErr>();
         for (var spec : TList.of(type.keySpec(), type.valueSpec())) {
             var dropOpt = GenAspectDropDynamic.getMaybe(xx, spec.type());
             if (dropOpt.optIsNone()) continue;
             var access = new JavaBytecodeBuilder(loc);
             var child = TypeMapEntryDynamic.fieldReg(xx, access, DynUtil.sourceReg(xx, access, vd), spec);
             var childCv = DynUtil.regToValue(access.code(), child, spec.type());
-            var childDropRes = dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv);
-            if (childDropRes.hasErrors()) return childDropRes.reerr();
+            Code childDrop;
+            switch (dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv)) {
+                case EResult.Ok<Code> ok -> childDrop = ok.value();
+                case EResult.Failed<Code> f -> {
+                    dropErrors.addAll(f.failedErrors());
+                    continue;
+                }
+            }
             b.add(access.code());
-            var dropRes = b.addCode(loc, childDropRes.requireValue("map entry child drop"));
-            if (dropRes.optIsSome()) return EResult.errs(dropRes.optUnwrap());
+            var dropRes = b.addCode(loc, childDrop);
+            if (dropRes.optIsSome()) dropErrors.addAll(dropRes.optUnwrap());
             any = true;
         }
+        if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
         if (!any) return EResult.ok(Code.none(loc));
         return EResult.ok(Code.target(b.code()));
     }

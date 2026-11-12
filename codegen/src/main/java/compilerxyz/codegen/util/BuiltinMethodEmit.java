@@ -22,7 +22,8 @@ public final class BuiltinMethodEmit {
             TList<Param> params,
             TypeName ret,
             boolean sourceVisible,
-            boolean needsEvalContext) {}
+            boolean needsEvalContext,
+            boolean throwsCompileErrors) {}
 
     private static final ClassName TORDERED_MAP = ClassName.get("compilerxyz.prelude.util", "TOrderedMap");
     public static final ClassName FUNCTION_PARAM =

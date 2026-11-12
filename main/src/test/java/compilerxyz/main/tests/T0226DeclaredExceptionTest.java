@@ -66,9 +66,19 @@ public final class T0226DeclaredExceptionTest {
     }
 
     @Test
-    public void test00020ModuleCannotThrow() {
+    public void test00020ModuleThrowsOnlyCompileErrors() {
         var e = new TestMbShorthand();
-        var res = failure(TList.of(e.mb.throw_(e.s("boom"))));
-        assertTrue(res.contains("throw not allowed"), () -> "a module declares no exception type: " + res);
+        failure(TList.of(e.mb.throw_(e.s("boom"))));
+    }
+
+    @Test
+    public void test00030ModuleThrowIsItsCompileErrors() {
+        var e = new TestMbShorthand();
+        var failed = e.eresultErr(
+                e.mb.typesIntBox(),
+                e.call(e.mb.builtin("eval", "expr_loc"), e.stage(e.mb.num(0))),
+                e.s("module-thrown"));
+        var res = failure(TList.of(e.mb.matchEr(failed, "__x", e.seq(), errs -> e.mb.throw_(errs))));
+        assertTrue(res.contains("module-thrown"), () -> "the module's thrown errors are its compile errors: " + res);
     }
 }

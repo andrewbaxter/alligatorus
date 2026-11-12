@@ -9,6 +9,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -34,13 +35,18 @@ public final class AspectFunctionPanicConst implements AspectFunction {
             return EResult.errs(erb.errors());
         }
         var converted = convertedOpt.optUnwrap();
-        var msgRes = DynUtil.materialize(xx, loc, converted);
-        if (msgRes.hasErrors()) return msgRes.reerr();
+        CodeDynamicReg msg;
+        switch (DynUtil.materialize(xx, loc, converted)) {
+            case EResult.Ok<CodeDynamicReg> ok -> msg = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var panicInternal = JavaInternalName.fromClass(DynPanic.class);
         var ctorDesc = JavaMethodDescriptor.fromParts(
                 JavaDataDescriptor.DESC_VOID, TList.of(JavaDataDescriptor.fromClass(String.class)));
         var b = new JavaBytecodeBuilder(loc);
-        var panic = b.newInstance(panicInternal, ctorDesc, b.reg(msgRes.requireValue("panic message")));
+        var panic = b.newInstance(panicInternal, ctorDesc, b.reg(msg));
         b.athrow(panic);
         var throwCode = b.code();
         return EResult.ok(new CodeValue(Code.target(throwCode), EvalOutcome.CONTROL_ENDED));

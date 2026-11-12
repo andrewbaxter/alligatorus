@@ -13,8 +13,8 @@ import compilerxyz.prelude.util.TList;
 
 public record BindingValue(Value value) implements Binding {
     @Override
-    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
-        return new CodeValue(Code.none(loc), EvalOutcome.ofValue(value));
+    public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+        return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(value)));
     }
 
     @Override

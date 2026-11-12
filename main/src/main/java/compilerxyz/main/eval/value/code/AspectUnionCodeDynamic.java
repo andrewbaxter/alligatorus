@@ -7,6 +7,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -36,11 +37,16 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
 
     @Override
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (DynUtil.materialize(xx, loc, base)) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var desc = JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of());
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionCodeDynamic::test base"));
+        var baseReg = b.reg(baseDyn);
         var isNone = b.invokeInterface(CODE_INTNAME, "codeIsNone", desc, baseReg);
         if (variantIndex == 1) {
             isNone = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, isNone, b.constBool(true));
@@ -50,10 +56,15 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
-        var baseRes = DynUtil.materialize(xx, loc, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
+        CodeDynamicReg baseDyn;
+        switch (DynUtil.materialize(xx, loc, base)) {
+            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> failed -> {
+                return failed.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("AspectUnionCodeDynamic::extract base"));
+        var baseReg = b.reg(baseDyn);
         if (variantIndex == 0) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
         }

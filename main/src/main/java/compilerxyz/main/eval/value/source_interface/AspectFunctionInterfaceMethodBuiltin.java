@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.source_interface;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -16,21 +17,20 @@ public record AspectFunctionInterfaceMethodBuiltin(TypeInterfaceMethodBuiltin ty
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var splitRes = DynUtil.methodRefSplitArgument(
-                xx, loc, type.method().arg(), argument, "interface method '" + type.name() + "'");
-        if (splitRes.hasErrors()) return splitRes.reerr();
-        var split = splitRes.requireValue("TypeInterfaceMethodBuiltin split");
-        var receiverRes = Eval.typecheckConvert(xx, loc, type.receiverType(), split.receiver());
-        if (receiverRes.hasErrors()) return receiverRes.reerr();
-        var receiverCv = receiverRes.requireValue("TypeInterfaceMethodBuiltin receiver");
-        var receiverDynRes = GenAspectConsumeDynamic.getMaybe(xx, type.receiverType())
+        var erb = new Erb(loc);
+        var splitOpt = erb.mustEr(DynUtil.methodRefSplitArgument(
+                xx, loc, type.method().arg(), argument, "interface method '" + type.name() + "'"));
+        if (splitOpt.optIsNone()) return erb.failed();
+        var split = splitOpt.optUnwrap();
+        var receiverOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, type.receiverType(), split.receiver()));
+        if (receiverOpt.optIsNone()) return erb.failed();
+        var receiverDynOpt = erb.mustEr(GenAspectConsumeDynamic.getMaybe(xx, type.receiverType())
                 .optUnwrap()
-                .aspectConsumeDynamicToDynamic(xx, loc, receiverCv);
-        if (receiverDynRes.hasErrors()) return receiverDynRes.reerr();
-        var receiverDyn = receiverDynRes.requireValue("TypeInterfaceMethodBuiltin receiver toDynamic");
+                .aspectConsumeDynamicToDynamic(xx, loc, receiverOpt.optUnwrap()));
+        if (receiverDynOpt.optIsNone()) return erb.failed();
         return GenAspectFunction.getMaybe(xx, type.method())
                 .optUnwrap()
-                .aspectFunctionCall(xx, loc, receiverDyn, split.methodArgs());
+                .aspectFunctionCall(xx, loc, receiverDynOpt.optUnwrap(), split.methodArgs());
     }
 
     @Override

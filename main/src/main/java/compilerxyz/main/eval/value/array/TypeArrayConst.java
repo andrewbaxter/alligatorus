@@ -122,10 +122,12 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             Type elementType,
             Function<JsonValue, ArtifactBody> makeBody) {
         return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
-            var elementArtRes = Exporters.exportType(xx, loc, elementType);
-            if (elementArtRes.hasErrors()) return elementArtRes.reerr();
-            var body = new ArtifactArrayType(elementArtRes.requireValue("array type::export element"));
-            return EResult.ok(makeBody.apply(ArtifactArrayTypeCodec.toValue(body)));
+            return switch (Exporters.exportType(xx, loc, elementType)) {
+                case EResult.Ok<Artifact> elementArtOk ->
+                    EResult.ok(makeBody.apply(
+                            ArtifactArrayTypeCodec.toValue(new ArtifactArrayType(elementArtOk.value()))));
+                case EResult.Failed<Artifact> f -> f.failedReerr();
+            };
         });
     }
 
@@ -157,8 +159,13 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                     var deps = new TList<Artifact>();
                     deps.add(body.elementType());
                     ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> make.apply(
-                            ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.elementType())
-                                    .requireValue("array type::finalizer element type"),
+                            switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> tOk -> tOk.value();
+                                case EResult.Failed<Type> f ->
+                                    throw new IllegalStateException(
+                                            "array type::finalizer element type: " + f.failedErrors());
+                            },
                             idValue);
                     return new Result.Ok<>(new ArtifactSupport.ImportIndependentResult(Opt.none(), deps, fin));
                 });

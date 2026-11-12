@@ -2,6 +2,8 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
+import compilerxyz.main.eval.value.eresult.TypeEResultConst;
+import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
@@ -61,35 +63,40 @@ public final class Eval {
                 .optIsSome()) {
             var record = MustCast.mustCast(Record.class, v);
             var entries = new TOrderedMap<ConstKey, ConstKey>();
+            var problems = new TList<String>();
             for (var field : record.fields()) {
                 var fieldKey = field.getKey();
                 switch (field.getValue()) {
-                    case RecordField.Dynamic d -> {
-                        return Result.err("field " + fieldKey.constKeyToCanonical()
+                    case RecordField.Dynamic d ->
+                        problems.add("field " + fieldKey.constKeyToCanonical()
                                 + " of a record key has no compile-time value");
-                    }
                     case RecordField.EvalRes er -> {
-                        var cvOpt = er.result().valueOpt();
-                        if (er.result().hasErrors()
-                                || cvOpt.optIsNone()
-                                || cvOpt.optUnwrap().value().optIsNone()) {
-                            return Result.err("field " + fieldKey.constKeyToCanonical()
-                                    + " of a record key has no compile-time value");
-                        }
-                        if (!cvOpt.optUnwrap().code().codeIsNone()) {
-                            return Result.err("field " + fieldKey.constKeyToCanonical()
-                                    + " of a record key runs code; key fields are constants");
-                        }
-                        switch (extractConstKey(xx, cvOpt.optUnwrap().value().optUnwrap())) {
-                            case Result.Ok<ConstKey, String> ok -> entries.put(fieldKey, ok.value());
-                            case Result.Err<ConstKey, String> err -> {
-                                return Result.err(
-                                        "field " + fieldKey.constKeyToCanonical() + " of a record key: " + err.error());
+                        switch (er.result()) {
+                            case EResult.Failed<CodeValue> f ->
+                                problems.add("field " + fieldKey.constKeyToCanonical()
+                                        + " of a record key has no compile-time value");
+                            case EResult.Ok<CodeValue> cvOk -> {
+                                var cv = cvOk.value();
+                                if (cv.value().optIsNone()) {
+                                    problems.add("field " + fieldKey.constKeyToCanonical()
+                                            + " of a record key has no compile-time value");
+                                } else if (!cv.code().codeIsNone()) {
+                                    problems.add("field " + fieldKey.constKeyToCanonical()
+                                            + " of a record key runs code; key fields are constants");
+                                } else {
+                                    switch (extractConstKey(xx, cv.value().optUnwrap())) {
+                                        case Result.Ok<ConstKey, String> ok -> entries.put(fieldKey, ok.value());
+                                        case Result.Err<ConstKey, String> err ->
+                                            problems.add("field " + fieldKey.constKeyToCanonical()
+                                                    + " of a record key: " + err.error());
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+            if (!problems.isEmpty()) return Result.err(String.join("; ", problems));
             return Result.ok(ConstKey.record(entries));
         }
         return Result.err("a " + type.typeDesc()
@@ -141,18 +148,17 @@ public final class Eval {
 
     public static EResult<TList<CodeValue>> recordParts(
             ExprContext xx, QExprId loc, Value value, int count, String what) {
-        var elementsRes = recordElements(xx, loc, value, what);
-        if (elementsRes.hasErrors()) return elementsRes.reerr();
-        var elements = elementsRes.requireValue("Eval::recordParts elements");
+        TList<EResult<CodeValue>> elements;
+        switch (recordElements(xx, loc, value, what)) {
+            case EResult.Ok<TList<EResult<CodeValue>>> ok -> elements = ok.value();
+            case EResult.Failed<TList<EResult<CodeValue>>> f -> {
+                return f.failedReerr();
+            }
+        }
         if (elements.size() != count) {
             return EResult.err(loc, what + ": expected " + count + " parts, got " + elements.size());
         }
-        var out = new TList<CodeValue>(count);
-        for (var element : elements) {
-            if (element.hasErrors()) return element.reerr();
-            out.add(element.requireValue("Eval::recordParts part"));
-        }
-        return EResult.ok(out);
+        return EResult.collect(elements);
     }
 
     public static Opt<TList<Type>> recordElementTypes(ExprContext xx, Type type) {
@@ -190,13 +196,16 @@ public final class Eval {
                     return false;
                 }
                 case RecordField.EvalRes er -> {
-                    var cvOpt = er.result().valueOpt();
-                    if (er.result().hasErrors()
-                            || cvOpt.optIsNone()
-                            || cvOpt.optUnwrap().value().optIsNone()) {
-                        return false;
+                    switch (er.result()) {
+                        case EResult.Failed<CodeValue> f -> {
+                            return false;
+                        }
+                        case EResult.Ok<CodeValue> cvOk -> {
+                            var cv = cvOk.value();
+                            if (cv.value().optIsNone()) return false;
+                            if (!constKeyType(xx, cv.value().optUnwrap().valueType())) return false;
+                        }
                     }
-                    if (!constKeyType(xx, cvOpt.optUnwrap().value().optUnwrap().valueType())) return false;
                 }
             }
         }
@@ -211,6 +220,33 @@ public final class Eval {
 
     public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return xx.target.targetDrop(dropContext(xx), loc, cv);
+    }
+
+    public static boolean isEResult(ExprContext xx, Type type) {
+        return AspectLookup.getMaybe(
+                                xx,
+                                type,
+                                GenTrivialIdentityAspects.TYPE_E_RESULT_DYNAMIC_IDENTITY,
+                                TypeEResultDynamic.class)
+                        .optIsSome()
+                || AspectLookup.getMaybe(
+                                xx,
+                                type,
+                                GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY,
+                                TypeEResultConst.class)
+                        .optIsSome();
+    }
+
+    public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
+        switch (cv.value()) {
+            case Opt.Some<Value> v -> {
+                if (isEResult(xx, v.value().valueType())) {
+                    return EResult.err(loc, "An eresult is discarded: match it (ok, errs, mixed)");
+                }
+            }
+            case Opt.None<Value> none -> {}
+        }
+        return dropValue(xx, loc, cv);
     }
 
     public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding) {

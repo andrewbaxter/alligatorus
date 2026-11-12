@@ -17,10 +17,10 @@ public final class AspectFunctionImportCredentials implements AspectFunction {
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
-        var argRes = SourceSpecs.argValue(loc, argument, "import_credentials");
-        if (argRes.hasErrors()) return argRes.reerr();
-        if (!Eval.recordIsEmpty(
-                xx, argRes.requireValue("import_credentials arg").valueType())) {
+        var erb = new Erb(loc);
+        var argOpt = erb.mustEr(SourceSpecs.argValue(loc, argument, "import_credentials"));
+        if (argOpt.optIsNone()) return erb.failed();
+        if (!Eval.recordIsEmpty(xx, argOpt.optUnwrap().valueType())) {
             return EResult.err(loc, "import_credentials: expected the empty tuple () as argument");
         }
         var credentials = xx.vx.ix.gx.importCredentials;
@@ -34,10 +34,10 @@ public final class AspectFunctionImportCredentials implements AspectFunction {
                             Code.none(loc),
                             EvalOutcome.ofValue(new ValueObjectConst(new TypeStringConst(), entry.getValue()))))));
         }
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
-        return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"), EvalOutcome.ofValue(new Record(IOrderedMap.from(fields)))));
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
+        return EResult.ok(
+                new CodeValue(concatOpt.optUnwrap(), EvalOutcome.ofValue(new Record(IOrderedMap.from(fields)))));
     }
 
     @Override

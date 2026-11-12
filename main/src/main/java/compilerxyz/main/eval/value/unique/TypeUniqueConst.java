@@ -48,14 +48,11 @@ public record TypeUniqueConst() implements Aspect, Type {
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             return switch (data) {
-                case JsonValueObject obj -> {
-                    var decoded = TypeUniqueDynamic.decodeUnique(loc, obj);
-                    if (decoded.hasErrors()) {
-                        yield EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: malformed");
-                    }
-                    yield EResult.ok(
-                            decoded.requireValue("TypeUniqueConst::exporterRootDelegateSelfFromArtifactData decoded"));
-                }
+                case JsonValueObject obj ->
+                    switch (TypeUniqueDynamic.decodeUnique(loc, obj)) {
+                        case EResult.Ok<Unique> ok -> EResult.ok(ok.value());
+                        case EResult.Failed<Unique> f -> f.failedReerr();
+                    };
                 case JsonValueNull ignored ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
                 case JsonValueBoolean b ->

@@ -11,6 +11,7 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefinitionSet;
+import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalOutcome;
@@ -106,8 +107,13 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     public EResult<SourceUnionConstructor> constructor(ExprContext xx, QExprId loc) {
         if (constructorInstance.optIsSome()) return EResult.ok(constructorInstance.optUnwrap());
         var loaderRes = set.install(xx, loc);
-        if (loaderRes.hasErrors()) return loaderRes.reerr();
-        var loader = loaderRes.requireValue("TypeSourceUnionDynamic::constructor loader");
+        DefinitionSetClassLoader loader;
+        switch (loaderRes) {
+            case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
+            case EResult.Failed<DefinitionSetClassLoader> f -> {
+                return f.failedReerr();
+            }
+        }
         Object instance;
         try {
             var cls = Class.forName(SourceUnionEmitter.constructorBinaryNameFor(baseBinaryName), true, loader);
@@ -325,7 +331,14 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         for (var v : body.variants()) deps.add(v.type());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
-                            var defSetVal = defSetAny.requireValue("TypeSourceUnionDynamic::finalizer defSet artifact");
+                            var defSetVal =
+                                    switch (defSetAny) {
+                                        case EResult.Ok<Object> ok -> ok.value();
+                                        case EResult.Failed<Object> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceUnionDynamic::finalizer defSet artifact: "
+                                                            + f.failedErrors());
+                                    };
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             tu.initSetReflectively(set);
                             var variantsIt = body.variants().iterator();
@@ -334,7 +347,14 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                                 var artV = variantsIt.next();
                                 var tRes =
                                         ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, artV.type());
-                                var tVal = tRes.requireValue("TypeSourceUnionDynamic::finalizer variant type");
+                                var tVal =
+                                        switch (tRes) {
+                                            case EResult.Ok<Type> ok -> ok.value();
+                                            case EResult.Failed<Type> f ->
+                                                throw new IllegalStateException(
+                                                        "TypeSourceUnionDynamic::finalizer variant type: "
+                                                                + f.failedErrors());
+                                        };
                                 tu.variants.set(i, new SourceUnionVariant(v.tag, tVal));
                             }
                             return tu;

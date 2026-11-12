@@ -34,17 +34,13 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
                 case CompositeField.Slot slot -> {
                     var raw = CompositeClassEmitter.slotGet(
                             expected, sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(), externalHostValue);
-                    var lifted =
-                            GenAspectLift.getMaybe(xx, slot.type()).optUnwrap().aspectLiftLift(xx, loc, raw);
-                    if (lifted.hasErrors()) {
-                        lifted.drainInto(errors);
-                        continue;
+                    switch (GenAspectLift.getMaybe(xx, slot.type()).optUnwrap().aspectLiftLift(xx, loc, raw)) {
+                        case EResult.Ok<Value> liftedOk ->
+                            parts.put(
+                                    entry.getKey(),
+                                    EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(liftedOk.value()))));
+                        case EResult.Failed<Value> f -> errors.addAll(f.failedErrors());
                     }
-                    parts.put(
-                            entry.getKey(),
-                            EResult.ok(new CodeValue(
-                                    Code.none(loc),
-                                    EvalOutcome.ofValue(lifted.requireValue("TypeCompositeDynamic lift slot")))));
                 }
             }
         }

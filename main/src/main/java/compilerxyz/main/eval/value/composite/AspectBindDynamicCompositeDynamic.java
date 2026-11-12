@@ -12,8 +12,9 @@ import compilerxyz.prelude.util.Opt;
 public record AspectBindDynamicCompositeDynamic(TypeCompositeDynamic type) implements AspectBindDynamic {
     @Override
     public EResult<Opt<BindSubDynamic>> aspectBindDynamicBindDynamic(ExprContext xx, QExprId loc, CodeValue cv) {
-        var sourced = type.instantiate(xx, loc, cv);
-        if (sourced.hasErrors()) return sourced.reerr();
-        return DynUtil.bindDynamicDefault(xx, loc, sourced.requireValue("TypeCompositeDynamic bind dynamic"));
+        return switch (type.instantiate(xx, loc, cv)) {
+            case EResult.Ok<CodeValue> sourcedOk -> DynUtil.bindDynamicDefault(xx, loc, sourcedOk.value());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

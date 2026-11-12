@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.list;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -22,14 +23,16 @@ public record AspectFunctionListNewDynamic(TypeListNewDynamic type) implements A
         }
         var argValue = argument.value().optUnwrap();
         var dynamicElements = new TList<CodeDynamicReg>();
-        var elementsRes = Eval.recordElements(xx, loc, argValue, "list.new (the elements)");
-        if (elementsRes.hasErrors()) return elementsRes.reerr();
-        for (var elemRes : elementsRes.requireValue("list.new elements")) {
-            if (elemRes.hasErrors()) return elemRes.reerr();
-            var dynRes = type.elementToDynamic(xx, loc, elemRes.requireValue("list.new element"));
-            if (dynRes.hasErrors()) return dynRes.reerr();
-            dynamicElements.add(dynRes.requireValue("elementToDynamic"));
+        var erb = new Erb(loc);
+        var elementsOpt = erb.mustEr(Eval.recordElements(xx, loc, argValue, "list.new (the elements)"));
+        if (elementsOpt.optIsNone()) return erb.failed();
+        for (var elemRes : elementsOpt.optUnwrap()) {
+            var elemOpt = erb.mustEr(elemRes);
+            if (elemOpt.optIsNone()) continue;
+            var dynOpt = erb.mustEr(type.elementToDynamic(xx, loc, elemOpt.optUnwrap()));
+            if (dynOpt.optIsSome()) dynamicElements.add(dynOpt.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var b = new JavaBytecodeBuilder(loc);
         var selfRes = b.addCode(loc, self.code());
         if (selfRes.optIsSome()) return EResult.errs(selfRes.optUnwrap());

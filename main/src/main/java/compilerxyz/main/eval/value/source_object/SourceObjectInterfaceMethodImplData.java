@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.source_object;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Expr;
@@ -77,21 +78,21 @@ public final class SourceObjectInterfaceMethodImplData {
         var bodyScope = new Scope(innerVx);
         bodyScope.pushAll(Eval.bodyBuiltinScope(xx));
         TypeSourceObjectDynamic outerType = dtData;
+        var erb = new Erb(bodyLoc);
         if (GenAspectInitialBind.getMaybe(xx, outerType).optIsSome()) {
-            var outerRes = DynUtil.initialBind(xx, bodyLoc, outerType, outerId);
-            if (outerRes.hasErrors()) return outerRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("outer"), outerRes.requireValue("outer binding"));
+            var outerOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, outerType, outerId));
+            if (outerOpt.optIsSome()) bodyScope.pushNamed(new ConstKey.Str("outer"), outerOpt.optUnwrap());
         }
 
         if (GenAspectInitialBind.getMaybe(xx, underlyingType).optIsSome()) {
-            var selfRes = DynUtil.initialBind(xx, bodyLoc, underlyingType, selfId);
-            if (selfRes.hasErrors()) return selfRes.errorsOpt();
-            bodyScope.pushNamed(new ConstKey.Str("inner"), selfRes.requireValue("inner binding"));
+            var selfOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, underlyingType, selfId));
+            if (selfOpt.optIsSome()) bodyScope.pushNamed(new ConstKey.Str("inner"), selfOpt.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return Opt.some(erb.errors());
         var methodArgType = ifaceMethod.argType;
-        var slotsRes = DynUtil.argSignatureSlots(xx, methodArgType);
-        if (slotsRes.hasErrors()) return slotsRes.errorsOpt();
-        var argSlots = slotsRes.requireValue("SourceObjectInterfaceMethodImplData::finish argSignatureSlots");
+        var argSlotsOpt = erb.mustEr(DynUtil.argSignatureSlots(xx, methodArgType));
+        if (argSlotsOpt.optIsNone()) return Opt.some(erb.errors());
+        var argSlots = argSlotsOpt.optUnwrap();
         var paramTypes = new TList<Type>(argSlots.size());
         var argParamIds = new TList<BindingId>(argSlots.size());
         for (var slot : argSlots) {
@@ -103,60 +104,49 @@ public final class SourceObjectInterfaceMethodImplData {
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             int i = 0;
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
-                var bRes = DynUtil.initialBind(xx, bodyLoc, entry.getValue(), argParamIds.get(i));
-                if (bRes.hasErrors()) return bRes.errorsOpt();
-                fields.put(
-                        entry.getKey(),
-                        new ArgumentEntry(
-                                bRes.requireValue("SourceObjectInterfaceMethodImplData::finish record binding"),
-                                entry.getValue()));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, entry.getValue(), argParamIds.get(i)));
                 i++;
+                if (bOpt.optIsNone()) continue;
+                fields.put(entry.getKey(), new ArgumentEntry(bOpt.optUnwrap(), entry.getValue()));
             }
+            if (!erb.errors().isEmpty()) return Opt.some(erb.errors());
             bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentRecordBinding(fields));
         } else {
             if (GenAspectInitialBind.getMaybe(xx, methodArgType).optIsSome()) {
-                var bRes = DynUtil.initialBind(xx, bodyLoc, methodArgType, argParamIds.get(0));
-                if (bRes.hasErrors()) return bRes.errorsOpt();
-                bodyScope.pushNamed(
-                        new ConstKey.Str("arg"),
-                        bRes.requireValue("SourceObjectInterfaceMethodImplData::finish arg binding"));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, methodArgType, argParamIds.get(0)));
+                if (bOpt.optIsNone()) return Opt.some(erb.errors());
+                bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
             }
         }
         compiledArgParamTypes = Opt.some(paramTypes);
         var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, Opt.none(), Opt.none());
 
-        var implResult = ConstEval.constEval(methodXx, implExprAst);
-        if (implResult.hasErrors()) {
-            return implResult.errorsOpt();
-        }
-        var implEv = implResult.requireValue("SourceObjectInterfaceMethodImplData::compile constEval");
-        var implCv = implEv.cv();
-        var convertedResult = Eval.typecheckConvert(methodXx, bodyLoc, TypeForms.registerForm(methodXx, retT), implCv);
-        if (convertedResult.hasErrors()) {
-            return convertedResult.errorsOpt();
-        }
-        var convertedCv = convertedResult.requireValue("SourceObjectInterfaceMethodImplData::compile typecheckConvert");
+        var implEvOpt = erb.mustEr(ConstEval.constEval(methodXx, implExprAst));
+        if (implEvOpt.optIsNone()) return Opt.some(erb.errors());
+        var implCv = implEvOpt.optUnwrap().cv();
+        var convertedOpt =
+                erb.mustEr(Eval.typecheckConvert(methodXx, bodyLoc, TypeForms.registerForm(methodXx, retT), implCv));
+        if (convertedOpt.optIsNone()) return Opt.some(erb.errors());
+        var convertedCv = convertedOpt.optUnwrap();
         CodeDynamic bodyCode;
         Opt<JavaBytecodeReg> bodyResult;
         if (convertedCv.value().optIsSome()) {
-            var dynResult = DynUtil.materialize(methodXx, bodyLoc, convertedCv);
-            if (dynResult.hasErrors()) {
-                return dynResult.errorsOpt();
-            }
-            var dyn = dynResult.requireValue("SourceObjectInterfaceMethodImplData::compile materialize");
+            var dynOpt = erb.mustEr(DynUtil.materialize(methodXx, bodyLoc, convertedCv));
+            if (dynOpt.optIsNone()) return Opt.some(erb.errors());
+            var dyn = dynOpt.optUnwrap();
             bodyCode = dyn.code();
             bodyResult = Opt.some(dyn.reg());
         } else {
-            var bodyCodeRes = CodeDynamic.castRequired(
-                    bodyLoc, convertedCv.code(), "Interface method impl body produced no compile-time value");
-            if (bodyCodeRes.hasErrors()) return bodyCodeRes.errorsOpt();
+            var bodyCodeOpt = erb.mustEr(CodeDynamic.castRequired(
+                    bodyLoc, convertedCv.code(), "Interface method impl body produced no compile-time value"));
+            if (bodyCodeOpt.optIsNone()) return Opt.some(erb.errors());
             if (!convertedCv.controlEnded()) {
                 return Opt.some(TList.of(ExprErr.opaque(
                         bodyLoc,
                         "Interface method " + ifaceMethod.key.constKeyToCanonical()
                                 + " impl body produces no value but declares a return type")));
             }
-            bodyCode = bodyCodeRes.requireValue("bodyCode");
+            bodyCode = bodyCodeOpt.optUnwrap();
             bodyResult = Opt.none();
         }
 

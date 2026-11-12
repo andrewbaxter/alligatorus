@@ -7,6 +7,7 @@ import compilerxyz.main.syntax.SourceLiteral;
 import compilerxyz.main.syntax.UnaryOperator;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import java.util.function.Function;
 
 public final class TestMb {
     private long nextPhraseId = 0;
@@ -253,6 +254,14 @@ public final class TestMb {
         return call(builtin("throw"), value);
     }
 
+    public SourceExpr eresultCveOk(SourceExpr value) {
+        return call(field(call(typesEresult(), typesCve()), str("ok")), value);
+    }
+
+    public SourceExpr useValue(SourceExpr useResult) {
+        return matchEr(useResult, "__use_r", scopeUse("__use_r"), errs -> panic(str("binding use failed")));
+    }
+
     public SourceExpr bindingDropViaUse() {
         return call(
                 builtin("eval", "drop_value"),
@@ -261,7 +270,7 @@ public final class TestMb {
                         new RecordPair("loc", field(scopeUse("arg"), str("loc"))),
                         new RecordPair(
                                 "cv",
-                                pipe(
+                                useValue(pipe(
                                         scopeUse("outer"),
                                         field(evalBinding(), str("use")),
                                         recordOf(TList.of(
@@ -274,7 +283,7 @@ public final class TestMb {
                                                         "code",
                                                         call(
                                                                 builtin("eval", "code_none"),
-                                                                field(scopeUse("arg"), str("loc")))))))))));
+                                                                field(scopeUse("arg"), str("loc"))))))))))));
     }
 
     public SourceExpr define() {
@@ -564,19 +573,11 @@ public final class TestMb {
     }
 
     public SourceExpr constEvalCode(SourceExpr constEvalCall) {
-        return matchOf(
+        return matchEr(
                 constEvalCall,
-                str("__ce_p"),
-                TList.of(
-                        new Branch(
-                                str("ok"),
-                                call(
-                                        field(call(typesEresult(), typesCode()), str("ok")),
-                                        field(scopeUse("__ce_p"), str("code")))),
-                        new Branch(
-                                str("errs"),
-                                call(field(call(typesEresult(), typesCode()), str("errs")), scopeUse("__ce_p")))),
-                Opt.none());
+                "__ce_p",
+                call(field(call(typesEresult(), typesCode()), str("ok")), field(scopeUse("__ce_p"), str("code"))),
+                errs -> call(field(call(typesEresult(), typesCode()), str("errs")), errs));
     }
 
     public SourceExpr tryCatchFinally(SourceExpr body, Opt<Catch> catchClause, Opt<SourceExpr> finallyBlock) {
@@ -594,6 +595,21 @@ public final class TestMb {
     public record RecordPair(String key, SourceExpr value) {}
 
     public record Branch(SourceExpr condition, SourceExpr body) {}
+
+    public SourceExpr matchEr(SourceExpr base, String key, SourceExpr ok, Function<SourceExpr, SourceExpr> errs) {
+        return matchOf(
+                base,
+                str(key),
+                TList.of(
+                        new Branch(str("ok"), ok),
+                        new Branch(str("errs"), errs.apply(scopeUse(key))),
+                        new Branch(str("mixed"), errs.apply(field(scopeUse(key), str("errs"))))),
+                Opt.none());
+    }
+
+    public SourceExpr erValue(SourceExpr base) {
+        return matchEr(base, "__er_v", scopeUse("__er_v"), errs -> panic(str("eresult has errors")));
+    }
 
     public record Catch(String name, SourceExpr exceptionType, SourceExpr body) {}
 

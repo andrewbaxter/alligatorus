@@ -12,7 +12,7 @@ import compilerxyz.prelude.util.TList;
 
 public record BindingIteratorSlot(BindingId iteratorSlot) implements Binding {
     @Override
-    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+    public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
         throw new IllegalStateException(
                 "BindingIteratorSlot: loop iterator lives in a local slot, never resolved by name");
     }

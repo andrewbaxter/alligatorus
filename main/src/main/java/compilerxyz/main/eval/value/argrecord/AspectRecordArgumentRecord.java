@@ -29,10 +29,9 @@ public record AspectRecordArgumentRecord(TypeArgumentRecord type) implements Asp
             var key = entry.getKey();
             out.put(
                     key,
-                    EResult.ok(entry.getValue()
+                    entry.getValue()
                             .binding()
-                            .bindingUse(
-                                    xx, loc, new BindingSetterArgumentField(key, record.setter()), Code.none(loc))));
+                            .bindingUse(xx, loc, new BindingSetterArgumentField(key, record.setter()), Code.none(loc)));
         }
         return out;
     }

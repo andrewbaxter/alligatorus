@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.list;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -33,11 +34,12 @@ public final class AspectFunctionListConstructorConst implements AspectFunction 
         }
         var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
         var listType = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
-        return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
-                EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeList(listType), listType))));
+        return switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
+            case EResult.Ok<Code> ok ->
+                EResult.ok(new CodeValue(
+                        ok.value(), EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeList(listType), listType))));
+            case EResult.Failed<Code> f -> f.failedReerr();
+        };
     }
 
     @Override

@@ -13,17 +13,19 @@ public record ArtifactExporterSourceObject(TypeSourceObjectDynamic type) impleme
     @Override
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         var emitted = type.exporter(xx, loc);
-        if (emitted.hasErrors()) return emitted.reerr();
-        return emitted.requireValue("ArtifactExporterSourceObject::export emitted")
-                .artifactExporterExport(xx, loc, self);
+        return switch (emitted) {
+            case EResult.Ok<ArtifactExporter> ok -> ok.value().artifactExporterExport(xx, loc, self);
+            case EResult.Failed<ArtifactExporter> f -> f.failedReerr();
+        };
     }
 
     @Override
     public EResult<Object> artifactExporterImportFromData(
             ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
         var emitted = type.exporter(xx, loc);
-        if (emitted.hasErrors()) return emitted.reerr();
-        return emitted.requireValue("ArtifactExporterSourceObject::import emitted")
-                .artifactExporterImportFromData(xx, loc, id, data);
+        return switch (emitted) {
+            case EResult.Ok<ArtifactExporter> ok -> ok.value().artifactExporterImportFromData(xx, loc, id, data);
+            case EResult.Failed<ArtifactExporter> f -> f.failedReerr();
+        };
     }
 }

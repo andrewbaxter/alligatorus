@@ -174,14 +174,19 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         if (cv.value().optIsSome() && typeIsEqual(xx, cv.value().optUnwrap().valueType())) {
             return EResult.ok(cv);
         }
-        var sourceRes = DynUtil.valueReg(xx, loc, cv);
-        if (sourceRes.hasErrors()) return sourceRes.reerr();
+        CodeDynamicReg sourceDyn;
+        switch (DynUtil.valueReg(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> sourceDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.invokeStatic(
                 storeName,
                 "fromOpt",
                 JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JavaDataDescriptor.fromClass(Opt.class))),
-                b.reg(sourceRes.requireValue("TypeOptionSpecializedDynamic::typeCastFrom source")));
+                b.reg(sourceDyn));
         return EResult.ok(DynUtil.regToValue(b.code(), out, this));
     }
 
@@ -196,14 +201,19 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         if (twin.optIsNone()) {
             return EResult.err(loc, "Cannot convert " + typeDesc() + " to " + destType.typeDesc());
         }
-        var sourceRes = DynUtil.valueReg(xx, loc, cv);
-        if (sourceRes.hasErrors()) return sourceRes.reerr();
+        CodeDynamicReg sourceDyn;
+        switch (DynUtil.valueReg(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> sourceDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.invokeVirtual(
                 storeName,
                 "toOpt",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Opt.class), TList.of()),
-                b.reg(sourceRes.requireValue("TypeOptionSpecializedDynamic::typeCastTo source")));
+                b.reg(sourceDyn));
         return EResult.ok(DynUtil.regToValue(b.code(), out, twin.optUnwrap()));
     }
 

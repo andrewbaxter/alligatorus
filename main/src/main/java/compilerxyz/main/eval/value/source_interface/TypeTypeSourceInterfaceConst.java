@@ -137,10 +137,12 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var tt = MustCast.mustCast(TypeTypeSourceInterfaceConst.class, self);
             var iRes = Exporters.exportType(xx, loc, tt.type);
-            if (iRes.hasErrors()) return iRes.reerr();
-            var body = new ArtifactDataSourceInterfaceType(
-                    Opt.some(iRes.requireValue("TypeTypeSourceInterfaceConst::export interface")));
-            return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceInterfaceTypeCodec.toValue(body))));
+            return switch (iRes) {
+                case EResult.Ok<Artifact> ok ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceInterfaceTypeCodec.toValue(
+                            new ArtifactDataSourceInterfaceType(Opt.some(ok.value()))))));
+                case EResult.Failed<Artifact> f -> f.failedReerr();
+            };
         }
 
         @Override
@@ -158,10 +160,12 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
                 return EResult.err(loc, "TypeTypeSourceInterfaceConst data: missing interface");
             }
             var iRes = ArtifactSupport.importArtifact(xx, loc, body.interface_().optUnwrap());
-            if (iRes.hasErrors()) return iRes.reerr();
-            return EResult.ok(new TypeTypeSourceInterfaceConst(MustCast.mustCast(
-                    TypeSourceInterfaceDynamic.class,
-                    iRes.requireValue("TypeTypeSourceInterfaceConst::import interface"))));
+            return switch (iRes) {
+                case EResult.Ok<Object> ok ->
+                    EResult.ok(new TypeTypeSourceInterfaceConst(
+                            MustCast.mustCast(TypeSourceInterfaceDynamic.class, ok.value())));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 }

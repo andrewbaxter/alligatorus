@@ -68,8 +68,8 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
 
     record SourceObjectNewConstBinding(Value value) implements Binding {
         @Override
-        public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
-            return new CodeValue(Code.none(loc), EvalOutcome.ofValue(value));
+        public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+            return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(value)));
         }
 
         @Override
@@ -127,10 +127,12 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
             var dt = MustCast.mustCast(TypeSourceObjectNewDynamic.class, self).type;
             return ArtifactSupport.implExportIndependentArtifact(xx, dt.newArtifactIdCell, () -> {
                 var objectArtRes = Exporters.exportType(xx, loc, dt);
-                if (objectArtRes.hasErrors()) return objectArtRes.reerr();
-                var body = new ArtifactDataSourceObjectNew(
-                        objectArtRes.requireValue("TypeSourceObjectNewDynamic::export object"));
-                return EResult.ok(makeBody.apply(ArtifactDataSourceObjectNewCodec.toValue(body)));
+                return switch (objectArtRes) {
+                    case EResult.Ok<Artifact> ok ->
+                        EResult.ok(makeBody.apply(
+                                ArtifactDataSourceObjectNewCodec.toValue(new ArtifactDataSourceObjectNew(ok.value()))));
+                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                };
             });
         }
 
@@ -163,7 +165,13 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, objectArt);
                             var parentVal =
-                                    parentAny.requireValue("TypeSourceObjectNewDynamic::finalizer parent object");
+                                    switch (parentAny) {
+                                        case EResult.Ok<Object> ok -> ok.value();
+                                        case EResult.Failed<Object> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceObjectNewDynamic::finalizer parent object: "
+                                                            + f.failedErrors());
+                                    };
                             var dtData = MustCast.mustCast(TypeSourceObjectDynamic.class, parentVal);
                             dtData.newArtifactIdCell.set(idValue);
                             return new TypeSourceObjectNewDynamic(dtData);

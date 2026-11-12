@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.object;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
@@ -23,13 +24,13 @@ public final class AspectOperatorEqObjectIdentity implements AspectOperatorEq {
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "identity eq: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
-        var refRes = DynUtil.materialize(xx, loc, reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        var erb = new Erb(loc);
+        var baseOpt = erb.mustEr(DynUtil.materialize(xx, loc, base));
+        var refOpt = erb.mustEr(DynUtil.materialize(xx, loc, reference));
+        if (baseOpt.optIsNone() || refOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("eq base"));
-        var refReg = b.reg(refRes.requireValue("eq reference"));
+        var baseReg = b.reg(baseOpt.optUnwrap());
+        var refReg = b.reg(refOpt.optUnwrap());
         var differ = new JumpKey();
         var end = new JumpKey();
         b.branch(Opcodes.IF_ACMPNE, differ, baseReg, refReg);

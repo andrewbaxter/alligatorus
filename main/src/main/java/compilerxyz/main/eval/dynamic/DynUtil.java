@@ -9,6 +9,7 @@ import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -21,6 +22,9 @@ import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectDynamicBoxed;
+import compilerxyz.main.gen.AspectElementUseDynamic;
+import compilerxyz.main.gen.AspectInitialBind;
+import compilerxyz.main.gen.AspectRecord;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConstDynamic;
@@ -44,11 +48,11 @@ public final class DynUtil {
     public record ArgSignatureSlot(Type elementType, JavaDataDescriptor jvmDesc) {}
 
     public static EResult<Binding> initialBind(ExprContext xx, QExprId loc, Type type, BindingId id) {
-        var aspectRes = GenAspectInitialBind.get(xx, loc, type);
-        if (aspectRes.hasErrors()) return aspectRes.reerr();
-        return aspectRes
-                .requireValue("DynUtil.initialBind aspect")
-                .aspectInitialBindInitialBind(xx, loc, new BindingSlotDynamic(id));
+        return switch (GenAspectInitialBind.get(xx, loc, type)) {
+            case EResult.Ok<AspectInitialBind> ok ->
+                ok.value().aspectInitialBindInitialBind(xx, loc, new BindingSlotDynamic(id));
+            case EResult.Failed<AspectInitialBind> f -> f.failedReerr();
+        };
     }
 
     public static EResult<TList<ArgSignatureSlot>> argSignatureSlots(ExprContext xx, Type argType) {
@@ -112,17 +116,16 @@ public final class DynUtil {
         if (bindDynOpt.optIsNone()) {
             return EResult.err(loc, "Type (" + vtype.typeDesc() + ") is missing aspect AspectBindDynamic");
         }
-        var subRes = bindDynOpt.optUnwrap().aspectBindDynamicBindDynamic(xx, loc, cv);
-        if (subRes.hasErrors()) {
-            return subRes.reerr();
-        }
-        var subOpt = subRes.requireValue("DynUtil::bindViaTarget bindDynamic");
+        var erb = new Erb(loc);
+        var subResOpt = erb.mustEr(bindDynOpt.optUnwrap().aspectBindDynamicBindDynamic(xx, loc, cv));
+        if (subResOpt.optIsNone()) return erb.failed();
+        var subOpt = subResOpt.optUnwrap();
         if (subOpt.optIsNone()) {
             return EResult.err(loc, "Type (" + vtype.typeDesc() + ") returned None from AspectBindDynamic");
         }
-        var targetRes = jvmTarget(xx, loc);
-        if (targetRes.hasErrors()) return targetRes.reerr();
-        var bound = targetRes.requireValue("DynUtil::bindViaTarget jvm target").bindSlot(loc, subOpt.optUnwrap());
+        var targetOpt = erb.mustEr(jvmTarget(xx, loc));
+        if (targetOpt.optIsNone()) return erb.failed();
+        var bound = targetOpt.optUnwrap().bindSlot(loc, subOpt.optUnwrap());
         Code wrappingCode = Code.target(bound.code);
         Binding binding = new BindingDynamicBinding(bound.id, vtype);
         return EResult.ok(new AspectBind.BindResult(wrappingCode, binding));
@@ -136,12 +139,10 @@ public final class DynUtil {
             return EResult.ok(Opt.none());
         }
         var vtype = cv.value().optUnwrap().valueType();
-        var dynRes = valueReg(xx, loc, cv);
-        if (dynRes.hasErrors()) {
-            return dynRes.reerr();
-        }
-        var dyn = dynRes.requireValue("DynUtil::bindDynamicDefault valueReg");
-        return EResult.ok(Opt.some(new BindSubDynamic(dyn, vtype)));
+        return switch (valueReg(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(Opt.some(new BindSubDynamic(ok.value(), vtype)));
+            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+        };
     }
 
     public static Opt<ValueDynamic> runtimeValue(Value value) {
@@ -213,15 +214,17 @@ public final class DynUtil {
         if (consumeOpt.optIsNone()) {
             return EResult.err(loc, "value of type " + vtype.typeDesc() + " has no runtime form");
         }
-        var consumed = consumeOpt.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv);
-        if (consumed.hasErrors()) return consumed.reerr();
-        return valueReg(xx, loc, consumed.requireValue("DynUtil::materialize consumed"));
+        return switch (consumeOpt.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv)) {
+            case EResult.Ok<CodeValue> ok -> valueReg(xx, loc, ok.value());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 
     public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, Type as, CodeValue cv) {
-        var converted = Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, as), cv);
-        if (converted.hasErrors()) return converted.reerr();
-        return materialize(xx, loc, converted.requireValue("DynUtil::materialize convert"));
+        return switch (Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, as), cv)) {
+            case EResult.Ok<CodeValue> ok -> materialize(xx, loc, ok.value());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 
     public static CodeValue methodRefOn(CodeValue receiver, Type methodType) {
@@ -233,18 +236,20 @@ public final class DynUtil {
     }
 
     public static EResult<CodeValue> consumeThenRestamp(ExprContext xx, QExprId loc, CodeValue cv, Type type) {
-        var registerRes = registerType(xx, loc, type);
-        if (registerRes.hasErrors()) return registerRes.reerr();
-        var register = registerRes.requireValue("DynUtil::consumeThenRestamp register");
+        var erb = new Erb(loc);
+        var registerOpt = erb.mustEr(registerType(xx, loc, type));
+        if (registerOpt.optIsNone()) return erb.failed();
+        var register = registerOpt.optUnwrap();
         if (cv.value().optIsSome() && sourceOf(cv.value().optUnwrap()).optIsSome()) {
             return EResult.ok(dynamicCastKeepingSource(cv, register));
         }
         var valueType = cv.value().optUnwrap().valueType();
-        var consumedRes = GenAspectConstDynamic.getMaybe(xx, valueType).optIsSome()
-                ? materialize(xx, loc, TypeForms.dynamicForm(xx, valueType), cv)
-                : materialize(xx, loc, cv);
-        if (consumedRes.hasErrors()) return consumedRes.reerr();
-        var consumed = consumedRes.requireValue("DynUtil::consumeThenRestamp consumed");
+        var consumedOpt = erb.mustEr(
+                GenAspectConstDynamic.getMaybe(xx, valueType).optIsSome()
+                        ? materialize(xx, loc, TypeForms.dynamicForm(xx, valueType), cv)
+                        : materialize(xx, loc, cv));
+        if (consumedOpt.optIsNone()) return erb.failed();
+        var consumed = consumedOpt.optUnwrap();
         return EResult.ok(regToValue(consumed.code(), consumed.reg(), register));
     }
 
@@ -258,9 +263,10 @@ public final class DynUtil {
 
     public static EResult<CodeValue> registerValue(
             ExprContext xx, QExprId loc, CodeDynamic code, JavaBytecodeReg reg, Type declared) {
-        var registerRes = registerType(xx, loc, declared);
-        if (registerRes.hasErrors()) return registerRes.reerr();
-        return EResult.ok(regToValue(code, reg, registerRes.requireValue("DynUtil::registerValue register")));
+        return switch (registerType(xx, loc, declared)) {
+            case EResult.Ok<Type> ok -> EResult.ok(regToValue(code, reg, ok.value()));
+            case EResult.Failed<Type> f -> f.failedReerr();
+        };
     }
 
     public static CodeValue dynamicCastKeepingSource(CodeValue cv, Type type) {
@@ -278,12 +284,17 @@ public final class DynUtil {
 
     public static EResult<CodeValue> typeConstructRuntime(
             ExprContext xx, QExprId loc, CodeValue self, CodeValue argument, JavaStaticMethodRef construct) {
-        var argRes = materialize(xx, loc, GenType.dynamicType(), argument);
-        if (argRes.hasErrors()) return argRes.reerr();
+        CodeDynamicReg arg;
+        switch (materialize(xx, loc, GenType.dynamicType(), argument)) {
+            case EResult.Ok<CodeDynamicReg> ok -> arg = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, self.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        var element = b.reg(argRes.requireValue("DynUtil::typeConstructRuntime element"));
+        var element = b.reg(arg);
         var xxReg = b.getStatic(
                 TargetDynamic.evalRootOf(xx), EvalRootEmitter.EXPR_CONTEXT_FIELD, EvalRootEmitter.DESC_EXPR_CONTEXT);
         var out = b.invokeStatic(construct, xxReg, element);
@@ -318,11 +329,13 @@ public final class DynUtil {
 
     public static EResult<CodeValue> elementUse(
             ExprContext xx, QExprId loc, Type elementType, JavaBytecodeReg element, JavaBytecodeBuilder b) {
-        var useRes = GenAspectElementUseDynamic.get(xx, loc, elementType);
-        if (useRes.hasErrors()) return useRes.reerr();
-        return useRes.requireValue("DynUtil::elementUse AspectElementUseDynamic")
-                .aspectElementUseDynamicElementUseDynamic(
-                        xx, loc, new ValueDynamicSource.Reg(element), Code.target(b.code()));
+        return switch (GenAspectElementUseDynamic.get(xx, loc, elementType)) {
+            case EResult.Ok<AspectElementUseDynamic> ok ->
+                ok.value()
+                        .aspectElementUseDynamicElementUseDynamic(
+                                xx, loc, new ValueDynamicSource.Reg(element), Code.target(b.code()));
+            case EResult.Failed<AspectElementUseDynamic> f -> f.failedReerr();
+        };
     }
 
     public static EResult<CodeValue> dynamicSet(ExprContext xx, QExprId loc, CodeValue self, CodeValue value) {
@@ -330,9 +343,13 @@ public final class DynUtil {
             throw new IllegalStateException("dynamicSet called with absent value in self_");
         }
         var selfDyn = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
-        var valueRes = materialize(xx, loc, selfDyn.type(), value);
-        if (valueRes.hasErrors()) return valueRes.reerr();
-        var valueDyn = valueRes.requireValue("DynUtil::dynamicSet value");
+        CodeDynamicReg valueDyn;
+        switch (materialize(xx, loc, selfDyn.type(), value)) {
+            case EResult.Ok<CodeDynamicReg> ok -> valueDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
         var selfCodeRes = b.addCode(loc, self.code());
         if (selfCodeRes.optIsSome()) return EResult.errs(selfCodeRes.optUnwrap());
@@ -371,35 +388,38 @@ public final class DynUtil {
             }
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
             var convertedValue = converted.value().optUnwrap();
-            var fieldCvs = GenAspectRecord.get(xx, loc, convertedValue.valueType())
-                    .requireValue("DynUtil::destructurePositional record value")
-                    .aspectRecordTakeFields(xx, loc, convertedValue);
+            var fieldCvs =
+                    switch (GenAspectRecord.get(xx, loc, convertedValue.valueType())) {
+                        case EResult.Ok<AspectRecord> ok -> ok.value().aspectRecordTakeFields(xx, loc, convertedValue);
+                        case EResult.Failed<AspectRecord> f ->
+                            throw new IllegalStateException(
+                                    "DynUtil::destructurePositional record value: " + f.failedErrors());
+                    };
             if (fieldTypes.size() != fieldCvs.size()) {
                 throw new IllegalStateException(
                         "DynUtil::destructurePositional: record fieldTypes/takeFields size mismatch");
             }
             var args = new TList<CodeDynamicReg>(fieldTypes.size());
+            var erb = new Erb(loc);
             for (var entry : fieldTypes.entrySet()) {
                 var cvResOpt = fieldCvs.getOpt(entry.getKey());
                 if (cvResOpt.optIsNone()) {
-                    return EResult.err(
-                            loc,
-                            "DynUtil::destructurePositional: record missing field '"
-                                    + entry.getKey().constKeyToCanonical() + "'");
+                    erb.errPush("DynUtil::destructurePositional: record missing field '"
+                            + entry.getKey().constKeyToCanonical() + "'");
+                    continue;
                 }
-                var cvRes = cvResOpt.optUnwrap();
-                if (cvRes.hasErrors()) return cvRes.reerr();
-                var argDyn = materialize(
-                        xx, loc, entry.getValue(), cvRes.requireValue("DynUtil::destructurePositional element"));
-                if (argDyn.hasErrors()) return argDyn.reerr();
-                args.add(argDyn.requireValue("DynUtil::destructurePositional elem"));
+                var cvOpt = erb.mustEr(cvResOpt.optUnwrap());
+                if (cvOpt.optIsNone()) continue;
+                var argDyn = erb.mustEr(materialize(xx, loc, entry.getValue(), cvOpt.optUnwrap()));
+                if (argDyn.optIsSome()) args.add(argDyn.optUnwrap());
             }
+            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             return EResult.ok(new Positional(converted.code(), args));
         }
-        var argDyn = materialize(xx, loc, converted);
-        if (argDyn.hasErrors()) return argDyn.reerr();
-        return EResult.ok(
-                new Positional(Code.none(loc), TList.of(argDyn.requireValue("DynUtil::destructurePositional arg"))));
+        return switch (materialize(xx, loc, converted)) {
+            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(new Positional(Code.none(loc), TList.of(ok.value())));
+            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+        };
     }
 
     public record MethodRefArg(CodeValue receiver, CodeValue methodArgs) {}
@@ -472,19 +492,22 @@ public final class DynUtil {
             }
             methodArgs = xx.target.targetRecord(xx, loc, Code.none(loc), rest);
         } else {
-            var partsRes = Eval.recordParts(xx, loc, argVal, 2, desc + " (receiver, argument)");
-            if (partsRes.hasErrors()) return partsRes.reerr();
-            var parts = partsRes.requireValue("DynUtil::methodRefSplitArgument parts");
+            TList<CodeValue> parts;
+            switch (Eval.recordParts(xx, loc, argVal, 2, desc + " (receiver, argument)")) {
+                case EResult.Ok<TList<CodeValue>> ok -> parts = ok.value();
+                case EResult.Failed<TList<CodeValue>> f -> {
+                    return f.failedReerr();
+                }
+            }
             receiverRes = EResult.ok(parts.get(0));
             methodArgs = parts.get(1);
         }
-        if (receiverRes.hasErrors()) return receiverRes.reerr();
-        var receiver = receiverRes.requireValue("DynUtil::methodRefSplitArgument receiver");
-        var receiverCode = Eval.codeConcat(xx, loc, argument.code(), receiver.code());
-        if (receiverCode.hasErrors()) return receiverCode.reerr();
-        return EResult.ok(new MethodRefArg(
-                new CodeValue(
-                        receiverCode.requireValue("DynUtil::methodRefSplitArgument receiver code"), receiver.outcome()),
-                methodArgs));
+        var erb = new Erb(loc);
+        var receiverOpt = erb.mustEr(receiverRes);
+        if (receiverOpt.optIsNone()) return erb.failed();
+        var receiver = receiverOpt.optUnwrap();
+        var receiverCodeOpt = erb.mustEr(Eval.codeConcat(xx, loc, argument.code(), receiver.code()));
+        if (receiverCodeOpt.optIsNone()) return erb.failed();
+        return EResult.ok(new MethodRefArg(new CodeValue(receiverCodeOpt.optUnwrap(), receiver.outcome()), methodArgs));
     }
 }

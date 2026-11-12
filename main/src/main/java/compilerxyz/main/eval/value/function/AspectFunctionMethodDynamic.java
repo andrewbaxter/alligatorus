@@ -5,7 +5,9 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.gen.AspectFunction;
+import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.prelude.util.Opt;
 
 public record AspectFunctionMethodDynamic(TypeMethodDynamic type) implements AspectFunction {
@@ -17,7 +19,6 @@ public record AspectFunctionMethodDynamic(TypeMethodDynamic type) implements Asp
                 loc,
                 self,
                 argument,
-                "TypeMethodDynamic",
                 type.arg(),
                 type.ret(),
                 type.klass(),
@@ -29,6 +30,7 @@ public record AspectFunctionMethodDynamic(TypeMethodDynamic type) implements Asp
 
     @Override
     public Opt<Type> aspectFunctionExceptionType(ExprContext xx, QExprId loc, CodeValue self) {
-        return Opt.none();
+        if (!type.throwsCompileErrors()) return Opt.none();
+        return Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType()));
     }
 }

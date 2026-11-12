@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.bool;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
@@ -22,13 +23,13 @@ public final class AspectOperatorEqBoolDynamic implements AspectOperatorEq {
         if (base.value().optIsNone() || reference.value().optIsNone()) {
             return EResult.err(loc, "bool eq: operand has no value");
         }
-        var baseRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base);
-        if (baseRes.hasErrors()) return baseRes.reerr();
-        var refRes = DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference);
-        if (refRes.hasErrors()) return refRes.reerr();
+        var erb = new Erb(loc);
+        var baseDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base));
+        var refDynOpt = erb.mustEr(DynUtil.materialize(xx, loc, new TypeBoolDynamic(), reference));
+        if (baseDynOpt.optIsNone() || refDynOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);
-        var baseReg = b.reg(baseRes.requireValue("eq base"));
-        var refReg = b.reg(refRes.requireValue("eq reference"));
+        var baseReg = b.reg(baseDynOpt.optUnwrap());
+        var refReg = b.reg(refDynOpt.optUnwrap());
         var differ = new JumpKey();
         var end = new JumpKey();
         b.branch(Opcodes.IF_ICMPNE, differ, baseReg, refReg);

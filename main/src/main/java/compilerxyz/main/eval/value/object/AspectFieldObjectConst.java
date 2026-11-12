@@ -44,9 +44,12 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
         if (holderHasField) {
             CodeValue selfLifted = self;
             if (!DynUtil.dynamicHasCode(self)) {
-                var liftRes = new ConvertObjectConst(type).convertToDynamic(xx, loc, self);
-                if (liftRes.hasErrors()) return liftRes.reerr();
-                selfLifted = liftRes.requireValue(type.typeDesc() + "::field lift");
+                switch (new ConvertObjectConst(type).convertToDynamic(xx, loc, self)) {
+                    case EResult.Ok<CodeValue> ok -> selfLifted = ok.value();
+                    case EResult.Failed<CodeValue> failed -> {
+                        return failed.failedReerr();
+                    }
+                }
             }
             return new AspectFieldObjectDynamic(GenType.Holder.INSTANCE).aspectFieldField(xx, loc, selfLifted, key);
         }

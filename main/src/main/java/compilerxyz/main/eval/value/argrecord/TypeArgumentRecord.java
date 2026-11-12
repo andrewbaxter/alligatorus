@@ -111,16 +111,18 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
             var key = destEntry.getKey();
             var srcEntryOpt = record.fields().getOpt(key);
             if (srcEntryOpt.optIsNone()) {
-                return EResult.err(
-                        loc, "ArgumentRecord::typeCastTo: missing field '" + key.constKeyToCanonical() + "'");
+                erb.errPush("ArgumentRecord::typeCastTo: missing field '" + key.constKeyToCanonical() + "'");
+                continue;
             }
             var srcEntry = srcEntryOpt.optUnwrap();
-            var srcCv = srcEntry.binding()
-                    .bindingUse(xx, loc, new BindingSetterArgumentField(key, record.setter()), Code.none(loc));
-            var convOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, destEntry.getValue(), srcCv));
-            if (convOpt.optIsNone()) return EResult.errs(erb.errors());
+            var srcCvOpt = erb.mustEr(srcEntry.binding()
+                    .bindingUse(xx, loc, new BindingSetterArgumentField(key, record.setter()), Code.none(loc)));
+            if (srcCvOpt.optIsNone()) continue;
+            var convOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, destEntry.getValue(), srcCvOpt.optUnwrap()));
+            if (convOpt.optIsNone()) continue;
             convertedFields.put(key, EResult.ok(convOpt.optUnwrap()));
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         return EResult.ok(xx.target.targetRecord(xx, loc, cv.code(), convertedFields));
     }
 

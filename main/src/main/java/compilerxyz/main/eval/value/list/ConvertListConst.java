@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.list;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -23,13 +24,14 @@ public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
         var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
         var elements = new TList<CodeDynamicReg>();
+        var erb = new Erb(loc);
         for (var data : TypeListConst.hostElements(
                 MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                         .data())) {
-            var elementRes = ConstHost.elementRegister(xx, loc, elementType, data);
-            if (elementRes.hasErrors()) return elementRes.reerr();
-            elements.add(elementRes.requireValue("TypeListConst::toDynamic element"));
+            var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, data));
+            if (elementOpt.optIsSome()) elements.add(elementOpt.optUnwrap());
         }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());

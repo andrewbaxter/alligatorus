@@ -58,9 +58,11 @@ public record TypeExpr() implements Aspect, Type, Value {
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var expr = MustCast.mustCast(Expr.class, self);
             var artRes = ExprArtifacts.exprToArtifact(xx, expr);
-            if (artRes.hasErrors()) return artRes.reerr();
-            return EResult.ok(new Artifact.Inline(
-                    makeBody.apply(ArtifactExprCodec.toValue(artRes.requireValue("TypeExpr::export artifact")))));
+            return switch (artRes) {
+                case EResult.Ok<ArtifactExpr> ok ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactExprCodec.toValue(ok.value()))));
+                case EResult.Failed<ArtifactExpr> f -> f.failedReerr();
+            };
         }
 
         @Override
@@ -73,8 +75,10 @@ public record TypeExpr() implements Aspect, Type, Value {
                 throw new CacheDamaged("TypeExpr data: failed to parse ArtifactExpr: " + e.getMessage());
             }
             var exprRes = ExprArtifacts.exprFromArtifact(xx, body);
-            if (exprRes.hasErrors()) return exprRes.reerr();
-            return EResult.ok(exprRes.requireValue("TypeExpr::import expr"));
+            return switch (exprRes) {
+                case EResult.Ok<Expr> ok -> EResult.ok(ok.value());
+                case EResult.Failed<Expr> f -> f.failedReerr();
+            };
         }
     };
 
@@ -90,9 +94,10 @@ public record TypeExpr() implements Aspect, Type, Value {
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             var exprRes = DELEGATE.exporterRootDelegateSelfFromArtifactData(xx, loc, id, data);
-            if (exprRes.hasErrors()) return exprRes.reerr();
-            return EResult.ok(new StagedExprCell(
-                    MustCast.mustCast(Expr.class, exprRes.requireValue("TypeExpr::import data expr"))));
+            return switch (exprRes) {
+                case EResult.Ok<Object> ok -> EResult.ok(new StagedExprCell(MustCast.mustCast(Expr.class, ok.value())));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
         }
     };
 

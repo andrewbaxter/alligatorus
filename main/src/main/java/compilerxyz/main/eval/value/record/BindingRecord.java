@@ -4,6 +4,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
@@ -16,22 +17,20 @@ import compilerxyz.prelude.util.TOrderedMap;
 
 public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) implements Binding {
     @Override
-    public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+    public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+        var erb = new Erb(loc);
         var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
         for (var entry : fields.entrySet()) {
-            parts.put(
-                    entry.getKey(),
-                    switch (entry.getValue()) {
-                        case RecordScopeField.Scope s ->
-                            EResult.ok(s.binding()
-                                    .bindingUse(
-                                            xx,
-                                            loc,
-                                            new BindingSetterRecordField(entry.getKey(), setter),
-                                            Code.none(loc)));
-                    });
+            switch (entry.getValue()) {
+                case RecordScopeField.Scope s -> {
+                    var useOpt = erb.mustEr(s.binding()
+                            .bindingUse(xx, loc, new BindingSetterRecordField(entry.getKey(), setter), Code.none(loc)));
+                    if (useOpt.optIsSome()) parts.put(entry.getKey(), EResult.ok(useOpt.optUnwrap()));
+                }
+            }
         }
-        return xx.target.targetRecord(xx, loc, code, parts);
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        return EResult.ok(xx.target.targetRecord(xx, loc, code, parts));
     }
 
     @Override
@@ -70,13 +69,17 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
                                         .optUnwrap())
                         .binding());
             }
-            var mergedRes = s.binding().bindingMerge(xx, loc, otherBindings);
-            mergedRes.drainInto(errors);
-            merged.put(
-                    key,
-                    mergedRes.valueOpt().optIsSome()
-                            ? new RecordScopeField.Scope(mergedRes.valueOpt().optUnwrap())
-                            : s);
+            switch (s.binding().bindingMerge(xx, loc, otherBindings)) {
+                case EResult.Ok<Binding> ok -> merged.put(key, new RecordScopeField.Scope(ok.value()));
+                case EResult.Mixed<Binding> mixed -> {
+                    errors.addAll(mixed.errors());
+                    merged.put(key, new RecordScopeField.Scope(mixed.value()));
+                }
+                case EResult.Errs<Binding> errs -> {
+                    errors.addAll(errs.errors());
+                    merged.put(key, s);
+                }
+            }
         }
         if (!errors.isEmpty()) return EResult.errs(errors);
         return EResult.ok(new BindingRecord(merged));

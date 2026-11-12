@@ -79,10 +79,12 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
             var variant = tu.variants.get(variantIndex);
             return ArtifactSupport.implExportIndependentArtifact(xx, variant.newArtifactIdCell, () -> {
                 var tuArtRes = Exporters.exportType(xx, loc, tu);
-                if (tuArtRes.hasErrors()) return tuArtRes.reerr();
-                var body = new ArtifactDataSourceUnionNew(
-                        tuArtRes.requireValue("TypeSourceUnionNewDynamic::export union"), variantIndex);
-                return EResult.ok(makeBody.apply(ArtifactDataSourceUnionNewCodec.toValue(body)));
+                return switch (tuArtRes) {
+                    case EResult.Ok<Artifact> ok ->
+                        EResult.ok(makeBody.apply(ArtifactDataSourceUnionNewCodec.toValue(
+                                new ArtifactDataSourceUnionNew(ok.value(), variantIndex))));
+                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                };
             });
         }
 
@@ -115,7 +117,14 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
                         deps.add(tuArt);
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, tuArt);
-                            var parentVal = parentAny.requireValue("TypeSourceUnionNewDynamic::finalizer parent union");
+                            var parentVal =
+                                    switch (parentAny) {
+                                        case EResult.Ok<Object> ok -> ok.value();
+                                        case EResult.Failed<Object> f ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceUnionNewDynamic::finalizer parent union: "
+                                                            + f.failedErrors());
+                                    };
                             var tuData = MustCast.mustCast(TypeSourceUnionDynamic.class, parentVal);
                             if (variantIndex >= 0 && variantIndex < tuData.variants.size()) {
                                 tuData.variants
@@ -137,8 +146,8 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
 
     record SourceUnionNewConstBinding(Value value) implements Binding {
         @Override
-        public CodeValue bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
-            return new CodeValue(Code.none(loc), EvalOutcome.ofValue(value));
+        public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
+            return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(value)));
         }
 
         @Override

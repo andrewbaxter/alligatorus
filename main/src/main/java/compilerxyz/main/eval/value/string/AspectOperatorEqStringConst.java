@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.string;
 
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Eval;
@@ -26,15 +27,19 @@ public final class AspectOperatorEqStringConst implements AspectOperatorEq {
         var baseConst = GenAspectStringConst.getMaybe(xx, baseValue.valueType());
         var refConst = GenAspectStringConst.getMaybe(xx, refValue.valueType());
         if (baseConst.optIsSome() && refConst.optIsSome()) {
-            var concatRes = Eval.codeConcat(xx, loc, base.code(), reference.code());
-            if (concatRes.hasErrors()) return concatRes.reerr();
+            Code concat;
+            switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
+                case EResult.Ok<Code> ok -> concat = ok.value();
+                case EResult.Failed<Code> f -> {
+                    return f.failedReerr();
+                }
+            }
             var equal = baseConst
                     .optUnwrap()
                     .aspectStringConstGet(baseValue)
                     .equals(refConst.optUnwrap().aspectStringConstGet(refValue));
-            return EResult.ok(new CodeValue(
-                    concatRes.requireValue("concat"),
-                    EvalOutcome.ofValue(new ValueObjectConst(new TypeBoolConst(), equal))));
+            return EResult.ok(
+                    new CodeValue(concat, EvalOutcome.ofValue(new ValueObjectConst(new TypeBoolConst(), equal))));
         }
         return AspectOperatorEqStringDynamic.INSTANCE.aspectOperatorEqEq(xx, loc, base, reference);
     }

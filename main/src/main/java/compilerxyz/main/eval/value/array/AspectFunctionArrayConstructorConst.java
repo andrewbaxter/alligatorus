@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.array;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
@@ -25,21 +26,18 @@ public final class AspectFunctionArrayConstructorConst implements AspectFunction
             return EResult.err(loc, "TypeArrayConstructorConst::call: argument must have a compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        var aspectTypeRes = GenAspectType.get(xx, loc, argValue.valueType());
-        if (aspectTypeRes.hasErrors()) return aspectTypeRes.reerr();
-        var elementType = TypeForms.dynamicForm(
-                xx,
-                aspectTypeRes
-                        .requireValue("TypeArrayConstructorConst::call AspectType")
-                        .aspectTypeType(argValue));
+        var erb = new Erb(loc);
+        var aspectTypeOpt = erb.mustEr(GenAspectType.get(xx, loc, argValue.valueType()));
+        if (aspectTypeOpt.optIsNone()) return erb.failed();
+        var elementType = TypeForms.dynamicForm(xx, aspectTypeOpt.optUnwrap().aspectTypeType(argValue));
         if (GenAspectDynamic.getMaybe(xx, elementType).optIsNone()) {
             return EResult.err(loc, "array element type " + elementType.typeDesc() + " has no runtime representation");
         }
         Type arrayType = new TypeArrayDynamic<>(elementType);
-        var concatRes = Eval.codeConcat(xx, loc, self.code(), argument.code());
-        if (concatRes.hasErrors()) return concatRes.reerr();
+        var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
+        if (concatOpt.optIsNone()) return erb.failed();
         return EResult.ok(new CodeValue(
-                concatRes.requireValue("concat"),
+                concatOpt.optUnwrap(),
                 EvalOutcome.ofValue(new ValueObjectConst(ValueObjectConst.plainTypeType(), arrayType))));
     }
 

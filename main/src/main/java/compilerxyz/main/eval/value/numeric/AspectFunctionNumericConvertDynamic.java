@@ -5,6 +5,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectFunction;
@@ -42,10 +43,15 @@ public record AspectFunctionNumericConvertDynamic(TypeNumericConvertDynamic type
         if (!applies) {
             return EResult.err(loc, type.typeDesc() + ": does not convert to " + dest.typeDesc());
         }
-        var selfRes = DynUtil.valueReg(xx, loc, self);
-        if (selfRes.hasErrors()) return selfRes.reerr();
+        CodeDynamicReg selfDyn;
+        switch (DynUtil.valueReg(xx, loc, self)) {
+            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
         var b = new JavaBytecodeBuilder(loc);
-        var selfReg = b.reg(selfRes.requireValue("numeric conversion receiver"));
+        var selfReg = b.reg(selfDyn);
         var argCode = b.addCode(loc, argument.code());
         if (argCode.optIsSome()) return EResult.errs(argCode.optUnwrap());
         var out = Numerics.convert(b, from, to, selfReg);

@@ -16,6 +16,7 @@ import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -167,10 +168,11 @@ public record TypeStringDynamic() implements Aspect, Type {
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
                 .optIsSome()) {
-            var objectRegRes = DynUtil.valueReg(xx, loc, cv);
-            if (objectRegRes.hasErrors()) return objectRegRes.reerr();
-            return EResult.ok(
-                    DynUtil.regToValue(objectRegRes.requireValue("object source"), new TypeJvmObjectDynamic()));
+            return switch (DynUtil.valueReg(xx, loc, cv)) {
+                case EResult.Ok<CodeDynamicReg> ok ->
+                    EResult.ok(DynUtil.regToValue(ok.value(), new TypeJvmObjectDynamic()));
+                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            };
         }
         return EResult.ok(cv);
     }
