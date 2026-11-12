@@ -32,10 +32,7 @@ public record AspectRecordArgumentRecord(TypeArgumentRecord type) implements Asp
                     EResult.ok(entry.getValue()
                             .binding()
                             .bindingUse(
-                                    xx,
-                                    loc,
-                                    new BindingSetterArgumentField(record.fields(), key, record.setter()),
-                                    Code.none(loc))));
+                                    xx, loc, new BindingSetterArgumentField(key, record.setter()), Code.none(loc))));
         }
         return out;
     }

@@ -148,8 +148,8 @@ public final class T0056UnsignedMatrixTest {
         c.num(mb.as(c.uintV(3000000000.0), mb.typesUlong()), "3000000000");
         c.num(mb.as(c.ubyteV(200), mb.typesInt()), "200");
         c.num(mb.as(c.uintV(3000000000.0), mb.typesLong()), "3000000000");
-        c.num(mb.as(mb.as(mb.num(-1.0), mb.typesByte()), mb.typesUbyte()), "255");
-        c.num(mb.as(mb.as(mb.num(-1.0), mb.typesInt()), mb.typesUint()), "4294967295");
+        c.num(mb.call(mb.field(mb.as(mb.num(-1.0), mb.typesByte()), mb.str("wrap")), mb.typesUbyte()), "255");
+        c.num(mb.call(mb.field(mb.as(mb.num(-1.0), mb.typesInt()), mb.str("wrap")), mb.typesUint()), "4294967295");
         check(c);
     }
 

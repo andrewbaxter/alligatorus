@@ -116,11 +116,7 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
             }
             var srcEntry = srcEntryOpt.optUnwrap();
             var srcCv = srcEntry.binding()
-                    .bindingUse(
-                            xx,
-                            loc,
-                            new BindingSetterArgumentField(record.fields(), key, record.setter()),
-                            Code.none(loc));
+                    .bindingUse(xx, loc, new BindingSetterArgumentField(key, record.setter()), Code.none(loc));
             var convOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, destEntry.getValue(), srcCv));
             if (convOpt.optIsNone()) return EResult.errs(erb.errors());
             convertedFields.put(key, EResult.ok(convOpt.optUnwrap()));

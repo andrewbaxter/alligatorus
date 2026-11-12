@@ -42,16 +42,26 @@ public final class Scope {
         return level;
     }
 
-    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop) {
+    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop, boolean function) {
         var level = new ScopeLevel.Labeled(
-                label, returnStop, new JumpKey(), new ScopeLevel.Landing(), new ScopeLevel.Emission(vx.nextEmission()));
+                label,
+                returnStop,
+                function,
+                new JumpKey(),
+                new ScopeLevel.Landing(),
+                new ScopeLevel.Emission(vx.nextEmission()));
         levels.add(level);
         return level;
     }
 
     public ScopeLevel.Labeled pushMergeLabeled() {
         var level = new ScopeLevel.Labeled(
-                Opt.none(), false, new JumpKey(), new ScopeLevel.Landing(), new ScopeLevel.Emission(vx.nextEmission()));
+                Opt.none(),
+                false,
+                false,
+                new JumpKey(),
+                new ScopeLevel.Landing(),
+                new ScopeLevel.Emission(vx.nextEmission()));
         levels.add(level);
         return level;
     }
@@ -60,6 +70,21 @@ public final class Scope {
         while (levels.size() > targetCount) {
             levels.removeLast();
         }
+    }
+
+    public Opt<ScopeLevel.Entry> entryOfEmission(ScopeLevel.Emission emission) {
+        for (var level : levels) {
+            switch (level) {
+                case ScopeLevel.Entry entry -> {
+                    if (entry.emission.id == emission.id) return Opt.some(entry);
+                }
+                case ScopeLevel.Temp t -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
+        return Opt.none();
     }
 
     public Scope fork() {
@@ -79,7 +104,12 @@ public final class Scope {
                             new ScopeLevel.Temp(temp.value, temp.state, temp.dropState, temp.emission);
                         case ScopeLevel.Labeled labeled ->
                             new ScopeLevel.Labeled(
-                                    labeled.label, labeled.returnStop, labeled.end, labeled.landing, labeled.emission);
+                                    labeled.label,
+                                    labeled.returnStop,
+                                    labeled.function,
+                                    labeled.end,
+                                    labeled.landing,
+                                    labeled.emission);
                         case ScopeLevel.Catch catch_ -> new ScopeLevel.Catch(catch_.handler, catch_.emission);
                         case ScopeLevel.Finally finally_ -> new ScopeLevel.Finally(finally_.pending, finally_.emission);
                     });

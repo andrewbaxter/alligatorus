@@ -24,7 +24,6 @@ public final class AspectFieldArgumentRecord implements AspectField {
         }
         var entry = entryOpt.optUnwrap();
         return EResult.ok(entry.binding()
-                .bindingUse(
-                        xx, loc, new BindingSetterArgumentField(record.fields(), ck, record.setter()), Code.none(loc)));
+                .bindingUse(xx, loc, new BindingSetterArgumentField(ck, record.setter()), Code.none(loc)));
     }
 }

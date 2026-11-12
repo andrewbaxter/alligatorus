@@ -159,7 +159,7 @@ public final class ConstEval {
                     erb.errPush("No bound value with id [" + ck + "]");
                     yield EResult.errs(erb.errors());
                 }
-                var setter = new ScopeEntrySetter(xx.scope, found);
+                var setter = new ScopeEntrySetter(found.emission);
                 yield EResult.ok(EvalRes.of(found.binding.bindingUse(xx, loc, setter, key.code()), xx.scope));
             }
             case Expr.Call p -> {
@@ -379,255 +379,7 @@ public final class ConstEval {
                 if (argErrors.isEmpty()) yield EResult.ok(importEv);
                 yield EResult.mixed(importEv, argErrors);
             }
-            case Expr.Seq e -> {
-                var erb = new Erb(loc);
-                int baseLevelCount = xx.scope.levelCount();
-                var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop());
-                var codes = new TList<Code>();
-                var entries = new TList<ScopeLevel.Entry>();
-                Opt<Value> lastVal = Opt.none();
-                CodeValue pendingDiscard = null;
-                boolean controlEnded = false;
-                var sx = xx;
-                for (var sub : e.exprs()) {
-                    if (controlEnded) {
-                        erb.errors()
-                                .add(new ExprErr(
-                                        exprLoc(xx, sub),
-                                        TList.of(new ExprSubErr.Opaque(
-                                                "Unreachable: control flow ended at prior expression"))));
-                        continue;
-                    }
-                    if (pendingDiscard != null) {
-                        var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, exprLoc(xx, sub), pendingDiscard));
-                        if (dropOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        codes.add(dropOpt.optUnwrap());
-                        pendingDiscard = null;
-                    }
-                    Opt<Expr.ImportOverride> overrideOpt =
-                            switch (sub.variant()) {
-                                case Expr.ImportOverride o -> Opt.some(o);
-                                case Expr.Bind b -> Opt.none();
-                                case Expr.Import im -> Opt.none();
-                                case Expr.As a -> Opt.none();
-                                case Expr.Call c -> Opt.none();
-                                case Expr.Pipe p -> Opt.none();
-                                case Expr.Field f -> Opt.none();
-                                case Expr.Loop lp -> Opt.none();
-                                case Expr.Graft.Pending p -> Opt.none();
-                                case Expr.Graft.Evaluated g -> Opt.none();
-                                case Expr.If i -> Opt.none();
-                                case Expr.Labeled l -> Opt.none();
-                                case Expr.Lowered l -> Opt.none();
-                                case Expr.Lower l -> Opt.none();
-                                case Expr.Match m -> Opt.none();
-                                case Expr.OperatorBinary o -> Opt.none();
-                                case Expr.OperatorUnary o -> Opt.none();
-                                case Expr.Record r -> Opt.none();
-                                case Expr.Return r -> Opt.none();
-                                case Expr.ScopeUse s -> Opt.none();
-                                case Expr.Seq s -> Opt.none();
-                                case Expr.Set s -> Opt.none();
-                                case Expr.Stage s -> Opt.none();
-                                case Expr.Try t -> Opt.none();
-                                case Expr.Tuple t -> Opt.none();
-                            };
-                    if (overrideOpt.optIsSome()) {
-                        var overrideLoc = exprLoc(sx, sub);
-                        var overrideBody = overrideOpt.optUnwrap().body();
-                        var declaringIx = sx.vx.ix;
-                        var artRes = ExprArtifacts.exprToArtifact(sx, overrideBody);
-                        if (artRes.hasErrors()) {
-                            artRes.drainInto(erb.errors());
-                            yield EResult.errs(erb.errors());
-                        }
-                        var serialized = JsonValues.serialize(
-                                ArtifactExprCodec.toValue(artRes.requireValue("import_override body artifact")));
-                        var keyText = declaringIx.currentSpec.sourceSpecAbsoluteSpecKey() + "\n" + serialized;
-                        String overrideKey;
-                        try {
-                            overrideKey = HexFormat.of()
-                                    .formatHex(MessageDigest.getInstance("SHA-256")
-                                            .digest(keyText.getBytes(StandardCharsets.UTF_8)));
-                        } catch (NoSuchAlgorithmException noSha) {
-                            throw new RuntimeException("SHA-256 unavailable", noSha);
-                        }
-                        var parentState = sx.importState;
-                        var nextState = declaringIx.gx.importStates.importStatesIntern(
-                                parentState, overrideKey, declaringIx.sourceId);
-                        if (declaringIx.gx.importOverrides.importOverridesRegistered(nextState)) {
-                            sx = new ExprContext(
-                                    xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
-                            continue;
-                        }
-                        var overrideSet = new DefinitionSet(declaringIx.defSetIdNext());
-                        var overrideFunction = new SourceFunctionData(
-                                "import_override", overrideSet, DynRuntime.freshUnique(sx.vx), "_0");
-                        overrideSet.functions.add(overrideFunction);
-                        var requestType = GenImportRequest.dynamicType();
-                        overrideFunction.argType = Opt.some(requestType);
-                        overrideFunction.retType = Opt.some(requestType);
-                        overrideFunction.implExpr = Opt.some(overrideBody);
-                        var builderVx = new EvalContext(declaringIx);
-                        var builderXx = new ExprContext(
-                                new Scope(builderVx),
-                                new TargetDynamic(Opt.none()),
-                                builderVx,
-                                parentState,
-                                Opt.some(new TypeStringConst()),
-                                Opt.some(overrideLoc));
-                        var finishErrors = overrideSet.finish(builderXx);
-                        if (finishErrors.optIsSome()) {
-                            erb.errors().addAll(finishErrors.optUnwrap());
-                            yield EResult.errs(erb.errors());
-                        }
-                        declaringIx.gx.importOverrides.importOverridesRegister(
-                                nextState, new ImportOverride(parentState, overrideSet, overrideFunction));
-                        sx = new ExprContext(xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
-                        continue;
-                    }
-                    Opt<Expr.Bind> bindOpt =
-                            switch (sub.variant()) {
-                                case Expr.Bind b -> Opt.some(b);
-                                case Expr.Import im -> Opt.none();
-                                case Expr.ImportOverride o -> Opt.none();
-                                case Expr.As a -> Opt.none();
-                                case Expr.Call c -> Opt.none();
-                                case Expr.Pipe pp -> Opt.none();
-                                case Expr.Field f -> Opt.none();
-                                case Expr.Loop lp -> Opt.none();
-                                case Expr.Graft.Pending pg -> Opt.none();
-                                case Expr.Graft.Evaluated g -> Opt.none();
-                                case Expr.If i -> Opt.none();
-                                case Expr.Labeled l -> Opt.none();
-                                case Expr.Lowered l -> Opt.none();
-                                case Expr.Lower l -> Opt.none();
-                                case Expr.Match m -> Opt.none();
-                                case Expr.OperatorBinary o -> Opt.none();
-                                case Expr.OperatorUnary o -> Opt.none();
-                                case Expr.Record r -> Opt.none();
-                                case Expr.Return r -> Opt.none();
-                                case Expr.ScopeUse su -> Opt.none();
-                                case Expr.Seq sq -> Opt.none();
-                                case Expr.Set st -> Opt.none();
-                                case Expr.Stage sg -> Opt.none();
-                                case Expr.Try t -> Opt.none();
-                                case Expr.Tuple t -> Opt.none();
-                            };
-                    if (bindOpt.optIsSome()) {
-                        var bind = bindOpt.optUnwrap();
-                        var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
-                        var vres = constEval(sx, bind.value());
-                        if (vres.valueOpt().optIsNone()) {
-                            vres.drainInto(erb.errors());
-                            yield EResult.errs(erb.errors());
-                        }
-                        vres.drainInto(erb.errors());
-                        var vev = vres.requireValue("constEvalSeq bind value");
-                        xx.scope.adopt(vev.scope());
-                        if (bopt.optIsNone()) yield EResult.errs(erb.errors());
-                        var base = bopt.optUnwrap();
-                        var value = vev.cv();
-                        if (base.value().optIsNone()) {
-                            erb.errPush("Bind: base has no compile-time value");
-                            yield EResult.errs(erb.errors());
-                        }
-                        var ckOpt = erb.mustRes(
-                                Eval.extractConstKey(xx, base.value().optUnwrap()));
-                        if (ckOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        codes.add(base.code());
-                        if (value.value().optIsNone()) {
-                            erb.errors()
-                                    .add(new ExprErr(
-                                            exprLoc(xx, sub),
-                                            TList.of(new ExprSubErr.Opaque(
-                                                    value.controlEnded()
-                                                            ? "Cannot bind result of expression that ends control flow"
-                                                            : "Cannot bind an expression that yields no value"))));
-                            yield EResult.errs(erb.errors());
-                        }
-                        var valType = value.value().optUnwrap().valueType();
-                        var bindAspectOpt = erb.mustEr(GenAspectBind.get(sx, exprLoc(sx, sub), valType));
-                        if (bindAspectOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        var brOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(sx, exprLoc(sx, sub), value));
-                        if (brOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        var br = brOpt.optUnwrap();
-                        codes.add(br.code());
-                        entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
-                    } else {
-                        var rres = constEval(sx, sub);
-                        if (rres.valueOpt().optIsNone()) {
-                            rres.drainInto(erb.errors());
-                            yield EResult.errs(erb.errors());
-                        }
-                        rres.drainInto(erb.errors());
-                        var rev = rres.requireValue("constEvalSeq entry");
-                        xx.scope.adopt(rev.scope());
-                        var r = rev.cv();
-                        codes.add(r.code());
-                        switch (r.outcome()) {
-                            case EvalOutcome.ControlEnded ce -> {
-                                controlEnded = true;
-                                lastVal = Opt.none();
-                                continue;
-                            }
-                            case EvalOutcome.NoValue nv -> {}
-                            case EvalOutcome.HasValue hv -> {}
-                        }
-                        pendingDiscard = new CodeValue(Code.none(exprLoc(xx, sub)), r.outcome());
-                    }
-                }
-                if (pendingDiscard != null) {
-                    var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, loc, pendingDiscard));
-                    if (dropOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    codes.add(dropOpt.optUnwrap());
-                    pendingDiscard = null;
-                }
-                for (int i = entries.size() - 1; i >= 0; i--) {
-                    var top = xx.scope.levels.get(xx.scope.levels.size() - 1);
-                    ScopeLevel.Entry current;
-                    switch (top) {
-                        case ScopeLevel.Entry en -> current = en;
-                        case ScopeLevel.Labeled lb ->
-                            throw new AssertionError("seq unwind: top level is not the expected entry");
-                        case ScopeLevel.Temp t ->
-                            throw new AssertionError("seq unwind: top level is not the expected entry");
-                        case ScopeLevel.Catch c ->
-                            throw new AssertionError("seq unwind: top level is not the expected entry");
-                        case ScopeLevel.Finally f ->
-                            throw new AssertionError("seq unwind: top level is not the expected entry");
-                    }
-                    if (current.scopeLevelEmission().id != entries.get(i).scopeLevelEmission().id) {
-                        throw new AssertionError("seq unwind: top level is not the expected entry");
-                    }
-                    var dropRes = Eval.dropBinding(xx, loc, current.binding);
-                    if (dropRes.hasErrors()) {
-                        dropRes.drainInto(erb.errors());
-                        yield EResult.errs(erb.errors());
-                    }
-                    var code = dropRes.requireValue("entryClose drop");
-                    var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks, erb);
-                    if (spliceOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    var splice = spliceOpt.optUnwrap();
-                    codes.add(code);
-                    codes.add(splice);
-                    xx.scope.levels.removeLast();
-                }
-                var seqOpt = erb.mustErMaybeUnreachable(xx.target.targetSeq(loc, codes));
-                if (seqOpt.optIsNone()) yield EResult.errs(erb.errors());
-                var innerCv = new CodeValue(
-                        seqOpt.optUnwrap(),
-                        lastVal.optIsSome()
-                                ? EvalOutcome.ofValue(lastVal.optUnwrap())
-                                : (controlEnded ? EvalOutcome.CONTROL_ENDED : EvalOutcome.NO_VALUE));
-                var innerRes = EvalRes.of(innerCv, xx.scope);
-                yield labeledConsume(
-                        xx,
-                        loc,
-                        consumer,
-                        baseLevelCount,
-                        erb.errors().isEmpty() ? EResult.ok(innerRes) : EResult.mixed(innerRes, erb.errors()));
-            }
+            case Expr.Seq e -> constEvalSeq(xx, loc, e, false);
             case Expr.Stage e -> {
                 var lowers = new TList<Expr>();
                 findMatchedLowersInner(e.expr(), 0, 0, lowers);
@@ -1061,31 +813,30 @@ public final class ConstEval {
                     var initialScope = xx.scope.fork();
                     var branchScopes = new TList<Scope>();
                     Type resultType = null;
-                    boolean allControlEnded = true;
                     var matchCases = new TList<TargetCase>(e.cases().size());
                     for (int i = 0; i < e.cases().size(); i++) {
                         int variantIdx = caseIndices.get(i);
                         var caseScope = initialScope.fork();
-                        var testRes = union.aspectUnionTest(xx, loc, baseValue, variantIdx);
+                        var caseXx = new ExprContext(
+                                caseScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                        var testRes = union.aspectUnionTest(caseXx, loc, baseValue, variantIdx);
                         if (testRes.hasErrors()) {
                             res = testRes.reerr();
                             break matchCompute;
                         }
                         var testCv = testRes.requireValue("Match: variant test");
-                        var payloadRes = union.aspectUnionExtract(xx, loc, baseValue, variantIdx);
+                        var payloadRes = union.aspectUnionExtract(caseXx, loc, baseValue, variantIdx);
                         if (payloadRes.hasErrors()) {
                             res = payloadRes.reerr();
                             break matchCompute;
                         }
-                        var payloadBindRes = bindValue(xx, loc, payloadRes.requireValue("Match: variant payload"));
+                        var payloadBindRes = bindValue(caseXx, loc, payloadRes.requireValue("Match: variant payload"));
                         if (payloadBindRes.hasErrors()) {
                             res = payloadBindRes.reerr();
                             break matchCompute;
                         }
                         var payloadBind = payloadBindRes.requireValue("Match: payload bind");
                         var payloadEntry = caseScope.pushNamed(elementKey, payloadBind.binding());
-                        var caseXx = new ExprContext(
-                                caseScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
                         var bodyResult = constEval(caseXx, e.cases().get(i).body());
                         if (bodyResult.valueOpt().optIsNone()) {
                             bodyResult.drainInto(erb.errors());
@@ -1120,7 +871,6 @@ public final class ConstEval {
                         popByBox(caseRanScope, payloadEntry);
                         branchScopes.add(caseRanScope);
                         if (bodyCv.value().optIsSome()) {
-                            allControlEnded = false;
                             if (resultType == null) {
                                 resultType = bodyCv.value().optUnwrap().valueType();
                             } else {
@@ -1143,21 +893,21 @@ public final class ConstEval {
                         Type fallbackType =
                                 unionInst.optIsSome() ? unionInst.optUnwrap().withActiveVariants(remaining) : baseType;
                         var fallbackScope = initialScope.fork();
-                        var fallbackValueRes = Eval.typecheckConvert(xx, loc, fallbackType, baseValue);
+                        var fallbackXx = new ExprContext(
+                                fallbackScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                        var fallbackValueRes = Eval.typecheckConvert(fallbackXx, loc, fallbackType, baseValue);
                         if (fallbackValueRes.hasErrors()) {
                             res = fallbackValueRes.reerr();
                             break matchCompute;
                         }
                         var fallbackBindRes =
-                                bindValue(xx, loc, fallbackValueRes.requireValue("Match: fallback value"));
+                                bindValue(fallbackXx, loc, fallbackValueRes.requireValue("Match: fallback value"));
                         if (fallbackBindRes.hasErrors()) {
                             res = fallbackBindRes.reerr();
                             break matchCompute;
                         }
                         var fallbackBind = fallbackBindRes.requireValue("Match: fallback bind");
                         var fallbackEntry = fallbackScope.pushNamed(elementKey, fallbackBind.binding());
-                        var fallbackXx = new ExprContext(
-                                fallbackScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
                         var fallbackResult = constEval(fallbackXx, e.fallback().optUnwrap());
                         if (fallbackResult.valueOpt().optIsNone()) {
                             fallbackResult.drainInto(erb.errors());
@@ -1194,7 +944,6 @@ public final class ConstEval {
                         popByBox(fallbackRanScope, fallbackEntry);
                         branchScopes.add(fallbackRanScope);
                         if (fbCv.value().optIsSome()) {
-                            allControlEnded = false;
                             if (resultType == null) {
                                 resultType = fbCv.value().optUnwrap().valueType();
                             } else {
@@ -1208,8 +957,6 @@ public final class ConstEval {
                             }
                         }
                         fallbackCv = Opt.some(fbCv);
-                    } else if (!allControlEnded) {
-                        branchScopes.add(initialScope.fork());
                     }
                     if (branchScopes.isEmpty()) {
                         xx.scope.adopt(initialScope);
@@ -1623,7 +1370,7 @@ public final class ConstEval {
             }
             case Expr.Labeled e -> {
                 int baseLevelCount = xx.scope.levelCount();
-                var level = xx.scope.pushLabeled(Opt.some(e.label()), e.returnStop());
+                var level = xx.scope.pushLabeled(Opt.some(e.label()), e.returnStop(), false);
                 yield labeledConsume(xx, loc, level, baseLevelCount, constEval(xx, e.inner()));
             }
             case Expr.Return e -> {
@@ -1638,20 +1385,6 @@ public final class ConstEval {
                     valCv = vev.cv();
                 } else {
                     valCv = new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE);
-                }
-                var retRes = xx.target.targetReturn(xx, loc, valCv);
-                if (retRes.valueOpt().optIsNone()) yield retRes.reerr();
-                retRes.drainInto(erb.errors());
-                valCv = retRes.requireValue("constEvalReturn target return");
-                Opt<Value> retValue;
-                switch (valCv.outcome()) {
-                    case EvalOutcome.HasValue hv -> retValue = Opt.some(hv.value());
-                    case EvalOutcome.ControlEnded ce -> {
-                        var cv = new CodeValue(valCv.code(), EvalOutcome.CONTROL_ENDED);
-                        var res = EvalRes.of(cv, xx.scope);
-                        yield erb.errors().isEmpty() ? EResult.ok(res) : EResult.mixed(res, erb.errors());
-                    }
-                    case EvalOutcome.NoValue nv -> retValue = Opt.none();
                 }
                 ScopeLevel.Labeled target = null;
                 for (int i = xx.scope.levels.size() - 1; i >= 0 && target == null; i--) {
@@ -1680,6 +1413,22 @@ public final class ConstEval {
                                             + e.label().optUnwrap() + "'"
                                     : "return: no enclosing control scope");
                     yield EResult.errs(erb.errors());
+                }
+                var retRes = target.function
+                        ? xx.target.targetReturnFunction(xx, loc, valCv)
+                        : xx.target.targetReturn(xx, loc, valCv);
+                if (retRes.valueOpt().optIsNone()) yield retRes.reerr();
+                retRes.drainInto(erb.errors());
+                valCv = retRes.requireValue("constEvalReturn target return");
+                Opt<Value> retValue;
+                switch (valCv.outcome()) {
+                    case EvalOutcome.HasValue hv -> retValue = Opt.some(hv.value());
+                    case EvalOutcome.ControlEnded ce -> {
+                        var cv = new CodeValue(valCv.code(), EvalOutcome.CONTROL_ENDED);
+                        var res = EvalRes.of(cv, xx.scope);
+                        yield erb.errors().isEmpty() ? EResult.ok(res) : EResult.mixed(res, erb.errors());
+                    }
+                    case EvalOutcome.NoValue nv -> retValue = Opt.none();
                 }
                 Opt<Type> argument = Opt.none();
                 if (retValue.optIsSome()) {
@@ -1867,6 +1616,261 @@ public final class ConstEval {
         var copied = new TList<ExprErr>();
         copied.addAll(errs.optUnwrap());
         return EResult.mixed(v.cv(), copied);
+    }
+
+    private static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
+        var erb = new Erb(loc);
+        int baseLevelCount = xx.scope.levelCount();
+        var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop(), function);
+        var codes = new TList<Code>();
+        var entries = new TList<ScopeLevel.Entry>();
+        Opt<Value> lastVal = Opt.none();
+        CodeValue pendingDiscard = null;
+        boolean controlEnded = false;
+        var sx = xx;
+        for (var sub : e.exprs()) {
+            if (controlEnded) {
+                erb.errors()
+                        .add(new ExprErr(
+                                exprLoc(xx, sub),
+                                TList.of(
+                                        new ExprSubErr.Opaque("Unreachable: control flow ended at prior expression"))));
+                continue;
+            }
+            if (pendingDiscard != null) {
+                var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, exprLoc(xx, sub), pendingDiscard));
+                if (dropOpt.optIsNone()) return EResult.errs(erb.errors());
+                codes.add(dropOpt.optUnwrap());
+                pendingDiscard = null;
+            }
+            Opt<Expr.ImportOverride> overrideOpt =
+                    switch (sub.variant()) {
+                        case Expr.ImportOverride o -> Opt.some(o);
+                        case Expr.Bind b -> Opt.none();
+                        case Expr.Import im -> Opt.none();
+                        case Expr.As a -> Opt.none();
+                        case Expr.Call c -> Opt.none();
+                        case Expr.Pipe p -> Opt.none();
+                        case Expr.Field f -> Opt.none();
+                        case Expr.Loop lp -> Opt.none();
+                        case Expr.Graft.Pending p -> Opt.none();
+                        case Expr.Graft.Evaluated g -> Opt.none();
+                        case Expr.If i -> Opt.none();
+                        case Expr.Labeled l -> Opt.none();
+                        case Expr.Lowered l -> Opt.none();
+                        case Expr.Lower l -> Opt.none();
+                        case Expr.Match m -> Opt.none();
+                        case Expr.OperatorBinary o -> Opt.none();
+                        case Expr.OperatorUnary o -> Opt.none();
+                        case Expr.Record r -> Opt.none();
+                        case Expr.Return r -> Opt.none();
+                        case Expr.ScopeUse s -> Opt.none();
+                        case Expr.Seq s -> Opt.none();
+                        case Expr.Set s -> Opt.none();
+                        case Expr.Stage s -> Opt.none();
+                        case Expr.Try t -> Opt.none();
+                        case Expr.Tuple t -> Opt.none();
+                    };
+            if (overrideOpt.optIsSome()) {
+                var overrideLoc = exprLoc(sx, sub);
+                var overrideBody = overrideOpt.optUnwrap().body();
+                var declaringIx = sx.vx.ix;
+                var artRes = ExprArtifacts.exprToArtifact(sx, overrideBody);
+                if (artRes.hasErrors()) {
+                    artRes.drainInto(erb.errors());
+                    return EResult.errs(erb.errors());
+                }
+                var serialized = JsonValues.serialize(
+                        ArtifactExprCodec.toValue(artRes.requireValue("import_override body artifact")));
+                var keyText = declaringIx.currentSpec.sourceSpecAbsoluteSpecKey() + "\n" + serialized;
+                String overrideKey;
+                try {
+                    overrideKey = HexFormat.of()
+                            .formatHex(MessageDigest.getInstance("SHA-256")
+                                    .digest(keyText.getBytes(StandardCharsets.UTF_8)));
+                } catch (NoSuchAlgorithmException noSha) {
+                    throw new RuntimeException("SHA-256 unavailable", noSha);
+                }
+                var parentState = sx.importState;
+                var nextState =
+                        declaringIx.gx.importStates.importStatesIntern(parentState, overrideKey, declaringIx.sourceId);
+                if (declaringIx.gx.importOverrides.importOverridesRegistered(nextState)) {
+                    sx = new ExprContext(xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
+                    continue;
+                }
+                var overrideSet = new DefinitionSet(declaringIx.defSetIdNext());
+                var overrideFunction =
+                        new SourceFunctionData("import_override", overrideSet, DynRuntime.freshUnique(sx.vx), "_0");
+                overrideSet.functions.add(overrideFunction);
+                var requestType = GenImportRequest.dynamicType();
+                overrideFunction.argType = Opt.some(requestType);
+                overrideFunction.retType = Opt.some(requestType);
+                overrideFunction.implExpr = Opt.some(overrideBody);
+                var builderVx = new EvalContext(declaringIx);
+                var builderXx = new ExprContext(
+                        new Scope(builderVx),
+                        new TargetDynamic(Opt.none()),
+                        builderVx,
+                        parentState,
+                        Opt.some(new TypeStringConst()),
+                        Opt.some(overrideLoc));
+                var finishErrors = overrideSet.finish(builderXx);
+                if (finishErrors.optIsSome()) {
+                    erb.errors().addAll(finishErrors.optUnwrap());
+                    return EResult.errs(erb.errors());
+                }
+                declaringIx.gx.importOverrides.importOverridesRegister(
+                        nextState, new ImportOverride(parentState, overrideSet, overrideFunction));
+                sx = new ExprContext(xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
+                continue;
+            }
+            Opt<Expr.Bind> bindOpt =
+                    switch (sub.variant()) {
+                        case Expr.Bind b -> Opt.some(b);
+                        case Expr.Import im -> Opt.none();
+                        case Expr.ImportOverride o -> Opt.none();
+                        case Expr.As a -> Opt.none();
+                        case Expr.Call c -> Opt.none();
+                        case Expr.Pipe pp -> Opt.none();
+                        case Expr.Field f -> Opt.none();
+                        case Expr.Loop lp -> Opt.none();
+                        case Expr.Graft.Pending pg -> Opt.none();
+                        case Expr.Graft.Evaluated g -> Opt.none();
+                        case Expr.If i -> Opt.none();
+                        case Expr.Labeled l -> Opt.none();
+                        case Expr.Lowered l -> Opt.none();
+                        case Expr.Lower l -> Opt.none();
+                        case Expr.Match m -> Opt.none();
+                        case Expr.OperatorBinary o -> Opt.none();
+                        case Expr.OperatorUnary o -> Opt.none();
+                        case Expr.Record r -> Opt.none();
+                        case Expr.Return r -> Opt.none();
+                        case Expr.ScopeUse su -> Opt.none();
+                        case Expr.Seq sq -> Opt.none();
+                        case Expr.Set st -> Opt.none();
+                        case Expr.Stage sg -> Opt.none();
+                        case Expr.Try t -> Opt.none();
+                        case Expr.Tuple t -> Opt.none();
+                    };
+            if (bindOpt.optIsSome()) {
+                var bind = bindOpt.optUnwrap();
+                var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
+                var vres = constEval(sx, bind.value());
+                if (vres.valueOpt().optIsNone()) {
+                    vres.drainInto(erb.errors());
+                    return EResult.errs(erb.errors());
+                }
+                vres.drainInto(erb.errors());
+                var vev = vres.requireValue("constEvalSeq bind value");
+                xx.scope.adopt(vev.scope());
+                if (bopt.optIsNone()) return EResult.errs(erb.errors());
+                var base = bopt.optUnwrap();
+                var value = vev.cv();
+                if (base.value().optIsNone()) {
+                    erb.errPush("Bind: base has no compile-time value");
+                    return EResult.errs(erb.errors());
+                }
+                var ckOpt = erb.mustRes(Eval.extractConstKey(xx, base.value().optUnwrap()));
+                if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
+                codes.add(base.code());
+                if (value.value().optIsNone()) {
+                    erb.errors()
+                            .add(new ExprErr(
+                                    exprLoc(xx, sub),
+                                    TList.of(new ExprSubErr.Opaque(
+                                            value.controlEnded()
+                                                    ? "Cannot bind result of expression that ends control flow"
+                                                    : "Cannot bind an expression that yields no value"))));
+                    return EResult.errs(erb.errors());
+                }
+                var valType = value.value().optUnwrap().valueType();
+                var bindAspectOpt = erb.mustEr(GenAspectBind.get(sx, exprLoc(sx, sub), valType));
+                if (bindAspectOpt.optIsNone()) return EResult.errs(erb.errors());
+                var brOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(sx, exprLoc(sx, sub), value));
+                if (brOpt.optIsNone()) return EResult.errs(erb.errors());
+                var br = brOpt.optUnwrap();
+                codes.add(br.code());
+                entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
+            } else {
+                var rres = constEval(sx, sub);
+                if (rres.valueOpt().optIsNone()) {
+                    rres.drainInto(erb.errors());
+                    return EResult.errs(erb.errors());
+                }
+                rres.drainInto(erb.errors());
+                var rev = rres.requireValue("constEvalSeq entry");
+                xx.scope.adopt(rev.scope());
+                var r = rev.cv();
+                codes.add(r.code());
+                switch (r.outcome()) {
+                    case EvalOutcome.ControlEnded ce -> {
+                        controlEnded = true;
+                        lastVal = Opt.none();
+                        continue;
+                    }
+                    case EvalOutcome.NoValue nv -> {}
+                    case EvalOutcome.HasValue hv -> {}
+                }
+                pendingDiscard = new CodeValue(Code.none(exprLoc(xx, sub)), r.outcome());
+            }
+        }
+        if (pendingDiscard != null) {
+            var dropOpt = erb.mustErMaybeUnreachable(Eval.dropValue(xx, loc, pendingDiscard));
+            if (dropOpt.optIsNone()) return EResult.errs(erb.errors());
+            codes.add(dropOpt.optUnwrap());
+            pendingDiscard = null;
+        }
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            var top = xx.scope.levels.get(xx.scope.levels.size() - 1);
+            ScopeLevel.Entry current;
+            switch (top) {
+                case ScopeLevel.Entry en -> current = en;
+                case ScopeLevel.Labeled lb ->
+                    throw new AssertionError("seq unwind: top level is not the expected entry");
+                case ScopeLevel.Temp t -> throw new AssertionError("seq unwind: top level is not the expected entry");
+                case ScopeLevel.Catch c -> throw new AssertionError("seq unwind: top level is not the expected entry");
+                case ScopeLevel.Finally f ->
+                    throw new AssertionError("seq unwind: top level is not the expected entry");
+            }
+            if (current.scopeLevelEmission().id != entries.get(i).scopeLevelEmission().id) {
+                throw new AssertionError("seq unwind: top level is not the expected entry");
+            }
+            var dropRes = Eval.dropBinding(xx, loc, current.binding);
+            if (dropRes.hasErrors()) {
+                dropRes.drainInto(erb.errors());
+                return EResult.errs(erb.errors());
+            }
+            var code = dropRes.requireValue("entryClose drop");
+            var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks, erb);
+            if (spliceOpt.optIsNone()) return EResult.errs(erb.errors());
+            var splice = spliceOpt.optUnwrap();
+            codes.add(code);
+            codes.add(splice);
+            xx.scope.levels.removeLast();
+        }
+        var seqOpt = erb.mustErMaybeUnreachable(xx.target.targetSeq(loc, codes));
+        if (seqOpt.optIsNone()) return EResult.errs(erb.errors());
+        var innerCv = new CodeValue(
+                seqOpt.optUnwrap(),
+                lastVal.optIsSome()
+                        ? EvalOutcome.ofValue(lastVal.optUnwrap())
+                        : (controlEnded ? EvalOutcome.CONTROL_ENDED : EvalOutcome.NO_VALUE));
+        var innerRes = EvalRes.of(innerCv, xx.scope);
+        return labeledConsume(
+                xx,
+                loc,
+                consumer,
+                baseLevelCount,
+                erb.errors().isEmpty() ? EResult.ok(innerRes) : EResult.mixed(innerRes, erb.errors()));
+    }
+
+    public static EResult<EvalRes> constEvalFunctionBody(ExprContext xx, Expr expr) {
+        var loc = exprLoc(xx, expr);
+        var sited = expr.loc().site().optIsSome()
+                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
+                : xx;
+        if (expr.variant() instanceof Expr.Seq seq) return constEvalSeq(sited, loc, seq, true);
+        return constEvalAt(sited, loc, expr);
     }
 
     private static EResult<EvalRes> constEvalOperand(ExprContext xx, Expr expr) {
