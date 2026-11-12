@@ -112,15 +112,37 @@ public final class T0055NumericMatrixTest {
         var mb = new TestMb();
         var c = new Cases(mb);
         c.num(mb.operatorAdd(c.intV(7), c.longV(3)), "10");
-        c.num(mb.operatorAdd(c.intV(7), c.floatV(3.0)), "10.0");
-        c.num(mb.operatorAdd(c.intV(7), c.doubleV(3.0)), "10.0");
-        c.num(mb.operatorAdd(c.longV(7), c.floatV(3.0)), "10.0");
-        c.num(mb.operatorAdd(c.longV(7), c.doubleV(3.0)), "10.0");
+        c.num(
+                mb.operatorAdd(
+                        mb.call(mb.field(c.intV(7), mb.str("to_float")), mb.builtin("types", "float")), c.floatV(3.0)),
+                "10.0");
+        c.num(
+                mb.operatorAdd(
+                        mb.call(mb.field(c.intV(7), mb.str("to_float")), mb.builtin("types", "double")),
+                        c.doubleV(3.0)),
+                "10.0");
+        c.num(
+                mb.operatorAdd(
+                        mb.call(mb.field(c.longV(7), mb.str("to_float")), mb.builtin("types", "float")), c.floatV(3.0)),
+                "10.0");
+        c.num(
+                mb.operatorAdd(
+                        mb.call(mb.field(c.longV(7), mb.str("to_float")), mb.builtin("types", "double")),
+                        c.doubleV(3.0)),
+                "10.0");
         c.num(mb.operatorAdd(c.floatV(7.5), c.doubleV(2.0)), "9.5");
         c.num(mb.operatorAdd(c.byteV(7), c.intV(3)), "10");
         c.num(mb.operatorAdd(c.shortV(7), c.longV(3)), "10");
-        c.num(mb.operatorMul(c.byteV(7), c.doubleV(3.0)), "21.0");
-        c.num(mb.operatorSub(c.doubleV(7.5), c.intV(2)), "5.5");
+        c.num(
+                mb.operatorMul(
+                        mb.call(mb.field(c.byteV(7), mb.str("to_float")), mb.builtin("types", "double")),
+                        c.doubleV(3.0)),
+                "21.0");
+        c.num(
+                mb.operatorSub(
+                        c.doubleV(7.5),
+                        mb.call(mb.field(c.intV(2), mb.str("to_float")), mb.builtin("types", "double"))),
+                "5.5");
         c.num(mb.operatorAdd(c.longV(7), c.intV(3)), "10");
         check(c);
     }

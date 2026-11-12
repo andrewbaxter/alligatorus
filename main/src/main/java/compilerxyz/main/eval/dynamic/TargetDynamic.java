@@ -78,6 +78,11 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
+    public EResult<CodeValue> targetReturnFunction(ExprContext xx, QExprId loc, CodeValue cv) {
+        return EResult.ok(cv);
+    }
+
+    @Override
     public EResult<Binding> targetInitialBind(ExprContext xx, QExprId loc, Type type) {
         return DynUtil.initialBind(xx, loc, type, new BindingId());
     }

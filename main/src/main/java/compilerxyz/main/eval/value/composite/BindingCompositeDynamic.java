@@ -21,6 +21,7 @@ import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -44,10 +45,7 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                 case CompositeScopeField.Scope s -> {
                     var useOpt = erb.mustEr(s.binding()
                             .bindingUse(
-                                    xx,
-                                    loc,
-                                    new BindingSetterCompositeField(fields, entry.getKey(), slot, setter),
-                                    Code.none(loc)));
+                                    xx, loc, new BindingSetterCompositeField(entry.getKey(), setter), Code.none(loc)));
                     if (useOpt.optIsNone()) continue;
                     var use = EResult.ok(useOpt.optUnwrap());
                     var useValue = useOpt.optUnwrap().value();
@@ -176,18 +174,39 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
         return Binding.bindingDrop(xx, loc, this);
     }
 
-    private record BindingSetterCompositeField(
-            TOrderedMap<ConstKey, CompositeScopeField> fields, ConstKey key, BindingId slot, BindingSetter parent)
-            implements BindingSetter {
+    private record BindingSetterCompositeField(ConstKey key, BindingSetter parent) implements BindingSetter {
+        private Opt<BindingCompositeDynamic> composite(ExprContext xx, QExprId loc) {
+            return switch (parent.bindingSetterGet(xx, loc)) {
+                case Opt.Some<Binding> some -> Opt.some((BindingCompositeDynamic) some.value());
+                case Opt.None<Binding> none -> Opt.none();
+            };
+        }
+
+        @Override
+        public Opt<Binding> bindingSetterGet(ExprContext xx, QExprId loc) {
+            return switch (composite(xx, loc)) {
+                case Opt.Some<BindingCompositeDynamic> some ->
+                    switch (some.value().fields().getOpt(key).optUnwrap()) {
+                        case CompositeScopeField.Scope scope -> Opt.some(scope.binding());
+                        case CompositeScopeField.Slot slot -> Opt.none();
+                    };
+                case Opt.None<BindingCompositeDynamic> none -> Opt.none();
+            };
+        }
+
         @Override
         public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+            var compositeOpt = composite(xx, loc);
+            if (compositeOpt.optIsNone()) return false;
+            var composite = compositeOpt.optUnwrap();
             var replaced = new TOrderedMap<ConstKey, CompositeScopeField>();
-            for (var entry : fields.entrySet()) {
+            for (var entry : composite.fields().entrySet()) {
                 replaced.put(
                         entry.getKey(),
                         entry.getKey().equals(key) ? new CompositeScopeField.Scope(newBinding) : entry.getValue());
             }
-            return parent.bindingSetterSet(xx, loc, new BindingCompositeDynamic(replaced, slot), dropModified);
+            return parent.bindingSetterSet(
+                    xx, loc, new BindingCompositeDynamic(replaced, composite.slot()), dropModified);
         }
     }
 }

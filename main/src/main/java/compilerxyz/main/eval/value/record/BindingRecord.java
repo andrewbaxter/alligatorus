@@ -11,6 +11,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.prelude.util.MustCast;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -23,11 +24,7 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
             switch (entry.getValue()) {
                 case RecordScopeField.Scope s -> {
                     var useOpt = erb.mustEr(s.binding()
-                            .bindingUse(
-                                    xx,
-                                    loc,
-                                    new BindingSetterRecordField(fields, entry.getKey(), setter),
-                                    Code.none(loc)));
+                            .bindingUse(xx, loc, new BindingSetterRecordField(entry.getKey(), setter), Code.none(loc)));
                     if (useOpt.optIsSome()) parts.put(entry.getKey(), EResult.ok(useOpt.optUnwrap()));
                 }
             }
@@ -93,13 +90,31 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
         return Binding.bindingDrop(xx, loc, this);
     }
 
-    private record BindingSetterRecordField(
-            TOrderedMap<ConstKey, RecordScopeField> fields, ConstKey key, BindingSetter parent)
-            implements BindingSetter {
+    private record BindingSetterRecordField(ConstKey key, BindingSetter parent) implements BindingSetter {
+        private Opt<BindingRecord> record(ExprContext xx, QExprId loc) {
+            return switch (parent.bindingSetterGet(xx, loc)) {
+                case Opt.Some<Binding> some -> Opt.some((BindingRecord) some.value());
+                case Opt.None<Binding> none -> Opt.none();
+            };
+        }
+
+        @Override
+        public Opt<Binding> bindingSetterGet(ExprContext xx, QExprId loc) {
+            return switch (record(xx, loc)) {
+                case Opt.Some<BindingRecord> some ->
+                    switch (some.value().fields().getOpt(key).optUnwrap()) {
+                        case RecordScopeField.Scope scope -> Opt.some(scope.binding());
+                    };
+                case Opt.None<BindingRecord> none -> Opt.none();
+            };
+        }
+
         @Override
         public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+            var recordOpt = record(xx, loc);
+            if (recordOpt.optIsNone()) return false;
             var replaced = new TOrderedMap<ConstKey, RecordScopeField>();
-            for (var entry : fields.entrySet()) {
+            for (var entry : recordOpt.optUnwrap().fields().entrySet()) {
                 replaced.put(
                         entry.getKey(),
                         entry.getKey().equals(key) ? new RecordScopeField.Scope(newBinding) : entry.getValue());

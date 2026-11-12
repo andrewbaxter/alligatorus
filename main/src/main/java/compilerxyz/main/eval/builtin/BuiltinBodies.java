@@ -32,6 +32,7 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeUtils;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
+import compilerxyz.main.eval.expr.ExprMatchBranch;
 import compilerxyz.main.eval.expr.ExprRecordEntry;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
@@ -414,7 +415,7 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.const_eval_function", scopeId = 5055L)
     public static EResult<CodeValue> constEvalFunction(ExprContext xx, StagedExprCell staged) {
         var exprAst = MustCast.mustCast(Expr.class, staged.value());
-        return constEvalResult(ConstEval.constEval(xx, exprAst));
+        return constEvalResult(ConstEval.constEvalFunctionBody(xx, exprAst));
     }
 
     private static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
@@ -633,5 +634,23 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.expr_seq", scopeId = 5058L)
     public static StagedExprCell exprSeq(QExprId loc, TList<StagedExprCell> exprs, boolean returnStop) {
         return new StagedExprCell(new Expr(loc, new Expr.Seq(exprsOf(exprs), returnStop)));
+    }
+
+    @BuiltinPath(value = "eval.expr_match_branch", scopeId = 5097L)
+    public static ExprMatchBranch exprMatchBranch(StagedExprCell condition, StagedExprCell body) {
+        return new ExprMatchBranch(condition, body);
+    }
+
+    @BuiltinPath(value = "eval.expr_match", scopeId = 5098L)
+    public static StagedExprCell exprMatch(
+            QExprId loc,
+            StagedExprCell base,
+            StagedExprCell elementKey,
+            TList<ExprMatchBranch> cases,
+            Opt<StagedExprCell> fallback) {
+        var out = new TList<Expr.MatchBranch>(cases.size());
+        for (var c : cases) out.add(new Expr.MatchBranch(exprOf(c.condition()), exprOf(c.body())));
+        Opt<Expr> fb = fallback.optIsSome() ? Opt.some(exprOf(fallback.optUnwrap())) : Opt.none();
+        return new StagedExprCell(new Expr(loc, new Expr.Match(exprOf(base), out, exprOf(elementKey), fb)));
     }
 }

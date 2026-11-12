@@ -1108,6 +1108,7 @@ public final class T0170NodejsTest {
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
                         rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
                         rp("return", targetPanic(mb, "return")),
+                        rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
                         rp("if", targetPanic(mb, "if")),
                         rp("loop", targetPanic(mb, "loop")),

@@ -55,11 +55,10 @@ public final class T0040ListsTest {
                 mb.as(mb.tupleOf(mb.str("a"), mb.str("b")), mb.call(mb.typesList(), mb.typesString()))));
         exprs.add(mb.bind(
                 "from_array",
-                mb.as(mb.call(mb.evalStrUtf8(), mb.str("h\u00e9")), mb.call(mb.typesList(), mb.typesUbyte()))));
-        exprs.add(mb.bind("from_string", mb.as(mb.str("h\u00e9"), mb.call(mb.typesList(), mb.typesUbyte()))));
-        exprs.add(mb.bind("from_string_signed", mb.as(mb.str("h\u00e9"), mb.call(mb.typesList(), mb.typesByte()))));
+                mb.as(mb.call(mb.evalStrUtf8(), mb.str("h\u00e9")), mb.call(mb.typesList(), mb.typesByte()))));
+        exprs.add(mb.bind("from_string", mb.as(mb.str("h\u00e9"), mb.call(mb.typesList(), mb.typesByte()))));
         exprs.add(mb.call(mb.log(), mb.call(mb.field(mb.scopeUse("from_tuple_boxed"), mb.str("join")), mb.str("_"))));
-        for (var name : new String[] {"from_tuple", "from_array", "from_string", "from_string_signed"}) {
+        for (var name : new String[] {"from_tuple", "from_array", "from_string"}) {
             exprs.add(mb.foreach(
                     mb.scopeUse(name),
                     mb.str("e"),
@@ -79,8 +78,6 @@ public final class T0040ListsTest {
         for (var entry : resOk.value().logs()) {
             messages.add(entry.message());
         }
-        assertIterableEquals(
-                TList.of("a_b", "1", "2", "3", "104", "195", "169", "104", "195", "169", "104", "-61", "-87"),
-                messages);
+        assertIterableEquals(TList.of("a_b", "1", "2", "3", "104", "-61", "-87", "104", "-61", "-87"), messages);
     }
 }

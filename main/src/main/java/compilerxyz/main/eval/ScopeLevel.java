@@ -61,13 +61,22 @@ public sealed interface ScopeLevel {
     final class Labeled implements ScopeLevel {
         public final Opt<String> label;
         public final boolean returnStop;
+        public final boolean function;
+
         public final JumpKey end;
         public final Landing landing;
         final Emission emission;
 
-        public Labeled(Opt<String> label, boolean returnStop, JumpKey end, Landing landing, Emission emission) {
+        public Labeled(
+                Opt<String> label,
+                boolean returnStop,
+                boolean function,
+                JumpKey end,
+                Landing landing,
+                Emission emission) {
             this.label = label;
             this.returnStop = returnStop;
+            this.function = function;
             this.end = end;
             this.landing = landing;
             this.emission = emission;
