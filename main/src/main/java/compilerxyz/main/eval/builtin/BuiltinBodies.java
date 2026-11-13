@@ -185,6 +185,18 @@ public final class BuiltinBodies {
         return scope;
     }
 
+    @BuiltinPath(value = "eval.scope_nested", scopeId = 5127L)
+    public static Scope scopeNested(ExprContext xx, TOrderedMap<ConstKey, Binding> entries) {
+        var scope = new Scope(xx.vx, xx.scope.body);
+        scope.pushAll(entries);
+        return scope;
+    }
+
+    @BuiltinPath(value = "eval.scope_body", scopeId = 5126L)
+    public static Unique scopeBody(ExprContext xx) {
+        return xx.scope.body;
+    }
+
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {
@@ -412,13 +424,7 @@ public final class BuiltinBodies {
         return constEvalResult(ConstEval.constEvalAt(sited, exprAst.loc().withSite(sited.site), exprAst));
     }
 
-    @BuiltinPath(value = "eval.const_eval_function", scopeId = 5055L)
-    public static EResult<CodeValue> constEvalFunction(ExprContext xx, StagedExprCell staged) {
-        var exprAst = MustCast.mustCast(Expr.class, staged.value());
-        return constEvalResult(ConstEval.constEvalFunctionBody(xx, exprAst));
-    }
-
-    private static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
+    public static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
         return switch (evalResult) {
             case EResult.Ok<EvalRes> ok -> EResult.ok(ok.value().cv());
             case EResult.Mixed<EvalRes> mixed -> EResult.mixed(mixed.value().cv(), mixed.errors());

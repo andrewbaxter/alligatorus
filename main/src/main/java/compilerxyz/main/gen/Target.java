@@ -52,8 +52,6 @@ public interface Target {
 
     EResult<Code> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
 
-    EResult<CodeValue> targetReturn(ExprContext xx, QExprId loc, CodeValue cv);
-
     EResult<CodeValue> targetReturnFunction(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetStage(

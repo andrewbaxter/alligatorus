@@ -73,11 +73,6 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<CodeValue> targetReturn(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
-    }
-
-    @Override
     public EResult<CodeValue> targetReturnFunction(ExprContext xx, QExprId loc, CodeValue cv) {
         return EResult.ok(cv);
     }
