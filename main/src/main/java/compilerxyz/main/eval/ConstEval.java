@@ -81,7 +81,7 @@ public final class ConstEval {
         return constEvalAt(sited, loc, expr);
     }
 
-    private static QExprId exprLoc(ExprContext xx, Expr expr) {
+    public static QExprId exprLoc(ExprContext xx, Expr expr) {
         var stamped = expr.loc().site();
         if (stamped.optIsSome()) return expr.loc();
         return expr.loc().withSite(xx.site);
@@ -1651,7 +1651,7 @@ public final class ConstEval {
         };
     }
 
-    private static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
+    public static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
         var erb = new Erb(loc);
         int baseLevelCount = xx.scope.levelCount();
         var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop(), function);
@@ -1893,15 +1893,6 @@ public final class ConstEval {
                 consumer,
                 baseLevelCount,
                 erb.errors().isEmpty() ? EResult.ok(innerRes) : EResult.mixed(innerRes, erb.errors()));
-    }
-
-    public static EResult<EvalRes> constEvalFunctionBody(ExprContext xx, Expr expr) {
-        var loc = exprLoc(xx, expr);
-        var sited = expr.loc().site().optIsSome()
-                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
-                : xx;
-        if (expr.variant() instanceof Expr.Seq seq) return constEvalSeq(sited, loc, seq, true);
-        return constEvalAt(sited, loc, expr);
     }
 
     private static EResult<EvalRes> constEvalOperand(ExprContext xx, Expr expr) {

@@ -43,6 +43,7 @@ import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
+import compilerxyz.main.gen.GenAspectHostCopyDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
@@ -82,6 +83,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectHostCopyDynamic.AspectId)) {
+            return Opt.some(new AspectHostCopyDynamicMapDynamic<>(this));
+        }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindMapDynamic<>(this));
         }

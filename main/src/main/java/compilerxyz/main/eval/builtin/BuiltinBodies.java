@@ -415,7 +415,15 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.const_eval_function", scopeId = 5055L)
     public static EResult<CodeValue> constEvalFunction(ExprContext xx, StagedExprCell staged) {
         var exprAst = MustCast.mustCast(Expr.class, staged.value());
-        return constEvalResult(ConstEval.constEvalFunctionBody(xx, exprAst));
+        var loc = ConstEval.exprLoc(xx, exprAst);
+        var sited = exprAst.loc().site().optIsSome()
+                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
+                : xx;
+        return constEvalResult(
+                switch (exprAst.variant()) {
+                    case Expr.Seq seq -> ConstEval.constEvalSeq(sited, loc, seq, true);
+                    default -> ConstEval.constEvalAt(sited, loc, exprAst);
+                });
     }
 
     private static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
