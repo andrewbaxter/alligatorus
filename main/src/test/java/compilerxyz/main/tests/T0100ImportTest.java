@@ -294,7 +294,7 @@ public final class T0100ImportTest {
                                                         jsonObj(
                                                                 jsonField("import_state", jsonNum(0)),
                                                                 jsonField("source", jsonNum(0)))),
-                                                jsonField("id", jsonNum(0)))))),
+                                                jsonField("id", jsonNum(1)))))),
                         jsonField("underlying_type", typeArtifact("string_dynamic")),
                         jsonField(
                                 "methods",

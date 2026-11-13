@@ -12,9 +12,16 @@ public final class Scope {
 
     public final EvalContext vx;
     public final TList<ScopeLevel> levels = new TList<>();
+    public final Unique body;
 
     public Scope(EvalContext vx) {
         this.vx = vx;
+        this.body = vx.ix.uniqueNext();
+    }
+
+    public Scope(EvalContext vx, Unique body) {
+        this.vx = vx;
+        this.body = body;
     }
 
     public int levelCount() {
@@ -88,7 +95,7 @@ public final class Scope {
     }
 
     public Scope fork() {
-        var out = new Scope(vx);
+        var out = new Scope(vx, body);
         for (var level : levels) {
             out.levels.add(
                     switch (level) {

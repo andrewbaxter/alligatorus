@@ -1,6 +1,7 @@
 package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.builtin.BuiltinBodies;
 import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.StagedExprCell;
@@ -53,6 +54,7 @@ import compilerxyz.main.gen.codec.ArtifactExprCodec;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.BinaryOperator;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -1446,12 +1448,11 @@ public final class ConstEval {
                                     : "return: no enclosing control scope");
                     yield EResult.errs(erb.errors());
                 }
-                var retOpt = erb.mustErKeep(
-                        target.function
-                                ? xx.target.targetReturnFunction(xx, loc, valCv)
-                                : xx.target.targetReturn(xx, loc, valCv));
-                if (retOpt.optIsNone()) yield EResult.errs(erb.errors());
-                valCv = retOpt.optUnwrap();
+                if (target.function) {
+                    var retOpt = erb.mustErKeep(xx.target.targetReturnFunction(xx, loc, valCv));
+                    if (retOpt.optIsNone()) yield EResult.errs(erb.errors());
+                    valCv = retOpt.optUnwrap();
+                }
                 Opt<Value> retValue;
                 switch (valCv.outcome()) {
                     case EvalOutcome.HasValue hv -> retValue = Opt.some(hv.value());
@@ -1875,7 +1876,9 @@ public final class ConstEval {
                 failed = true;
                 continue;
             }
-            codes.add(dropOpt.optUnwrap());
+            if (!controlEnded) {
+                codes.add(dropOpt.optUnwrap());
+            }
             codes.add(spliceOpt.optUnwrap());
         }
         if (failed) return EResult.errs(erb.errors());
@@ -1895,13 +1898,18 @@ public final class ConstEval {
                 erb.errors().isEmpty() ? EResult.ok(innerRes) : EResult.mixed(innerRes, erb.errors()));
     }
 
-    public static EResult<EvalRes> constEvalFunctionBody(ExprContext xx, Expr expr) {
+    @BuiltinPath(value = "eval.const_eval_function", scopeId = 5055L)
+    public static EResult<CodeValue> constEvalFunction(ExprContext xx, StagedExprCell staged) {
+        var expr = MustCast.mustCast(Expr.class, staged.value());
         var loc = exprLoc(xx, expr);
         var sited = expr.loc().site().optIsSome()
                 ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
                 : xx;
-        if (expr.variant() instanceof Expr.Seq seq) return constEvalSeq(sited, loc, seq, true);
-        return constEvalAt(sited, loc, expr);
+        return BuiltinBodies.constEvalResult(
+                switch (expr.variant()) {
+                    case Expr.Seq seq -> constEvalSeq(sited, loc, seq, true);
+                    default -> constEvalAt(sited, loc, expr);
+                });
     }
 
     private static EResult<EvalRes> constEvalOperand(ExprContext xx, Expr expr) {

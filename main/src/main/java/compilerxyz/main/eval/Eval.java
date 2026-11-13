@@ -254,7 +254,7 @@ public final class Eval {
     }
 
     public static ExprContext dropContext(ExprContext xx) {
-        var scope = new Scope(xx.vx);
+        var scope = new Scope(xx.vx, xx.scope.body);
         scope.pushAll(bodyBuiltinScope(xx));
         return new ExprContext(scope, xx.target, xx.vx, xx.importState, Opt.none(), xx.site);
     }
