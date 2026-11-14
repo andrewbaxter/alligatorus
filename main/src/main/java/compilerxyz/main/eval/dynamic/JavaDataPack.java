@@ -14,14 +14,22 @@ public final class JavaDataPack {
     }
 
     public static TList<Object> unpack(JavaDataDescriptor descriptor, byte[] data) {
+        var buffer = ByteBuffer.wrap(data);
+        var out = new TList<Object>(packedCount(descriptor, data));
+        while (buffer.hasRemaining()) out.add(descriptor.packedGet(buffer));
+        return out;
+    }
+
+    public static Object unpackArray(JavaDataDescriptor descriptor, byte[] data) {
+        return descriptor.packedGetAll(ByteBuffer.wrap(data), packedCount(descriptor, data));
+    }
+
+    private static int packedCount(JavaDataDescriptor descriptor, byte[] data) {
         var width = descriptor.packedWidth();
         if (data.length % width != 0) {
             throw new CacheDamaged(
                     "packed " + descriptor + " data: " + data.length + " bytes is not a multiple of " + width);
         }
-        var buffer = ByteBuffer.wrap(data);
-        var out = new TList<Object>(data.length / width);
-        while (buffer.hasRemaining()) out.add(descriptor.packedGet(buffer));
-        return out;
+        return data.length / width;
     }
 }

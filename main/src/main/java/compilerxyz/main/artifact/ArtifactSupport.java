@@ -129,8 +129,8 @@ public final class ArtifactSupport {
     public static EResult<Artifact> implExportIndependentData(
             ExprContext xx, Object host, Supplier<EResult<ArtifactBody>> produce) {
         var ids = xx.vx.ix.artifactImportScope.dataIds;
-        var existing = ids.get(host);
-        if (existing != null) return EResult.ok(new Artifact.Ref(existing));
+        var existing = ids.getOpt(host);
+        if (existing.optIsSome()) return EResult.ok(new Artifact.Ref(existing.optUnwrap()));
         var artifacts = xx.vx.ix.artifacts;
         var id = artifacts.artifactsReserveId(xx.vx.ix.compileId());
         ids.put(host, id);

@@ -162,12 +162,8 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                     case EResult.Ok<Object> ok -> {
                         var dynamic = GenLists.listDynamic(
                                 xx, TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, ok.value())));
-                        var store = dynamic.newStore();
-                        for (var element :
-                                JavaDataPack.unpack(JvmSort.descriptor(xx, dynamic.elementType), body.data())) {
-                            store.listStoreAddBoxed(element);
-                        }
-                        yield EResult.ok(store);
+                        yield EResult.ok(dynamic.newStoreOfArray(
+                                JavaDataPack.unpackArray(JvmSort.descriptor(xx, dynamic.elementType), body.data())));
                     }
                     case EResult.Failed<Object> f -> f.failedReerr();
                 };

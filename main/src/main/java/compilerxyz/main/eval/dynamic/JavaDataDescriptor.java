@@ -191,6 +191,47 @@ public record JavaDataDescriptor(String value) {
         };
     }
 
+    Object packedGetAll(ByteBuffer buffer, int count) {
+        return switch (sortChar()) {
+            case 'D' -> {
+                var out = new double[count];
+                buffer.asDoubleBuffer().get(out);
+                yield out;
+            }
+            case 'J' -> {
+                var out = new long[count];
+                buffer.asLongBuffer().get(out);
+                yield out;
+            }
+            case 'F' -> {
+                var out = new float[count];
+                buffer.asFloatBuffer().get(out);
+                yield out;
+            }
+            case 'I' -> {
+                var out = new int[count];
+                buffer.asIntBuffer().get(out);
+                yield out;
+            }
+            case 'S' -> {
+                var out = new short[count];
+                buffer.asShortBuffer().get(out);
+                yield out;
+            }
+            case 'B' -> {
+                var out = new byte[count];
+                buffer.get(out);
+                yield out;
+            }
+            case 'Z' -> {
+                var out = new boolean[count];
+                for (int i = 0; i < count; i++) out[i] = buffer.get() != 0;
+                yield out;
+            }
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
+        };
+    }
+
     public int returnOpcode() {
         return switch (sortChar()) {
             case 'V' -> Opcodes.RETURN;

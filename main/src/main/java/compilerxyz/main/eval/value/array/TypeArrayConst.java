@@ -142,9 +142,8 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                 return switch (ArtifactSupport.importArtifact(xx, loc, body.elementType())) {
                     case EResult.Ok<Object> ok -> {
                         var elementType = MustCast.mustCast(Type.class, ok.value());
-                        var hosts = JavaDataPack.unpack(
-                                JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)), body.data());
-                        yield EResult.ok(hostArray(xx, elementType, hosts));
+                        yield EResult.ok(JavaDataPack.unpackArray(
+                                JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)), body.data()));
                     }
                     case EResult.Failed<Object> f -> f.failedReerr();
                 };

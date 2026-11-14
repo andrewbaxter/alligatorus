@@ -4,14 +4,12 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
-import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
@@ -20,7 +18,6 @@ import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 import java.lang.reflect.Array;
-import java.util.Arrays;
 
 public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
     public EResult<CodeValue> convertToDynamic(ExprContext xx, QExprId loc, CodeValue cv) {
@@ -32,19 +29,7 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         var data = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                 .data();
         if (GenAspectDynamicBoxed.getMaybe(xx, dynamic.elementType).optIsSome()) {
-            var arrayDesc = dynamic.descriptor(xx);
-            return ConstHost.loadDataCopy(
-                    xx,
-                    loc,
-                    cv,
-                    dynamic,
-                    data,
-                    (cb, array) -> cb.invokeStatic(
-                            JavaInternalName.fromClass(Arrays.class),
-                            "copyOf",
-                            JavaMethodDescriptor.fromParts(arrayDesc, TList.of(arrayDesc, JavaDataDescriptor.DESC_INT)),
-                            array,
-                            dynamic.length(cb, array)));
+            return ConstHost.loadExternal(xx, loc, cv, dynamic, new ExternalHost.Data(data));
         }
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());

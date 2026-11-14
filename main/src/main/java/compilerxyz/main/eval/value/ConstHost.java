@@ -30,7 +30,7 @@ public final class ConstHost {
     private ConstHost() {}
 
     public static <K, V> TOrderedMap<K, V> hostMap(TList<K> keys, TList<V> values) {
-        var out = new TOrderedMap<K, V>();
+        var out = new TOrderedMap<K, V>(keys.size());
         for (int i = 0; i < keys.size(); i++) out.put(keys.get(i), values.get(i));
         return out;
     }

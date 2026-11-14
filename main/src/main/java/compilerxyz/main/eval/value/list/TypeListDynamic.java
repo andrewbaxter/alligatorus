@@ -135,6 +135,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return storeKind.newStore();
     }
 
+    public ListStore newStoreOfArray(Object values) {
+        return storeKind.newStoreOfArray(values);
+    }
+
     public JavaDataDescriptor storeDescriptor() {
         return JavaDataDescriptor.fromInternalName(storeName);
     }
@@ -154,10 +158,15 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     }
 
     TMap<ConstKey, Type> methodTypes(ExprContext xx) {
-        var m = new TMap<ConstKey, Type>();
+        var m = methodTypesReading(xx);
         m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
-        m.put(new ConstKey.Str("get"), new TypeListGetDynamic(this));
         m.put(new ConstKey.Str("set"), new TypeListSetDynamic(this));
+        return m;
+    }
+
+    private TMap<ConstKey, Type> methodTypesReading(ExprContext xx) {
+        var m = new TMap<ConstKey, Type>();
+        m.put(new ConstKey.Str("get"), new TypeListGetDynamic(this));
         m.put(
                 new ConstKey.Str("iter"),
                 new TypeIterDynamic(new TypeCursorDynamic(new TypeCursorDynamic.Kind.OfList(this))));
@@ -165,6 +174,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             m.put(new ConstKey.Str("join"), new TypeListJoinDynamic(elementType));
         }
         return m;
+    }
+
+    boolean fieldIsReading(ExprContext xx, ConstKey key) {
+        return key.equals(LEN_KEY) || methodTypesReading(xx).getOpt(key).optIsSome();
     }
 
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
