@@ -19,6 +19,30 @@ public final class CompositeClassEmitter {
         return JvmSort.descriptor(xx, t);
     }
 
+    public static JavaDataDescriptor slotStorage(JavaDataDescriptor valueDesc) {
+        return valueDesc.isReference() ? JvmConstants.DESC_OBJECT : valueDesc;
+    }
+
+    public static JavaBytecodeReg slotRead(
+            JavaBytecodeBuilder b,
+            JavaInternalName klass,
+            String fieldName,
+            JavaDataDescriptor valueDesc,
+            JavaBytecodeReg base) {
+        var stored = b.getField(klass, fieldName, slotStorage(valueDesc), base);
+        return valueDesc.isReference() ? b.checkcast(valueDesc, stored) : stored;
+    }
+
+    public static void slotWrite(
+            JavaBytecodeBuilder b,
+            JavaInternalName klass,
+            String fieldName,
+            JavaDataDescriptor valueDesc,
+            JavaBytecodeReg base,
+            JavaBytecodeReg value) {
+        b.putField(klass, fieldName, slotStorage(valueDesc), base, value);
+    }
+
     public static Object slotGet(Class<?> klass, int slotIndex, Object host) {
         try {
             return klass.getField(slotFieldName(slotIndex)).get(host);
@@ -43,22 +67,17 @@ public final class CompositeClassEmitter {
 
     public static Class<?> getOrEmit(ExprContext xx, TList<Type> sortedTypes) {
         var slotDescs = new TList<JavaDataDescriptor>(sortedTypes.size());
-        for (var t : sortedTypes) slotDescs.add(slotDescriptor(xx, t));
+        for (var t : sortedTypes) slotDescs.add(slotStorage(slotDescriptor(xx, t)));
         var sb = new StringBuilder(BINARY_NAME_PREFIX);
         sb.append(slotDescs.size());
-        for (var desc : slotDescs) {
-            sb.append("#x");
-            var d = desc.value();
-            for (int j = 0; j < d.length(); j++) {
-                char c = d.charAt(j);
-                switch (c) {
-                    case '#' -> sb.append("##");
-                    case '/' -> sb.append("#s");
-                    case ';' -> sb.append("#e");
-                    case '[' -> sb.append("#a");
-                    default -> sb.append(c);
-                }
-            }
+        int runStart = 0;
+        for (int i = 1; i <= slotDescs.size(); i++) {
+            if (i < slotDescs.size()
+                    && slotDescs.get(i).value().equals(slotDescs.get(runStart).value())) continue;
+            sb.append('#')
+                    .append(i - runStart)
+                    .append(slotDescs.get(runStart).value().charAt(0));
+            runStart = i;
         }
         var binaryName = sb.toString();
         var dynamic = xx.vx.ix.dynamic;

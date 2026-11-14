@@ -31,7 +31,8 @@ public record AspectHostCopyDynamicCompositeDynamic(TypeCompositeDynamic type) i
         for (int i = 0; i < sortedTypes.size(); i++) {
             var slotType = sortedTypes.get(i);
             var access = new JavaBytecodeBuilder(loc);
-            var part = access.getField(
+            var part = CompositeClassEmitter.slotRead(
+                    access,
                     klass,
                     CompositeClassEmitter.slotFieldName(i),
                     CompositeClassEmitter.slotDescriptor(xx, slotType),
@@ -48,7 +49,8 @@ public record AspectHostCopyDynamicCompositeDynamic(TypeCompositeDynamic type) i
         b.store(outSlot, b.newInstance(klass, JavaMethodDescriptor.VOID_NOARGS, new TList<>()));
         for (int i = 0; i < sortedTypes.size(); i++) {
             var copied = b.reg(copies.get(i));
-            b.putField(
+            CompositeClassEmitter.slotWrite(
+                    b,
                     klass,
                     CompositeClassEmitter.slotFieldName(i),
                     CompositeClassEmitter.slotDescriptor(xx, sortedTypes.get(i)),

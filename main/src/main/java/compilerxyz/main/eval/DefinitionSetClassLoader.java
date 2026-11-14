@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
@@ -110,39 +111,24 @@ public final class DefinitionSetClassLoader extends ClassLoader {
             }
             var arity = Integer.parseInt(rest.substring(0, i));
             var slotDescs = new TList<JavaDataDescriptor>(arity);
-            Opt<StringBuilder> current = Opt.none();
             while (i < rest.length()) {
-                char c = rest.charAt(i);
-                if (c == '#') {
-                    i++;
-                    if (i >= rest.length()) {
-                        throw new IllegalArgumentException(
-                                "CompositeClassEmitter::decodeBinaryName: dangling escape: " + name);
-                    }
-                    char dbnE = rest.charAt(i);
-                    switch (dbnE) {
-                        case 'x' -> {
-                            if (current.optIsSome()) {
-                                slotDescs.add(JavaDataDescriptor.create(
-                                        current.optUnwrap().toString()));
-                            }
-                            current = Opt.some(new StringBuilder());
-                        }
-                        case '#' -> slotBuilder(current, name).append('#');
-                        case 's' -> slotBuilder(current, name).append('/');
-                        case 'e' -> slotBuilder(current, name).append(';');
-                        case 'a' -> slotBuilder(current, name).append('[');
-                        default ->
-                            throw new IllegalArgumentException(
-                                    "CompositeClassEmitter::decodeBinaryName: unknown escape #" + dbnE + " in " + name);
-                    }
-                } else {
-                    slotBuilder(current, name).append(c);
+                if (rest.charAt(i) != '#') {
+                    throw new IllegalArgumentException(
+                            "CompositeClassEmitter::decodeBinaryName: expected run marker at " + i + ": " + name);
                 }
+                int countStart = ++i;
+                while (i < rest.length() && Character.isDigit(rest.charAt(i))) i++;
+                if (i == countStart || i >= rest.length()) {
+                    throw new IllegalArgumentException(
+                            "CompositeClassEmitter::decodeBinaryName: malformed run at " + countStart + ": " + name);
+                }
+                var count = Integer.parseInt(rest.substring(countStart, i));
+                var storage = rest.charAt(i) == 'L'
+                        ? JvmConstants.DESC_OBJECT
+                        : JavaDataDescriptor.create(String.valueOf(rest.charAt(i)));
                 i++;
+                for (int k = 0; k < count; k++) slotDescs.add(storage);
             }
-            if (current.optIsSome())
-                slotDescs.add(JavaDataDescriptor.create(current.optUnwrap().toString()));
             if (slotDescs.size() != arity) {
                 throw new IllegalArgumentException("CompositeClassEmitter::decodeBinaryName: arity "
                         + arity
@@ -162,13 +148,5 @@ public final class DefinitionSetClassLoader extends ClassLoader {
             }
         }
         throw new ClassNotFoundException(name);
-    }
-
-    private static StringBuilder slotBuilder(Opt<StringBuilder> current, String name) {
-        if (current.optIsNone()) {
-            throw new IllegalArgumentException(
-                    "CompositeClassEmitter::decodeBinaryName: descriptor before first slot marker: " + name);
-        }
-        return current.optUnwrap();
     }
 }
