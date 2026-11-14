@@ -1102,12 +1102,24 @@ public final class T0170NodejsTest {
                                                                 mb.builtin("eval", "record_value"),
                                                                 mb.field(mb.scopeUse("arg"), mb.str("fields")))))))),
                         rp("source_value", targetPanic(mb, "source_value")),
-                        rp("exit_value", targetPanic(mb, "exit_value")),
+                        rp(
+                                "exit_value",
+                                eresultOk(
+                                        mb,
+                                        mb.builtin("types", "exit_value"),
+                                        mb.call(
+                                                mb.builtin("eval", "exit_value"),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                rp("carries", mb.bool(false)),
+                                                                rp(
+                                                                        "cv",
+                                                                        mb.field(
+                                                                                mb.scopeUse("arg"), mb.str("cv")))))))),
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
                         rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
-                        rp("return", targetPanic(mb, "return")),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
                         rp("if", targetPanic(mb, "if")),
