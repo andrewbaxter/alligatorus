@@ -68,7 +68,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 93;
+    private static final int SCHEMA_VERSION = 95;
 
     private final Connection conn;
     private final Object dbLock = new Object();
@@ -82,6 +82,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     private final TMap<CompileId, TMap<ArtifactIdSource, ArtifactBody>> pendingArtifacts = new TMap<>();
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
+    private final ReentrantLock prepareLock = new ReentrantLock();
 
     private static final class CompileSlot {
         final ReentrantLock lock = new ReentrantLock();
@@ -726,33 +727,38 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     @Override
     public void compilesPrepare() {
-        var dirty = new TList<String>();
-        synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
-                    var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var path = rs.getString(1);
-                    var recorded = rs.getLong(2);
-                    var file = Path.of(path);
-                    boolean changed;
-                    if (recorded == Compiles.LocalMeta.ABSENT) {
-                        changed = Files.exists(file);
-                    } else if (!Files.isRegularFile(file)) {
-                        changed = true;
-                    } else {
-                        try {
-                            changed = Files.getLastModifiedTime(file).toMillis() != recorded;
-                        } catch (IOException e) {
+        prepareLock.lock();
+        try {
+            var dirty = new TList<String>();
+            synchronized (dbLock) {
+                try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
+                        var rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        var path = rs.getString(1);
+                        var recorded = rs.getLong(2);
+                        var file = Path.of(path);
+                        boolean changed;
+                        if (recorded == Compiles.LocalMeta.ABSENT) {
+                            changed = Files.exists(file);
+                        } else if (!Files.isRegularFile(file)) {
                             changed = true;
+                        } else {
+                            try {
+                                changed = Files.getLastModifiedTime(file).toMillis() != recorded;
+                            } catch (IOException e) {
+                                changed = true;
+                            }
                         }
+                        if (changed) dirty.add(path);
                     }
-                    if (changed) dirty.add(path);
+                } catch (SQLException e) {
+                    throw new RuntimeException("CacheReal.compilesPrepare", e);
                 }
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.compilesPrepare", e);
             }
+            if (!dirty.isEmpty()) compilesInvalidatePaths(dirty);
+        } finally {
+            prepareLock.unlock();
         }
-        if (!dirty.isEmpty()) compilesInvalidatePaths(dirty);
     }
 
     private static final IList<String> COMPILE_TABLES =

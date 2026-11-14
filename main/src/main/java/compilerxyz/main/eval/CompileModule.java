@@ -148,7 +148,7 @@ public final class CompileModule {
                     evalRootScope.pushNamed(entry.getKey(), entry.getValue());
                 }
                 EvalRes evalRes;
-                switch (ConstEval.constEval(evalXx, rootExpr)) {
+                switch (ConstEval.constEvalFunctionBody(evalXx, rootExpr)) {
                     case EResult.Ok<EvalRes> ok -> evalRes = ok.value();
                     case EResult.Failed<EvalRes> f -> {
                         evalResult = new EvalOutcome.Err(f.failedErrors());

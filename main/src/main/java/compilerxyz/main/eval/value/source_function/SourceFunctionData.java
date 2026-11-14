@@ -142,7 +142,7 @@ public final class SourceFunctionData {
         }
         var funcXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, exceptionType, Opt.none());
 
-        var implEvOpt = erb.mustEr(ConstEval.constEval(funcXx, implExprAst));
+        var implEvOpt = erb.mustEr(ConstEval.constEvalFunctionBody(funcXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());
         var implCv = implEvOpt.optUnwrap().cv();
         var convertedResult = retT.optIsSome()
