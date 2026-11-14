@@ -148,7 +148,7 @@ public final class CompileModule {
                     evalRootScope.pushNamed(entry.getKey(), entry.getValue());
                 }
                 EvalRes evalRes;
-                switch (ConstEval.constEval(evalXx, rootExpr)) {
+                switch (ConstEval.constEvalFunctionBody(evalXx, rootExpr)) {
                     case EResult.Ok<EvalRes> ok -> evalRes = ok.value();
                     case EResult.Failed<EvalRes> f -> {
                         evalResult = new EvalOutcome.Err(f.failedErrors());
@@ -458,7 +458,7 @@ public final class CompileModule {
                     case Expr.Graft.Evaluated e -> Opt.none();
                 };
             case Expr.Lowered lit -> Opt.none();
-            case Expr.ScopeUse u -> Opt.none();
+            case Expr.ScopeUse u -> lowerExcess(u.key(), sd, ld);
             case Expr.Labeled lb -> lowerExcess(lb.inner(), sd, ld);
             case Expr.Return rt ->
                 rt.value().optIsSome() ? lowerExcess(rt.value().optUnwrap(), sd, ld) : Opt.none();

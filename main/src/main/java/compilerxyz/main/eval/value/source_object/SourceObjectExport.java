@@ -20,6 +20,8 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.Result;
+import compilerxyz.prelude.util.TList;
 
 public final class SourceObjectExport {
     private SourceObjectExport() {}
@@ -60,27 +62,42 @@ public final class SourceObjectExport {
             Opt<ArtifactIdSource> id,
             JsonValue data,
             SourceObjectConstructor constructor) {
-        ValueSourceObjectConst.ArtifactValueSourceObject body;
-        try {
-            body = ValueSourceObjectConstArtifactValueSourceObjectCodec.fromValue(data);
-        } catch (Json.DeserializationException e) {
-            throw new CacheDamaged(
-                    "source object instance data: failed to parse ArtifactValueSourceObject: " + e.getMessage());
+        if (id.optIsNone()) {
+            return EResult.err(loc, "source object instance requires an artifact id to deserialize");
         }
-        var underlyingRes = ArtifactSupport.importArtifact(xx, loc, body.underlying());
-        Object underlying;
-        switch (underlyingRes) {
-            case EResult.Ok<Object> ok -> underlying = ok.value();
-            case EResult.Failed<Object> f -> {
-                return f.failedReerr();
-            }
-        }
-        var instance = constructor.sourceObjectConstructorNew(underlying);
-        if (id.optIsSome()) {
-            MustCast.mustCast(SourceObjectInstance.class, instance)
-                    .sourceObjectInstanceArtifactId()
-                    .set(id.optUnwrap());
-        }
-        return EResult.ok(instance);
+        var idValue = id.optUnwrap();
+        return ArtifactSupport.implImportIndependentArtifact(
+                xx,
+                loc,
+                idValue,
+                data,
+                (raw) -> {
+                    ValueSourceObjectConst.ArtifactValueSourceObject body;
+                    try {
+                        body = ValueSourceObjectConstArtifactValueSourceObjectCodec.fromValue(raw);
+                    } catch (Json.DeserializationException e) {
+                        throw new CacheDamaged(
+                                "source object instance data: failed to parse ArtifactValueSourceObject: "
+                                        + e.getMessage());
+                    }
+                    return new Result.Ok<>(body);
+                },
+                (body) -> {
+                    var instance =
+                            MustCast.mustCast(SourceObjectInstance.class, constructor.sourceObjectConstructorEmpty());
+                    instance.sourceObjectInstanceArtifactId().set(idValue);
+                    var deps = new TList<Artifact>();
+                    deps.add(body.underlying());
+                    ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
+                        switch (ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.underlying())) {
+                            case EResult.Ok<Object> ok -> instance.sourceObjectInstanceAdopt(ok.value());
+                            case EResult.Failed<Object> f ->
+                                throw new IllegalStateException(
+                                        "source object instance::finalizer underlying: " + f.failedErrors());
+                        }
+                        return instance;
+                    };
+                    return new Result.Ok<>(new ArtifactSupport.ImportIndependentResult(Opt.some(instance), deps, fin));
+                });
     }
 }

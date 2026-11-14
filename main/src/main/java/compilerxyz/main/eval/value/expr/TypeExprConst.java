@@ -5,6 +5,7 @@ import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
@@ -12,11 +13,13 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.GenValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 
@@ -67,11 +70,24 @@ public record TypeExprConst() implements Aspect, Type {
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
         return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
-                .optIsSome();
+                        .optIsSome()
+                || destType.typeAspect(xx, GenTrivialIdentityAspects.VALUE_IDENTITY)
+                        .optIsSome();
     }
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
+        if (destType.typeAspect(xx, GenTrivialIdentityAspects.VALUE_IDENTITY).optIsSome()) {
+            if (cv.value().optIsNone()) {
+                return EResult.err(loc, "TypeExprConst::typeCastTo value: CodeValue has no value");
+            }
+            return ConstHost.loadExternal(
+                    xx,
+                    loc,
+                    cv,
+                    GenValue.dynamicType(),
+                    new ExternalHost.HostValue(cv.value().optUnwrap()));
+        }
         return new ConvertExprConst(this).convertToDynamic(xx, loc, cv);
     }
 

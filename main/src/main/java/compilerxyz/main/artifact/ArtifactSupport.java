@@ -52,7 +52,6 @@ public final class ArtifactSupport {
             return imported;
         } finally {
             scope.depth--;
-            if (scope.depth == 0) scope.imported.clear();
         }
     }
 
