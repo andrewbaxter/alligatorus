@@ -17,6 +17,10 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JavaDataPack;
+import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -28,6 +32,7 @@ import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactListValueCodec;
+import compilerxyz.main.gen.codec.ArtifactListValuePackedCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
@@ -76,7 +81,12 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectBindListConst<>(this));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
-            return Opt.some(new AspectArtifactListConst<>(this));
+            return Opt.some(new AspectArtifactListConst(
+                    switch (ConstHost.packedDescriptor(xx, elementType)) {
+                        case Opt.Some<JavaDataDescriptor> packed ->
+                            new ArtifactExporterListConstPacked<>(this, packed.value());
+                        case Opt.None<JavaDataDescriptor> n -> new ArtifactExporterListConst<>(this);
+                    }));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(this);
@@ -104,27 +114,64 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
         @Override
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            ArtifactListValue body;
-            try {
-                body = ArtifactListValueCodec.fromValue(data);
-            } catch (Json.DeserializationException e) {
-                throw new CacheDamaged("TypeListConst data: failed to parse ArtifactListValue: " + e.getMessage());
-            }
-            var erb = new Erb(loc);
-            var elementTypeOpt =
-                    erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
-            var hosts = new TList<Object>(body.elements().size());
-            for (var elementArt : body.elements()) {
-                var element = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, elementArt));
-                if (element.optIsSome()) hosts.add(element.optUnwrap());
-            }
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            var store = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType))
-                    .newStore();
-            for (var element : hosts) store.listStoreAddBoxed(element);
-            return EResult.ok(store);
+            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
+                ArtifactListValue body;
+                try {
+                    body = ArtifactListValueCodec.fromValue(data);
+                } catch (Json.DeserializationException e) {
+                    throw new CacheDamaged("TypeListConst data: failed to parse ArtifactListValue: " + e.getMessage());
+                }
+                var erb = new Erb(loc);
+                var elementTypeOpt =
+                        erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
+                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+                var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
+                var hosts = new TList<Object>(body.elements().size());
+                for (var elementArt : body.elements()) {
+                    var element = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, elementArt));
+                    if (element.optIsSome()) hosts.add(element.optUnwrap());
+                }
+                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+                var store = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType))
+                        .newStore();
+                for (var element : hosts) store.listStoreAddBoxed(element);
+                return EResult.ok(store);
+            });
+        }
+    };
+
+    public static final ExporterRootDelegate DELEGATE_PACKED = new ExporterRootDelegate() {
+        @Override
+        public EResult<Artifact> exporterRootDelegateSelfExport(
+                ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
+            return EResult.err(loc, "TypeListConst packed data is exported through its type");
+        }
+
+        @Override
+        public EResult<Object> exporterRootDelegateSelfFromArtifactData(
+                ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
+            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
+                ArtifactListValuePacked body;
+                try {
+                    body = ArtifactListValuePackedCodec.fromValue(data);
+                } catch (Json.DeserializationException e) {
+                    throw new CacheDamaged(
+                            "TypeListConst data: failed to parse ArtifactListValuePacked: " + e.getMessage());
+                }
+                return switch (ArtifactSupport.importArtifact(xx, loc, body.elementType())) {
+                    case EResult.Ok<Object> ok -> {
+                        var dynamic = GenLists.listDynamic(
+                                xx, TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, ok.value())));
+                        var store = dynamic.newStore();
+                        for (var element :
+                                JavaDataPack.unpack(JvmSort.descriptor(xx, dynamic.elementType), body.data())) {
+                            store.listStoreAddBoxed(element);
+                        }
+                        yield EResult.ok(store);
+                    }
+                    case EResult.Failed<Object> f -> f.failedReerr();
+                };
+            });
         }
     };
 

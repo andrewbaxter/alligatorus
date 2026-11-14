@@ -24,18 +24,31 @@ public record ConvertMapConst<K extends Type, V extends Type>(TypeMapConst<K, V>
         if (cv.value().optIsNone()) {
             return EResult.err(loc, type.typeDesc() + "::toDynamic: CodeValue has no compile-time value");
         }
-        var dynamic = new TypeMapDynamic<>(
-                TypeForms.dynamicForm(xx, type.keyType), TypeForms.dynamicForm(xx, type.valueType));
+        var dynamic = type.dynamicPair(xx);
         var keyType = TypeForms.registerForm(xx, dynamic.keyType);
         var valueType = TypeForms.registerForm(xx, dynamic.valueType);
-        var data = (TOrderedMap<?, ?>) MustCast.mustCast(
-                TOrderedMap.class,
-                MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
-                        .data());
+        var host = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
+                .data();
+        var mapIntname = JavaInternalName.fromClass(TOrderedMap.class);
+        if (ConstHost.packedDescriptor(xx, type.keyType).optIsSome()
+                && ConstHost.packedDescriptor(xx, type.valueType).optIsSome()) {
+            return ConstHost.loadDataCopy(xx, loc, cv, dynamic, host, (cb, loaded) -> {
+                var copy = cb.newInstance(mapIntname, JavaMethodDescriptor.fromConstructorParts(TList.of()));
+                cb.invokeVirtualVoid(
+                        mapIntname,
+                        "putAll",
+                        JavaMethodDescriptor.fromParts(
+                                JavaDataDescriptor.DESC_VOID,
+                                TList.of(JavaDataDescriptor.fromClass(TOrderedMap.class))),
+                        copy,
+                        loaded);
+                return copy;
+            });
+        }
+        var data = (TOrderedMap<?, ?>) MustCast.mustCast(TOrderedMap.class, host);
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        var mapIntname = JavaInternalName.fromClass(TOrderedMap.class);
         var descObject = JavaDataDescriptor.fromClass(Object.class);
         var putDesc = JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID, TList.of(descObject, descObject));
         var keyRegs = new TList<JavaBytecodeReg>(data.size());

@@ -1,0 +1,27 @@
+package compilerxyz.main.eval.dynamic;
+
+import compilerxyz.main.langhelp.CacheDamaged;
+import compilerxyz.prelude.util.TList;
+import java.nio.ByteBuffer;
+
+public final class JavaDataPack {
+    private JavaDataPack() {}
+
+    public static byte[] pack(JavaDataDescriptor descriptor, TList<Object> values) {
+        var buffer = ByteBuffer.allocate(descriptor.packedWidth() * values.size());
+        for (var value : values) descriptor.packedPut(buffer, value);
+        return buffer.array();
+    }
+
+    public static TList<Object> unpack(JavaDataDescriptor descriptor, byte[] data) {
+        var width = descriptor.packedWidth();
+        if (data.length % width != 0) {
+            throw new CacheDamaged(
+                    "packed " + descriptor + " data: " + data.length + " bytes is not a multiple of " + width);
+        }
+        var buffer = ByteBuffer.wrap(data);
+        var out = new TList<Object>(data.length / width);
+        while (buffer.hasRemaining()) out.add(descriptor.packedGet(buffer));
+        return out;
+    }
+}

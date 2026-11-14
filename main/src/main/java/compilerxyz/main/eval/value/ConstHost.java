@@ -17,7 +17,11 @@ import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
+import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.util.function.BiFunction;
@@ -29,6 +33,12 @@ public final class ConstHost {
         var out = new TOrderedMap<K, V>();
         for (int i = 0; i < keys.size(); i++) out.put(keys.get(i), values.get(i));
         return out;
+    }
+
+    public static Opt<JavaDataDescriptor> packedDescriptor(ExprContext xx, Type elementType) {
+        var dynamic = TypeForms.dynamicForm(xx, elementType);
+        if (GenAspectDynamicBoxed.getMaybe(xx, dynamic).optIsNone()) return Opt.none();
+        return Opt.some(JvmSort.descriptor(xx, dynamic));
     }
 
     public static EResult<CodeValue> loadExternal(

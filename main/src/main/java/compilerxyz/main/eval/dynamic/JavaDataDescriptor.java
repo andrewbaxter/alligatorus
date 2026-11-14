@@ -1,6 +1,8 @@
 package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.util.MustCast;
+import java.nio.ByteBuffer;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
@@ -150,6 +152,42 @@ public record JavaDataDescriptor(String value) {
             case 'L' -> new TypeInsnNode(Opcodes.ANEWARRAY, value.substring(1, value.length() - 1));
             case '[' -> new TypeInsnNode(Opcodes.ANEWARRAY, value);
             default -> throw new IllegalStateException("JavaDataDescriptor: no array creation for (" + value + ")");
+        };
+    }
+
+    int packedWidth() {
+        return switch (sortChar()) {
+            case 'D', 'J' -> 8;
+            case 'F', 'I' -> 4;
+            case 'S' -> 2;
+            case 'B', 'Z' -> 1;
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
+        };
+    }
+
+    void packedPut(ByteBuffer buffer, Object boxed) {
+        switch (sortChar()) {
+            case 'D' -> buffer.putDouble(MustCast.mustCast(Number.class, boxed).doubleValue());
+            case 'J' -> buffer.putLong(MustCast.mustCast(Number.class, boxed).longValue());
+            case 'F' -> buffer.putFloat(MustCast.mustCast(Number.class, boxed).floatValue());
+            case 'I' -> buffer.putInt(MustCast.mustCast(Number.class, boxed).intValue());
+            case 'S' -> buffer.putShort(MustCast.mustCast(Number.class, boxed).shortValue());
+            case 'B' -> buffer.put(MustCast.mustCast(Number.class, boxed).byteValue());
+            case 'Z' -> buffer.put(MustCast.mustCast(Boolean.class, boxed) ? (byte) 1 : (byte) 0);
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
+        }
+    }
+
+    Object packedGet(ByteBuffer buffer) {
+        return switch (sortChar()) {
+            case 'D' -> Double.valueOf(buffer.getDouble());
+            case 'J' -> Long.valueOf(buffer.getLong());
+            case 'F' -> Float.valueOf(buffer.getFloat());
+            case 'I' -> Integer.valueOf(buffer.getInt());
+            case 'S' -> Short.valueOf(buffer.getShort());
+            case 'B' -> Byte.valueOf(buffer.get());
+            case 'Z' -> Boolean.valueOf(buffer.get() != 0);
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
         };
     }
 

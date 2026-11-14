@@ -17,6 +17,9 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.dynamic.JavaDataPack;
+import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
@@ -27,6 +30,7 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactMapValueCodec;
+import compilerxyz.main.gen.codec.ArtifactMapValuePackedCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
@@ -69,7 +73,13 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
             return Opt.some(new AspectBindMapConst<>(this));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
-            return Opt.some(new AspectArtifactMapConst<>(this));
+            var packedKey = ConstHost.packedDescriptor(xx, keyType);
+            var packedValue = ConstHost.packedDescriptor(xx, valueType);
+            if (packedKey.optIsSome() && packedValue.optIsSome()) {
+                return Opt.some(new AspectArtifactMapConst(
+                        new ArtifactExporterMapConstPacked<>(this, packedKey.optUnwrap(), packedValue.optUnwrap())));
+            }
+            return Opt.some(new AspectArtifactMapConst(new ArtifactExporterMapConst<>(this)));
         }
         if (key.equals(GenAspectPostDeserialize.AspectId)) {
             return Opt.some(PostDeserializeIdentity.INSTANCE);
@@ -87,26 +97,70 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
         @Override
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            ArtifactMapValue body;
-            try {
-                body = ArtifactMapValueCodec.fromValue(data);
-            } catch (Json.DeserializationException e) {
-                throw new CacheDamaged("TypeMapConst data: failed to parse ArtifactMapValue: " + e.getMessage());
-            }
-            var erb = new Erb(loc);
-            var keys = new TList<Object>(body.entries().size());
-            var values = new TList<Object>(body.entries().size());
-            for (var entryArt : body.entries()) {
-                var key = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entryArt.key()));
-                var value = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entryArt.value()));
-                if (key.optIsNone() || value.optIsNone()) continue;
-                keys.add(key.optUnwrap());
-                values.add(value.optUnwrap());
-            }
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            return EResult.ok(ConstHost.hostMap(keys, values));
+            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
+                ArtifactMapValue body;
+                try {
+                    body = ArtifactMapValueCodec.fromValue(data);
+                } catch (Json.DeserializationException e) {
+                    throw new CacheDamaged("TypeMapConst data: failed to parse ArtifactMapValue: " + e.getMessage());
+                }
+                var erb = new Erb(loc);
+                var keys = new TList<Object>(body.entries().size());
+                var values = new TList<Object>(body.entries().size());
+                for (var entryArt : body.entries()) {
+                    var key = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entryArt.key()));
+                    var value = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entryArt.value()));
+                    if (key.optIsNone() || value.optIsNone()) continue;
+                    keys.add(key.optUnwrap());
+                    values.add(value.optUnwrap());
+                }
+                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+                return EResult.ok(ConstHost.hostMap(keys, values));
+            });
         }
     };
+
+    public static final ExporterRootDelegate DELEGATE_PACKED = new ExporterRootDelegate() {
+        @Override
+        public EResult<Artifact> exporterRootDelegateSelfExport(
+                ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
+            return EResult.err(loc, "TypeMapConst packed data is exported through its type");
+        }
+
+        @Override
+        public EResult<Object> exporterRootDelegateSelfFromArtifactData(
+                ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
+            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
+                ArtifactMapValuePacked body;
+                try {
+                    body = ArtifactMapValuePackedCodec.fromValue(data);
+                } catch (Json.DeserializationException e) {
+                    throw new CacheDamaged(
+                            "TypeMapConst data: failed to parse ArtifactMapValuePacked: " + e.getMessage());
+                }
+                var erb = new Erb(loc);
+                var keyTypeOpt = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.keyType()));
+                var valueTypeOpt =
+                        erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.valueType()));
+                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+                var keyDynamic = TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, keyTypeOpt.optUnwrap()));
+                var valueDynamic = TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, valueTypeOpt.optUnwrap()));
+                var keys = JavaDataPack.unpack(JvmSort.descriptor(xx, keyDynamic), body.keys());
+                var values = JavaDataPack.unpack(JvmSort.descriptor(xx, valueDynamic), body.values());
+                if (keys.size() != values.size()) {
+                    throw new CacheDamaged(
+                            "TypeMapConst packed data: " + keys.size() + " keys, " + values.size() + " values");
+                }
+                return EResult.ok(ConstHost.hostMap(keys, values));
+            });
+        }
+    };
+
+    public TypeMapDynamic<Type, Type> dynamicPair(ExprContext xx) {
+        return new TypeMapDynamic<>(
+                DynUtil.substituteBoxed(xx, TypeForms.dynamicForm(xx, keyType)),
+                DynUtil.substituteBoxed(xx, TypeForms.dynamicForm(xx, valueType)));
+    }
 
     public static final ExporterRootDelegate TYPE_DELEGATE = new ExporterRootDelegate() {
         @Override
@@ -197,8 +251,7 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return new TypeMapDynamic<>(TypeForms.dynamicForm(xx, keyType), TypeForms.dynamicForm(xx, valueType))
-                .typeIsEqual(xx, destType);
+        return dynamicPair(xx).typeIsEqual(xx, destType);
     }
 
     @Override
