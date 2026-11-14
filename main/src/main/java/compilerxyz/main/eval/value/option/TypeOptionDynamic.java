@@ -36,7 +36,6 @@ import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
-import compilerxyz.main.gen.GenAspectHostCopyDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
@@ -127,12 +126,6 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
-        }
-        if (key.equals(GenAspectHostCopyDynamic.AspectId)) {
-            return GenAspectHostCopyDynamic.getMaybe(xx, TypeForms.registerForm(xx, elementType))
-                            .optIsSome()
-                    ? Opt.some(new AspectHostCopyDynamicOptionDynamic<>(this))
-                    : Opt.none();
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {

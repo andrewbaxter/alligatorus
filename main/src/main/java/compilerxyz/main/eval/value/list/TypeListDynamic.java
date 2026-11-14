@@ -48,7 +48,6 @@ import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
-import compilerxyz.main.gen.GenAspectHostCopyDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
@@ -150,6 +149,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return b.code(list);
     }
 
+    public JavaBytecodeReg emitStoreCopy(JavaBytecodeBuilder b, JavaBytecodeReg store) {
+        return b.invokeVirtual(storeName, "copy", JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of()), store);
+    }
+
     TMap<ConstKey, Type> methodTypes(ExprContext xx) {
         var m = new TMap<ConstKey, Type>();
         m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
@@ -181,9 +184,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftListDynamic<>(this));
                 case Opt.None<AspectLift> none -> Opt.none();
             };
-        }
-        if (key.equals(GenAspectHostCopyDynamic.AspectId)) {
-            return Opt.some(new AspectHostCopyDynamicListDynamic<>(this));
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindListDynamic<>(this));

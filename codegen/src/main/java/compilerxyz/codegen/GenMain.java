@@ -1178,7 +1178,7 @@ public final class GenMain {
         }
         {
             for (var store : ListsGen.STORES) {
-                for (var bytecodeCalled : new String[] {"add", "get", "set", "size"}) {
+                for (var bytecodeCalled : new String[] {"add", "get", "set", "size", "copy"}) {
                     dispatchRoots.add(ListsGen.GEN_PACKAGE + "." + store.simple() + "#" + bytecodeCalled);
                 }
                 TypeSpec storeClass;
@@ -1232,6 +1232,14 @@ public final class GenMain {
                                         .addModifiers(Modifier.PUBLIC)
                                         .returns(TypeName.INT)
                                         .addStatement("return size")
+                                        .build())
+                                .addMethod(MethodSpec.methodBuilder("copy")
+                                        .addModifiers(Modifier.PUBLIC)
+                                        .returns(ClassName.get(ListsGen.GEN_PACKAGE, store.simple()))
+                                        .addStatement("var out = new $L()", store.simple())
+                                        .addStatement("out.data = $T.copyOf(data, size)", Arrays.class)
+                                        .addStatement("out.size = size")
+                                        .addStatement("return out")
                                         .build())
                                 .addMethod(MethodSpec.methodBuilder("listStoreSize")
                                         .addAnnotation(Override.class)

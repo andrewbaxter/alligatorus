@@ -190,10 +190,6 @@ public final class JavaBytecodeBuilder {
         return insn(new JavaBytecodeInsnBody.ArrayNew(element), element.arrayOf(), elements);
     }
 
-    public JavaBytecodeReg newArraySized(JavaDataDescriptor element, JavaBytecodeReg length) {
-        return node(element.arrayNewInsn(), element.arrayOf(), length);
-    }
-
     public Opt<JavaBytecodeReg> invoke(
             int opcode,
             JavaInternalName klass,
