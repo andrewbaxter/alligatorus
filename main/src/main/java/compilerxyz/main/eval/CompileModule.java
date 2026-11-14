@@ -458,7 +458,7 @@ public final class CompileModule {
                     case Expr.Graft.Evaluated e -> Opt.none();
                 };
             case Expr.Lowered lit -> Opt.none();
-            case Expr.ScopeUse u -> Opt.none();
+            case Expr.ScopeUse u -> lowerExcess(u.key(), sd, ld);
             case Expr.Labeled lb -> lowerExcess(lb.inner(), sd, ld);
             case Expr.Return rt ->
                 rt.value().optIsSome() ? lowerExcess(rt.value().optUnwrap(), sd, ld) : Opt.none();

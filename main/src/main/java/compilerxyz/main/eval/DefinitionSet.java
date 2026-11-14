@@ -272,6 +272,30 @@ public final class DefinitionSet {
         return out;
     }
 
+    private static JavaBytecodeReg unboxUnderlying(
+            ExprContext xx,
+            JavaBytecodeBuilder eb,
+            JavaBytecodeReg raw,
+            JavaDataDescriptor dataFieldDesc,
+            Type underlyingType) {
+        if (dataFieldDesc.isReference()) {
+            return eb.checkcast(dataFieldDesc, raw);
+        }
+        var numericKind = Numerics.kindOf(xx, underlyingType);
+        if (numericKind.optIsSome()) {
+            var boxedDesc = JvmSort.descriptor(xx, DynUtil.substituteBoxed(xx, underlyingType));
+            return Numerics.unbox(eb, numericKind.optUnwrap(), eb.checkcast(boxedDesc, raw));
+        }
+        if (dataFieldDesc.equals(JavaDataDescriptor.DESC_BOOL)) {
+            return eb.invokeVirtual(
+                    SourceObjectExport.INTNAME_BOOLEAN,
+                    "booleanValue",
+                    JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
+                    eb.checkcast(SourceObjectExport.DESC_BOOLEAN, raw));
+        }
+        throw new IllegalStateException("DefinitionSet::finish: no unbox for object host descriptor " + dataFieldDesc);
+    }
+
     public Opt<TList<ExprErr>> finish(ExprContext xx) {
         if (finished) {
             return Opt.none();
@@ -423,6 +447,22 @@ public final class DefinitionSet {
                     realCtorSeq.add(cb.code());
                 }
                 JavaBytecodeUtils.renderMethod(realCtorSeq, realCtor, TList.of(), soeInternalName, soeLocTable);
+                {
+                    var adoptDesc =
+                            JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID, JvmConstants.DESC_OBJECT);
+                    var adoptMv = soeCw.visitMethod(
+                            Opcodes.ACC_PUBLIC, SourceObjectEmitter.ADOPT_METHOD, adoptDesc.value(), null, null);
+                    var adoptSeq = new JavaBytecodeSequence();
+                    var cb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
+                    var self = cb.loadIndexed(0, JavaDataDescriptor.fromInternalName(soeInternalName));
+                    var raw = cb.loadIndexed(1, JvmConstants.DESC_OBJECT);
+                    var underlying = unboxUnderlying(xx, cb, raw, dataFieldDesc, obj.underlyingType.optUnwrap());
+                    cb.putField(
+                            soeInternalName, SourceObjectEmitter.DATA_INSTANCE_FIELD, dataFieldDesc, self, underlying);
+                    cb.retVoid();
+                    adoptSeq.add(cb.code());
+                    JavaBytecodeUtils.renderMethod(adoptSeq, adoptMv, TList.of(), soeInternalName, soeLocTable);
+                }
                 {
                     var idMv = soeCw.visitMethod(
                             Opcodes.ACC_PUBLIC,
@@ -852,24 +892,18 @@ public final class DefinitionSet {
                         var exSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var exRaw = eb.loadIndexed(1, JvmConstants.DESC_OBJECT);
-                        JavaBytecodeReg exUnderlying;
-                        if (dataFieldDesc.isReference()) {
-                            exUnderlying = eb.checkcast(dataFieldDesc, exRaw);
-                        } else if (exNumericKind.optIsSome()) {
-                            var exBoxedDesc = JvmSort.descriptor(xx, DynUtil.substituteBoxed(xx, exUnderlyingType));
-                            exUnderlying =
-                                    Numerics.unbox(eb, exNumericKind.optUnwrap(), eb.checkcast(exBoxedDesc, exRaw));
-                        } else if (dataFieldDesc.equals(JavaDataDescriptor.DESC_BOOL)) {
-                            exUnderlying = eb.invokeVirtual(
-                                    SourceObjectExport.INTNAME_BOOLEAN,
-                                    "booleanValue",
-                                    JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
-                                    eb.checkcast(SourceObjectExport.DESC_BOOLEAN, exRaw));
-                        } else {
-                            throw new IllegalStateException(
-                                    "DefinitionSet::finish: no unbox for object host descriptor " + dataFieldDesc);
-                        }
+                        var exUnderlying = unboxUnderlying(xx, eb, exRaw, dataFieldDesc, exUnderlyingType);
                         eb.ret(eb.newInstance(soeInternalName, realCtorDesc, exUnderlying));
+                        exSeq.add(eb.code());
+                        JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
+                    }
+                    {
+                        var exMethodDesc = JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of());
+                        var exMv = exCw.visitMethod(
+                                Opcodes.ACC_PUBLIC, "sourceObjectConstructorEmpty", exMethodDesc.value(), null, null);
+                        var exSeq = new JavaBytecodeSequence();
+                        var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
+                        eb.ret(eb.newInstance(soeInternalName, JavaMethodDescriptor.VOID_NOARGS));
                         exSeq.add(eb.code());
                         JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
                     }

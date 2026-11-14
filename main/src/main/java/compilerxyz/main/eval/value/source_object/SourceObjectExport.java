@@ -67,20 +67,23 @@ public final class SourceObjectExport {
             throw new CacheDamaged(
                     "source object instance data: failed to parse ArtifactValueSourceObject: " + e.getMessage());
         }
+        if (id.optIsNone()) {
+            var underlyingRes = ArtifactSupport.importArtifact(xx, loc, body.underlying());
+            return switch (underlyingRes) {
+                case EResult.Ok<Object> ok -> EResult.ok(constructor.sourceObjectConstructorNew(ok.value()));
+                case EResult.Failed<Object> f -> f.failedReerr();
+            };
+        }
+        var instance = MustCast.mustCast(SourceObjectInstance.class, constructor.sourceObjectConstructorEmpty());
+        instance.sourceObjectInstanceArtifactId().set(id.optUnwrap());
+        ArtifactSupport.artifactImportEarly(xx, id.optUnwrap(), instance);
         var underlyingRes = ArtifactSupport.importArtifact(xx, loc, body.underlying());
-        Object underlying;
-        switch (underlyingRes) {
-            case EResult.Ok<Object> ok -> underlying = ok.value();
-            case EResult.Failed<Object> f -> {
-                return f.failedReerr();
+        return switch (underlyingRes) {
+            case EResult.Ok<Object> ok -> {
+                instance.sourceObjectInstanceAdopt(ok.value());
+                yield EResult.ok(instance);
             }
-        }
-        var instance = constructor.sourceObjectConstructorNew(underlying);
-        if (id.optIsSome()) {
-            MustCast.mustCast(SourceObjectInstance.class, instance)
-                    .sourceObjectInstanceArtifactId()
-                    .set(id.optUnwrap());
-        }
-        return EResult.ok(instance);
+            case EResult.Failed<Object> f -> f.failedReerr();
+        };
     }
 }

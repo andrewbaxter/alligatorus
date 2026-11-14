@@ -4,4 +4,6 @@ import compilerxyz.main.artifact.ArtifactSupport;
 
 public interface SourceObjectInstance {
     ArtifactSupport.ArtifactIdHolder sourceObjectInstanceArtifactId();
+
+    void sourceObjectInstanceAdopt(Object underlying);
 }
