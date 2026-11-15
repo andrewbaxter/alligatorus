@@ -6,7 +6,14 @@ import static org.objectweb.asm.Opcodes.CHECKCAST;
 import static org.objectweb.asm.Opcodes.DUP;
 import static org.objectweb.asm.Opcodes.GETSTATIC;
 import static org.objectweb.asm.Opcodes.GOTO;
+import static org.objectweb.asm.Opcodes.ICONST_0;
+import static org.objectweb.asm.Opcodes.ICONST_M1;
+import static org.objectweb.asm.Opcodes.IFLT;
+import static org.objectweb.asm.Opcodes.ILOAD;
 import static org.objectweb.asm.Opcodes.INVOKESPECIAL;
+import static org.objectweb.asm.Opcodes.INVOKESTATIC;
+import static org.objectweb.asm.Opcodes.IRETURN;
+import static org.objectweb.asm.Opcodes.ISTORE;
 import static org.objectweb.asm.Opcodes.NEW;
 import static org.objectweb.asm.Opcodes.POP;
 import static org.objectweb.asm.Opcodes.POP2;
@@ -19,23 +26,39 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FrameNode;
+import org.objectweb.asm.tree.IincInsnNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.LineNumberNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 public final class JavaBytecodeSequence implements JavaBytecode {
     public TList<CodeDynamic> children = new TList<>();
+
+    private static final int CHUNK_BUDGET = 32000;
+    private static final int METHOD_LIMIT = 65535;
+    private static final JavaMethodDescriptor CHUNK_DESC =
+            JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_INT, TList.of(JavaDataDescriptor.DESC_INT));
 
     public record InitialSlot(BindingId key, boolean wide) {
         public InitialSlot(BindingId key) {
@@ -67,6 +90,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         record RangeLabel(Label label) implements Item {}
 
         record TryRange(Label start, Label end, JumpKey handler) implements Item {}
+
+        record Cut() implements Item {}
     }
 
     private enum RegKind {
@@ -86,15 +111,18 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     private record Prefix(int consumer, int arg) {}
 
+    private record Range(Item.TryRange item, int start, int end, int handler) {}
+
     public static final class Layout {
         private final TList<Item> flat;
         private final IdentityHashMap<JavaBytecodeReg, RegInfo> infos;
         private final IdentityHashMap<JumpKey, Integer> landIndex;
         private final IdentityHashMap<JumpKey, TList<JavaBytecodeReg>> landParams;
         private final IdentityHashMap<JumpKey, Boolean> handlerKeys;
-        private final IdentityHashMap<Label, Integer> rangeLabelIndex;
         private final int[] chainStart;
         private final TMap<Integer, TList<Prefix>> prefixes;
+        private final int[] baseIndex;
+        private final TList<Range> ranges;
 
         private Layout(
                 TList<Item> flat,
@@ -102,17 +130,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 IdentityHashMap<JumpKey, Integer> landIndex,
                 IdentityHashMap<JumpKey, TList<JavaBytecodeReg>> landParams,
                 IdentityHashMap<JumpKey, Boolean> handlerKeys,
-                IdentityHashMap<Label, Integer> rangeLabelIndex,
                 int[] chainStart,
-                TMap<Integer, TList<Prefix>> prefixes) {
+                TMap<Integer, TList<Prefix>> prefixes,
+                int[] baseIndex,
+                TList<Range> ranges) {
             this.flat = flat;
             this.infos = infos;
             this.landIndex = landIndex;
             this.landParams = landParams;
             this.handlerKeys = handlerKeys;
-            this.rangeLabelIndex = rangeLabelIndex;
             this.chainStart = chainStart;
             this.prefixes = prefixes;
+            this.baseIndex = baseIndex;
+            this.ranges = ranges;
         }
 
         public int size() {
@@ -120,13 +150,93 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
     }
 
-    public static final class ChunkFields {
+    private static final class Chunking {
+        private final TList<Integer> starts;
+        private final int[] itemChunk;
         private final JavaBytecodeRenderRefs refs;
         private final IdentityHashMap<JavaBytecodeReg, JavaStaticFieldRef> regs = new IdentityHashMap<>();
         private final TMap<BindingId, JavaStaticFieldRef> slots = new TMap<>();
+        private final IdentityHashMap<JumpKey, Integer> entries = new IdentityHashMap<>();
+        private final IdentityHashMap<JumpKey, JavaStaticFieldRef> excFields = new IdentityHashMap<>();
+        private final TList<Integer> entryChunk = new TList<>();
+        private final Opt<JavaStaticFieldRef> result;
 
-        private ChunkFields(JavaBytecodeRenderRefs refs) {
+        private Chunking(Layout layout, TList<Integer> starts, JavaBytecodeRenderRefs refs) {
+            this.starts = starts;
             this.refs = refs;
+            var flat = layout.flat;
+            int n = flat.size();
+            itemChunk = new int[n + 1];
+            for (int k = 0; k < starts.size(); k++) {
+                int to = k + 1 < starts.size() ? starts.get(k + 1) : n;
+                for (int i = starts.get(k); i < to; i++) itemChunk[i] = k;
+                entryChunk.add(k);
+            }
+            itemChunk[n] = starts.size() - 1;
+            var jumpSpan = new IdentityHashMap<JumpKey, int[]>();
+            Opt<JavaStaticFieldRef> res = Opt.none();
+            for (int i = 0; i < n; i++) {
+                switch (flat.get(i)) {
+                    case Item.Jump j -> target(layout, jumpSpan, j.n().jumpKey, i);
+                    case Item.Branch b -> target(layout, jumpSpan, b.n().jumpKey, i);
+                    case Item.Return r -> {
+                        if (r.n().value.optIsSome() && res.optIsNone()) {
+                            res = Opt.some(refs.chunkField(r.n().value.optUnwrap().desc));
+                        }
+                    }
+                    default -> {}
+                }
+            }
+            result = res;
+            for (var range : layout.ranges) {
+                int handlerChunk = itemChunk[range.handler()];
+                int last = itemChunk[Math.max(range.start(), range.end() - 1)];
+                for (int k = itemChunk[range.start()]; k <= last; k++) {
+                    if (k == handlerChunk) continue;
+                    var key = range.item().handler();
+                    entry(layout, key);
+                    if (!excFields.containsKey(key)) {
+                        var params = mapGet(layout.landParams, key, "handler landing");
+                        excFields.put(
+                                key,
+                                refs.chunkField(params.size() == 1 ? params.get(0).desc : JvmConstants.DESC_OBJECT));
+                    }
+                }
+            }
+            for (var e : layout.infos.entrySet()) {
+                var info = e.getValue();
+                if (info.kind != RegKind.LOCAL) continue;
+                if (itemChunk[info.def] != itemChunk[info.lastUse])
+                    regs.put(e.getKey(), refs.chunkField(e.getKey().desc));
+            }
+            for (var e : layout.landParams.entrySet()) {
+                int at = mapGet(layout.landIndex, e.getKey(), "landing");
+                var span = jumpSpan.get(e.getKey());
+                int lo = span == null ? at : Math.min(at, span[0]);
+                int hiJump = span == null ? at : span[1];
+                for (var p : e.getValue()) {
+                    var info = regInfo(layout.infos, p);
+                    int hi = Math.max(hiJump, info.lastUse);
+                    if (itemChunk[lo] != itemChunk[hi]) regs.put(p, refs.chunkField(p.desc));
+                }
+            }
+        }
+
+        private void target(Layout layout, IdentityHashMap<JumpKey, int[]> jumpSpan, JumpKey key, int at) {
+            var span = jumpSpan.get(key);
+            if (span == null) {
+                jumpSpan.put(key, new int[] {at, at});
+            } else {
+                span[0] = Math.min(span[0], at);
+                span[1] = Math.max(span[1], at);
+            }
+            if (itemChunk[at] != itemChunk[mapGet(layout.landIndex, key, "landing")]) entry(layout, key);
+        }
+
+        private void entry(Layout layout, JumpKey key) {
+            if (entries.containsKey(key)) return;
+            entries.put(key, entryChunk.size());
+            entryChunk.add(itemChunk[mapGet(layout.landIndex, key, "landing")]);
         }
 
         private JavaStaticFieldRef slot(BindingId key, JavaDataDescriptor desc) {
@@ -137,6 +247,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             return ref;
         }
     }
+
+    private record Part(Chunking plan, int index) {}
 
     public static final class Emitted {
         private final MethodNode node;
@@ -161,7 +273,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             TList<InitialSlot> initialSlots,
             JavaBytecodeRenderRefs refs,
             JavaBytecodeLocTable locTable) {
-        var layout = layout(refs, locTable);
+        var layout = layout(refs, locTable, false, new boolean[0]);
         var emitted = emit(layout, 0, layout.size(), initialSlots, refs, Opt.none());
         emitted.node().instructions.accept(out);
         for (var tcb : emitted.node().tryCatchBlocks) {
@@ -169,8 +281,199 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
     }
 
-    public Layout layout(JavaBytecodeRenderRefs refs, JavaBytecodeLocTable locTable) {
-        var flat = new TList<Item>();
+    public void render(
+            ClassWriter cw,
+            String name,
+            JavaMethodDescriptor desc,
+            JavaBytecodeRenderRefs refs,
+            JavaBytecodeLocTable locTable,
+            String context) {
+        var barriers = new boolean[0];
+        boolean expand = false;
+        while (true) {
+            var layout = layout(refs, locTable, expand, barriers);
+            var flat = layout.flat;
+            int n = flat.size();
+            var whole = emit(layout, 0, n, TList.of(), refs, Opt.none());
+            var offsets = itemOffsets(whole);
+            if (offsets[offsets.length - 1] <= METHOD_LIMIT) {
+                JavaBytecodeUtils.renderMethodNode(cw, name, desc, whole.node(), context);
+                return;
+            }
+            if (!expand) {
+                expand = true;
+                continue;
+            }
+            var cost = new int[n + 1];
+            for (int i = 0; i < n; i++) {
+                cost[i + 1] = cost[i]
+                        + offsets[i + 1]
+                        - offsets[i]
+                        + switch (flat.get(i)) {
+                            case Item.Insn ins -> 6 + 2 * ins.n().args.size();
+                            case Item.Jump j -> 8 + 2 * j.n().args.size();
+                            case Item.Branch b -> 8 + 2 * b.n().args.size();
+                            case Item.Return r -> 6;
+                            case Item.Throw t -> 6;
+                            case Item.Land l -> 16;
+                            case Item.TryRange tr -> 14;
+                            case Item.Line l -> 0;
+                            case Item.RangeLabel l -> 0;
+                            case Item.Cut c -> 0;
+                        };
+            }
+            var pending = new boolean[n + 1];
+            {
+                int minChain = Integer.MAX_VALUE;
+                for (int c = n - 1; c >= 1; c--) {
+                    minChain = Math.min(minChain, layout.chainStart[c]);
+                    if (minChain < c) pending[c] = true;
+                }
+            }
+            var forbidden = new boolean[n + 1];
+            for (int c = n - 1; c >= 0; c--) {
+                forbidden[c] = switch (flat.get(c)) {
+                    case Item.Land l -> layout.handlerKeys.containsKey(l.n().jumpKey);
+                    case Item.Cut x -> forbidden[c + 1];
+                    case Item.Line x -> forbidden[c + 1];
+                    case Item.RangeLabel x -> forbidden[c + 1];
+                    case Item.TryRange x -> forbidden[c + 1];
+                    case Item.Insn x -> false;
+                    case Item.Jump x -> false;
+                    case Item.Branch x -> false;
+                    case Item.Return x -> false;
+                    case Item.Throw x -> false;
+                };
+            }
+            var starts = new TList<Integer>();
+            starts.add(0);
+            var nextBarriers = Arrays.copyOf(barriers, Math.max(barriers.length, layout.baseIndex[n] + 1));
+            boolean added = false;
+            int start = 0;
+            while (cost[n] - cost[start] > CHUNK_BUDGET) {
+                int clean = -1;
+                int any = -1;
+                for (int c = n - 1; c > start; c--) {
+                    if (forbidden[c] || cost[c] - cost[start] > CHUNK_BUDGET) continue;
+                    if (any < 0) any = c;
+                    if (!pending[c]) {
+                        clean = c;
+                        break;
+                    }
+                }
+                int cut = clean >= 0 ? clean : any;
+                if (cut < 0) {
+                    throw new IllegalStateException("method body cannot be split: one item exceeds " + CHUNK_BUDGET
+                            + " bytes after item " + start + "\n" + listing(flat, Math.min(n - 1, start + 1)));
+                }
+                if (clean < 0) {
+                    nextBarriers[layout.baseIndex[cut]] = true;
+                    added = true;
+                }
+                starts.add(cut);
+                start = cut;
+            }
+            if (added) {
+                barriers = nextBarriers;
+                continue;
+            }
+            var plan = new Chunking(layout, starts, refs);
+            for (int k = 0; k < starts.size(); k++) {
+                int from = starts.get(k);
+                int to = k + 1 < starts.size() ? starts.get(k + 1) : n;
+                var part = emit(layout, from, to, TList.of(), refs, Opt.some(new Part(plan, k)));
+                var partOffsets = itemOffsets(part);
+                int size = partOffsets[partOffsets.length - 1];
+                if (size > METHOD_LIMIT) {
+                    throw new IllegalStateException(
+                            "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
+                }
+                JavaBytecodeUtils.renderMethodNode(cw, name + "$" + k, CHUNK_DESC, part.node(), context + "$" + k);
+            }
+            var owner = refs.owner().value();
+            var mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, desc.value(), null, null);
+            var again = new Label();
+            var done = new Label();
+            var bad = new Label();
+            mv.visitInsn(ICONST_0);
+            mv.visitVarInsn(ISTORE, 0);
+            mv.visitLabel(again);
+            mv.visitVarInsn(ILOAD, 0);
+            mv.visitJumpInsn(IFLT, done);
+            mv.visitVarInsn(ILOAD, 0);
+            var chunkLabels = new Label[starts.size()];
+            for (int k = 0; k < chunkLabels.length; k++) chunkLabels[k] = new Label();
+            var caseLabels = new Label[plan.entryChunk.size()];
+            for (int e = 0; e < caseLabels.length; e++) caseLabels[e] = chunkLabels[plan.entryChunk.get(e)];
+            mv.visitTableSwitchInsn(0, caseLabels.length - 1, bad, caseLabels);
+            for (int k = 0; k < chunkLabels.length; k++) {
+                mv.visitLabel(chunkLabels[k]);
+                mv.visitVarInsn(ILOAD, 0);
+                mv.visitMethodInsn(INVOKESTATIC, owner, name + "$" + k, CHUNK_DESC.value(), false);
+                mv.visitVarInsn(ISTORE, 0);
+                mv.visitJumpInsn(GOTO, again);
+            }
+            mv.visitLabel(bad);
+            mv.visitTypeInsn(NEW, "java/lang/IllegalStateException");
+            mv.visitInsn(DUP);
+            mv.visitLdcInsn("chunk driver: no such entry");
+            mv.visitMethodInsn(
+                    INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
+            mv.visitInsn(ATHROW);
+            mv.visitLabel(done);
+            if (plan.result.optIsSome()) {
+                var field = plan.result.optUnwrap();
+                mv.visitFieldInsn(GETSTATIC, field.owner.value(), field.name, field.descriptor.value());
+                mv.visitInsn(field.descriptor.returnOpcode());
+            } else {
+                mv.visitInsn(RETURN);
+            }
+            mv.visitMaxs(0, 0);
+            mv.visitEnd();
+            return;
+        }
+    }
+
+    private static int[] itemOffsets(Emitted emitted) {
+        var insns = emitted.node().instructions;
+        var at = new int[insns.size() + 1];
+        int i = 0;
+        int size = 0;
+        for (var insn : insns) {
+            at[i++] = size;
+            size += switch (insn) {
+                case LabelNode l -> 0;
+                case LineNumberNode l -> 0;
+                case FrameNode f -> 0;
+                case InsnNode n -> 1;
+                case IntInsnNode n -> n.getOpcode() == Opcodes.SIPUSH ? 3 : 2;
+                case VarInsnNode n -> n.var < 256 ? 2 : 4;
+                case TypeInsnNode n -> 3;
+                case FieldInsnNode n -> 3;
+                case MethodInsnNode n -> n.getOpcode() == Opcodes.INVOKEINTERFACE ? 5 : 3;
+                case InvokeDynamicInsnNode n -> 5;
+                case JumpInsnNode n -> 3;
+                case LdcInsnNode n -> 3;
+                case IincInsnNode n -> n.var < 256 && n.incr >= Byte.MIN_VALUE && n.incr <= Byte.MAX_VALUE ? 3 : 6;
+                case TableSwitchInsnNode n -> 19 + 4 * n.labels.size();
+                case LookupSwitchInsnNode n -> 15 + 8 * n.keys.size();
+                case MultiANewArrayInsnNode n -> 4;
+                default ->
+                    throw new IllegalStateException(
+                            "unsized instruction node " + insn.getClass().getName());
+            };
+        }
+        at[i] = size;
+        var index = emitted.itemInsnIndex();
+        var out = new int[index.length + 1];
+        for (int k = 0; k < index.length; k++) out[k] = at[index[k]];
+        out[index.length] = size;
+        return out;
+    }
+
+    private Layout layout(
+            JavaBytecodeRenderRefs refs, JavaBytecodeLocTable locTable, boolean expand, boolean[] barriers) {
+        var base = new TList<Item>();
         final int[] realCount = {0};
         var destStack = new TList<JumpKey>();
         class Runs {
@@ -185,9 +488,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     return;
                 }
                 var here = new Label();
-                flat.add(new Item.RangeLabel(here));
+                base.add(new Item.RangeLabel(here));
                 if (dest.optIsSome() && startCount != realCount[0]) {
-                    flat.add(new Item.TryRange(start.optUnwrap(), here, dest.optUnwrap()));
+                    base.add(new Item.TryRange(start.optUnwrap(), here, dest.optUnwrap()));
                 }
                 dest = newDest;
                 start = Opt.some(here);
@@ -211,7 +514,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     while (outer.hasNext()) {
                         var enclosing = outer.next().line();
                         if (enclosing.optIsSome()) {
-                            pushLine(flat, enclosing.optUnwrap());
+                            pushLine(base, enclosing.optUnwrap());
                             break;
                         }
                     }
@@ -226,31 +529,31 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                 case CodeLoc.Some some -> Opt.some(locTable.line(some.qExprId()));
                                 case CodeLoc.Infallible inf -> Opt.none();
                             };
-                    if (line.optIsSome()) pushLine(flat, line.optUnwrap());
+                    if (line.optIsSome()) pushLine(base, line.optUnwrap());
                     frames.addLast(new Frame(TList.<JavaBytecode>of(cd.code()).iterator(), Opt.none(), line));
                 }
                 case JavaBytecodeSequence s ->
                     frames.addLast(
                             new Frame(TList.<JavaBytecode>from(s.children).iterator(), Opt.none(), Opt.none()));
                 case JavaBytecodeInsn n -> {
-                    flat.add(new Item.Insn(n));
+                    base.add(new Item.Insn(n));
                     realCount[0] += 1;
                 }
-                case JavaBytecodeLand n -> flat.add(new Item.Land(n));
+                case JavaBytecodeLand n -> base.add(new Item.Land(n));
                 case JavaBytecodeJump n -> {
-                    flat.add(new Item.Jump(n));
+                    base.add(new Item.Jump(n));
                     realCount[0] += 1;
                 }
                 case JavaBytecodeBranch n -> {
-                    flat.add(new Item.Branch(n));
+                    base.add(new Item.Branch(n));
                     realCount[0] += 1;
                 }
                 case JavaBytecodeReturn n -> {
-                    flat.add(new Item.Return(n));
+                    base.add(new Item.Return(n));
                     realCount[0] += 1;
                 }
                 case JavaBytecodeThrow n -> {
-                    flat.add(new Item.Throw(n));
+                    base.add(new Item.Throw(n));
                     realCount[0] += 1;
                 }
                 case JavaBytecodeDefSet d -> refs.defSet(d.set());
@@ -263,6 +566,63 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
         if (!destStack.isEmpty() || runs.dest.optIsSome()) {
             throw new AssertionError("unbalanced exception-dest guard at end of method body");
+        }
+        var items = base;
+        if (expand) {
+            var expanded = new TList<Item>(base.size());
+            for (var item : base) {
+                switch (item) {
+                    case Item.Insn ins -> {
+                        switch (ins.n().body) {
+                            case JavaBytecodeInsnBody.ArrayNew an -> {
+                                var n = ins.n();
+                                var length = new JavaBytecodeReg(JavaDataDescriptor.DESC_INT);
+                                expanded.add(new Item.Insn(new JavaBytecodeInsn(
+                                        TList.of(),
+                                        Opt.some(length),
+                                        new JavaBytecodeInsnBody.Node(new LdcInsnNode(n.args.size())))));
+                                var array = n.out.optUnwrap();
+                                expanded.add(new Item.Insn(new JavaBytecodeInsn(
+                                        TList.of(length),
+                                        Opt.some(array),
+                                        new JavaBytecodeInsnBody.ArrayAlloc(an.element()))));
+                                for (int i = 0; i < n.args.size(); i++) {
+                                    var index = new JavaBytecodeReg(JavaDataDescriptor.DESC_INT);
+                                    expanded.add(new Item.Insn(new JavaBytecodeInsn(
+                                            TList.of(),
+                                            Opt.some(index),
+                                            new JavaBytecodeInsnBody.Node(new LdcInsnNode(i)))));
+                                    expanded.add(new Item.Insn(new JavaBytecodeInsn(
+                                            TList.of(array, index, n.args.get(i)),
+                                            Opt.none(),
+                                            new JavaBytecodeInsnBody.Op(
+                                                    an.element().arrayStoreOpcode()))));
+                                }
+                            }
+                            default -> expanded.add(item);
+                        }
+                    }
+                    default -> expanded.add(item);
+                }
+            }
+            items = expanded;
+        }
+        var flat = new TList<Item>(items.size() + barriers.length);
+        for (int i = 0; i < items.size(); i++) {
+            if (i < barriers.length && barriers[i]) flat.add(new Item.Cut());
+            flat.add(items.get(i));
+        }
+        var baseIndex = new int[flat.size() + 1];
+        {
+            int b = 0;
+            for (int i = 0; i < flat.size(); i++) {
+                baseIndex[i] = b;
+                switch (flat.get(i)) {
+                    case Item.Cut c -> {}
+                    default -> b++;
+                }
+            }
+            baseIndex[flat.size()] = b;
         }
 
         var infos = new IdentityHashMap<JavaBytecodeReg, RegInfo>();
@@ -292,6 +652,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 case Item.Branch b -> barriersBefore[i + 1] += 1;
                 case Item.Return r -> barriersBefore[i + 1] += 1;
                 case Item.Throw t -> barriersBefore[i + 1] += 1;
+                case Item.Cut c -> barriersBefore[i + 1] += 1;
                 case Item.TryRange tr -> handlerKeys.put(tr.handler(), Boolean.TRUE);
                 case Item.Line l -> {}
                 case Item.RangeLabel l -> {}
@@ -381,6 +742,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                     case JavaBytecodeInsnBody.VarIndexed v -> false;
                                     case JavaBytecodeInsnBody.New nw -> false;
                                     case JavaBytecodeInsnBody.ArrayNew an -> false;
+                                    case JavaBytecodeInsnBody.ArrayAlloc aa -> false;
                                 }) {
                             info.kind = RegKind.DEFER;
                         } else if (info.uses == 1 && barriersBefore[info.lastUse] == barriersBefore[i + 1]) {
@@ -421,6 +783,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     case Item.Throw t -> {
                         if (!stack.isEmpty()) {
                             throw new AssertionError("operand stack not empty at a throw\n" + listing(flat, i));
+                        }
+                    }
+                    case Item.Cut c -> {
+                        if (!stack.isEmpty()) {
+                            throw new AssertionError("operand stack not empty at a chunk cut\n" + listing(flat, i));
                         }
                     }
                     case Item.Line l -> {}
@@ -480,16 +847,28 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 default -> {}
             }
         }
-        return new Layout(flat, infos, landIndex, landParams, handlerKeys, rangeLabelIndex, chainStart, prefixes);
+        var ranges = new TList<Range>();
+        for (var item : flat) {
+            switch (item) {
+                case Item.TryRange tr ->
+                    ranges.add(new Range(
+                            tr,
+                            mapGet(rangeLabelIndex, tr.start(), "range label"),
+                            mapGet(rangeLabelIndex, tr.end(), "range label"),
+                            mapGet(landIndex, tr.handler(), "handler landing")));
+                default -> {}
+            }
+        }
+        return new Layout(flat, infos, landIndex, landParams, handlerKeys, chainStart, prefixes, baseIndex, ranges);
     }
 
-    public Emitted emit(
+    private Emitted emit(
             Layout layout,
             int from,
             int to,
             TList<InitialSlot> initialSlots,
             JavaBytecodeRenderRefs refs,
-            Opt<ChunkFields> fields) {
+            Opt<Part> part) {
         var flat = layout.flat;
         var infos = layout.infos;
         var landIndex = layout.landIndex;
@@ -498,11 +877,15 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var prefixes = layout.prefixes;
         var slots = new SlotAllocator();
         var fakeDesc = new StringBuilder("(");
+        if (part.optIsSome()) {
+            slots.permanent(false);
+            fakeDesc.append('I');
+        }
         for (var s : initialSlots) {
             slots.fixed(s.key(), s.wide());
             fakeDesc.append(s.wide() ? "J" : "Ljava/lang/Object;");
         }
-        fakeDesc.append(")V");
+        fakeDesc.append(part.optIsSome() ? ")I" : ")V");
         for (var item : flat) {
             switch (item) {
                 case Item.Insn ins -> {
@@ -528,7 +911,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var paramSlots = new IdentityHashMap<JavaBytecodeReg, Integer>();
         for (var e : landParams.entrySet()) {
             for (var p : e.getValue()) {
-                if (regField(fields, p).optIsSome()) continue;
+                if (regField(part, p).optIsSome()) continue;
                 paramSlots.put(p, slots.permanent(p.desc.isWide()));
             }
         }
@@ -536,6 +919,46 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var segments = new TMap<Integer, TList<TList<AbstractInsnNode>>>();
         var tryRanges = new TList<Item.TryRange>();
         var itemInsnIndex = new int[to - from + 1];
+        var startLabel = new Label();
+        var endLabel = new Label();
+        var exits = new IdentityHashMap<JumpKey, Label>();
+        var exitOrder = new TList<JumpKey>();
+        int chunk = part.optIsSome() ? part.optUnwrap().index() : -1;
+        if (part.optIsSome()) {
+            var plan = part.optUnwrap().plan();
+            var local = new TList<JumpKey>();
+            for (var e : plan.entries.entrySet()) {
+                if (plan.itemChunk[mapGet(landIndex, e.getKey(), "landing")] == chunk) local.add(e.getKey());
+            }
+            if (!local.isEmpty()) {
+                local.sort(
+                        (x, y) -> Integer.compare(mapGet(plan.entries, x, "entry"), mapGet(plan.entries, y, "entry")));
+                var keys = new int[local.size()];
+                var targets = new Label[local.size()];
+                var stubs = new IdentityHashMap<JumpKey, Label>();
+                for (int i = 0; i < local.size(); i++) {
+                    var key = local.get(i);
+                    keys[i] = mapGet(plan.entries, key, "entry");
+                    if (handlerKeys.containsKey(key)) {
+                        var stub = new Label();
+                        stubs.put(key, stub);
+                        targets[i] = stub;
+                    } else {
+                        targets[i] = labels.computeIfAbsent(key, k -> new Label());
+                    }
+                }
+                node.visitVarInsn(ILOAD, 0);
+                node.visitLookupSwitchInsn(startLabel, keys, targets);
+                for (var key : local) {
+                    var stub = stubs.get(key);
+                    if (stub == null) continue;
+                    node.visitLabel(stub);
+                    node.instructions.add(fieldInsn(GETSTATIC, mapGet(plan.excFields, key, "exception field")));
+                    node.visitJumpInsn(GOTO, handlerLabels.computeIfAbsent(key, k -> new Label()));
+                }
+            }
+            node.visitLabel(startLabel);
+        }
         boolean reachable = true;
         for (int i = from; i < to; i++) {
             itemInsnIndex[i - from] = node.instructions.size();
@@ -549,7 +972,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     var consumer = flat.get(p.consumer());
                     switch (consumer) {
                         case Item.Insn ins -> {
-                            for (var n : segmentsOf(segments, p.consumer(), ins.n(), slots, refs, fields)
+                            for (var n : segmentsOf(segments, p.consumer(), ins.n(), slots, refs, part)
                                     .get(p.arg())) {
                                 node.instructions.add(n);
                             }
@@ -562,13 +985,14 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         case Item.Line l -> throw new AssertionError("line marker has no operands");
                         case Item.RangeLabel l -> throw new AssertionError("range label has no operands");
                         case Item.TryRange tr -> throw new AssertionError("try range has no operands");
+                        case Item.Cut c -> throw new AssertionError("chunk cut has no operands");
                     }
                     var a = argsOf(consumer).get(p.arg());
                     var info = regInfo(infos, a);
                     switch (info.kind) {
                         case STACK -> {}
                         case PARAM -> {
-                            var field = regField(fields, a);
+                            var field = regField(part, a);
                             if (field.optIsSome()) {
                                 node.instructions.add(fieldInsn(GETSTATIC, field.optUnwrap()));
                             } else {
@@ -576,7 +1000,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             }
                         }
                         case LOCAL -> {
-                            var field = regField(fields, a);
+                            var field = regField(part, a);
                             if (field.optIsSome()) {
                                 node.instructions.add(fieldInsn(GETSTATIC, field.optUnwrap()));
                                 break;
@@ -587,7 +1011,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         }
                         case DEFER -> {
                             var def = ((Item.Insn) flat.get(info.def)).n();
-                            for (var pn : segmentsOf(segments, info.def, def, slots, refs, fields)
+                            for (var pn : segmentsOf(segments, info.def, def, slots, refs, part)
                                     .get(0)) node.instructions.add(pn);
                         }
                         case DEAD -> throw new AssertionError("dead register used");
@@ -614,17 +1038,18 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                     n.args.isEmpty() && nd.node() instanceof LdcInsnNode;
                                 case JavaBytecodeInsnBody.New nw -> false;
                                 case JavaBytecodeInsnBody.ArrayNew an -> false;
+                                case JavaBytecodeInsnBody.ArrayAlloc aa -> false;
                             }) {
                         break;
                     }
-                    for (var pn :
-                            segmentsOf(segments, i, n, slots, refs, fields).get(args.size())) node.instructions.add(pn);
+                    for (var pn : segmentsOf(segments, i, n, slots, refs, part).get(args.size()))
+                        node.instructions.add(pn);
                     if (outInfo != null) {
                         var o = n.out.optUnwrap();
                         switch (outInfo.kind) {
                             case DEAD -> node.instructions.add(new InsnNode(o.desc.isWide() ? POP2 : POP));
                             case LOCAL -> {
-                                var field = regField(fields, o);
+                                var field = regField(part, o);
                                 if (field.optIsSome()) {
                                     node.instructions.add(fieldInsn(PUTSTATIC, field.optUnwrap()));
                                     break;
@@ -651,7 +1076,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             node.instructions.add(new InsnNode(POP));
                         } else if (land.n().params.size() == 1) {
                             var p = land.n().params.get(0);
-                            var field = regField(fields, p);
+                            var field = regField(part, p);
                             node.instructions.add(
                                     field.optIsSome()
                                             ? fieldInsn(PUTSTATIC, field.optUnwrap())
@@ -674,20 +1099,46 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     }
                     for (int k = params.size() - 1; k >= 0; k--) {
                         var p = params.get(k);
-                        var field = regField(fields, p);
+                        var field = regField(part, p);
                         node.instructions.add(
                                 field.optIsSome()
                                         ? fieldInsn(PUTSTATIC, field.optUnwrap())
                                         : new VarInsnNode(p.desc.storeOpcode(), paramSlots.get(p)));
                     }
-                    node.visitJumpInsn(GOTO, labels.computeIfAbsent(key, k -> new Label()));
+                    if (part.optIsSome()
+                            && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk) {
+                        node.instructions.add(intConst(mapGet(part.optUnwrap().plan().entries, key, "entry")));
+                        node.instructions.add(new InsnNode(IRETURN));
+                    } else {
+                        node.visitJumpInsn(GOTO, labels.computeIfAbsent(key, k -> new Label()));
+                    }
                     reachable = false;
                 }
                 case Item.Branch b -> {
-                    node.visitJumpInsn(b.n().opcode, labels.computeIfAbsent(b.n().jumpKey, k -> new Label()));
+                    var key = b.n().jumpKey;
+                    Label target;
+                    if (part.optIsSome()
+                            && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk) {
+                        target = exits.get(key);
+                        if (target == null) {
+                            target = new Label();
+                            exits.put(key, target);
+                            exitOrder.add(key);
+                        }
+                    } else {
+                        target = labels.computeIfAbsent(key, k -> new Label());
+                    }
+                    node.visitJumpInsn(b.n().opcode, target);
                 }
                 case Item.Return r -> {
-                    if (r.n().value.optIsSome()) {
+                    if (part.optIsSome()) {
+                        if (r.n().value.optIsSome()) {
+                            node.instructions.add(fieldInsn(
+                                    PUTSTATIC, part.optUnwrap().plan().result.optUnwrap()));
+                        }
+                        node.instructions.add(new InsnNode(ICONST_M1));
+                        node.instructions.add(new InsnNode(IRETURN));
+                    } else if (r.n().value.optIsSome()) {
                         node.instructions.add(
                                 new InsnNode(r.n().value.optUnwrap().desc.returnOpcode()));
                     } else {
@@ -706,6 +1157,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 }
                 case Item.RangeLabel l -> node.visitLabel(labelCopy(labelCopies, l.label()));
                 case Item.TryRange tr -> tryRanges.add(tr);
+                case Item.Cut c -> {}
             }
             for (var a : args) {
                 var info = regInfo(infos, a);
@@ -716,118 +1168,99 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
         }
         itemInsnIndex[to - from] = node.instructions.size();
-        for (var tr : tryRanges) {
-            if (!landIndex.containsKey(tr.handler())) {
-                throw new IllegalStateException("guarded region whose handler landing is not in this method");
+        if (part.optIsNone()) {
+            for (var tr : tryRanges) {
+                if (!landIndex.containsKey(tr.handler())) {
+                    throw new IllegalStateException("guarded region whose handler landing is not in this method");
+                }
+                node.visitTryCatchBlock(
+                        labelCopy(labelCopies, tr.start()),
+                        labelCopy(labelCopies, tr.end()),
+                        handlerLabels.computeIfAbsent(tr.handler(), k -> new Label()),
+                        null);
+            }
+            return new Emitted(node, itemInsnIndex);
+        }
+        var plan = part.optUnwrap().plan();
+        node.visitLabel(endLabel);
+        if (reachable && chunk + 1 < plan.starts.size()) {
+            node.instructions.add(intConst(chunk + 1));
+            node.instructions.add(new InsnNode(IRETURN));
+        }
+        for (var key : exitOrder) {
+            node.visitLabel(exits.get(key));
+            node.instructions.add(intConst(mapGet(plan.entries, key, "entry")));
+            node.instructions.add(new InsnNode(IRETURN));
+        }
+        var tailNode = node.instructions.getLast();
+        while (tailNode != null) {
+            var before = tailNode.getPrevious();
+            switch (tailNode) {
+                case LabelNode l -> {}
+                case LineNumberNode l -> node.instructions.remove(tailNode);
+                default -> before = null;
+            }
+            tailNode = before;
+        }
+        var realBefore = new int[node.instructions.size() + 1];
+        {
+            int real = 0;
+            int at = 0;
+            for (var insn : node.instructions) {
+                realBefore[at++] = real;
+                switch (insn) {
+                    case LabelNode l -> {}
+                    case LineNumberNode l -> {}
+                    case FrameNode f -> {}
+                    default -> real++;
+                }
+            }
+            realBefore[at] = real;
+        }
+        var catchExits = new IdentityHashMap<JumpKey, Label>();
+        for (var range : layout.ranges) {
+            if (range.start() >= to || range.end() <= from) continue;
+            int lo = Math.max(range.start(), from);
+            int hi = Math.min(range.end(), to);
+            if (realBefore[itemInsnIndex[hi - from]] == realBefore[itemInsnIndex[lo - from]]) continue;
+            var key = range.item().handler();
+            Label handler;
+            if (plan.itemChunk[range.handler()] == chunk) {
+                handler = handlerLabels.computeIfAbsent(key, k -> new Label());
+            } else {
+                handler = catchExits.get(key);
+                if (handler == null) {
+                    handler = new Label();
+                    catchExits.put(key, handler);
+                    node.visitLabel(handler);
+                    node.instructions.add(fieldInsn(PUTSTATIC, mapGet(plan.excFields, key, "exception field")));
+                    node.instructions.add(intConst(mapGet(plan.entries, key, "entry")));
+                    node.instructions.add(new InsnNode(IRETURN));
+                }
             }
             node.visitTryCatchBlock(
-                    labelCopy(labelCopies, tr.start()),
-                    labelCopy(labelCopies, tr.end()),
-                    handlerLabels.computeIfAbsent(tr.handler(), k -> new Label()),
+                    range.start() >= from ? labelCopy(labelCopies, range.item().start()) : startLabel,
+                    range.end() < to ? labelCopy(labelCopies, range.item().end()) : endLabel,
+                    handler,
                     null);
         }
         return new Emitted(node, itemInsnIndex);
     }
 
-    public TList<Integer> chunkCuts(Layout layout, int[] itemBytes, int budget) {
-        var flat = layout.flat;
-        int n = flat.size();
-        var invalid = new boolean[n + 1];
-        {
-            int minChain = Integer.MAX_VALUE;
-            for (int c = n - 1; c >= 1; c--) {
-                minChain = Math.min(minChain, layout.chainStart[c]);
-                if (minChain < c) invalid[c] = true;
-            }
-        }
-        var blocked = new int[n + 2];
-        for (int i = 0; i < n; i++) {
-            switch (flat.get(i)) {
-                case Item.Jump j -> blockBetween(blocked, i, indexIn(layout.landIndex, j.n().jumpKey, "landing"));
-                case Item.Branch b -> blockBetween(blocked, i, indexIn(layout.landIndex, b.n().jumpKey, "landing"));
-                case Item.TryRange tr -> {
-                    int start = indexIn(layout.rangeLabelIndex, tr.start(), "range label");
-                    int end = indexIn(layout.rangeLabelIndex, tr.end(), "range label");
-                    int handler = indexIn(layout.landIndex, tr.handler(), "handler landing");
-                    blockBetween(blocked, start, end);
-                    blockBetween(blocked, start, handler);
-                }
-                case Item.Return r -> blockBetween(blocked, i, n);
-                case Item.Insn ins -> {}
-                case Item.Land l -> {}
-                case Item.Throw t -> {}
-                case Item.Line l -> {}
-                case Item.RangeLabel l -> {}
-            }
-        }
-        for (int c = 1, depth = 0; c <= n; c++) {
-            depth += blocked[c];
-            if (depth > 0) invalid[c] = true;
-        }
-        var cuts = new TList<Integer>();
-        int start = 0;
-        while (itemBytes[n] - itemBytes[start] > budget) {
-            int cut = -1;
-            for (int c = n - 1; c > start; c--) {
-                if (invalid[c] || itemBytes[c] - itemBytes[start] > budget) continue;
-                cut = c;
-                break;
-            }
-            if (cut < 0) {
-                throw new IllegalStateException("method body cannot be split: no chunk boundary within " + budget
-                        + " bytes after item " + start + "\n" + listing(flat, start));
-            }
-            cuts.add(cut);
-            start = cut;
-        }
-        return cuts;
-    }
-
-    private static void blockBetween(int[] blocked, int a, int b) {
-        int lo = Math.min(a, b);
-        int hi = Math.max(a, b);
-        blocked[lo + 1] += 1;
-        blocked[hi + 1] -= 1;
-    }
-
-    public ChunkFields chunkFields(Layout layout, TList<Integer> cuts, JavaBytecodeRenderRefs refs) {
-        var fields = new ChunkFields(refs);
-        for (int i = 0; i < layout.flat.size(); i++) {
-            var defined =
-                    switch (layout.flat.get(i)) {
-                        case Item.Insn ins ->
-                            ins.n().out.optIsSome() ? TList.of(ins.n().out.optUnwrap()) : new TList<JavaBytecodeReg>();
-                        case Item.Land land -> land.n().params;
-                        default -> new TList<JavaBytecodeReg>();
-                    };
-            for (var reg : defined) {
-                var info = regInfo(layout.infos, reg);
-                if (info.kind != RegKind.LOCAL && info.kind != RegKind.PARAM) continue;
-                for (var cut : cuts) {
-                    if (info.def < cut && cut <= info.lastUse) {
-                        fields.regs.put(reg, refs.chunkField(reg.desc));
-                        break;
-                    }
-                }
-            }
-        }
-        return fields;
+    private static Opt<JavaStaticFieldRef> regField(Opt<Part> part, JavaBytecodeReg reg) {
+        if (part.optIsNone()) return Opt.none();
+        var field = part.optUnwrap().plan().regs.get(reg);
+        return field == null ? Opt.none() : Opt.some(field);
     }
 
     private static Label labelCopy(IdentityHashMap<Label, Label> copies, Label label) {
         return copies.computeIfAbsent(label, k -> new Label());
     }
 
-    private static <K> int indexIn(IdentityHashMap<K, Integer> index, K key, String what) {
-        var found = index.get(key);
-        if (found == null) throw new IllegalStateException(what + " has no item index");
+    private static <K, V> V mapGet(IdentityHashMap<K, V> map, K key, String what) {
+        var found = map.get(key);
+        if (found == null) throw new IllegalStateException(what + " is not in this layout");
         return found;
-    }
-
-    private static Opt<JavaStaticFieldRef> regField(Opt<ChunkFields> fields, JavaBytecodeReg reg) {
-        if (fields.optIsNone()) return Opt.none();
-        var field = fields.optUnwrap().regs.get(reg);
-        return field == null ? Opt.none() : Opt.some(field);
     }
 
     private static FieldInsnNode fieldInsn(int opcode, JavaStaticFieldRef field) {
@@ -855,6 +1288,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             case Item.Line l -> new TList<>();
             case Item.RangeLabel l -> new TList<>();
             case Item.TryRange tr -> new TList<>();
+            case Item.Cut c -> new TList<>();
         };
     }
 
@@ -864,7 +1298,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             JavaBytecodeInsn n,
             SlotAllocator slots,
             JavaBytecodeRenderRefs refs,
-            Opt<ChunkFields> fields) {
+            Opt<Part> part) {
         var existingOpt = cache.getOpt(index);
         if (existingOpt.optIsSome()) {
             var existing = existingOpt.optUnwrap();
@@ -877,11 +1311,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             case JavaBytecodeInsnBody.Op o -> segs.get(argc).add(new InsnNode(o.opcode()));
             case JavaBytecodeInsnBody.Node nd -> segs.get(argc).add(nd.node().clone(new IdentityHashMap<>()));
             case JavaBytecodeInsnBody.Var v -> {
-                if (fields.optIsSome()) {
+                if (part.optIsSome()) {
                     if (JavaBytecodeUtils.isLoadOpcode(v.opcode())) {
                         var desc = n.out.optUnwrap().desc;
                         segs.get(argc)
-                                .add(fieldInsn(GETSTATIC, fields.optUnwrap().slot(v.slot(), desc)));
+                                .add(fieldInsn(
+                                        GETSTATIC, part.optUnwrap().plan().slot(v.slot(), desc)));
                         if (desc.isReference() && !desc.equals(JvmConstants.DESC_OBJECT)) {
                             segs.get(argc)
                                     .add(new TypeInsnNode(
@@ -893,7 +1328,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     } else {
                         var desc = n.args.get(0).desc;
                         segs.get(argc)
-                                .add(fieldInsn(PUTSTATIC, fields.optUnwrap().slot(v.slot(), desc)));
+                                .add(fieldInsn(
+                                        PUTSTATIC, part.optUnwrap().plan().slot(v.slot(), desc)));
                     }
                     break;
                 }
@@ -930,6 +1366,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 }
                 if (argc > 0) segs.get(argc).add(new InsnNode(an.element().arrayStoreOpcode()));
             }
+            case JavaBytecodeInsnBody.ArrayAlloc aa ->
+                segs.get(argc).add(aa.element().arrayNewInsn());
         }
         cache.put(index, segs);
         return segs;
@@ -1016,6 +1454,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                                 case JavaBytecodeInsnBody.New nw -> "new " + nw.klass();
                                                 case JavaBytecodeInsnBody.ArrayNew an ->
                                                     "newarray " + an.element().value();
+                                                case JavaBytecodeInsnBody.ArrayAlloc aa ->
+                                                    "arrayalloc " + aa.element().value();
                                                 case JavaBytecodeInsnBody.External e ->
                                                     "external "
                                                             + e.entry()
@@ -1046,6 +1486,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                 case Item.Line l -> "line " + l.line();
                                 case Item.RangeLabel l -> "range-label";
                                 case Item.TryRange tr -> "try-range -> " + System.identityHashCode(tr.handler());
+                                case Item.Cut c -> "cut";
                             })
                     .append('\n');
         }
