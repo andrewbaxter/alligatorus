@@ -4,6 +4,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -26,6 +27,9 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
         var data = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                 .data();
+        if (ConstHost.packedDescriptor(xx, type.elementType).optIsSome()) {
+            return ConstHost.loadExternal(xx, loc, cv, dynamic, new ExternalHost.Data(data));
+        }
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());

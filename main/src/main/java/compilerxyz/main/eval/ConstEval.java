@@ -84,7 +84,7 @@ public final class ConstEval {
         return constEvalAt(sited, loc, expr);
     }
 
-    private static QExprId exprLoc(ExprContext xx, Expr expr) {
+    public static QExprId exprLoc(ExprContext xx, Expr expr) {
         var stamped = expr.loc().site();
         if (stamped.optIsSome()) return expr.loc();
         return expr.loc().withSite(xx.site);
@@ -1691,7 +1691,7 @@ public final class ConstEval {
         };
     }
 
-    private static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
+    public static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
         var erb = new Erb(loc);
         int baseLevelCount = xx.scope.levelCount();
         var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop(), function);
