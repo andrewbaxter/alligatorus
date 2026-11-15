@@ -139,6 +139,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return storeKind.newStoreOfArray(values);
     }
 
+    public Object storeToArray(ListStore store) {
+        return storeKind.storeToArray(store);
+    }
+
     public JavaDataDescriptor storeDescriptor() {
         return JavaDataDescriptor.fromInternalName(storeName);
     }
@@ -158,27 +162,24 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     }
 
     TMap<ConstKey, Type> methodTypes(ExprContext xx) {
-        var m = methodTypesReading(xx);
-        m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
-        m.put(new ConstKey.Str("set"), new TypeListSetDynamic(this));
-        return m;
-    }
-
-    private TMap<ConstKey, Type> methodTypesReading(ExprContext xx) {
         var m = new TMap<ConstKey, Type>();
-        m.put(new ConstKey.Str("get"), new TypeListGetDynamic(this));
-        m.put(
-                new ConstKey.Str("iter"),
-                new TypeIterDynamic(new TypeCursorDynamic(new TypeCursorDynamic.Kind.OfList(this))));
+        m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
+        m.put(GET_KEY, new TypeListGetDynamic(this));
+        m.put(new ConstKey.Str("set"), new TypeListSetDynamic(this));
+        m.put(ITER_KEY, new TypeIterDynamic(new TypeCursorDynamic(new TypeCursorDynamic.Kind.OfList(this))));
         if (GenAspectStringDynamic.getMaybe(xx, elementType).optIsSome()) {
             m.put(new ConstKey.Str("join"), new TypeListJoinDynamic(elementType));
         }
         return m;
     }
 
-    boolean fieldIsReading(ExprContext xx, ConstKey key) {
-        return key.equals(LEN_KEY) || methodTypesReading(xx).getOpt(key).optIsSome();
+    boolean fieldIsReading(ConstKey key) {
+        return key.equals(LEN_KEY) || key.equals(GET_KEY) || key.equals(ITER_KEY);
     }
+
+    static final ConstKey GET_KEY = new ConstKey.Str("get");
+
+    static final ConstKey ITER_KEY = new ConstKey.Str("iter");
 
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
 

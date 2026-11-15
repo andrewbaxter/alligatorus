@@ -2,7 +2,6 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
@@ -123,9 +122,7 @@ public final class DefinitionSetClassLoader extends ClassLoader {
                             "CompositeClassEmitter::decodeBinaryName: malformed run at " + countStart + ": " + name);
                 }
                 var count = Integer.parseInt(rest.substring(countStart, i));
-                var storage = rest.charAt(i) == 'L'
-                        ? JvmConstants.DESC_OBJECT
-                        : JavaDataDescriptor.create(String.valueOf(rest.charAt(i)));
+                var storage = JavaDataDescriptor.fromStorageTag(rest.charAt(i));
                 i++;
                 for (int k = 0; k < count; k++) slotDescs.add(storage);
             }

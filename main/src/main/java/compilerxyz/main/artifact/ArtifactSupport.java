@@ -47,7 +47,7 @@ public final class ArtifactSupport {
                         scope.imported.put(id.optUnwrap(), ok.value());
                     }
                 }
-                case EResult.Failed<Object> f -> {}
+                case EResult.Failed<Object> ignored -> {}
             }
             return imported;
         } finally {
@@ -152,7 +152,7 @@ public final class ArtifactSupport {
         var created = create.get();
         switch (created) {
             case EResult.Ok<Object> ok -> xx.vx.ix.artifactImportScope.dataIds.put(ok.value(), id.optUnwrap());
-            case EResult.Failed<Object> f -> {}
+            case EResult.Failed<Object> ignored -> {}
         }
         return created;
     }

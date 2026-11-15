@@ -155,6 +155,35 @@ public record JavaDataDescriptor(String value) {
         };
     }
 
+    char storageTag() {
+        return switch (sortChar()) {
+            case 'D', 'J', 'F', 'I', 'S', 'B', 'Z', 'C' -> sortChar();
+            case 'L' -> {
+                if (!equals(JvmConstants.DESC_OBJECT)) {
+                    throw new IllegalStateException(
+                            "JavaDataDescriptor: reference slot storage must be Object (" + value + ")");
+                }
+                yield 'L';
+            }
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a slot storage kind (" + value + ")");
+        };
+    }
+
+    public static JavaDataDescriptor fromStorageTag(char tag) {
+        return switch (tag) {
+            case 'D' -> DESC_DOUBLE;
+            case 'J' -> DESC_LONG;
+            case 'F' -> DESC_FLOAT;
+            case 'I' -> DESC_INT;
+            case 'S' -> DESC_SHORT;
+            case 'B' -> DESC_BYTE;
+            case 'Z' -> DESC_BOOL;
+            case 'C' -> DESC_CHAR;
+            case 'L' -> JvmConstants.DESC_OBJECT;
+            default -> throw new IllegalArgumentException("JavaDataDescriptor: unknown slot storage tag " + tag);
+        };
+    }
+
     int packedWidth() {
         return switch (sortChar()) {
             case 'D', 'J' -> 8;
@@ -189,6 +218,21 @@ public record JavaDataDescriptor(String value) {
             case 'Z' -> Boolean.valueOf(buffer.get() != 0);
             default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
         };
+    }
+
+    void packedPutAll(ByteBuffer buffer, Object array) {
+        switch (sortChar()) {
+            case 'D' -> buffer.asDoubleBuffer().put(MustCast.mustCast(double[].class, array));
+            case 'J' -> buffer.asLongBuffer().put(MustCast.mustCast(long[].class, array));
+            case 'F' -> buffer.asFloatBuffer().put(MustCast.mustCast(float[].class, array));
+            case 'I' -> buffer.asIntBuffer().put(MustCast.mustCast(int[].class, array));
+            case 'S' -> buffer.asShortBuffer().put(MustCast.mustCast(short[].class, array));
+            case 'B' -> buffer.put(MustCast.mustCast(byte[].class, array));
+            case 'Z' -> {
+                for (var value : MustCast.mustCast(boolean[].class, array)) buffer.put(value ? (byte) 1 : (byte) 0);
+            }
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
+        }
     }
 
     Object packedGetAll(ByteBuffer buffer, int count) {

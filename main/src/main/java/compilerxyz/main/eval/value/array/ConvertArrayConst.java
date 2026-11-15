@@ -14,7 +14,6 @@ import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 import java.lang.reflect.Array;
@@ -28,7 +27,7 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
         var data = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                 .data();
-        if (GenAspectDynamicBoxed.getMaybe(xx, dynamic.elementType).optIsSome()) {
+        if (ConstHost.packedDescriptor(xx, type.elementType).optIsSome()) {
             return ConstHost.loadExternal(xx, loc, cv, dynamic, new ExternalHost.Data(data));
         }
         var b = new JavaBytecodeBuilder(loc);

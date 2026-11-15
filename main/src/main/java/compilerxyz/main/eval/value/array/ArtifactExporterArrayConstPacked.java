@@ -15,8 +15,6 @@ import compilerxyz.main.eval.dynamic.JavaDataPack;
 import compilerxyz.main.gen.codec.ArtifactArrayValuePackedCodec;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TList;
-import java.lang.reflect.Array;
 
 public record ArtifactExporterArrayConstPacked<T extends Type>(TypeArrayConst<T> type, JavaDataDescriptor descriptor)
         implements ArtifactExporter {
@@ -26,10 +24,7 @@ public record ArtifactExporterArrayConstPacked<T extends Type>(TypeArrayConst<T>
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             return switch (Exporters.exportType(xx, loc, type.elementType)) {
                 case EResult.Ok<Artifact> ok -> {
-                    var n = Array.getLength(self);
-                    var elements = new TList<Object>(n);
-                    for (int i = 0; i < n; i++) elements.add(Array.get(self, i));
-                    var body = new ArtifactArrayValuePacked(ok.value(), JavaDataPack.pack(descriptor, elements));
+                    var body = new ArtifactArrayValuePacked(ok.value(), JavaDataPack.packArray(descriptor, self));
                     yield EResult.ok(ExporterRoot.ARRAY_CONST_PACKED.body(ArtifactArrayValuePackedCodec.toValue(body)));
                 }
                 case EResult.Failed<Artifact> f -> f.failedReerr();

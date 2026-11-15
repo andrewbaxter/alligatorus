@@ -13,7 +13,6 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
-import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
@@ -40,7 +39,7 @@ public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
         var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
         var host = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                 .data();
-        if (GenAspectDynamicBoxed.getMaybe(xx, dynamic.elementType).optIsSome()) {
+        if (ConstHost.packedDescriptor(xx, type.elementType).optIsSome()) {
             return ConstHost.loadDataCopy(xx, loc, cv, dynamic, host, dynamic::emitStoreCopy);
         }
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);

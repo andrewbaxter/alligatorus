@@ -2,6 +2,7 @@ package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.prelude.util.TList;
+import java.lang.reflect.Array;
 import java.nio.ByteBuffer;
 
 public final class JavaDataPack {
@@ -10,6 +11,12 @@ public final class JavaDataPack {
     public static byte[] pack(JavaDataDescriptor descriptor, TList<Object> values) {
         var buffer = ByteBuffer.allocate(descriptor.packedWidth() * values.size());
         for (var value : values) descriptor.packedPut(buffer, value);
+        return buffer.array();
+    }
+
+    public static byte[] packArray(JavaDataDescriptor descriptor, Object array) {
+        var buffer = ByteBuffer.allocate(descriptor.packedWidth() * Array.getLength(array));
+        descriptor.packedPutAll(buffer, array);
         return buffer.array();
     }
 

@@ -1241,6 +1241,11 @@ public final class GenMain {
                                         .addStatement("out.size = size")
                                         .addStatement("return out")
                                         .build())
+                                .addMethod(MethodSpec.methodBuilder("toArray")
+                                        .addModifiers(Modifier.PUBLIC)
+                                        .returns(arrayType)
+                                        .addStatement("return $T.copyOf(data, size)", Arrays.class)
+                                        .build())
                                 .addMethod(MethodSpec.methodBuilder("ofArray")
                                         .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                                         .returns(ClassName.get(ListsGen.GEN_PACKAGE, store.simple()))
@@ -1291,8 +1296,13 @@ public final class GenMain {
                         .addModifiers(Modifier.PUBLIC)
                         .returns(ClassName.get("compilerxyz.prelude.util", "ListStore"))
                         .addParameter(Object.class, "values");
+                var storeToArray = MethodSpec.methodBuilder("storeToArray")
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(Object.class)
+                        .addParameter(ClassName.get("compilerxyz.prelude.util", "ListStore"), "store");
                 newStore.addCode("return switch (this) {\n");
                 newStoreOfArray.addCode("return switch (this) {\n");
+                storeToArray.addCode("return switch (this) {\n");
                 for (var store : ListsGen.STORES) {
                     kind.addEnumConstant(ListsGen.storeKindName(store.simple()));
                     newStore.addCode(
@@ -1304,6 +1314,10 @@ public final class GenMain {
                             ListsGen.storeKindName(store.simple()),
                             ClassName.get(ListsGen.GEN_PACKAGE, store.simple()),
                             ArrayTypeName.of(store.javaPrim()));
+                    storeToArray.addCode(
+                            "    case $L -> (($T) store).toArray();\n",
+                            ListsGen.storeKindName(store.simple()),
+                            ClassName.get(ListsGen.GEN_PACKAGE, store.simple()));
                 }
                 kind.addEnumConstant("OBJECT");
                 newStore.addCode(
@@ -1313,8 +1327,13 @@ public final class GenMain {
                         "    case OBJECT -> throw new $T(\"GenListStoreKind.OBJECT: elements are not primitive\");\n",
                         IllegalStateException.class);
                 newStoreOfArray.addCode("};\n");
+                storeToArray.addCode(
+                        "    case OBJECT -> throw new $T(\"GenListStoreKind.OBJECT: elements are not primitive\");\n",
+                        IllegalStateException.class);
+                storeToArray.addCode("};\n");
                 kind.addMethod(newStore.build());
                 kind.addMethod(newStoreOfArray.build());
+                kind.addMethod(storeToArray.build());
                 GenMain.write(
                         outRoot,
                         JavaFile.builder(ListsGen.GEN_PACKAGE, kind.build()).build(),

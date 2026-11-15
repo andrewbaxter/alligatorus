@@ -17,7 +17,6 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaDataPack;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ConstHost;
@@ -81,12 +80,11 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectBindListConst<>(this));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
-            return Opt.some(new AspectArtifactListConst(
-                    switch (ConstHost.packedDescriptor(xx, elementType)) {
-                        case Opt.Some<JavaDataDescriptor> packed ->
-                            new ArtifactExporterListConstPacked<>(this, packed.value());
-                        case Opt.None<JavaDataDescriptor> n -> new ArtifactExporterListConst<>(this);
-                    }));
+            return Opt.some(ConstHost.artifactAspect(
+                    xx,
+                    TList.<Type>of(elementType),
+                    descriptors -> new ArtifactExporterListConstPacked<>(this, descriptors.get(0)),
+                    () -> new ArtifactExporterListConst<>(this)));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(this);

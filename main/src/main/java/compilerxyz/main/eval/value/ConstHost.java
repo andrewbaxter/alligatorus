@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value;
 
+import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
@@ -13,6 +14,7 @@ import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -25,6 +27,8 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class ConstHost {
     private ConstHost() {}
@@ -39,6 +43,23 @@ public final class ConstHost {
         var dynamic = TypeForms.dynamicForm(xx, elementType);
         if (GenAspectDynamicBoxed.getMaybe(xx, dynamic).optIsNone()) return Opt.none();
         return Opt.some(JvmSort.descriptor(xx, dynamic));
+    }
+
+    public static AspectArtifactObjectConst artifactAspect(
+            ExprContext xx,
+            TList<Type> elementTypes,
+            Function<TList<JavaDataDescriptor>, ArtifactExporter> packed,
+            Supplier<ArtifactExporter> unpacked) {
+        var descriptors = new TList<JavaDataDescriptor>(elementTypes.size());
+        for (var elementType : elementTypes) {
+            switch (packedDescriptor(xx, elementType)) {
+                case Opt.Some<JavaDataDescriptor> some -> descriptors.add(some.value());
+                case Opt.None<JavaDataDescriptor> ignored -> {
+                    return new AspectArtifactObjectConst(unpacked.get());
+                }
+            }
+        }
+        return new AspectArtifactObjectConst(packed.apply(descriptors));
     }
 
     public static EResult<CodeValue> loadExternal(

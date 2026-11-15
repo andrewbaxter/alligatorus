@@ -56,7 +56,18 @@ public final class Helpers {
     private Helpers() {}
 
     public static ArtifactBody artifactByTag(TestArtifacts artifacts, String tag) {
-        ArtifactBody found = null;
+        var found = artifactsByTag(artifacts, tag);
+        if (found.size() > 1) {
+            throw new AssertionError("multiple artifacts with exporter tag " + tag);
+        }
+        if (found.isEmpty()) {
+            throw new AssertionError("no artifact with exporter tag " + tag);
+        }
+        return found.get(0);
+    }
+
+    public static TList<ArtifactBody> artifactsByTag(TestArtifacts artifacts, String tag) {
+        var found = new TList<ArtifactBody>();
         for (var entry : artifacts.data.entrySet()) {
             var body = entry.getValue();
             var matches =
@@ -73,15 +84,7 @@ public final class Helpers {
                         case ArtifactBodyExporter.Root ignored -> false;
                         case ArtifactBodyExporter.SourceRef ignored -> false;
                     };
-            if (matches) {
-                if (found != null) {
-                    throw new AssertionError("multiple artifacts with exporter tag " + tag);
-                }
-                found = body;
-            }
-        }
-        if (found == null) {
-            throw new AssertionError("no artifact with exporter tag " + tag);
+            if (matches) found.add(body);
         }
         return found;
     }

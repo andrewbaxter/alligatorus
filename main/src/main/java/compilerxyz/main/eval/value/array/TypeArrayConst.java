@@ -18,7 +18,6 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaDataPack;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ConstHost;
@@ -74,12 +73,11 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             return Opt.some(new AspectBindArrayConst<>(this));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
-            return Opt.some(new AspectArtifactArrayConst(
-                    switch (ConstHost.packedDescriptor(xx, elementType)) {
-                        case Opt.Some<JavaDataDescriptor> packed ->
-                            new ArtifactExporterArrayConstPacked<>(this, packed.value());
-                        case Opt.None<JavaDataDescriptor> n -> new ArtifactExporterArrayConst<>(this);
-                    }));
+            return Opt.some(ConstHost.artifactAspect(
+                    xx,
+                    TList.<Type>of(elementType),
+                    descriptors -> new ArtifactExporterArrayConstPacked<>(this, descriptors.get(0)),
+                    () -> new ArtifactExporterArrayConst<>(this)));
         }
         if (key.equals(GenAspectPostDeserialize.AspectId)) {
             return Opt.some(PostDeserializeIdentity.INSTANCE);
@@ -116,7 +114,13 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                     if (element.optIsSome()) hosts.add(element.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                return EResult.ok(hostArray(xx, elementType, hosts));
+                var array = Array.newInstance(
+                        JvmSort.hostClass(
+                                JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)),
+                                DynUtil.classLoaderOrCreate(xx.vx.ix, new TList<>())),
+                        hosts.size());
+                for (int i = 0; i < hosts.size(); i++) Array.set(array, i, hosts.get(i));
+                return EResult.ok(array);
             });
         }
     };
@@ -150,16 +154,6 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             });
         }
     };
-
-    private static Object hostArray(ExprContext xx, Type elementType, TList<Object> hosts) {
-        var array = Array.newInstance(
-                JvmSort.hostClass(
-                        JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)),
-                        DynUtil.classLoaderOrCreate(xx.vx.ix, new TList<>())),
-                hosts.size());
-        for (int i = 0; i < hosts.size(); i++) Array.set(array, i, hosts.get(i));
-        return array;
-    }
 
     static EResult<Artifact> exportType(
             ExprContext xx,

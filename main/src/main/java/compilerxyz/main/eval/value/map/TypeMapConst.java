@@ -73,13 +73,11 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
             return Opt.some(new AspectBindMapConst<>(this));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
-            var packedKey = ConstHost.packedDescriptor(xx, keyType);
-            var packedValue = ConstHost.packedDescriptor(xx, valueType);
-            if (packedKey.optIsSome() && packedValue.optIsSome()) {
-                return Opt.some(new AspectArtifactMapConst(
-                        new ArtifactExporterMapConstPacked<>(this, packedKey.optUnwrap(), packedValue.optUnwrap())));
-            }
-            return Opt.some(new AspectArtifactMapConst(new ArtifactExporterMapConst<>(this)));
+            return Opt.some(ConstHost.artifactAspect(
+                    xx,
+                    TList.<Type>of(keyType, valueType),
+                    descriptors -> new ArtifactExporterMapConstPacked<>(this, descriptors.get(0), descriptors.get(1)),
+                    () -> new ArtifactExporterMapConst<>(this)));
         }
         if (key.equals(GenAspectPostDeserialize.AspectId)) {
             return Opt.some(PostDeserializeIdentity.INSTANCE);

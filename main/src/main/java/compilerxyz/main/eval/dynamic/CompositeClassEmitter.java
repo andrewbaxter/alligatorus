@@ -65,21 +65,22 @@ public final class CompositeClassEmitter {
         }
     }
 
-    public static Class<?> getOrEmit(ExprContext xx, TList<Type> sortedTypes) {
-        var slotDescs = new TList<JavaDataDescriptor>(sortedTypes.size());
-        for (var t : sortedTypes) slotDescs.add(slotStorage(slotDescriptor(xx, t)));
+    public static String binaryName(TList<JavaDataDescriptor> slotDescs) {
         var sb = new StringBuilder(BINARY_NAME_PREFIX);
         sb.append(slotDescs.size());
         int runStart = 0;
         for (int i = 1; i <= slotDescs.size(); i++) {
-            if (i < slotDescs.size()
-                    && slotDescs.get(i).value().equals(slotDescs.get(runStart).value())) continue;
-            sb.append('#')
-                    .append(i - runStart)
-                    .append(slotDescs.get(runStart).value().charAt(0));
+            if (i < slotDescs.size() && slotDescs.get(i).equals(slotDescs.get(runStart))) continue;
+            sb.append('#').append(i - runStart).append(slotDescs.get(runStart).storageTag());
             runStart = i;
         }
-        var binaryName = sb.toString();
+        return sb.toString();
+    }
+
+    public static Class<?> getOrEmit(ExprContext xx, TList<Type> sortedTypes) {
+        var slotDescs = new TList<JavaDataDescriptor>(sortedTypes.size());
+        for (var t : sortedTypes) slotDescs.add(slotStorage(slotDescriptor(xx, t)));
+        var binaryName = binaryName(slotDescs);
         var dynamic = xx.vx.ix.dynamic;
         var cache = dynamic.compositeCache;
         var existing = cache.get(binaryName);
