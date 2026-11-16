@@ -70,6 +70,13 @@ public final class ArtifactSupport {
         return got.optUnwrap();
     }
 
+    public static EResult<ArtifactExporter> importExporter(ExprContext xx, QExprId loc, Artifact exporter) {
+        return switch (importArtifact(xx, loc, exporter)) {
+            case EResult.Ok<Object> ok -> EResult.ok(MustCast.mustCast(ArtifactExporter.class, ok.value()));
+            case EResult.Failed<Object> f -> f.failedReerr();
+        };
+    }
+
     private static EResult<Object> importArtifactBody(
             ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, ArtifactBody body) {
         ArtifactExporter exporter = null;

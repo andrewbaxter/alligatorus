@@ -2,6 +2,7 @@ package compilerxyz.main.langhelp;
 
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.ImportOverrides;
+import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public final class GlobalContext {
@@ -13,6 +14,7 @@ public final class GlobalContext {
     public final ImportCredentials importCredentials;
     public boolean captureBytecode;
     public final TOrderedMap<String, byte[]> capturedBytecode = new TOrderedMap<>();
+    public final ExecSandboxes execSandboxes = new ExecSandboxes();
 
     private GlobalContext(
             Sources sources,

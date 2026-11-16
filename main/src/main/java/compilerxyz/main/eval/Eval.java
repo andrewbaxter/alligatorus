@@ -293,9 +293,11 @@ public final class Eval {
         if (xx.vx.ix.builtinScopeRootBinding.optIsNone()) {
             throw new IllegalStateException("bodyBuiltinScope called before initBuiltinScope");
         }
+        if (xx.vx.ix.builtinScopeEntries.optIsSome()) return xx.vx.ix.builtinScopeEntries.optUnwrap();
         var rootBinding = xx.vx.ix.builtinScopeRootBinding.optUnwrap();
         var scopeEntries = new TOrderedMap<ConstKey, Binding>();
         scopeEntries.put(new ConstKey.Str(KEY_BUILTINS), rootBinding);
+        xx.vx.ix.builtinScopeEntries = Opt.some(scopeEntries);
         return scopeEntries;
     }
 }
