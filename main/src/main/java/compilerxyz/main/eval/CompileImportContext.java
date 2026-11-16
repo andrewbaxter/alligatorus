@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.ArtifactImportScope;
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.langhelp.Compiles;
@@ -10,11 +11,13 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
 import compilerxyz.prelude.util.TSet;
 
 @BuiltinFull(uniqueId = 6534L)
 public final class CompileImportContext {
     Opt<Binding> builtinScopeRootBinding = Opt.none();
+    Opt<TOrderedMap<ConstKey, Binding>> builtinScopeEntries = Opt.none();
 
     final TList<CompileId> compilePath;
     private final Counter defSetCounter = new Counter();
@@ -22,6 +25,7 @@ public final class CompileImportContext {
     private final Counter uniqueCounter = new Counter();
     public final Artifacts artifacts;
     public final ArtifactImportScope artifactImportScope = new ArtifactImportScope();
+    public final ExecSandboxes execSandboxes;
     final GlobalContext gx;
     public final ImportStateId importState;
     final TSet<DefSetId> installedDefSets = new TSet<>();
@@ -42,6 +46,7 @@ public final class CompileImportContext {
             SourceSpecAbsolute currentSpec) {
         this.gx = gx;
         this.artifacts = gx.artifacts;
+        this.execSandboxes = gx.execSandboxes;
         this.importState = importState;
         this.sourceId = sourceId;
         this.compilePath = compilePath;
@@ -55,6 +60,13 @@ public final class CompileImportContext {
 
     public DefSetId defSetIdNext() {
         return new DefSetId(compileId(), defSetCounter.next());
+    }
+
+    private long scopeIds = 0;
+
+    public long scopeIdNext() {
+        scopeIds++;
+        return scopeIds;
     }
 
     public Unique uniqueNext() {

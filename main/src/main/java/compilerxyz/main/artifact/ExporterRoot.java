@@ -851,6 +851,10 @@ public enum ExporterRoot implements ArtifactExporter {
         BY_TAG = IMap.from(byTag);
     }
 
+    public String tag() {
+        return tag;
+    }
+
     public static Opt<ExporterRoot> fromTag(String tag) {
         return BY_TAG.getOpt(tag);
     }

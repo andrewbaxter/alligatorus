@@ -102,8 +102,16 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     };
 
     public static CodeValue compose(ExprContext xx, Code code, TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
-        var composite = new TOrderedMap<ConstKey, CompositeField>();
         var anySlot = false;
+        for (var entry : parts.entrySet()) {
+            var valueOpt = partValue(entry.getValue());
+            if (valueOpt.optIsSome() && register(xx, valueOpt.optUnwrap())) {
+                anySlot = true;
+                break;
+            }
+        }
+        if (!anySlot) return new CodeValue(code, EvalOutcome.ofValue(hostValue(parts)));
+        var composite = new TOrderedMap<ConstKey, CompositeField>();
         for (var entry : parts.entrySet()) {
             var part = entry.getValue();
             var valueOpt = partValue(part);
@@ -111,12 +119,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 composite.put(
                         entry.getKey(),
                         new CompositeField.Slot(valueOpt.optUnwrap().valueType()));
-                anySlot = true;
             } else {
                 composite.put(entry.getKey(), new CompositeField.Held(part));
             }
         }
-        if (!anySlot) return new CodeValue(code, EvalOutcome.ofValue(hostValue(parts)));
         return new CodeValue(
                 code,
                 EvalOutcome.ofValue(new ValueCompositeDynamic(

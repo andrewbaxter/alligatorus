@@ -88,7 +88,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 
 public final class BuiltinBodies {
     private BuiltinBodies() {}
@@ -244,7 +243,9 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "exec", scopeId = 5047L)
+    @BuiltinEvalContext
     public static ExecRun exec(
+            EvalContext vx,
             String command,
             TList<String> args,
             TOrderedMap<String, String> env,
@@ -264,16 +265,7 @@ public final class BuiltinBodies {
         } catch (IOException e) {
             throw new DynPanic("exec: cannot create sandbox directory: " + e.getMessage());
         }
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (!Files.exists(root)) return;
-            try (var walk = Files.walk(root)) {
-                for (var p : walk.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.deleteIfExists(p);
-                }
-            } catch (IOException e) {
-                throw new IllegalStateException("exec: cannot delete sandbox directory " + root, e);
-            }
-        }));
+        vx.ix.execSandboxes.register(root);
         var fs = root.resolve("fs");
         var stdoutFile = root.resolve("stdout");
         var stderrFile = root.resolve("stderr");
