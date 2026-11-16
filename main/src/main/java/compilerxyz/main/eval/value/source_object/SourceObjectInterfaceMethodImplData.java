@@ -121,7 +121,7 @@ public final class SourceObjectInterfaceMethodImplData {
         compiledArgParamTypes = Opt.some(paramTypes);
         var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, Opt.none(), Opt.none());
 
-        var implEvOpt = erb.mustEr(ConstEval.constEval(methodXx, implExprAst));
+        var implEvOpt = erb.mustEr(ConstEval.constEvalFunctionBody(methodXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());
         var implCv = implEvOpt.optUnwrap().cv();
         var convertedOpt =

@@ -33,6 +33,13 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
         return EResult.ok(xx.target.targetRecord(xx, loc, code, parts));
     }
 
+    public EResult<CodeValue> fieldUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code, ConstKey key) {
+        return switch (fields.getOpt(key).optUnwrap()) {
+            case RecordScopeField.Scope s ->
+                s.binding().bindingUse(xx, loc, new BindingSetterRecordField(key, setter), code);
+        };
+    }
+
     @Override
     public Binding bindingFork() {
         var forked = new TOrderedMap<ConstKey, RecordScopeField>();

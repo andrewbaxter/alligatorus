@@ -139,7 +139,7 @@ public sealed interface ScopeLevel {
     record DestKey(long dropState, Opt<String> label, Opt<JumpKey> next, int argumentIdx) {
         public Opt<Type> argument(Emission emission) {
             if (argumentIdx < 0) return Opt.none();
-            return Opt.some(emission.argumentTypes.get(argumentIdx));
+            return Opt.some(emission.argumentType(argumentIdx));
         }
     }
 
@@ -151,19 +151,43 @@ public sealed interface ScopeLevel {
             this.id = id;
         }
 
-        public final TOrderedMap<DestKey, Opt<JumpKey>> dests = new TOrderedMap<>();
-        public final TList<Code> blocks = new TList<>();
-        public final TList<Type> argumentTypes = new TList<>();
+        private Opt<TOrderedMap<DestKey, Opt<JumpKey>>> destsOpt = Opt.none();
+        private Opt<TList<Code>> blocksOpt = Opt.none();
+        private Opt<TList<Type>> argumentTypesOpt = Opt.none();
+
+        public TOrderedMap<DestKey, Opt<JumpKey>> dests() {
+            if (destsOpt.optIsNone()) destsOpt = Opt.some(new TOrderedMap<>());
+            return destsOpt.optUnwrap();
+        }
+
+        public TList<Code> blocks() {
+            if (blocksOpt.optIsNone()) blocksOpt = Opt.some(new TList<>());
+            return blocksOpt.optUnwrap();
+        }
+
+        public boolean blocksEmpty() {
+            return blocksOpt.optIsNone() || blocksOpt.optUnwrap().isEmpty();
+        }
+
+        private TList<Type> argumentTypes() {
+            if (argumentTypesOpt.optIsNone()) argumentTypesOpt = Opt.some(new TList<>());
+            return argumentTypesOpt.optUnwrap();
+        }
+
+        public Type argumentType(int index) {
+            return argumentTypes().get(index);
+        }
 
         public int argumentIntern(ExprContext xx, Opt<Type> argument) {
             return switch (argument) {
                 case Opt.None<Type> ignored -> -1;
                 case Opt.Some<Type> some -> {
-                    for (int i = 0; i < argumentTypes.size(); i++) {
-                        if (argumentTypes.get(i).typeIsEqual(xx, some.value())) yield i;
+                    var types = argumentTypes();
+                    for (int i = 0; i < types.size(); i++) {
+                        if (types.get(i).typeIsEqual(xx, some.value())) yield i;
                     }
-                    argumentTypes.add(some.value());
-                    yield argumentTypes.size() - 1;
+                    types.add(some.value());
+                    yield types.size() - 1;
                 }
             };
         }

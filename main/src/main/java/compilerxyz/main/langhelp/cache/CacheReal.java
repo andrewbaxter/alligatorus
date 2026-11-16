@@ -68,7 +68,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 83;
+    private static final int SCHEMA_VERSION = 100;
 
     private final Connection conn;
     private final Object dbLock = new Object();
@@ -77,11 +77,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     private final TMap<String, SourceSlot> sourceMem = new TMap<>();
     private final ReentrantLock sourceMapLock = new ReentrantLock();
-    private final Cache<ArtifactIdSource, ArtifactBody> artifactCache =
+    private final Cache<ArtifactIdSource, String> artifactCache =
             Caffeine.newBuilder().softValues().build();
-    private final TMap<CompileId, TMap<ArtifactIdSource, ArtifactBody>> pendingArtifacts = new TMap<>();
+    private final TMap<CompileId, TMap<ArtifactIdSource, String>> pendingArtifacts = new TMap<>();
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
+    private final ReentrantLock prepareLock = new ReentrantLock();
 
     private static final class CompileSlot {
         final ReentrantLock lock = new ReentrantLock();
@@ -676,12 +677,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         if (pendingCompile.optIsSome()) {
             var pending = pendingCompile.optUnwrap().getOpt(id);
             if (pending.optIsSome()) {
-                return pending;
+                return Opt.some(decodeBody(pending.optUnwrap()));
             }
         }
         var cached = artifactCache.getIfPresent(id);
         if (cached != null) {
-            return Opt.some(cached);
+            return Opt.some(decodeBody(cached));
         }
         synchronized (dbLock) {
             try (var ps = conn.prepareStatement(
@@ -691,9 +692,9 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 ps.setLong(3, id.index());
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return Opt.none();
-                    var body = ArtifactJson.decodeArtifactBody(parseJson(rs.getString(1)));
-                    artifactCache.put(id, body);
-                    return Opt.some(body);
+                    var text = rs.getString(1);
+                    artifactCache.put(id, text);
+                    return Opt.some(decodeBody(text));
                 }
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.artifactsGet", e);
@@ -721,38 +722,49 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     @Override
     public synchronized void artifactsSet(ArtifactIdSource id, ArtifactBody body) {
-        pendingArtifacts.computeIfAbsentT(id.compileId(), k -> new TMap<>()).put(id, body);
+        pendingArtifacts
+                .computeIfAbsentT(id.compileId(), k -> new TMap<>())
+                .put(id, JsonValues.serialize(ArtifactJson.encodeArtifactBody(body)));
+    }
+
+    private static ArtifactBody decodeBody(String text) {
+        return ArtifactJson.decodeArtifactBody(parseJson(text));
     }
 
     @Override
     public void compilesPrepare() {
-        var dirty = new TList<String>();
-        synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
-                    var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    var path = rs.getString(1);
-                    var recorded = rs.getLong(2);
-                    var file = Path.of(path);
-                    boolean changed;
-                    if (recorded == Compiles.LocalMeta.ABSENT) {
-                        changed = Files.exists(file);
-                    } else if (!Files.isRegularFile(file)) {
-                        changed = true;
-                    } else {
-                        try {
-                            changed = Files.getLastModifiedTime(file).toMillis() != recorded;
-                        } catch (IOException e) {
+        prepareLock.lock();
+        try {
+            var dirty = new TList<String>();
+            synchronized (dbLock) {
+                try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
+                        var rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        var path = rs.getString(1);
+                        var recorded = rs.getLong(2);
+                        var file = Path.of(path);
+                        boolean changed;
+                        if (recorded == Compiles.LocalMeta.ABSENT) {
+                            changed = Files.exists(file);
+                        } else if (!Files.isRegularFile(file)) {
                             changed = true;
+                        } else {
+                            try {
+                                changed = Files.getLastModifiedTime(file).toMillis() != recorded;
+                            } catch (IOException e) {
+                                changed = true;
+                            }
                         }
+                        if (changed) dirty.add(path);
                     }
-                    if (changed) dirty.add(path);
+                } catch (SQLException e) {
+                    throw new RuntimeException("CacheReal.compilesPrepare", e);
                 }
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.compilesPrepare", e);
             }
+            if (!dirty.isEmpty()) compilesInvalidatePaths(dirty);
+        } finally {
+            prepareLock.unlock();
         }
-        if (!dirty.isEmpty()) compilesInvalidatePaths(dirty);
     }
 
     private static final IList<String> COMPILE_TABLES =
@@ -1018,7 +1030,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     + " (" + (product.res().endMs() - product.res().startMs()) + " ms)");
             slot.value = Opt.some(product.res());
             slot.deps = product.deps();
-            TMap<ArtifactIdSource, ArtifactBody> artifacts;
+            TMap<ArtifactIdSource, String> artifacts;
             synchronized (this) {
                 artifacts = pendingArtifacts.getOpt(id).optUnwrapOr(new TMap<>());
                 pendingArtifacts.remove(id);
@@ -1038,8 +1050,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                                 1, aid.compileId().importState().value());
                                         ps.setLong(2, aid.compileId().source().value());
                                         ps.setLong(3, aid.index());
-                                        ps.setString(
-                                                4, JsonValues.serialize(ArtifactJson.encodeArtifactBody(e.getValue())));
+                                        ps.setString(4, e.getValue());
                                         ps.addBatch();
                                         artifactCache.put(aid, e.getValue());
                                     }

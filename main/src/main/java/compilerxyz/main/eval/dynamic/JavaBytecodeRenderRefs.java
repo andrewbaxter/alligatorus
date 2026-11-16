@@ -23,6 +23,10 @@ public final class JavaBytecodeRenderRefs {
         this.prefix = prefix;
     }
 
+    JavaInternalName owner() {
+        return owner;
+    }
+
     JavaStaticFieldRef external(EvalContext.ExternalEntry entry) {
         var existing = fields.getOpt(entry.key());
         if (existing.optIsSome()) return existing.optUnwrap();

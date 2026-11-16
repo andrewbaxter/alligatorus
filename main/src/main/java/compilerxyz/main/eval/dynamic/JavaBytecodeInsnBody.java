@@ -17,5 +17,7 @@ public sealed interface JavaBytecodeInsnBody {
 
     record ArrayNew(JavaDataDescriptor element) implements JavaBytecodeInsnBody {}
 
+    record ArrayAlloc(JavaDataDescriptor element) implements JavaBytecodeInsnBody {}
+
     record External(EvalContext.ExternalEntry entry) implements JavaBytecodeInsnBody {}
 }

@@ -9,7 +9,8 @@
 # reactor (its pom is staged only so maven can read the reactor). The wrapper puts clang on PATH (the in-language llvm `build` runs it
 # through the `exec` builtin), wasmtime on PATH (the executor of apps built by
 # the wat target), binaryen on PATH (web-wasm assembles with wasm-as, which
-# writes the source map) and wabt (merman's editor assembles with wat2wasm), git on PATH (git remote sources are fetched with it) and
+# writes the source map) and wabt (merman's editor assembles with wat2wasm), git on PATH (git remote sources are fetched with it),
+# postgresql on PATH (the ecosystem's postgres test makes a server with initdb, pg_ctl and psql) and
 # libpipewire, libsqlite3 and libuv on LIBRARY_PATH so apps that declare the pipewire, sqlite or uv
 # library link and run.
 {
@@ -21,6 +22,7 @@
   wabt,
   binaryen,
   git,
+  postgresql_17,
   pipewire,
   sqlite,
   libuv,
@@ -80,7 +82,7 @@ maven.buildMavenPackage rec {
     mkdir -p $out/share/alligatorus $out/bin
     cp main/target/allig3-main-*.jar main/target/dependency/*.jar $out/share/alligatorus/
     makeWrapper ${jdk21}/bin/java $out/bin/alligatorus \
-      --prefix PATH : ${lib.makeBinPath [ clang wasmtime wabt binaryen git ]} \
+      --prefix PATH : ${lib.makeBinPath [ clang wasmtime wabt binaryen git postgresql_17 ]} \
       --prefix LIBRARY_PATH : ${lib.makeLibraryPath [ pipewire sqlite libuv ]} \
       --add-flag -cp \
       --add-flag "$out/share/alligatorus/*" \

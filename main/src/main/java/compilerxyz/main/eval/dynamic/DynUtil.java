@@ -166,7 +166,8 @@ public final class DynUtil {
             case ValueDynamicSource.Reg r -> r.reg();
             case ValueDynamicSource.Slot slot -> b.load(slot.slot(), desc);
             case ValueDynamicSource.Field field ->
-                b.getField(
+                CompositeClassEmitter.slotRead(
+                        b,
                         field.klass(),
                         field.field(),
                         field.desc(),
@@ -367,7 +368,7 @@ public final class DynUtil {
                 }
                 var base = sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass()));
                 var newValue = b.reg(valueDyn);
-                b.putField(field.klass(), field.field(), field.desc(), base, newValue);
+                CompositeClassEmitter.slotWrite(b, field.klass(), field.field(), field.desc(), base, newValue);
             }
         }
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));

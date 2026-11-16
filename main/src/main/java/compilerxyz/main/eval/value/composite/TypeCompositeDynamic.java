@@ -102,8 +102,16 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     };
 
     public static CodeValue compose(ExprContext xx, Code code, TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
-        var composite = new TOrderedMap<ConstKey, CompositeField>();
         var anySlot = false;
+        for (var entry : parts.entrySet()) {
+            var valueOpt = partValue(entry.getValue());
+            if (valueOpt.optIsSome() && register(xx, valueOpt.optUnwrap())) {
+                anySlot = true;
+                break;
+            }
+        }
+        if (!anySlot) return new CodeValue(code, EvalOutcome.ofValue(hostValue(parts)));
+        var composite = new TOrderedMap<ConstKey, CompositeField>();
         for (var entry : parts.entrySet()) {
             var part = entry.getValue();
             var valueOpt = partValue(part);
@@ -111,12 +119,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 composite.put(
                         entry.getKey(),
                         new CompositeField.Slot(valueOpt.optUnwrap().valueType()));
-                anySlot = true;
             } else {
                 composite.put(entry.getKey(), new CompositeField.Held(part));
             }
         }
-        if (!anySlot) return new CodeValue(code, EvalOutcome.ofValue(hostValue(parts)));
         return new CodeValue(
                 code,
                 EvalOutcome.ofValue(new ValueCompositeDynamic(
@@ -194,7 +200,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         for (var e : slotTypes.entrySet()) {
             descOfKey.put(
                     e.getKey(),
-                    CompositeClassEmitter.slotDescriptor(xx, e.getValue()).value());
+                    CompositeClassEmitter.slotStorage(CompositeClassEmitter.slotDescriptor(xx, e.getValue()))
+                            .value());
         }
         var keys = new TList<ConstKey>(slotTypes.size());
         keys.addAll(slotTypes.keySet());
@@ -363,7 +370,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                                 var drop = GenAspectDropDynamic.getMaybe(xx, slot.type());
                                 if (drop.optIsNone()) continue;
                                 var access = new JavaBytecodeBuilder(loc);
-                                var child = access.getField(
+                                var child = CompositeClassEmitter.slotRead(
+                                        access,
                                         klass,
                                         CompositeClassEmitter.slotFieldName(
                                                 sort.slotOfKey().getOpt(key).optUnwrap()),
@@ -483,7 +491,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 CompositeClassEmitter.getOrEmit(xx, sortedTypes).getName().replace('.', '/'));
         var obj = b.newInstance(klass, JavaMethodDescriptor.VOID_NOARGS, new TList<>());
         for (int i = 0; i < sortedTypes.size(); i++) {
-            b.putField(
+            CompositeClassEmitter.slotWrite(
+                    b,
                     klass,
                     CompositeClassEmitter.slotFieldName(i),
                     CompositeClassEmitter.slotDescriptor(xx, sortedTypes.get(i)),

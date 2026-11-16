@@ -4,6 +4,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
@@ -17,17 +18,34 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 
 public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
+    public EResult<CodeValue> convertToDynamicShared(ExprContext xx, QExprId loc, CodeValue cv) {
+        if (cv.value().optIsNone()) {
+            return EResult.err(loc, type.typeDesc() + "::toDynamic: CodeValue has no compile-time value");
+        }
+        var host = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
+                .data();
+        return ConstHost.loadExternal(
+                xx,
+                loc,
+                cv,
+                GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType)),
+                new ExternalHost.Data(host));
+    }
+
     public EResult<CodeValue> convertToDynamic(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
             return EResult.err(loc, type.typeDesc() + "::toDynamic: CodeValue has no compile-time value");
         }
         var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
+        var host = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
+                .data();
+        if (ConstHost.packedDescriptor(xx, type.elementType).optIsSome()) {
+            return ConstHost.loadDataCopy(xx, loc, cv, dynamic, host, dynamic::emitStoreCopy);
+        }
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
         var elements = new TList<CodeDynamicReg>();
         var erb = new Erb(loc);
-        for (var data : TypeListConst.hostElements(
-                MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
-                        .data())) {
+        for (var data : TypeListConst.hostElements(host)) {
             var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, data));
             if (elementOpt.optIsSome()) elements.add(elementOpt.optUnwrap());
         }

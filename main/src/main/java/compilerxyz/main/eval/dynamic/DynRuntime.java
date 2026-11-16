@@ -213,7 +213,8 @@ public final class DynRuntime {
                 yield new Expr(loc, next);
             }
             case Expr.Lowered lit -> expr;
-            case Expr.ScopeUse u -> expr;
+            case Expr.ScopeUse u ->
+                new Expr(loc, new Expr.ScopeUse(cloneWithLowerSubstitutions(u.key(), sd, ld, values, grafts)));
             case Expr.Labeled lb ->
                 new Expr(
                         loc,

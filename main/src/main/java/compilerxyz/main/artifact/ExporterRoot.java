@@ -123,6 +123,12 @@ public enum ExporterRoot implements ArtifactExporter {
             return TypeListConst.DELEGATE;
         }
     },
+    LIST_CONST_PACKED("list_const_packed") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeListConst.DELEGATE_PACKED;
+        }
+    },
     LIST_CONST_TYPE("list_const_type") {
         @Override
         ExporterRootDelegate delegate() {
@@ -139,6 +145,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return TypeMapConst.DELEGATE;
+        }
+    },
+    MAP_CONST_PACKED("map_const_packed") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeMapConst.DELEGATE_PACKED;
         }
     },
     MAP_CONST_TYPE("map_const_type") {
@@ -259,6 +271,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return TypeArrayConst.DELEGATE;
+        }
+    },
+    ARRAY_CONST_PACKED("array_const_packed") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeArrayConst.DELEGATE_PACKED;
         }
     },
     ARRAY_CONST_TYPE("array_const_type") {
@@ -831,6 +849,10 @@ public enum ExporterRoot implements ArtifactExporter {
             byTag.put(v.tag, v);
         }
         BY_TAG = IMap.from(byTag);
+    }
+
+    public String tag() {
+        return tag;
     }
 
     public static Opt<ExporterRoot> fromTag(String tag) {

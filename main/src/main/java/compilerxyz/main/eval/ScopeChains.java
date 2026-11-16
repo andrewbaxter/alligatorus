@@ -102,7 +102,7 @@ public final class ScopeChains {
             var base = keyFor.keyFor(level);
             var key = new ScopeLevel.DestKey(base.dropState(), base.label(), parent, base.argumentIdx());
             var emission = level.scopeLevelEmission();
-            var existingOpt = emission.dests.getOpt(key);
+            var existingOpt = emission.dests().getOpt(key);
             if (existingOpt.optIsSome()) {
                 parent = existingOpt.optUnwrap();
                 continue;
@@ -113,10 +113,10 @@ public final class ScopeChains {
                 var self = new JumpKey();
                 finally_.pending.add(new ScopeLevel.FinallyPending(self, key));
                 parent = Opt.some(self);
-                emission.dests.put(key, parent);
+                emission.dests().put(key, parent);
                 continue;
             }
-            emission.dests.put(key, key.next());
+            emission.dests().put(key, key.next());
             var cleanup = drop.optUnwrap();
             Opt<JumpKey> resolved;
             if (cleanup.codeIsNone()) {
@@ -136,14 +136,14 @@ public final class ScopeChains {
                     nodeRes = xx.target.targetExcCleanup(xx, loc, self, cleanup, key.next());
                 }
                 switch (nodeRes) {
-                    case EResult.Ok<Code> ok -> emission.blocks.add(ok.value());
+                    case EResult.Ok<Code> ok -> emission.blocks().add(ok.value());
                     case EResult.Failed<Code> f -> {
                         return f.failedReerr();
                     }
                 }
                 resolved = Opt.some(self);
             }
-            emission.dests.put(key, resolved);
+            emission.dests().put(key, resolved);
             parent = resolved;
         }
         return EResult.ok(parent);

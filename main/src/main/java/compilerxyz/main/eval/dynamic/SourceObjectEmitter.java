@@ -19,6 +19,7 @@ public final class SourceObjectEmitter {
     public static final String DATA_INSTANCE_FIELD = "_data";
     public static final String ARTIFACT_ID_INSTANCE_FIELD = "_artifact_id";
     public static final String ARTIFACT_ID_METHOD = "sourceObjectInstanceArtifactId";
+    public static final String ADOPT_METHOD = "sourceObjectInstanceAdopt";
     public static final JavaDataDescriptor DESC_ARTIFACT_ID =
             JavaDataDescriptor.fromClass(ArtifactSupport.ArtifactIdHolder.class);
 

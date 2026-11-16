@@ -13,15 +13,18 @@ public final class Scope {
     public final EvalContext vx;
     public final TList<ScopeLevel> levels = new TList<>();
     public final Unique body;
+    private final long id;
 
     public Scope(EvalContext vx) {
         this.vx = vx;
         this.body = vx.ix.uniqueNext();
+        this.id = vx.ix.scopeIdNext();
     }
 
     public Scope(EvalContext vx, Unique body) {
         this.vx = vx;
         this.body = body;
+        this.id = vx.ix.scopeIdNext();
     }
 
     public int levelCount() {
@@ -217,6 +220,7 @@ public final class Scope {
     }
 
     public void adopt(Scope other) {
+        if (other.id == id) return;
         var src = TList.from(other.levels);
         levels.clear();
         levels.addAll(src);

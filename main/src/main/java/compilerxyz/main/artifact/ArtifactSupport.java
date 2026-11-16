@@ -47,12 +47,11 @@ public final class ArtifactSupport {
                         scope.imported.put(id.optUnwrap(), ok.value());
                     }
                 }
-                case EResult.Failed<Object> f -> {}
+                case EResult.Failed<Object> ignored -> {}
             }
             return imported;
         } finally {
             scope.depth--;
-            if (scope.depth == 0) scope.imported.clear();
         }
     }
 
@@ -69,6 +68,13 @@ public final class ArtifactSupport {
         var got = xx.vx.ix.artifacts.artifactsGet(id);
         if (got.optIsNone()) throw new CacheDamaged("Unknown artifact: " + id);
         return got.optUnwrap();
+    }
+
+    public static EResult<ArtifactExporter> importExporter(ExprContext xx, QExprId loc, Artifact exporter) {
+        return switch (importArtifact(xx, loc, exporter)) {
+            case EResult.Ok<Object> ok -> EResult.ok(MustCast.mustCast(ArtifactExporter.class, ok.value()));
+            case EResult.Failed<Object> f -> f.failedReerr();
+        };
     }
 
     private static EResult<Object> importArtifactBody(
@@ -124,6 +130,37 @@ public final class ArtifactSupport {
                 yield f.failedReerr();
             }
         };
+    }
+
+    public static EResult<Artifact> implExportIndependentData(
+            ExprContext xx, Object host, Supplier<EResult<ArtifactBody>> produce) {
+        var ids = xx.vx.ix.artifactImportScope.dataIds;
+        var existing = ids.getOpt(host);
+        if (existing.optIsSome()) return EResult.ok(new Artifact.Ref(existing.optUnwrap()));
+        var artifacts = xx.vx.ix.artifacts;
+        var id = artifacts.artifactsReserveId(xx.vx.ix.compileId());
+        ids.put(host, id);
+        return switch (produce.get()) {
+            case EResult.Ok<ArtifactBody> ok -> {
+                artifacts.artifactsSet(id, ok.value());
+                yield EResult.ok(new Artifact.Ref(id));
+            }
+            case EResult.Failed<ArtifactBody> f -> {
+                ids.remove(host);
+                yield f.failedReerr();
+            }
+        };
+    }
+
+    public static EResult<Object> implImportIndependentData(
+            ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, Supplier<EResult<Object>> create) {
+        if (id.optIsNone()) return EResult.err(loc, "constant container data requires an artifact id to deserialize");
+        var created = create.get();
+        switch (created) {
+            case EResult.Ok<Object> ok -> xx.vx.ix.artifactImportScope.dataIds.put(ok.value(), id.optUnwrap());
+            case EResult.Failed<Object> ignored -> {}
+        }
+        return created;
     }
 
     public static <T> EResult<Object> implImportIndependentArtifact(
