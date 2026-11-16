@@ -870,7 +870,7 @@ public final class ConstEval {
                         }
                         bodyCv = new CodeValue(bodySeq.optUnwrap(), bodyCv.outcome());
                         popByBox(caseRanScope, payloadEntry);
-                        branchScopes.add(caseRanScope);
+                        if (!bodyCv.controlEnded()) branchScopes.add(caseRanScope);
                         if (bodyCv.value().optIsSome()) {
                             if (resultType == null) {
                                 resultType = bodyCv.value().optUnwrap().valueType();
@@ -893,20 +893,25 @@ public final class ConstEval {
                             for (var idx : active) {
                                 if (!caseIndices.contains(idx)) remaining.add(idx);
                             }
-                            Type fallbackType = unionInst.optIsSome()
-                                    ? unionInst.optUnwrap().withActiveVariants(remaining)
-                                    : baseType;
                             var fallbackScope = initialScope.fork();
                             var fallbackXx = new ExprContext(
                                     fallbackScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                            var fallbackValueResOk =
-                                    erb.mustEr(Eval.typecheckConvert(fallbackXx, loc, fallbackType, baseValue));
-                            if (fallbackValueResOk.optIsNone()) {
-                                casesFailed = true;
-                                break fallbackBody;
+                            CodeValue fallbackValue;
+                            if (unionInst.optIsSome()) {
+                                var fallbackValueResOk = erb.mustEr(Eval.typecheckConvert(
+                                        fallbackXx,
+                                        loc,
+                                        unionInst.optUnwrap().withActiveVariants(remaining),
+                                        baseValue));
+                                if (fallbackValueResOk.optIsNone()) {
+                                    casesFailed = true;
+                                    break fallbackBody;
+                                }
+                                fallbackValue = fallbackValueResOk.optUnwrap();
+                            } else {
+                                fallbackValue = baseValue;
                             }
-                            var fallbackBindResOk =
-                                    erb.mustEr(bindValue(fallbackXx, loc, fallbackValueResOk.optUnwrap()));
+                            var fallbackBindResOk = erb.mustEr(bindValue(fallbackXx, loc, fallbackValue));
                             if (fallbackBindResOk.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;
@@ -949,7 +954,7 @@ public final class ConstEval {
                             }
                             fbCv = new CodeValue(fbSeq.optUnwrap(), fbCv.outcome());
                             popByBox(fallbackRanScope, fallbackEntry);
-                            branchScopes.add(fallbackRanScope);
+                            if (!fbCv.controlEnded()) branchScopes.add(fallbackRanScope);
                             if (fbCv.value().optIsSome()) {
                                 if (resultType == null) {
                                     resultType = fbCv.value().optUnwrap().valueType();
@@ -1106,7 +1111,7 @@ public final class ConstEval {
                             continue;
                         }
                         var bodyEv = bodyResultKept.optUnwrap();
-                        branchScopes.add(bodyEv.scope());
+                        if (!bodyEv.cv().controlEnded()) branchScopes.add(bodyEv.scope());
                         var bodyCvOpt = e.else_().optIsSome()
                                 ? Opt.some(bodyEv.cv())
                                 : ifRequireNoValueWithoutElse(erb, bodyEv.cv());
@@ -1148,7 +1153,7 @@ public final class ConstEval {
                                 break elseBody;
                             }
                             var elseEv = elseResultKept.optUnwrap();
-                            branchScopes.add(elseEv.scope());
+                            if (!elseEv.cv().controlEnded()) branchScopes.add(elseEv.scope());
                             var eCv = elseEv.cv();
                             if (eCv.value().optIsSome()) {
                                 if (resultType == null) {
