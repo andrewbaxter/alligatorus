@@ -16,6 +16,12 @@ public final class JavaBytecodeInsn implements JavaBytecode {
             case JavaBytecodeInsnBody.ArrayNew a -> {
                 if (out.optIsNone()) throw new IllegalArgumentException("ArrayNew instruction must define a register");
             }
+            case JavaBytecodeInsnBody.ArrayAlloc a -> {
+                if (out.optIsNone() || args.size() != 1) {
+                    throw new IllegalArgumentException(
+                            "ArrayAlloc instruction takes the length and defines a register");
+                }
+            }
             case JavaBytecodeInsnBody.Var v -> {
                 if (JavaBytecodeUtils.isLoadOpcode(v.opcode())
                         ? (!args.isEmpty() || out.optIsNone())

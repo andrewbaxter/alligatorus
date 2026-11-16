@@ -13,6 +13,7 @@ import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.gen.AspectBind;
+import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBoolConst;
 import compilerxyz.main.gen.GenAspectBoolDynamic;
@@ -83,7 +84,7 @@ public final class ConstEval {
         return constEvalAt(sited, loc, expr);
     }
 
-    private static QExprId exprLoc(ExprContext xx, Expr expr) {
+    public static QExprId exprLoc(ExprContext xx, Expr expr) {
         var stamped = expr.loc().site();
         if (stamped.optIsSome()) return expr.loc();
         return expr.loc().withSite(xx.site);
@@ -1690,7 +1691,7 @@ public final class ConstEval {
         };
     }
 
-    private static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
+    public static EResult<EvalRes> constEvalSeq(ExprContext xx, QExprId loc, Expr.Seq e, boolean function) {
         var erb = new Erb(loc);
         int baseLevelCount = xx.scope.levelCount();
         var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop(), function);
@@ -1934,6 +1935,35 @@ public final class ConstEval {
                 consumer,
                 baseLevelCount,
                 erb.errors().isEmpty() ? EResult.ok(innerRes) : EResult.mixed(innerRes, erb.errors()));
+    }
+
+    @BuiltinPath(value = "eval.scope_with", scopeId = 5128L)
+    public static EResult<CodeValue> scopeWith(
+            ExprContext xx, QExprId loc, TOrderedMap<ConstKey, Binding> entries, StagedExprCell staged) {
+        var exprAst = MustCast.mustCast(Expr.class, staged.value());
+        var sited = new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, Opt.some(loc));
+        var pushed = new TList<ScopeLevel.Entry>(entries.size());
+        for (var entry : entries.entrySet()) pushed.add(xx.scope.pushNamed(entry.getKey(), entry.getValue()));
+        var erb = new Erb(loc);
+        var evOpt = erb.mustErKeep(constEvalAt(sited, exprAst.loc().withSite(sited.site), exprAst));
+        if (evOpt.optIsNone()) return erb.failed();
+        var ev = evOpt.optUnwrap();
+        var ran = ev.scope();
+        var cv = ev.cv();
+        var parts = new TList<Code>();
+        parts.add(cv.code());
+        for (int i = pushed.size() - 1; i >= 0; i--) {
+            var entry = pushed.get(i);
+            var spliceOpt = blocksSplice(xx, loc, entry.scopeLevelEmission().blocks, erb);
+            var dropOpt = entryDrop(xx, loc, erb, ran, entry);
+            if (spliceOpt.optIsNone() || dropOpt.optIsNone()) return erb.failed();
+            parts.add(dropOpt.optUnwrap());
+            parts.add(spliceOpt.optUnwrap());
+            popByBox(ran, entry);
+        }
+        var seqOpt = seqCode(xx, loc, erb, parts);
+        if (seqOpt.optIsNone()) return erb.failed();
+        return EResult.ok(new CodeValue(seqOpt.optUnwrap(), cv.outcome()));
     }
 
     @BuiltinPath(value = "eval.const_eval_function", scopeId = 5055L)

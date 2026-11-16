@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.list;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ArtifactIdSource;
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.EResult;
@@ -20,17 +21,19 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
 
     @Override
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
-        var erb = new Erb(loc);
-        var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType()));
-        var elementArts = new TList<Artifact>();
-        for (var host : TypeListConst.hostElements(self)) {
-            var elementArt = erb.mustErMaybeUnreachable(
-                    Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
-            if (elementArt.optIsSome()) elementArts.add(elementArt.optUnwrap());
-        }
-        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var body = new ArtifactListValue(elementTypeArt.optUnwrap(), elementArts);
-        return EResult.ok(new Artifact.Inline(ExporterRoot.LIST_CONST.body(ArtifactListValueCodec.toValue(body))));
+        return ArtifactSupport.implExportIndependentData(xx, self, () -> {
+            var erb = new Erb(loc);
+            var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType()));
+            var elementArts = new TList<Artifact>();
+            for (var host : TypeListConst.hostElements(self)) {
+                var elementArt = erb.mustErMaybeUnreachable(
+                        Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
+                if (elementArt.optIsSome()) elementArts.add(elementArt.optUnwrap());
+            }
+            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+            var body = new ArtifactListValue(elementTypeArt.optUnwrap(), elementArts);
+            return EResult.ok(ExporterRoot.LIST_CONST.body(ArtifactListValueCodec.toValue(body)));
+        });
     }
 
     @Override

@@ -1178,7 +1178,7 @@ public final class GenMain {
         }
         {
             for (var store : ListsGen.STORES) {
-                for (var bytecodeCalled : new String[] {"add", "get", "set", "size"}) {
+                for (var bytecodeCalled : new String[] {"add", "get", "set", "size", "copy"}) {
                     dispatchRoots.add(ListsGen.GEN_PACKAGE + "." + store.simple() + "#" + bytecodeCalled);
                 }
                 TypeSpec storeClass;
@@ -1233,6 +1233,28 @@ public final class GenMain {
                                         .returns(TypeName.INT)
                                         .addStatement("return size")
                                         .build())
+                                .addMethod(MethodSpec.methodBuilder("copy")
+                                        .addModifiers(Modifier.PUBLIC)
+                                        .returns(ClassName.get(ListsGen.GEN_PACKAGE, store.simple()))
+                                        .addStatement("var out = new $L()", store.simple())
+                                        .addStatement("out.data = $T.copyOf(data, size)", Arrays.class)
+                                        .addStatement("out.size = size")
+                                        .addStatement("return out")
+                                        .build())
+                                .addMethod(MethodSpec.methodBuilder("toArray")
+                                        .addModifiers(Modifier.PUBLIC)
+                                        .returns(arrayType)
+                                        .addStatement("return $T.copyOf(data, size)", Arrays.class)
+                                        .build())
+                                .addMethod(MethodSpec.methodBuilder("ofArray")
+                                        .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                                        .returns(ClassName.get(ListsGen.GEN_PACKAGE, store.simple()))
+                                        .addParameter(arrayType, "values")
+                                        .addStatement("var out = new $L()", store.simple())
+                                        .addStatement("out.data = values")
+                                        .addStatement("out.size = values.length")
+                                        .addStatement("return out")
+                                        .build())
                                 .addMethod(MethodSpec.methodBuilder("listStoreSize")
                                         .addAnnotation(Override.class)
                                         .addModifiers(Modifier.PUBLIC)
@@ -1270,11 +1292,30 @@ public final class GenMain {
                 var newStore = MethodSpec.methodBuilder("newStore")
                         .addModifiers(Modifier.PUBLIC)
                         .returns(ClassName.get("compilerxyz.prelude.util", "ListStore"));
+                var newStoreOfArray = MethodSpec.methodBuilder("newStoreOfArray")
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(ClassName.get("compilerxyz.prelude.util", "ListStore"))
+                        .addParameter(Object.class, "values");
+                var storeToArray = MethodSpec.methodBuilder("storeToArray")
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(Object.class)
+                        .addParameter(ClassName.get("compilerxyz.prelude.util", "ListStore"), "store");
                 newStore.addCode("return switch (this) {\n");
+                newStoreOfArray.addCode("return switch (this) {\n");
+                storeToArray.addCode("return switch (this) {\n");
                 for (var store : ListsGen.STORES) {
                     kind.addEnumConstant(ListsGen.storeKindName(store.simple()));
                     newStore.addCode(
                             "    case $L -> new $T();\n",
+                            ListsGen.storeKindName(store.simple()),
+                            ClassName.get(ListsGen.GEN_PACKAGE, store.simple()));
+                    newStoreOfArray.addCode(
+                            "    case $L -> $T.ofArray(($T) values);\n",
+                            ListsGen.storeKindName(store.simple()),
+                            ClassName.get(ListsGen.GEN_PACKAGE, store.simple()),
+                            ArrayTypeName.of(store.javaPrim()));
+                    storeToArray.addCode(
+                            "    case $L -> (($T) store).toArray();\n",
                             ListsGen.storeKindName(store.simple()),
                             ClassName.get(ListsGen.GEN_PACKAGE, store.simple()));
                 }
@@ -1282,7 +1323,17 @@ public final class GenMain {
                 newStore.addCode(
                         "    case OBJECT -> new $T<>();\n", ClassName.get("compilerxyz.prelude.util", "TList"));
                 newStore.addCode("};\n");
+                newStoreOfArray.addCode(
+                        "    case OBJECT -> throw new $T(\"GenListStoreKind.OBJECT: elements are not primitive\");\n",
+                        IllegalStateException.class);
+                newStoreOfArray.addCode("};\n");
+                storeToArray.addCode(
+                        "    case OBJECT -> throw new $T(\"GenListStoreKind.OBJECT: elements are not primitive\");\n",
+                        IllegalStateException.class);
+                storeToArray.addCode("};\n");
                 kind.addMethod(newStore.build());
+                kind.addMethod(newStoreOfArray.build());
+                kind.addMethod(storeToArray.build());
                 GenMain.write(
                         outRoot,
                         JavaFile.builder(ListsGen.GEN_PACKAGE, kind.build()).build(),
