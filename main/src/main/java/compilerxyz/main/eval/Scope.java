@@ -120,7 +120,8 @@ public final class Scope {
                                     labeled.end,
                                     labeled.landing,
                                     labeled.emission);
-                        case ScopeLevel.Catch catch_ -> new ScopeLevel.Catch(catch_.handler, catch_.emission);
+                        case ScopeLevel.Catch catch_ ->
+                            new ScopeLevel.Catch(catch_.handler, catch_.emission, catch_.arrivals);
                         case ScopeLevel.Finally finally_ -> new ScopeLevel.Finally(finally_.pending, finally_.emission);
                     });
         }

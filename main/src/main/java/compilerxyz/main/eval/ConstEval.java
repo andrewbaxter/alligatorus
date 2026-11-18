@@ -1305,7 +1305,8 @@ public final class ConstEval {
                 JumpKey handlerKey = null;
                 if (e.catchClause().optIsSome()) {
                     handlerKey = new JumpKey();
-                    catchLevel = new ScopeLevel.Catch(handlerKey, new ScopeLevel.Emission(xx.vx.nextEmission()));
+                    catchLevel = new ScopeLevel.Catch(
+                            handlerKey, new ScopeLevel.Emission(xx.vx.nextEmission()), new TList<>());
                     xx.scope.levels.add(catchLevel);
                 }
                 var bodyXx = new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, bodyExcType, xx.site);
@@ -1343,9 +1344,22 @@ public final class ConstEval {
                     bodyType = null;
                 }
                 Opt<Value> resultValue = bodyCv.value();
+                Opt<Scope> catchEntry = Opt.none();
                 if (catchLevel != null) {
                     popByBox(xx.scope, catchLevel);
                     popByBox(bodyRanScope, catchLevel);
+                    var catchArrivals = catchLevel.arrivals;
+                    if (catchArrivals.isEmpty()) {
+                        catchEntry = Opt.some(xx.scope.fork());
+                    } else {
+                        var tryLevelCount = xx.scope.levelCount();
+                        for (var arrival : catchArrivals) arrival.popToLevelCount(tryLevelCount);
+                        var catchFirst = catchArrivals.get(0);
+                        var catchRest = new TList<Scope>(catchArrivals.size() - 1);
+                        for (int ai = 1; ai < catchArrivals.size(); ai++) catchRest.add(catchArrivals.get(ai));
+                        if (!erb.mustMerge(catchFirst.merge(xx, loc, catchRest))) yield EResult.errs(erb.errors());
+                        catchEntry = Opt.some(catchFirst);
+                    }
                 }
                 Opt<TryCatchClause> catch_ = Opt.none();
                 if (e.catchClause().optIsSome()) {
@@ -1356,7 +1370,7 @@ public final class ConstEval {
                     var bnv = (Opt.Some<Value>) bnCv.value();
                     var bnCkOpt = erb.mustRes(Eval.extractConstKey(xx, bnv.value()));
                     if (bnCkOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    var catchScope = xx.scope.fork();
+                    var catchScope = ((Opt.Some<Scope>) catchEntry).value();
                     var catchBindResOk = erb.mustEr(xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap()));
                     if (catchBindResOk.optIsNone()) {
                         yield EResult.errs(erb.errors());
