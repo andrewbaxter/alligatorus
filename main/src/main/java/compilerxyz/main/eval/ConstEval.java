@@ -707,14 +707,16 @@ public final class ConstEval {
                     }
                     var bodyEv = bodyResultKept.optUnwrap();
                     var bodyRanScope = bodyEv.scope();
-                    var others = new TList<Scope>();
-                    others.add(xx.scope);
-                    if (!erb.mustMerge(bodyRanScope.merge(xx, loc, others))) {
-                        res = EResult.errs(erb.errors());
-                        break loopCompute;
+                    var bodyCv = bodyEv.cv();
+                    if (!bodyCv.controlEnded()) {
+                        var others = new TList<Scope>();
+                        others.add(xx.scope);
+                        if (!erb.mustMerge(bodyRanScope.merge(xx, loc, others))) {
+                            res = EResult.errs(erb.errors());
+                            break loopCompute;
+                        }
                     }
                     xx.scope.adopt(bodyRanScope);
-                    var bodyCv = bodyEv.cv();
                     if (bodyCv.value().optIsSome()) {
                         var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, loc, bodyCv));
                         if (dropOpt.optIsNone()) {
@@ -1435,24 +1437,31 @@ public final class ConstEval {
                     var normalOpt = constEvalFinally(xx, loc, finExpr, erb);
                     if (normalOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var emission = finallyLevel.scopeLevelEmission();
+                    var finallyBase = xx.scope.levelCount();
                     for (var pendingEntry : finallyLevel.pending) {
+                        var arrivals = pendingEntry.arrivals;
+                        for (var arrival : arrivals) arrival.popToLevelCount(finallyBase);
+                        var siteScope = arrivals.get(0);
+                        var siteRest = new TList<Scope>(arrivals.size() - 1);
+                        for (int ai = 1; ai < arrivals.size(); ai++) siteRest.add(arrivals.get(ai));
+                        if (!erb.mustMerge(siteScope.merge(xx, loc, siteRest))) yield EResult.errs(erb.errors());
                         var siteXx = new ExprContext(
-                                xx.scope.fork(), xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                                siteScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
                         var siteOpt = constEvalFinally(siteXx, loc, finExpr, erb);
                         if (siteOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        var key = pendingEntry.key();
+                        Opt<Type> argument = pendingEntry.argumentIdx < 0
+                                ? Opt.none()
+                                : Opt.some(emission.argumentType(pendingEntry.argumentIdx));
+                        var nextOpt = erb.mustEr(
+                                ScopeChains.exitDest(siteXx, loc, pendingEntry.target, argument, pendingEntry.returns));
+                        if (nextOpt.optIsNone()) yield EResult.errs(erb.errors());
+                        var next = nextOpt.optUnwrap();
                         EResult<Code> nodeRes;
-                        if (key.label().optIsSome()) {
+                        if (pendingEntry.target.optIsSome()) {
                             nodeRes = xx.target.targetExitTrampoline(
-                                    xx,
-                                    loc,
-                                    pendingEntry.self(),
-                                    key.argument(emission),
-                                    siteOpt.optUnwrap(),
-                                    key.next().optUnwrap());
+                                    xx, loc, pendingEntry.self, argument, siteOpt.optUnwrap(), next.optUnwrap());
                         } else {
-                            nodeRes = xx.target.targetExcCleanup(
-                                    xx, loc, pendingEntry.self(), siteOpt.optUnwrap(), key.next());
+                            nodeRes = xx.target.targetExcCleanup(xx, loc, pendingEntry.self, siteOpt.optUnwrap(), next);
                         }
                         var nodeResOk = erb.mustEr(nodeRes);
                         if (nodeResOk.optIsNone()) {
@@ -1592,54 +1601,14 @@ public final class ConstEval {
                     erb.errPush("return: this return yields no value but an earlier return in the block does");
                     yield EResult.errs(erb.errors());
                 }
-                EResult<JumpKey> destRes;
-                {
-                    var scopeLevels = xx.scope.levels;
-                    var cleanups = new TList<ScopeLevel>();
-                    boolean found = false;
-                    for (int i = scopeLevels.size() - 1; i >= 0; i--) {
-                        var level = scopeLevels.get(i);
-                        if (level.scopeLevelEmission().id == target.scopeLevelEmission().id) {
-                            found = true;
-                            break;
-                        }
-                        switch (level) {
-                            case ScopeLevel.Entry en -> cleanups.add(en);
-                            case ScopeLevel.Temp tmp -> cleanups.add(tmp);
-                            case ScopeLevel.Finally fin -> cleanups.add(fin);
-                            case ScopeLevel.Labeled lb -> {}
-                            case ScopeLevel.Catch ca -> {}
-                        }
-                    }
-                    if (!found) {
-                        erb.errPush("return: no enclosing block to return from (drop code and other detached code"
-                                + " cannot return)");
-                        yield EResult.errs(erb.errors());
-                    }
-                    var discriminator = target.label.optIsSome() ? target.label.optUnwrap() : "";
-                    var argumentFinal = argument;
-                    var chainRes = ScopeChains.chain(
-                            xx,
-                            loc,
-                            cleanups,
-                            Opt.some(target.end),
-                            level -> new ScopeLevel.DestKey(
-                                    ScopeChains.levelDropState(level),
-                                    Opt.some(discriminator),
-                                    Opt.<JumpKey>none(),
-                                    level.scopeLevelEmission().argumentIntern(xx, argumentFinal)));
-                    destRes = switch (chainRes) {
-                        case EResult.Ok<Opt<JumpKey>> ok ->
-                            EResult.ok(ok.value().optUnwrap());
-                        case EResult.Failed<Opt<JumpKey>> f -> f.failedReerr();
-                    };
-                }
-                var destResOk = erb.mustEr(destRes);
+                var arrival = new ScopeLevel.Arrival(retValue, xx.scope.fork());
+                var destResOk =
+                        erb.mustEr(ScopeChains.exitDest(xx, loc, Opt.some(target), argument, TList.of(arrival)));
                 if (destResOk.optIsNone()) {
                     yield EResult.errs(erb.errors());
                 }
-                var dest = destResOk.optUnwrap();
-                target.landing.arrivals.add(new ScopeLevel.Arrival(loc, retValue, xx.scope.fork()));
+                var dest = destResOk.optUnwrap().optUnwrap();
+                target.landing.arrivals.add(arrival);
                 var exitOpt = erb.mustEr(xx.target.targetExit(xx, loc, dest, argument, valCv));
                 if (exitOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var cv = new CodeValue(exitOpt.optUnwrap(), EvalOutcome.CONTROL_ENDED);
@@ -2291,8 +2260,8 @@ public final class ConstEval {
         if (!arrivals.isEmpty()) {
             var arrivalScopes = new TList<Scope>(arrivals.size());
             for (var a : arrivals) {
-                a.scope().popToLevelCount(baseLevelCount);
-                arrivalScopes.add(a.scope());
+                a.scope.popToLevelCount(baseLevelCount);
+                arrivalScopes.add(a.scope);
             }
             if (fallsThrough) {
                 var mergeRes = xx.scope.merge(xx, loc, arrivalScopes);
@@ -2313,8 +2282,7 @@ public final class ConstEval {
             }
         }
         var code = innerCv.code();
-        Opt<Value> resultValue =
-                arrivals.isEmpty() ? innerCv.value() : arrivals.get(0).value();
+        Opt<Value> resultValue = arrivals.isEmpty() ? innerCv.value() : arrivals.get(0).value;
         if (!arrivals.isEmpty() || !blocks.isEmpty()) {
             var parts = new TList<Code>();
             if (fallsThrough && argument.optIsSome()) {

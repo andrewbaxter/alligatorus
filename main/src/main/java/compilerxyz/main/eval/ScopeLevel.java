@@ -124,10 +124,32 @@ public sealed interface ScopeLevel {
     }
 
     @BuiltinFull(uniqueId = 6531L)
-    record FinallyPending(JumpKey self, DestKey key) {}
+    final class FinallyPending {
+        public final JumpKey self;
+        public final Opt<Labeled> target;
+        public final int argumentIdx;
+        final TList<Long> dropStates;
+        final TList<Scope> arrivals = new TList<>();
+        final TList<Arrival> returns = new TList<>();
+
+        public FinallyPending(JumpKey self, Opt<Labeled> target, int argumentIdx, TList<Long> dropStates) {
+            this.self = self;
+            this.target = target;
+            this.argumentIdx = argumentIdx;
+            this.dropStates = dropStates;
+        }
+    }
 
     @BuiltinFull(uniqueId = 6489L)
-    record Arrival(QExprId loc, Opt<Value> value, Scope scope) {}
+    final class Arrival {
+        public final Opt<Value> value;
+        public Scope scope;
+
+        public Arrival(Opt<Value> value, Scope scope) {
+            this.value = value;
+            this.scope = scope;
+        }
+    }
 
     @BuiltinFull(uniqueId = 6490L)
     final class Landing {
