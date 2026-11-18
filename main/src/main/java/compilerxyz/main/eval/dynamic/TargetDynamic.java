@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BindingSlotDynamic;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
@@ -34,6 +35,7 @@ import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.Target;
+import compilerxyz.main.gen.Target.InitialBindResult;
 import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
@@ -78,8 +80,12 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<Binding> targetInitialBind(ExprContext xx, QExprId loc, Type type) {
-        return DynUtil.initialBind(xx, loc, type, new BindingId());
+    public EResult<InitialBindResult> targetInitialBind(ExprContext xx, QExprId loc, Type type) {
+        var id = new BindingId();
+        return switch (DynUtil.initialBind(xx, loc, type, id)) {
+            case EResult.Ok<Binding> ok -> EResult.ok(new InitialBindResult(ok.value(), new BindingSlotDynamic(id)));
+            case EResult.Failed<Binding> f -> f.failedReerr();
+        };
     }
 
     @Override
@@ -145,10 +151,6 @@ public final class TargetDynamic implements Target {
         return EResult.ok(DynUtil.regToValue(b.code(), param, type));
     }
 
-    private static BindingId initialBindSlot(Binding binding) {
-        return MustCast.mustCast(BindingDynamicSlot.class, binding).bindingDynamicSlotKey();
-    }
-
     public BindResultSlot bindSlot(QExprId loc, BindSubDynamic sub) {
         var key = new BindingId();
         var b = new JavaBytecodeBuilder(loc);
@@ -198,7 +200,7 @@ public final class TargetDynamic implements Target {
             if (payloadDesc.value().startsWith("L") && !payloadDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
                 payload = b.checkcast(payloadDesc, payload);
             }
-            b.store(initialBindSlot(clause.binding), payload);
+            b.store(BindingSlotDynamic.idOf(clause.slot), payload);
             var catchArmRes = emitArm(xx, loc, b, clause.body, resultType, joinKey, "catch body");
             if (catchArmRes.optIsSome()) return EResult.errs(catchArmRes.optUnwrap());
             allEnd = allEnd && clause.body.controlEnded();
@@ -650,10 +652,10 @@ public final class TargetDynamic implements Target {
     public EResult<Opt<Code>> targetCastException(
             ExprContext xx, QExprId loc, JumpKey self, Type calleeExc, Type callerExc, Opt<JumpKey> next) {
         var erb = new Erb(loc);
-        var bindingOpt = erb.mustEr(targetInitialBind(xx, loc, calleeExc));
-        if (bindingOpt.optIsNone()) return EResult.errs(erb.errors());
-        var binding = bindingOpt.optUnwrap();
-        var boundCvOpt = erb.mustEr(binding.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc)));
+        var initialOpt = erb.mustEr(targetInitialBind(xx, loc, calleeExc));
+        if (initialOpt.optIsNone()) return EResult.errs(erb.errors());
+        var initial = initialOpt.optUnwrap();
+        var boundCvOpt = erb.mustEr(initial.binding().bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc)));
         if (boundCvOpt.optIsNone()) return EResult.errs(erb.errors());
         var castCvOpt = erb.mustErCv(Eval.typecheckConvert(xx, loc, callerExc, boundCvOpt.optUnwrap()));
         if (castCvOpt.optIsNone()) return EResult.errs(erb.errors());
@@ -664,7 +666,7 @@ public final class TargetDynamic implements Target {
         var b = new JavaBytecodeBuilder(loc);
         var exc = new JavaBytecodeReg(DESC_THROWABLE);
         b.land(self, exc);
-        b.store(initialBindSlot(binding), exc);
+        b.store(BindingSlotDynamic.idOf(initial.slot()), exc);
         var castedOpt = erb.mustEr(DynUtil.materialize(xx, loc, castCv));
         if (castedOpt.optIsNone()) return erb.failed();
         var casted = b.reg(castedOpt.optUnwrap());

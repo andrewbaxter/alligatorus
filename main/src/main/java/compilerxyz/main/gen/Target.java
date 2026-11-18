@@ -1,5 +1,6 @@
 package compilerxyz.main.gen;
 
+import compilerxyz.main.eval.BindingSlot;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
@@ -21,7 +22,11 @@ public interface Target {
     EResult<Opt<Code>> targetCastException(
             ExprContext xx, QExprId loc, JumpKey key, Type calleeExc, Type callerExc, Opt<JumpKey> next);
 
-    EResult<Binding> targetInitialBind(ExprContext xx, QExprId loc, Type type);
+    @BuiltinFull(uniqueId = 1070L)
+    @BuiltinPath("types.initial_bind_result")
+    record InitialBindResult(Binding binding, BindingSlot slot) {}
+
+    EResult<InitialBindResult> targetInitialBind(ExprContext xx, QExprId loc, Type type);
 
     @BuiltinFull(uniqueId = 1049L)
     @BuiltinPath("types.exit_value")

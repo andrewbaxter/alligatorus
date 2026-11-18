@@ -26,6 +26,26 @@ public final class T0130DropThrowTest {
     }
 
     static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage) {
+        return makeCanaryInstance(
+                mb,
+                name,
+                dropMessage,
+                mb.call(
+                        mb.builtin("eval", "binding_dynamic"),
+                        mb.recordOf(TList.of(
+                                new TestMb.RecordPair(
+                                        "dynamic_key",
+                                        mb.field(
+                                                mb.call(
+                                                        mb.mustReinterpret(),
+                                                        mb.tupleOf(
+                                                                mb.field(mb.scopeUse("arg"), mb.str("slot")),
+                                                                mb.builtin("eval", "binding_slot_dynamic"))),
+                                                mb.str("id"))),
+                                new TestMb.RecordPair("type", mb.scopeUse("outer"))))));
+    }
+
+    static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage, SourceExpr initialBinding) {
         return mb.call(
                 mb.lower(mb.seqOf(
                         mb.bind("d", mb.call(mb.define(), mb.tupleOf())),
@@ -49,62 +69,22 @@ public final class T0130DropThrowTest {
                                         new TestMb.RecordPair("record", ifaceMethods(mb, TList.of()))))),
                         mb.call(
                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
-                                mb.recordOf(
-                                        TList.of(
-                                                new TestMb.RecordPair("iface_ref", mb.evalAspectInitialBind()),
-                                                new TestMb.RecordPair(
-                                                        "record",
-                                                        ifaceMethods(
-                                                                mb,
-                                                                TList.of(
-                                                                        new TestMb.RecordPair(
-                                                                                "initial_bind",
-                                                                                mb.call(
-                                                                                        mb.field(
-                                                                                                mb.call(
-                                                                                                        mb
-                                                                                                                .typesEresult(),
-                                                                                                        mb
-                                                                                                                .evalBinding()),
-                                                                                                mb.str("ok")),
+                                mb.recordOf(TList.of(
+                                        new TestMb.RecordPair("iface_ref", mb.evalAspectInitialBind()),
+                                        new TestMb.RecordPair(
+                                                "record",
+                                                ifaceMethods(
+                                                        mb,
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "initial_bind",
+                                                                        mb.call(
+                                                                                mb.field(
                                                                                         mb.call(
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "binding_dynamic"),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                new TestMb
-                                                                                                                        .RecordPair(
-                                                                                                                        "dynamic_key",
-                                                                                                                        mb
-                                                                                                                                .field(
-                                                                                                                                        mb
-                                                                                                                                                .call(
-                                                                                                                                                        mb
-                                                                                                                                                                .mustReinterpret(),
-                                                                                                                                                        mb
-                                                                                                                                                                .tupleOf(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .field(
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .scopeUse(
-                                                                                                                                                                                                        "arg"),
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .str(
-                                                                                                                                                                                                        "slot")),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .builtin(
-                                                                                                                                                                                        "eval",
-                                                                                                                                                                                        "binding_slot_dynamic"))),
-                                                                                                                                        mb
-                                                                                                                                                .str(
-                                                                                                                                                        "id"))),
-                                                                                                                new TestMb
-                                                                                                                        .RecordPair(
-                                                                                                                        "type",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "outer"))))))))))))),
+                                                                                                mb.typesEresult(),
+                                                                                                mb.evalBinding()),
+                                                                                        mb.str("ok")),
+                                                                                initialBinding)))))))),
                         mb.call(
                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                 mb.recordOf(TList.of(

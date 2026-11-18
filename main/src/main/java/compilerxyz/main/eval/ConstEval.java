@@ -1328,7 +1328,9 @@ public final class ConstEval {
                                     erb.mustEr(xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap()));
                             if (ceBindingOpt.optIsNone()) break catchErrors;
                             var ceScope = xx.scope.fork();
-                            ceScope.pushNamed(ceKeyOpt.optUnwrap(), ceBindingOpt.optUnwrap());
+                            ceScope.pushNamed(
+                                    ceKeyOpt.optUnwrap(),
+                                    ceBindingOpt.optUnwrap().binding());
                             var ceXx = new ExprContext(
                                     ceScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
                             erb.mustErKeep(constEval(ceXx, catchObj.body()));
@@ -1377,8 +1379,8 @@ public final class ConstEval {
                     if (catchBindResOk.optIsNone()) {
                         yield EResult.errs(erb.errors());
                     }
-                    var catchBinding = catchBindResOk.optUnwrap();
-                    var payloadEntry = catchScope.pushNamed(bnCkOpt.optUnwrap(), catchBinding);
+                    var catchBind = catchBindResOk.optUnwrap();
+                    var payloadEntry = catchScope.pushNamed(bnCkOpt.optUnwrap(), catchBind.binding());
                     var catchXx = new ExprContext(
                             catchScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
                     var catchResultKept = erb.mustErKeep(constEval(catchXx, catchObj.body()));
@@ -1427,7 +1429,7 @@ public final class ConstEval {
                     if (resultValue.optIsNone()) {
                         resultValue = catchCv.value();
                     }
-                    catch_ = Opt.some(new TryCatchClause(catchBinding, bodyExcType.optUnwrap(), catchCv));
+                    catch_ = Opt.some(new TryCatchClause(catchBind.slot(), bodyExcType.optUnwrap(), catchCv));
                 }
                 xx.scope.adopt(bodyRanScope);
                 Opt<Code> finallyNormal = Opt.none();
