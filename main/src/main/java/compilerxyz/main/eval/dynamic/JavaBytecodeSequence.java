@@ -4,7 +4,6 @@ import static org.objectweb.asm.Opcodes.ASTORE;
 import static org.objectweb.asm.Opcodes.ATHROW;
 import static org.objectweb.asm.Opcodes.CHECKCAST;
 import static org.objectweb.asm.Opcodes.DUP;
-import static org.objectweb.asm.Opcodes.GETSTATIC;
 import static org.objectweb.asm.Opcodes.GOTO;
 import static org.objectweb.asm.Opcodes.ICONST_0;
 import static org.objectweb.asm.Opcodes.ICONST_M1;
@@ -17,7 +16,6 @@ import static org.objectweb.asm.Opcodes.ISTORE;
 import static org.objectweb.asm.Opcodes.NEW;
 import static org.objectweb.asm.Opcodes.POP;
 import static org.objectweb.asm.Opcodes.POP2;
-import static org.objectweb.asm.Opcodes.PUTSTATIC;
 import static org.objectweb.asm.Opcodes.RETURN;
 
 import compilerxyz.main.eval.BindingId;
@@ -57,8 +55,13 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     private static final int CHUNK_BUDGET = 32000;
     private static final int METHOD_LIMIT = 65535;
-    private static final JavaMethodDescriptor CHUNK_DESC =
-            JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_INT, TList.of(JavaDataDescriptor.DESC_INT));
+    private static final int FRAME_LOAD_COST = 10;
+    private static final int FRAME_STORE_COST = 14;
+    private static final JavaDataDescriptor DESC_FRAME_REFS = JvmConstants.DESC_OBJECT.arrayOf();
+    private static final JavaDataDescriptor DESC_FRAME_PRIMS = JavaDataDescriptor.DESC_LONG.arrayOf();
+    private static final JavaMethodDescriptor CHUNK_DESC = JavaMethodDescriptor.fromParts(
+            JavaDataDescriptor.DESC_INT, TList.of(JavaDataDescriptor.DESC_INT, DESC_FRAME_REFS, DESC_FRAME_PRIMS));
+    private static final FrameLocals CHUNK_FRAME = new FrameLocals(1, 2);
 
     public record InitialSlot(BindingId key, boolean wide) {
         public InitialSlot(BindingId key) {
@@ -150,20 +153,26 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
     }
 
+    private record FrameSlot(boolean reference, int index) {}
+
+    private record FrameLocals(int refs, int prims) {}
+
     private static final class Chunking {
         private final TList<Integer> starts;
         private final int[] itemChunk;
-        private final JavaBytecodeRenderRefs refs;
-        private final IdentityHashMap<JavaBytecodeReg, JavaStaticFieldRef> regs = new IdentityHashMap<>();
-        private final TMap<BindingId, JavaStaticFieldRef> slots = new TMap<>();
+        private final TMap<Integer, BindingId> indexedSlots;
+        private final IdentityHashMap<JavaBytecodeReg, FrameSlot> regs = new IdentityHashMap<>();
+        private final TMap<BindingId, FrameSlot> slots = new TMap<>();
         private final IdentityHashMap<JumpKey, Integer> entries = new IdentityHashMap<>();
-        private final IdentityHashMap<JumpKey, JavaStaticFieldRef> excFields = new IdentityHashMap<>();
+        private final IdentityHashMap<JumpKey, FrameSlot> excFields = new IdentityHashMap<>();
         private final TList<Integer> entryChunk = new TList<>();
-        private final Opt<JavaStaticFieldRef> result;
+        private final Opt<FrameSlot> result;
+        private int refCount;
+        private int primCount;
 
-        private Chunking(Layout layout, TList<Integer> starts, JavaBytecodeRenderRefs refs) {
+        private Chunking(Layout layout, TList<Integer> starts, TMap<Integer, BindingId> indexedSlots) {
             this.starts = starts;
-            this.refs = refs;
+            this.indexedSlots = indexedSlots;
             var flat = layout.flat;
             int n = flat.size();
             itemChunk = new int[n + 1];
@@ -174,14 +183,14 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
             itemChunk[n] = starts.size() - 1;
             var jumpSpan = new IdentityHashMap<JumpKey, int[]>();
-            Opt<JavaStaticFieldRef> res = Opt.none();
+            Opt<FrameSlot> res = Opt.none();
             for (int i = 0; i < n; i++) {
                 switch (flat.get(i)) {
                     case Item.Jump j -> target(layout, jumpSpan, j.n().jumpKey, i);
                     case Item.Branch b -> target(layout, jumpSpan, b.n().jumpKey, i);
                     case Item.Return r -> {
                         if (r.n().value.optIsSome() && res.optIsNone()) {
-                            res = Opt.some(refs.chunkField(r.n().value.optUnwrap().desc));
+                            res = Opt.some(frameSlot(r.n().value.optUnwrap().desc));
                         }
                     }
                     default -> {}
@@ -198,16 +207,14 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     if (!excFields.containsKey(key)) {
                         var params = mapGet(layout.landParams, key, "handler landing");
                         excFields.put(
-                                key,
-                                refs.chunkField(params.size() == 1 ? params.get(0).desc : JvmConstants.DESC_OBJECT));
+                                key, frameSlot(params.size() == 1 ? params.get(0).desc : JvmConstants.DESC_OBJECT));
                     }
                 }
             }
             for (var e : layout.infos.entrySet()) {
                 var info = e.getValue();
                 if (info.kind != RegKind.LOCAL) continue;
-                if (itemChunk[info.def] != itemChunk[info.lastUse])
-                    regs.put(e.getKey(), refs.chunkField(e.getKey().desc));
+                if (itemChunk[info.def] != itemChunk[info.lastUse]) regs.put(e.getKey(), frameSlot(e.getKey().desc));
             }
             for (var e : layout.landParams.entrySet()) {
                 int at = mapGet(layout.landIndex, e.getKey(), "landing");
@@ -217,7 +224,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 for (var p : e.getValue()) {
                     var info = regInfo(layout.infos, p);
                     int hi = Math.max(hiJump, info.lastUse);
-                    if (itemChunk[lo] != itemChunk[hi]) regs.put(p, refs.chunkField(p.desc));
+                    if (itemChunk[lo] != itemChunk[hi]) regs.put(p, frameSlot(p.desc));
                 }
             }
         }
@@ -239,12 +246,17 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             entryChunk.add(itemChunk[mapGet(layout.landIndex, key, "landing")]);
         }
 
-        private JavaStaticFieldRef slot(BindingId key, JavaDataDescriptor desc) {
+        private FrameSlot slot(BindingId key, JavaDataDescriptor desc) {
             var existing = slots.getOpt(key);
             if (existing.optIsSome()) return existing.optUnwrap();
-            var ref = refs.chunkField(desc.isReference() ? JvmConstants.DESC_OBJECT : desc);
-            slots.put(key, ref);
-            return ref;
+            var slot = frameSlot(desc);
+            slots.put(key, slot);
+            return slot;
+        }
+
+        private FrameSlot frameSlot(JavaDataDescriptor desc) {
+            if (desc.isReference()) return new FrameSlot(true, refCount++);
+            return new FrameSlot(false, primCount++);
         }
     }
 
@@ -283,21 +295,45 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     public void render(
             ClassWriter cw,
+            int access,
             String name,
             JavaMethodDescriptor desc,
+            TList<InitialSlot> initialSlots,
             JavaBytecodeRenderRefs refs,
             JavaBytecodeLocTable locTable,
             String context) {
+        boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
+        var paramDescs = new TList<JavaDataDescriptor>();
+        if (!isStatic) paramDescs.add(JavaDataDescriptor.fromInternalName(refs.owner()));
+        paramDescs.addAll(desc.argumentDescriptors());
+        if (paramDescs.size() != initialSlots.size()) {
+            throw new IllegalStateException("method " + context + " has " + paramDescs.size() + " parameter locals but "
+                    + initialSlots.size() + " initial slots");
+        }
+        var indexedSlots = new TMap<Integer, BindingId>();
+        var paramIndexes = new TList<Integer>(initialSlots.size());
+        {
+            int index = 0;
+            for (int i = 0; i < initialSlots.size(); i++) {
+                if (initialSlots.get(i).wide() != paramDescs.get(i).isWide()) {
+                    throw new IllegalStateException(
+                            "method " + context + " initial slot " + i + " width does not match its parameter");
+                }
+                indexedSlots.put(index, initialSlots.get(i).key());
+                paramIndexes.add(index);
+                index += paramDescs.get(i).slotWidth();
+            }
+        }
         var barriers = new boolean[0];
         boolean expand = false;
         while (true) {
             var layout = layout(refs, locTable, expand, barriers);
             var flat = layout.flat;
             int n = flat.size();
-            var whole = emit(layout, 0, n, TList.of(), refs, Opt.none());
+            var whole = emit(layout, 0, n, initialSlots, refs, Opt.none());
             var offsets = itemOffsets(whole);
             if (offsets[offsets.length - 1] <= METHOD_LIMIT) {
-                JavaBytecodeUtils.renderMethodNode(cw, name, desc, whole.node(), context);
+                JavaBytecodeUtils.renderMethodNode(cw, access, name, desc, whole.node(), context);
                 return;
             }
             if (!expand) {
@@ -310,13 +346,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         + offsets[i + 1]
                         - offsets[i]
                         + switch (flat.get(i)) {
-                            case Item.Insn ins -> 6 + 2 * ins.n().args.size();
-                            case Item.Jump j -> 8 + 2 * j.n().args.size();
-                            case Item.Branch b -> 8 + 2 * b.n().args.size();
-                            case Item.Return r -> 6;
-                            case Item.Throw t -> 6;
-                            case Item.Land l -> 16;
-                            case Item.TryRange tr -> 14;
+                            case Item.Insn ins ->
+                                FRAME_STORE_COST
+                                        + FRAME_LOAD_COST * ins.n().args.size();
+                            case Item.Jump j ->
+                                8
+                                        + (FRAME_LOAD_COST + FRAME_STORE_COST)
+                                                * j.n().args.size();
+                            case Item.Branch b ->
+                                8 + FRAME_LOAD_COST * b.n().args.size();
+                            case Item.Return r -> 4 + FRAME_LOAD_COST + FRAME_STORE_COST;
+                            case Item.Throw t -> FRAME_LOAD_COST;
+                            case Item.Land l -> 16 + FRAME_LOAD_COST + FRAME_STORE_COST;
+                            case Item.TryRange tr -> 8 + FRAME_STORE_COST;
                             case Item.Line l -> 0;
                             case Item.RangeLabel l -> 0;
                             case Item.Cut c -> 0;
@@ -377,7 +419,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 barriers = nextBarriers;
                 continue;
             }
-            var plan = new Chunking(layout, starts, refs);
+            var plan = new Chunking(layout, starts, indexedSlots);
             for (int k = 0; k < starts.size(); k++) {
                 int from = starts.get(k);
                 int to = k + 1 < starts.size() ? starts.get(k + 1) : n;
@@ -388,19 +430,45 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     throw new IllegalStateException(
                             "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
                 }
-                JavaBytecodeUtils.renderMethodNode(cw, name + "$" + k, CHUNK_DESC, part.node(), context + "$" + k);
+                JavaBytecodeUtils.renderMethodNode(
+                        cw,
+                        Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                        name + "$" + k,
+                        CHUNK_DESC,
+                        part.node(),
+                        context + "$" + k);
             }
             var owner = refs.owner().value();
-            var mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, desc.value(), null, null);
+            int entryLocal = paramIndexes.isEmpty()
+                    ? 0
+                    : paramIndexes.get(paramIndexes.size() - 1)
+                            + paramDescs.get(paramDescs.size() - 1).slotWidth();
+            var frame = new FrameLocals(entryLocal + 1, entryLocal + 2);
+            var mv = new MethodNode(Opcodes.ASM9, access, name, desc.value(), null, null);
+            var code = new TList<AbstractInsnNode>();
+            code.add(intConst(plan.refCount));
+            code.add(new TypeInsnNode(Opcodes.ANEWARRAY, JvmConstants.INTNAME_OBJECT.value()));
+            code.add(new VarInsnNode(ASTORE, frame.refs()));
+            code.add(intConst(plan.primCount));
+            code.add(JavaDataDescriptor.DESC_LONG.arrayNewInsn());
+            code.add(new VarInsnNode(ASTORE, frame.prims()));
+            for (int i = 0; i < initialSlots.size(); i++) {
+                var slot = plan.slots.getOpt(initialSlots.get(i).key());
+                if (slot.optIsNone()) continue;
+                var paramDesc = paramDescs.get(i);
+                code.add(new VarInsnNode(paramDesc.loadOpcode(), paramIndexes.get(i)));
+                frameStore(code, frame, slot.optUnwrap(), paramDesc);
+            }
+            for (var insn : code) mv.instructions.add(insn);
             var again = new Label();
             var done = new Label();
             var bad = new Label();
             mv.visitInsn(ICONST_0);
-            mv.visitVarInsn(ISTORE, 0);
+            mv.visitVarInsn(ISTORE, entryLocal);
             mv.visitLabel(again);
-            mv.visitVarInsn(ILOAD, 0);
+            mv.visitVarInsn(ILOAD, entryLocal);
             mv.visitJumpInsn(IFLT, done);
-            mv.visitVarInsn(ILOAD, 0);
+            mv.visitVarInsn(ILOAD, entryLocal);
             var chunkLabels = new Label[starts.size()];
             for (int k = 0; k < chunkLabels.length; k++) chunkLabels[k] = new Label();
             var caseLabels = new Label[plan.entryChunk.size()];
@@ -408,9 +476,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             mv.visitTableSwitchInsn(0, caseLabels.length - 1, bad, caseLabels);
             for (int k = 0; k < chunkLabels.length; k++) {
                 mv.visitLabel(chunkLabels[k]);
-                mv.visitVarInsn(ILOAD, 0);
+                mv.visitVarInsn(ILOAD, entryLocal);
+                mv.visitVarInsn(Opcodes.ALOAD, frame.refs());
+                mv.visitVarInsn(Opcodes.ALOAD, frame.prims());
                 mv.visitMethodInsn(INVOKESTATIC, owner, name + "$" + k, CHUNK_DESC.value(), false);
-                mv.visitVarInsn(ISTORE, 0);
+                mv.visitVarInsn(ISTORE, entryLocal);
                 mv.visitJumpInsn(GOTO, again);
             }
             mv.visitLabel(bad);
@@ -421,16 +491,68 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
             mv.visitInsn(ATHROW);
             mv.visitLabel(done);
+            var retDesc = desc.returnDescriptor();
             if (plan.result.optIsSome()) {
-                var field = plan.result.optUnwrap();
-                mv.visitFieldInsn(GETSTATIC, field.owner.value(), field.name, field.descriptor.value());
-                mv.visitInsn(field.descriptor.returnOpcode());
-            } else {
+                var tail = new TList<AbstractInsnNode>();
+                frameLoad(tail, frame, plan.result.optUnwrap(), retDesc);
+                for (var insn : tail) mv.instructions.add(insn);
+                mv.visitInsn(retDesc.returnOpcode());
+            } else if (retDesc.equals(JavaDataDescriptor.DESC_VOID)) {
                 mv.visitInsn(RETURN);
+            } else {
+                mv.visitTypeInsn(NEW, "java/lang/IllegalStateException");
+                mv.visitInsn(DUP);
+                mv.visitLdcInsn("chunk driver: body returned no value");
+                mv.visitMethodInsn(
+                        INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
+                mv.visitInsn(ATHROW);
             }
-            mv.visitMaxs(0, 0);
-            mv.visitEnd();
+            JavaBytecodeUtils.renderMethodNode(cw, access, name, desc, mv, context);
             return;
+        }
+    }
+
+    private static void frameLoad(
+            TList<AbstractInsnNode> out, FrameLocals frame, FrameSlot slot, JavaDataDescriptor desc) {
+        if (slot.reference() != desc.isReference()) {
+            throw new IllegalStateException("frame slot kind does not match " + desc.value());
+        }
+        if (slot.reference()) {
+            out.add(new VarInsnNode(Opcodes.ALOAD, frame.refs()));
+            out.add(intConst(slot.index()));
+            out.add(new InsnNode(Opcodes.AALOAD));
+            if (!desc.equals(JvmConstants.DESC_OBJECT)) {
+                out.add(new TypeInsnNode(
+                        CHECKCAST, desc.isObject() ? desc.internalName().value() : desc.value()));
+            }
+        } else {
+            out.add(new VarInsnNode(Opcodes.ALOAD, frame.prims()));
+            out.add(intConst(slot.index()));
+            out.add(new InsnNode(Opcodes.LALOAD));
+            desc.longBitsDecode(out);
+        }
+    }
+
+    private static void frameStore(
+            TList<AbstractInsnNode> out, FrameLocals frame, FrameSlot slot, JavaDataDescriptor desc) {
+        if (slot.reference() != desc.isReference()) {
+            throw new IllegalStateException("frame slot kind does not match " + desc.value());
+        }
+        if (slot.reference()) {
+            out.add(new VarInsnNode(Opcodes.ALOAD, frame.refs()));
+            out.add(new InsnNode(Opcodes.SWAP));
+            out.add(intConst(slot.index()));
+            out.add(new InsnNode(Opcodes.SWAP));
+            out.add(new InsnNode(Opcodes.AASTORE));
+        } else {
+            desc.longBitsEncode(out);
+            out.add(new VarInsnNode(Opcodes.ALOAD, frame.prims()));
+            out.add(new InsnNode(Opcodes.DUP_X2));
+            out.add(new InsnNode(POP));
+            out.add(intConst(slot.index()));
+            out.add(new InsnNode(Opcodes.DUP_X2));
+            out.add(new InsnNode(POP));
+            out.add(new InsnNode(Opcodes.LASTORE));
         }
     }
 
@@ -879,7 +1001,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var fakeDesc = new StringBuilder("(");
         if (part.optIsSome()) {
             slots.permanent(false);
-            fakeDesc.append('I');
+            slots.permanent(false);
+            slots.permanent(false);
+            fakeDesc.append('I').append(DESC_FRAME_REFS.value()).append(DESC_FRAME_PRIMS.value());
         }
         for (var s : initialSlots) {
             slots.fixed(s.key(), s.wide());
@@ -953,7 +1077,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     var stub = stubs.get(key);
                     if (stub == null) continue;
                     node.visitLabel(stub);
-                    node.instructions.add(fieldInsn(GETSTATIC, mapGet(plan.excFields, key, "exception field")));
+                    frameLoadInto(
+                            node,
+                            mapGet(plan.excFields, key, "exception field"),
+                            exceptionDesc(mapGet(landParams, key, "handler landing")));
                     node.visitJumpInsn(GOTO, handlerLabels.computeIfAbsent(key, k -> new Label()));
                 }
             }
@@ -994,7 +1121,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         case PARAM -> {
                             var field = regField(part, a);
                             if (field.optIsSome()) {
-                                node.instructions.add(fieldInsn(GETSTATIC, field.optUnwrap()));
+                                frameLoadInto(node, field.optUnwrap(), a.desc);
                             } else {
                                 node.instructions.add(new VarInsnNode(a.desc.loadOpcode(), paramSlots.get(a)));
                             }
@@ -1002,7 +1129,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         case LOCAL -> {
                             var field = regField(part, a);
                             if (field.optIsSome()) {
-                                node.instructions.add(fieldInsn(GETSTATIC, field.optUnwrap()));
+                                frameLoadInto(node, field.optUnwrap(), a.desc);
                                 break;
                             }
                             var slot = regSlots.get(a);
@@ -1051,7 +1178,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             case LOCAL -> {
                                 var field = regField(part, o);
                                 if (field.optIsSome()) {
-                                    node.instructions.add(fieldInsn(PUTSTATIC, field.optUnwrap()));
+                                    frameStoreInto(node, field.optUnwrap(), o.desc);
                                     break;
                                 }
                                 int slot = slots.alloc(o.desc.isWide());
@@ -1077,10 +1204,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         } else if (land.n().params.size() == 1) {
                             var p = land.n().params.get(0);
                             var field = regField(part, p);
-                            node.instructions.add(
-                                    field.optIsSome()
-                                            ? fieldInsn(PUTSTATIC, field.optUnwrap())
-                                            : new VarInsnNode(ASTORE, paramSlots.get(p)));
+                            if (field.optIsSome()) {
+                                frameStoreInto(node, field.optUnwrap(), p.desc);
+                            } else {
+                                node.instructions.add(new VarInsnNode(ASTORE, paramSlots.get(p)));
+                            }
                         } else {
                             throw new IllegalStateException(
                                     "exception handler landing must take exactly one parameter\n" + listing(flat, i));
@@ -1100,10 +1228,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     for (int k = params.size() - 1; k >= 0; k--) {
                         var p = params.get(k);
                         var field = regField(part, p);
-                        node.instructions.add(
-                                field.optIsSome()
-                                        ? fieldInsn(PUTSTATIC, field.optUnwrap())
-                                        : new VarInsnNode(p.desc.storeOpcode(), paramSlots.get(p)));
+                        if (field.optIsSome()) {
+                            frameStoreInto(node, field.optUnwrap(), p.desc);
+                        } else {
+                            node.instructions.add(new VarInsnNode(p.desc.storeOpcode(), paramSlots.get(p)));
+                        }
                     }
                     if (part.optIsSome()
                             && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk) {
@@ -1133,8 +1262,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 case Item.Return r -> {
                     if (part.optIsSome()) {
                         if (r.n().value.optIsSome()) {
-                            node.instructions.add(fieldInsn(
-                                    PUTSTATIC, part.optUnwrap().plan().result.optUnwrap()));
+                            frameStoreInto(
+                                    node,
+                                    part.optUnwrap().plan().result.optUnwrap(),
+                                    r.n().value.optUnwrap().desc);
                         }
                         node.instructions.add(new InsnNode(ICONST_M1));
                         node.instructions.add(new InsnNode(IRETURN));
@@ -1233,7 +1364,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     handler = new Label();
                     catchExits.put(key, handler);
                     node.visitLabel(handler);
-                    node.instructions.add(fieldInsn(PUTSTATIC, mapGet(plan.excFields, key, "exception field")));
+                    frameStoreInto(
+                            node,
+                            mapGet(plan.excFields, key, "exception field"),
+                            exceptionDesc(mapGet(landParams, key, "handler landing")));
                     node.instructions.add(intConst(mapGet(plan.entries, key, "entry")));
                     node.instructions.add(new InsnNode(IRETURN));
                 }
@@ -1247,7 +1381,23 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return new Emitted(node, itemInsnIndex);
     }
 
-    private static Opt<JavaStaticFieldRef> regField(Opt<Part> part, JavaBytecodeReg reg) {
+    private static JavaDataDescriptor exceptionDesc(TList<JavaBytecodeReg> handlerParams) {
+        return handlerParams.size() == 1 ? handlerParams.get(0).desc : JvmConstants.DESC_OBJECT;
+    }
+
+    private static void frameLoadInto(MethodNode node, FrameSlot slot, JavaDataDescriptor desc) {
+        var out = new TList<AbstractInsnNode>();
+        frameLoad(out, CHUNK_FRAME, slot, desc);
+        for (var insn : out) node.instructions.add(insn);
+    }
+
+    private static void frameStoreInto(MethodNode node, FrameSlot slot, JavaDataDescriptor desc) {
+        var out = new TList<AbstractInsnNode>();
+        frameStore(out, CHUNK_FRAME, slot, desc);
+        for (var insn : out) node.instructions.add(insn);
+    }
+
+    private static Opt<FrameSlot> regField(Opt<Part> part, JavaBytecodeReg reg) {
         if (part.optIsNone()) return Opt.none();
         var field = part.optUnwrap().plan().regs.get(reg);
         return field == null ? Opt.none() : Opt.some(field);
@@ -1261,10 +1411,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var found = map.get(key);
         if (found == null) throw new IllegalStateException(what + " is not in this layout");
         return found;
-    }
-
-    private static FieldInsnNode fieldInsn(int opcode, JavaStaticFieldRef field) {
-        return new FieldInsnNode(opcode, field.owner.value(), field.name, field.descriptor.value());
     }
 
     private static void pushLine(TList<Item> flat, int line) {
@@ -1312,25 +1458,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             case JavaBytecodeInsnBody.Node nd -> segs.get(argc).add(nd.node().clone(new IdentityHashMap<>()));
             case JavaBytecodeInsnBody.Var v -> {
                 if (part.optIsSome()) {
-                    if (JavaBytecodeUtils.isLoadOpcode(v.opcode())) {
-                        var desc = n.out.optUnwrap().desc;
-                        segs.get(argc)
-                                .add(fieldInsn(
-                                        GETSTATIC, part.optUnwrap().plan().slot(v.slot(), desc)));
-                        if (desc.isReference() && !desc.equals(JvmConstants.DESC_OBJECT)) {
-                            segs.get(argc)
-                                    .add(new TypeInsnNode(
-                                            CHECKCAST,
-                                            desc.isObject()
-                                                    ? desc.internalName().value()
-                                                    : desc.value()));
-                        }
-                    } else {
-                        var desc = n.args.get(0).desc;
-                        segs.get(argc)
-                                .add(fieldInsn(
-                                        PUTSTATIC, part.optUnwrap().plan().slot(v.slot(), desc)));
-                    }
+                    frameAccess(
+                            segs.get(argc),
+                            n,
+                            v.opcode(),
+                            part.optUnwrap().plan().slot(v.slot(), varDesc(n, v.opcode())));
                     break;
                 }
                 boolean wide = v.opcode() == Opcodes.LLOAD
@@ -1339,11 +1471,24 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         || v.opcode() == Opcodes.DSTORE;
                 segs.get(argc).add(new VarInsnNode(v.opcode(), slots.named(v.slot(), wide)));
             }
-            case JavaBytecodeInsnBody.VarIndexed v -> segs.get(argc).add(new VarInsnNode(v.opcode(), v.index()));
+            case JavaBytecodeInsnBody.VarIndexed v -> {
+                if (part.optIsSome()) {
+                    var plan = part.optUnwrap().plan();
+                    var key = plan.indexedSlots.getOpt(v.index());
+                    if (key.optIsNone()) {
+                        throw new IllegalStateException(
+                                "indexed local " + v.index() + " is not a parameter of the split method");
+                    }
+                    frameAccess(segs.get(argc), n, v.opcode(), plan.slot(key.optUnwrap(), varDesc(n, v.opcode())));
+                    break;
+                }
+                segs.get(argc).add(new VarInsnNode(v.opcode(), v.index()));
+            }
             case JavaBytecodeInsnBody.External e -> {
                 var field = refs.external(e.entry());
                 segs.get(argc)
-                        .add(new FieldInsnNode(GETSTATIC, field.owner.value(), field.name, field.descriptor.value()));
+                        .add(new FieldInsnNode(
+                                Opcodes.GETSTATIC, field.owner.value(), field.name, field.descriptor.value()));
             }
             case JavaBytecodeInsnBody.New nw -> {
                 segs.get(0).add(new TypeInsnNode(NEW, nw.klass().value()));
@@ -1371,6 +1516,18 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
         cache.put(index, segs);
         return segs;
+    }
+
+    private static JavaDataDescriptor varDesc(JavaBytecodeInsn n, int opcode) {
+        return JavaBytecodeUtils.isLoadOpcode(opcode) ? n.out.optUnwrap().desc : n.args.get(0).desc;
+    }
+
+    private static void frameAccess(TList<AbstractInsnNode> out, JavaBytecodeInsn n, int opcode, FrameSlot slot) {
+        if (JavaBytecodeUtils.isLoadOpcode(opcode)) {
+            frameLoad(out, CHUNK_FRAME, slot, varDesc(n, opcode));
+        } else {
+            frameStore(out, CHUNK_FRAME, slot, varDesc(n, opcode));
+        }
     }
 
     private static AbstractInsnNode intConst(int value) {

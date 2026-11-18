@@ -64,7 +64,8 @@ public final class JavaBytecodeUtils {
 
     public static void renderMethodTyped(
             JavaBytecodeSequence seq,
-            MethodVisitor mv,
+            ClassWriter cw,
+            String name,
             TList<JavaBytecodeSequence.InitialSlot> initialSlots,
             String context,
             int access,
@@ -72,30 +73,22 @@ public final class JavaBytecodeUtils {
             JavaBytecodeRenderRefs refs,
             JavaBytecodeLocTable locTable) {
         try {
-            seq.renderInternal(mv, initialSlots, refs, locTable);
-            mv.visitMaxs(0, 0);
-            mv.visitEnd();
+            seq.render(cw, access, name, descriptor, initialSlots, refs, locTable, context);
         } catch (RuntimeException e) {
-            throw new IllegalStateException(
-                    "bytecode rendering failed for " + context + ":\n"
-                            + dumpMethod(seq, initialSlots, access, descriptor, refs),
-                    e);
-        }
-        if (DUMP_BYTECODE) {
-            System.err.println(
-                    "bytecode for " + context + ":\n" + dumpMethod(seq, initialSlots, access, descriptor, refs));
-        }
-        if (VERIFY_BYTECODE) {
-            var dump = dumpMethod(seq, initialSlots, access, descriptor, refs);
-            if (!dump.startsWith("analyzer: ok")) {
-                throw new IllegalStateException("bytecode verification failed for " + context + ":\n" + dump);
+            var node = new MethodNode(Opcodes.ASM9, access, "dump", descriptor.value(), null, null);
+            String dump;
+            try {
+                seq.renderInternal(node, initialSlots, refs, new JavaBytecodeLocTable());
+                dump = dumpNode(node, access, descriptor);
+            } catch (RuntimeException dumpFailure) {
+                dump = "render: " + dumpFailure.getMessage() + "\n" + dumpNode(node, access, descriptor);
             }
+            throw new IllegalStateException("bytecode rendering failed for " + context + ":\n" + dump, e);
         }
     }
 
     public static void renderMethodNode(
-            ClassWriter cw, String name, JavaMethodDescriptor descriptor, MethodNode node, String context) {
-        var access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC;
+            ClassWriter cw, int access, String name, JavaMethodDescriptor descriptor, MethodNode node, String context) {
         var mv = cw.visitMethod(access, name, descriptor.value(), null, null);
         node.instructions.accept(mv);
         for (var tcb : node.tryCatchBlocks) {
@@ -112,21 +105,6 @@ public final class JavaBytecodeUtils {
                 throw new IllegalStateException("bytecode verification failed for " + context + ":\n" + dump);
             }
         }
-    }
-
-    public static String dumpMethod(
-            JavaBytecodeSequence seq,
-            TList<JavaBytecodeSequence.InitialSlot> initialSlots,
-            int access,
-            JavaMethodDescriptor descriptor,
-            JavaBytecodeRenderRefs refs) {
-        var node = new MethodNode(Opcodes.ASM9, access, "dump", descriptor.value(), null, null);
-        try {
-            seq.renderInternal(node, initialSlots, refs, new JavaBytecodeLocTable());
-        } catch (RuntimeException e) {
-            return "render: " + e.getMessage() + "\n" + dumpNode(node, access, descriptor);
-        }
-        return dumpNode(node, access, descriptor);
     }
 
     private static String dumpNode(MethodNode source, int access, JavaMethodDescriptor descriptor) {

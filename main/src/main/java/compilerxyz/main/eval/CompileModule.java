@@ -214,7 +214,15 @@ public final class CompileModule {
                         seq.add(rb.code());
                     }
                     var context = ownerInternal.value() + ".run";
-                    seq.render(cw, "run", mdescRun, refs, locTable, context);
+                    seq.render(
+                            cw,
+                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                            "run",
+                            mdescRun,
+                            TList.of(),
+                            refs,
+                            locTable,
+                            context);
                     var rootStaticFields = new TOrderedMap<String, Object>();
                     refs.declareFields(cw, rootStaticFields);
                     cw.visitEnd();

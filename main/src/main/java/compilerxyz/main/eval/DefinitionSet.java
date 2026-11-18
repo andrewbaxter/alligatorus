@@ -514,7 +514,6 @@ public final class DefinitionSet {
                         var argDescs = new TList<JavaDataDescriptor>(argSlots.size());
                         for (var s : argSlots) argDescs.add(s.jvmDesc());
                         var descriptor = JavaMethodDescriptor.fromParts(retDesc, argDescs);
-                        var mv = soeCw.visitMethod(Opcodes.ACC_PUBLIC, methodName, descriptor.value(), null, null);
                         if (method.innerBindingId.optIsNone()) {
                             throw new IllegalStateException(
                                     "SourceObjectEmitter.emit: method " + method.key.constKeyToCanonical()
@@ -560,7 +559,8 @@ public final class DefinitionSet {
                         var emmRefs = new JavaBytecodeRenderRefs(soeInternalName, emmPrefix);
                         JavaBytecodeUtils.renderMethodTyped(
                                 seq,
-                                mv,
+                                soeCw,
+                                methodName,
                                 initialSlots,
                                 obj.typeDesc() + "." + methodName,
                                 Opcodes.ACC_PUBLIC,
@@ -606,8 +606,6 @@ public final class DefinitionSet {
                                 jvmParamKeys.add(argParamIds.get(eimI));
                                 jvmParamWides.add(argDesc.isWide());
                             }
-                            var eimMv = soeCw.visitMethod(
-                                    Opcodes.ACC_PUBLIC, eimMethodName, eimDescriptor.value(), null, null);
                             var eimSeq = new JavaBytecodeSequence();
                             var eimLoc = CodeLoc.Infallible.INSTANCE;
                             var innerDesc = JvmSort.descriptor(xx, obj.underlyingType.optUnwrap());
@@ -650,7 +648,8 @@ public final class DefinitionSet {
                             var eimRefs = new JavaBytecodeRenderRefs(soeInternalName, eimPrefix);
                             JavaBytecodeUtils.renderMethodTyped(
                                     eimSeq,
-                                    eimMv,
+                                    soeCw,
+                                    eimMethodName,
                                     eimInitialSlots,
                                     obj.typeDesc() + "." + eimMethodName,
                                     Opcodes.ACC_PUBLIC,
@@ -1180,12 +1179,6 @@ public final class DefinitionSet {
             var efmPrefix = DefSetFunctionsEmitter.functionFieldPrefix(spec.methodName());
             var argDescs = new TList<JavaDataDescriptor>(spec.argSlots().size());
             for (var s : spec.argSlots()) argDescs.add(s.jvmDesc());
-            var mv = cw.visitMethod(
-                    Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                    methodName,
-                    JavaMethodDescriptor.fromParts(spec.retDesc(), argDescs).value(),
-                    null,
-                    null);
             var loc = CodeLoc.Infallible.INSTANCE;
             var seq = new JavaBytecodeSequence();
             var ownerInternal = JavaInternalName.of(internalName);
@@ -1208,7 +1201,8 @@ public final class DefinitionSet {
             var efmRefs = new JavaBytecodeRenderRefs(ownerInternal, efmPrefix);
             JavaBytecodeUtils.renderMethodTyped(
                     seq,
-                    mv,
+                    cw,
+                    methodName,
                     initialSlots,
                     internalName + "." + spec.methodName(),
                     Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
