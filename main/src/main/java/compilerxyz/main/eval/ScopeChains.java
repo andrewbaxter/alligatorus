@@ -19,6 +19,7 @@ public final class ScopeChains {
             switch (level) {
                 case ScopeLevel.Catch catch_ -> {
                     terminal = Opt.some(catch_.handler);
+                    catch_.arrivals.add(xx.scope.fork());
                     done = true;
                 }
                 case ScopeLevel.Entry entry -> {

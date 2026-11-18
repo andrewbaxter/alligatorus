@@ -92,10 +92,12 @@ public sealed interface ScopeLevel {
     final class Catch implements ScopeLevel {
         public final JumpKey handler;
         final Emission emission;
+        final TList<Scope> arrivals;
 
-        public Catch(JumpKey handler, Emission emission) {
+        public Catch(JumpKey handler, Emission emission, TList<Scope> arrivals) {
             this.handler = handler;
             this.emission = emission;
+            this.arrivals = arrivals;
         }
 
         @Override
