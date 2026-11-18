@@ -126,6 +126,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         private final TMap<Integer, TList<Prefix>> prefixes;
         private final int[] baseIndex;
         private final TList<Range> ranges;
+        private final boolean[] live;
+        private final int[] liveCodeBefore;
 
         private Layout(
                 TList<Item> flat,
@@ -136,7 +138,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 int[] chainStart,
                 TMap<Integer, TList<Prefix>> prefixes,
                 int[] baseIndex,
-                TList<Range> ranges) {
+                TList<Range> ranges,
+                boolean[] live,
+                int[] liveCodeBefore) {
             this.flat = flat;
             this.infos = infos;
             this.landIndex = landIndex;
@@ -146,10 +150,16 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             this.prefixes = prefixes;
             this.baseIndex = baseIndex;
             this.ranges = ranges;
+            this.live = live;
+            this.liveCodeBefore = liveCodeBefore;
         }
 
         public int size() {
             return flat.size();
+        }
+
+        private boolean hasLiveCode(int from, int to) {
+            return liveCodeBefore[to] > liveCodeBefore[from];
         }
     }
 
@@ -185,6 +195,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var jumpSpan = new IdentityHashMap<JumpKey, int[]>();
             Opt<FrameSlot> res = Opt.none();
             for (int i = 0; i < n; i++) {
+                if (!layout.live[i]) continue;
                 switch (flat.get(i)) {
                     case Item.Jump j -> target(layout, jumpSpan, j.n().jumpKey, i);
                     case Item.Branch b -> target(layout, jumpSpan, b.n().jumpKey, i);
@@ -202,6 +213,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 int last = itemChunk[Math.max(range.start(), range.end() - 1)];
                 for (int k = itemChunk[range.start()]; k <= last; k++) {
                     if (k == handlerChunk) continue;
+                    int lo = Math.max(range.start(), starts.get(k));
+                    int hi = Math.min(range.end(), k + 1 < starts.size() ? starts.get(k + 1) : n);
+                    if (!layout.hasLiveCode(lo, hi)) continue;
                     var key = range.item().handler();
                     entry(layout, key);
                     if (!excFields.containsKey(key)) {
@@ -981,7 +995,68 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 default -> {}
             }
         }
-        return new Layout(flat, infos, landIndex, landParams, handlerKeys, chainStart, prefixes, baseIndex, ranges);
+        var live = new boolean[flat.size()];
+        var liveCodeBefore = new int[flat.size() + 1];
+        {
+            var liveLands = new IdentityHashMap<JumpKey, Boolean>();
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                boolean fall = true;
+                for (int i = 0; i < flat.size(); i++) {
+                    var item = flat.get(i);
+                    switch (item) {
+                        case Item.Land l -> fall = fall || liveLands.containsKey(l.n().jumpKey);
+                        default -> {}
+                    }
+                    live[i] = fall;
+                    liveCodeBefore[i + 1] = liveCodeBefore[i];
+                    if (!fall) continue;
+                    switch (item) {
+                        case Item.Insn x -> liveCodeBefore[i + 1] += 1;
+                        case Item.Jump j -> {
+                            liveCodeBefore[i + 1] += 1;
+                            changed |= liveLands.put(j.n().jumpKey, Boolean.TRUE) == null;
+                            fall = false;
+                        }
+                        case Item.Branch b -> {
+                            liveCodeBefore[i + 1] += 1;
+                            changed |= liveLands.put(b.n().jumpKey, Boolean.TRUE) == null;
+                        }
+                        case Item.Return r -> {
+                            liveCodeBefore[i + 1] += 1;
+                            fall = false;
+                        }
+                        case Item.Throw t -> {
+                            liveCodeBefore[i + 1] += 1;
+                            fall = false;
+                        }
+                        case Item.Land l -> {}
+                        case Item.Line l -> {}
+                        case Item.RangeLabel l -> {}
+                        case Item.TryRange tr -> {}
+                        case Item.Cut c -> {}
+                    }
+                }
+                for (var range : ranges) {
+                    if (liveCodeBefore[range.end()] > liveCodeBefore[range.start()]) {
+                        changed |= liveLands.put(range.item().handler(), Boolean.TRUE) == null;
+                    }
+                }
+            }
+        }
+        return new Layout(
+                flat,
+                infos,
+                landIndex,
+                landParams,
+                handlerKeys,
+                chainStart,
+                prefixes,
+                baseIndex,
+                ranges,
+                live,
+                liveCodeBefore);
     }
 
     private Emitted emit(
@@ -1089,6 +1164,23 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         boolean reachable = true;
         for (int i = from; i < to; i++) {
             itemInsnIndex[i - from] = node.instructions.size();
+            if (part.optIsSome()
+                    && !layout.live[i]
+                    && switch (flat.get(i)) {
+                        case Item.Insn x -> true;
+                        case Item.Land x -> true;
+                        case Item.Jump x -> true;
+                        case Item.Branch x -> true;
+                        case Item.Return x -> true;
+                        case Item.Throw x -> true;
+                        case Item.Line x -> false;
+                        case Item.RangeLabel x -> false;
+                        case Item.TryRange x -> false;
+                        case Item.Cut x -> false;
+                    }) {
+                reachable = false;
+                continue;
+            }
             var scheduledOpt = prefixes.getOpt(i);
             if (scheduledOpt.optIsSome()) {
                 var scheduled = scheduledOpt.optUnwrap();
@@ -1353,6 +1445,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             if (range.start() >= to || range.end() <= from) continue;
             int lo = Math.max(range.start(), from);
             int hi = Math.min(range.end(), to);
+            if (!layout.hasLiveCode(lo, hi)) continue;
             if (realBefore[itemInsnIndex[hi - from]] == realBefore[itemInsnIndex[lo - from]]) continue;
             var key = range.item().handler();
             Label handler;
