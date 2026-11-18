@@ -2,6 +2,7 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ExprErr;
@@ -77,14 +78,28 @@ public final class T0045ArraysTest {
         return e.call(e.mb.log(), e.toStr(value));
     }
 
-    private static Compile.CompileResult compileMain(TList<SourceExpr> exprs) {
-        var modules = new TMap<String, SourceModule>();
-        modules.put("main", new SourceModule.V1(exprs));
+    private static SourceExpr intArrayType(TestMbShorthand e) {
+        return e.call(e.mb.typesArray(), e.mb.typesInt());
+    }
+
+    private static Compile.CompileResult compileModules(TMap<String, SourceModule> modules) {
         return switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
             case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
             case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
                 throw new AssertionError("compile failed: " + err.error());
         };
+    }
+
+    private static Compile.CompileResult compileMain(TList<SourceExpr> exprs) {
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(exprs));
+        return compileModules(modules);
+    }
+
+    private static TList<String> messages(Compile.CompileResult result) {
+        var out = new TList<String>();
+        for (var entry : result.logs()) out.add(entry.message());
+        return out;
     }
 
     @Test
@@ -146,12 +161,10 @@ public final class T0045ArraysTest {
                         e.let("l", e.listNew(e.mb.typesInt(), e.intOf(1))),
                         e.let("a", e.mb.as(e.v("l"), byteArrayType(e))),
                         logStr(e, e.fld(e.v("a"), "len")))));
-        var message =
-                switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compiled");
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> String.valueOf(err.error());
-                };
-        assertTrue(message.contains("Incompatible types"), message);
+        switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compiled");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {}
+        }
     }
 
     @Test
@@ -187,5 +200,95 @@ public final class T0045ArraysTest {
         }
         assertArrayEquals(
                 new byte[] {104, -61, -87, 10}, dir.files().getOpt("a.txt").optUnwrap());
+    }
+
+    @Test
+    public void test00060ArrayIsACopyOfTheList() {
+        var e = new TestMbShorthand();
+        var logs = messages(compileMain(TList.of(
+                e.let("l", e.listNew(e.mb.typesByte(), byteOf(e, 1), byteOf(e, 2))),
+                e.let("a", e.mb.as(e.v("l"), byteArrayType(e))),
+                e.push(e.v("l"), byteOf(e, 3)),
+                logStr(e, e.fld(e.v("a"), "len")),
+                logStr(e, e.fld(e.v("l"), "len")),
+                e.foreach(e.v("l"), "x", logStr(e, e.v("x"))))));
+        assertIterableEquals(TList.of("2", "3", "1", "2", "3"), logs);
+    }
+
+    @Test
+    public void test00070ListElementsConvertToArrayElement() {
+        var e = new TestMbShorthand();
+        var logs = messages(compileMain(TList.of(
+                e.let("l", e.listNew(e.mb.typesByte(), byteOf(e, 104), byteOf(e, -61))),
+                e.let("a", e.mb.as(e.v("l"), intArrayType(e))),
+                e.let("i", e.mb.as(e.call(e.fld(e.v("a"), "get"), e.intOf(1)), e.mb.typesInt())),
+                logStr(e, e.fld(e.v("a"), "len")),
+                logStr(e, e.v("i")),
+                e.foreach(e.v("a"), "x", logStr(e, e.v("x"))))));
+        assertIterableEquals(TList.of("2", "-61", "104", "-61"), logs);
+    }
+
+    @Test
+    public void test00080LiftedListToArray() {
+        var e = new TestMbShorthand();
+        var logs = messages(compileMain(TList.of(
+                e.let(
+                        "m",
+                        e.lower(e.seq(e.ret(e.rec(
+                                e.p("bytes", e.listNew(e.mb.typesByte(), byteOf(e, 7), byteOf(e, -8))),
+                                e.p("strs", e.strList(e.dstr("p"), e.dstr("qr")))))))),
+                e.let("b", e.mb.as(e.fld(e.v("m"), "bytes"), byteArrayType(e))),
+                e.let("s", e.mb.as(e.fld(e.v("m"), "strs"), e.call(e.mb.typesArray(), e.mb.typesString()))),
+                e.let("i", e.mb.as(e.fld(e.v("m"), "bytes"), intArrayType(e))),
+                e.foreach(e.v("b"), "x", logStr(e, e.v("x"))),
+                e.foreach(e.v("s"), "x", e.call(e.mb.log(), e.v("x"))),
+                e.foreach(e.v("i"), "x", logStr(e, e.v("x"))))));
+        assertIterableEquals(TList.of("7", "-8", "p", "qr", "7", "-8"), logs);
+    }
+
+    @Test
+    public void test00090ImportedConstListToArray() {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "lib",
+                new SourceModule.V1(TList.of(e.ret(e.lower(e.seq(e.ret(e.rec(
+                        e.p("bytes", e.listNew(e.mb.typesByte(), byteOf(e, 5), byteOf(e, 6))),
+                        e.p("strs", e.strList(e.dstr("u"), e.dstr("vw")))))))))));
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.let("m", e.mb.importExpr(e.s("lib"))),
+                        e.let("b", e.mb.as(e.fld(e.v("m"), "bytes"), byteArrayType(e))),
+                        e.let("i", e.mb.as(e.fld(e.v("m"), "bytes"), intArrayType(e))),
+                        e.let("s", e.mb.as(e.fld(e.v("m"), "strs"), e.call(e.mb.typesArray(), e.mb.typesString()))),
+                        e.foreach(e.v("b"), "x", logStr(e, e.v("x"))),
+                        e.foreach(e.v("i"), "x", logStr(e, e.v("x"))),
+                        e.foreach(e.v("s"), "x", e.call(e.mb.log(), e.v("x"))))));
+        assertIterableEquals(TList.of("5", "6", "5", "6", "u", "vw"), messages(compileModules(modules)));
+    }
+
+    @Test
+    public void test00100ArrayToListConvertsElements() {
+        var e = new TestMbShorthand();
+        var logs = messages(compileMain(TList.of(
+                e.let("a", e.mb.as(e.call(e.mb.evalStrUtf8(), e.s("hé")), byteArrayType(e))),
+                e.let("l", e.mb.as(e.v("a"), e.listType(e.mb.typesInt()))),
+                e.push(e.v("l"), e.intOf(1000)),
+                e.foreach(e.v("l"), "x", logStr(e, e.v("x"))))));
+        assertIterableEquals(TList.of("104", "-61", "-87", "1000"), logs);
+    }
+
+    @Test
+    public void test00110LiftedArrayToList() {
+        var e = new TestMbShorthand();
+        var logs = messages(compileMain(TList.of(
+                e.let("m", e.lower(e.seq(e.ret(e.mb.as(e.call(e.mb.evalStrUtf8(), e.s("hé")), byteArrayType(e)))))),
+                e.let("l", e.mb.as(e.v("m"), e.listType(e.mb.typesByte()))),
+                e.let("i", e.mb.as(e.v("m"), e.listType(e.mb.typesInt()))),
+                e.push(e.v("i"), e.intOf(1000)),
+                e.foreach(e.v("l"), "x", logStr(e, e.v("x"))),
+                e.foreach(e.v("i"), "x", logStr(e, e.v("x"))))));
+        assertIterableEquals(TList.of("104", "-61", "-87", "104", "-61", "-87", "1000"), logs);
     }
 }

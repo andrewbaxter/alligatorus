@@ -324,12 +324,22 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType)).typeIsEqual(xx, destType);
+        var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
+        return dynamic.typeIsEqual(xx, destType) || dynamic.typeCanCastTo(xx, loc, destType);
     }
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        return dynamicCv(xx, loc, cv);
+        CodeValue dynamicCv;
+        switch (dynamicCv(xx, loc, cv)) {
+            case EResult.Ok<CodeValue> ok -> dynamicCv = ok.value();
+            case EResult.Failed<CodeValue> f -> {
+                return f.failedReerr();
+            }
+        }
+        var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
+        if (dynamic.typeIsEqual(xx, destType)) return EResult.ok(dynamicCv);
+        return dynamic.typeCastTo(xx, loc, dynamicCv, destType);
     }
 
     @Override

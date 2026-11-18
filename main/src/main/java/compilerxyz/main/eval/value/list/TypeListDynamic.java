@@ -26,6 +26,7 @@ import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaBytecodeInsnBody;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -295,7 +296,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var arrayDesc = sourceElementDesc.arrayOf();
         var storeDesc = storeDescriptor();
         CodeDynamicReg base;
-        switch (DynUtil.materialize(xx, loc, cv)) {
+        switch (DynUtil.materialize(xx, loc, TypeForms.dynamicForm(xx, sourceType), cv)) {
             case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
             case EResult.Failed<CodeDynamicReg> f -> {
                 return f.failedReerr();
@@ -356,15 +357,84 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return Opt.none();
     }
 
+    private static Opt<TypeArrayDynamic> destArray(ExprContext xx, Type destType) {
+        return AspectLookup.getMaybe(
+                xx, destType, GenTrivialIdentityAspects.TYPE_ARRAY_DYNAMIC_IDENTITY, TypeArrayDynamic.class);
+    }
+
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return false;
+        var arrayOpt = destArray(xx, destType);
+        return arrayOpt.optIsSome() && canConvert(xx, loc, elementType, arrayOpt.optUnwrap().elementType);
     }
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+        var array = destArray(xx, destType).optUnwrap();
+        var destElementType = array.elementType;
+        var destElementDesc = JvmSort.descriptor(xx, destElementType);
+        var arrayDesc = array.descriptor(xx);
+        var storeDesc = storeDescriptor();
+        CodeDynamicReg base;
+        switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
+        var listSlot = new BindingId();
+        var sizeSlot = new BindingId();
+        var arraySlot = new BindingId();
+        var indexSlot = new BindingId();
+        var loopKey = new JumpKey();
+        var doneKey = new JumpKey();
+        var b = new JavaBytecodeBuilder(loc);
+        b.store(listSlot, b.reg(base));
+        b.store(sizeSlot, b.invokeVirtual(storeName, "size", SIZE_DESCRIPTOR, b.load(listSlot, storeDesc)));
+        b.store(
+                arraySlot,
+                b.insn(
+                        new JavaBytecodeInsnBody.ArrayAlloc(destElementDesc),
+                        arrayDesc,
+                        b.load(sizeSlot, JavaDataDescriptor.DESC_INT)));
+        b.store(indexSlot, b.constInt(0));
+        b.land(loopKey);
+        b.branch(
+                Opcodes.IF_ICMPGE,
+                doneKey,
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                b.load(sizeSlot, JavaDataDescriptor.DESC_INT));
+        var eb = new JavaBytecodeBuilder(loc);
+        var raw = eb.invokeVirtual(
+                storeName,
+                "get",
+                getDescriptor(xx),
+                eb.load(listSlot, storeDesc),
+                eb.load(indexSlot, JavaDataDescriptor.DESC_INT));
+        var sourceElement = elementDecode(xx, eb, raw);
+        CodeDynamicReg element;
+        switch (DynUtil.materialize(
+                xx, loc, destElementType, DynUtil.regToValue(eb.code(), sourceElement, elementType))) {
+            case EResult.Ok<CodeDynamicReg> ok -> element = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
+        b.insnVoid(
+                new JavaBytecodeInsnBody.Op(destElementDesc.arrayStoreOpcode()),
+                b.load(arraySlot, arrayDesc),
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                b.reg(element));
+        b.store(
+                indexSlot,
+                b.op(
+                        Opcodes.IADD,
+                        JavaDataDescriptor.DESC_INT,
+                        b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                        b.constInt(1)));
+        b.jump(loopKey);
+        b.land(doneKey);
+        return EResult.ok(DynUtil.regToValue(b.code(), b.load(arraySlot, arrayDesc), destType));
     }
 
     @Override
