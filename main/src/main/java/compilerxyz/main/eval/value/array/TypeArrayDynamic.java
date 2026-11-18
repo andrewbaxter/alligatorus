@@ -7,6 +7,7 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
+import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
@@ -23,13 +24,17 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.binding.BindingIteratorIndexed;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
+import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaBytecodeInsnBody;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
 import compilerxyz.main.eval.value.cursor.TypeIterDynamic;
+import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -44,6 +49,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectSet;
+import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
@@ -197,14 +203,77 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         return oOpt.optIsSome() && elementType.typeIsEqual(xx, oOpt.optUnwrap().elementType);
     }
 
+    private TypeListDynamic<?> sourceList(ExprContext xx) {
+        return GenLists.listDynamic(xx, elementType);
+    }
+
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return typeIsEqual(xx, sourceType);
+        return typeIsEqual(xx, sourceType) || sourceList(xx).typeIsEqual(xx, sourceType);
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
+        if (cv.value().optIsNone()) {
+            return EResult.err(loc, typeDesc() + "::typeCastFrom: CodeValue has no value");
+        }
+        if (typeIsEqual(xx, cv.value().optUnwrap().valueType())) return EResult.ok(cv);
+        var list = sourceList(xx);
+        CodeDynamicReg base;
+        switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
+        var elementDesc = JvmSort.descriptor(xx, elementType);
+        var arrayDesc = elementDesc.arrayOf();
+        var storeDesc = list.storeDescriptor();
+        var listSlot = new BindingId();
+        var sizeSlot = new BindingId();
+        var arraySlot = new BindingId();
+        var indexSlot = new BindingId();
+        var loopKey = new JumpKey();
+        var doneKey = new JumpKey();
+        var b = new JavaBytecodeBuilder(loc);
+        b.store(listSlot, b.reg(base));
+        b.store(
+                sizeSlot,
+                b.invokeVirtual(list.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, b.load(listSlot, storeDesc)));
+        b.store(
+                arraySlot,
+                b.insn(
+                        new JavaBytecodeInsnBody.ArrayAlloc(elementDesc),
+                        arrayDesc,
+                        b.load(sizeSlot, JavaDataDescriptor.DESC_INT)));
+        b.store(indexSlot, b.constInt(0));
+        b.land(loopKey);
+        b.branch(
+                Opcodes.IF_ICMPGE,
+                doneKey,
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                b.load(sizeSlot, JavaDataDescriptor.DESC_INT));
+        var raw = b.invokeVirtual(
+                list.storeName,
+                "get",
+                list.getDescriptor(xx),
+                b.load(listSlot, storeDesc),
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT));
+        b.insnVoid(
+                new JavaBytecodeInsnBody.Op(elementDesc.arrayStoreOpcode()),
+                b.load(arraySlot, arrayDesc),
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                list.elementDecode(xx, b, raw));
+        b.store(
+                indexSlot,
+                b.op(
+                        Opcodes.IADD,
+                        JavaDataDescriptor.DESC_INT,
+                        b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                        b.constInt(1)));
+        b.jump(loopKey);
+        b.land(doneKey);
+        return EResult.ok(DynUtil.regToValue(b.code(), b.load(arraySlot, arrayDesc), this));
     }
 
     @Override
