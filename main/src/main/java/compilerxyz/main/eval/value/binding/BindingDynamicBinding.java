@@ -8,7 +8,6 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.BindingDynamicSlot;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
@@ -18,12 +17,7 @@ import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 
-public record BindingDynamicBinding(BindingId dynamicKey, Type type) implements Binding, BindingDynamicSlot {
-    @Override
-    public BindingId bindingDynamicSlotKey() {
-        return dynamicKey;
-    }
-
+public record BindingDynamicBinding(BindingId dynamicKey, Type type) implements Binding {
     @Override
     public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
         Value value = new ValueDynamic(new ValueDynamicSource.Slot(dynamicKey, setter), type);

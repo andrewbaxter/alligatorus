@@ -11,7 +11,6 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.dynamic.BindingDynamicSlot;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
@@ -26,12 +25,7 @@ import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField> fields, BindingId slot)
-        implements Binding, BindingDynamicSlot {
-    @Override
-    public BindingId bindingDynamicSlotKey() {
-        return slot;
-    }
-
+        implements Binding {
     @Override
     public EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code) {
         var base = new ValueDynamicSource.Slot(slot, setter);

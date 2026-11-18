@@ -29,4 +29,24 @@ public final class T0229CatchPayloadDropTest {
         for (var l : res.logs()) messages.add(l.message());
         assertIterableEquals(TList.of("caught", "dropped", "after"), messages);
     }
+
+    @Test
+    public void test00010CatchPayloadOfSourceBinding() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.let("canary", e.lower(makeCanaryInstance(mb, "Canary", "dropped", e.v("outer")))),
+                        mb.tryCatchFinally(
+                                mb.throw_(mb.as(mb.as(e.s("x"), mb.typesString()), e.v("canary"))),
+                                Opt.some(new TestMb.Catch("p", e.v("canary"), e.call(mb.log(), e.s("caught")))),
+                                Opt.none()),
+                        e.call(mb.log(), e.s("after")))));
+        var res = T0130DropThrowTest.compileOk(modules);
+        var messages = new TList<String>();
+        for (var l : res.logs()) messages.add(l.message());
+        assertIterableEquals(TList.of("caught", "dropped", "after"), messages);
+    }
 }

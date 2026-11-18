@@ -7,6 +7,7 @@ import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BindingSlot;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstEval;
@@ -479,6 +480,11 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.exit_value", scopeId = 5053L)
     public static Target.ExitValue exitValue(boolean carries, CodeValue cv) {
         return new Target.ExitValue(carries, cv);
+    }
+
+    @BuiltinPath(value = "eval.initial_bind_result", scopeId = 5099L)
+    public static Target.InitialBindResult initialBindResult(Binding binding, BindingSlot slot) {
+        return new Target.InitialBindResult(binding, slot);
     }
 
     @BuiltinPath(value = "eval.json_null", scopeId = 5065L)
