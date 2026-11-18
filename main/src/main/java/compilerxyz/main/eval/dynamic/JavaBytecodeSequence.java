@@ -389,16 +389,17 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var forbidden = new boolean[n + 1];
             for (int c = n - 1; c >= 0; c--) {
                 forbidden[c] = switch (flat.get(c)) {
-                    case Item.Land l -> layout.handlerKeys.containsKey(l.n().jumpKey);
+                    case Item.Land l ->
+                        layout.handlerKeys.containsKey(l.n().jumpKey) || !layout.live[c] && forbidden[c + 1];
                     case Item.Cut x -> forbidden[c + 1];
                     case Item.Line x -> forbidden[c + 1];
                     case Item.RangeLabel x -> forbidden[c + 1];
                     case Item.TryRange x -> forbidden[c + 1];
-                    case Item.Insn x -> false;
-                    case Item.Jump x -> false;
-                    case Item.Branch x -> false;
-                    case Item.Return x -> false;
-                    case Item.Throw x -> false;
+                    case Item.Insn x -> !layout.live[c] && forbidden[c + 1];
+                    case Item.Jump x -> !layout.live[c] && forbidden[c + 1];
+                    case Item.Branch x -> !layout.live[c] && forbidden[c + 1];
+                    case Item.Return x -> !layout.live[c] && forbidden[c + 1];
+                    case Item.Throw x -> !layout.live[c] && forbidden[c + 1];
                 };
             }
             var starts = new TList<Integer>();
