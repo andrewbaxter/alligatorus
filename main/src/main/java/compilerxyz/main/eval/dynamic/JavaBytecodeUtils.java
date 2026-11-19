@@ -64,16 +64,15 @@ public final class JavaBytecodeUtils {
 
     public static void renderMethodTyped(
             JavaBytecodeSequence seq,
-            ClassWriter cw,
+            JavaClassOutput out,
             String name,
             TList<JavaBytecodeSequence.InitialSlot> initialSlots,
             String context,
             int access,
             JavaMethodDescriptor descriptor,
-            JavaBytecodeRenderRefs refs,
-            JavaBytecodeLocTable locTable) {
+            JavaBytecodeRenderRefs refs) {
         try {
-            seq.render(cw, access, name, descriptor, initialSlots, refs, locTable, context);
+            seq.render(out, access, name, descriptor, initialSlots, refs, context);
         } catch (RuntimeException e) {
             var node = new MethodNode(Opcodes.ASM9, access, "dump", descriptor.value(), null, null);
             String dump;

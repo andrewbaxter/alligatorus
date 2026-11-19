@@ -28,6 +28,7 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeInsnBody;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
+import compilerxyz.main.eval.dynamic.JavaConstArray;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
@@ -151,6 +152,23 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     public CodeDynamicReg emitNew(ExprContext xx, QExprId loc, TList<CodeDynamicReg> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
+        var elementDesc = elementDescriptor(xx);
+        var constant = JavaConstArray.fromElements(elementDesc, elements);
+        if (constant.optIsSome()) {
+            var array = b.constArray(elementDesc, constant.optUnwrap());
+            if (boxedStore) {
+                return b.code(b.invokeStatic(
+                        storeName,
+                        "of",
+                        JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JvmConstants.DESC_OBJECT.arrayOf())),
+                        array));
+            }
+            return b.code(b.invokeStatic(
+                    storeName,
+                    "ofArray",
+                    JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(array.desc)),
+                    b.arrayClone(array)));
+        }
         var regs = new TList<JavaBytecodeReg>(elements.size());
         for (var element : elements) regs.add(b.reg(element));
         var list = b.newInstance(storeName, JavaMethodDescriptor.fromConstructorParts(TList.of()));

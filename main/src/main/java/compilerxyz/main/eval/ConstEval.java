@@ -2036,19 +2036,8 @@ public final class ConstEval {
         var keyConstOpt = erb.mustRes(Eval.extractConstKey(xx, keyVal.value()));
         if (keyConstOpt.optIsNone()) return Opt.none();
         var ck = keyConstOpt.optUnwrap();
-        for (int i = xx.scope.levels.size() - 1; i >= 0; i--) {
-            switch (xx.scope.levels.get(i)) {
-                case ScopeLevel.Entry entry -> {
-                    if (entry.name.optIsSome() && entry.name.optUnwrap().equals(ck)) {
-                        return Opt.some(new ScopeUseFound(entry, key.code()));
-                    }
-                }
-                case ScopeLevel.Temp t -> {}
-                case ScopeLevel.Labeled l -> {}
-                case ScopeLevel.Catch c -> {}
-                case ScopeLevel.Finally f -> {}
-            }
-        }
+        var found = xx.scope.entryNamed(ck);
+        if (found.optIsSome()) return Opt.some(new ScopeUseFound(found.optUnwrap(), key.code()));
         erb.errPush("No bound value with id [" + ck + "]");
         return Opt.none();
     }

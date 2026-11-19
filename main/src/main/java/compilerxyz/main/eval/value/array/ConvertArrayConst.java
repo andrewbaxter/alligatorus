@@ -7,9 +7,11 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
+import compilerxyz.main.eval.dynamic.JavaConstArray;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
@@ -34,14 +36,22 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var n = Array.getLength(data);
-        var regs = new TList<JavaBytecodeReg>(n);
+        var elements = new TList<CodeDynamicReg>(n);
         var erb = new Erb(loc);
         for (int i = 0; i < n; i++) {
             var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, Array.get(data, i)));
-            if (elementOpt.optIsSome()) regs.add(b.reg(elementOpt.optUnwrap()));
+            if (elementOpt.optIsSome()) elements.add(elementOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var made = b.newArray(JvmSort.descriptor(xx, elementType), regs);
+        var elementDesc = JvmSort.descriptor(xx, elementType);
+        var constant = JavaConstArray.fromElements(elementDesc, elements);
+        if (constant.optIsSome()) {
+            var made = b.arrayClone(b.constArray(elementDesc, constant.optUnwrap()));
+            return EResult.ok(DynUtil.regToValue(b.code(), made, dynamic));
+        }
+        var regs = new TList<JavaBytecodeReg>(n);
+        for (var element : elements) regs.add(b.reg(element));
+        var made = b.newArray(elementDesc, regs);
         return EResult.ok(DynUtil.regToValue(b.code(), made, dynamic));
     }
 }

@@ -14,6 +14,7 @@ public final class Scope {
     public final TList<ScopeLevel> levels = new TList<>();
     public final Unique body;
     private final long id;
+    private final TList<Integer> entryAt = new TList<>();
 
     public Scope(EvalContext vx) {
         this.vx = vx;
@@ -35,6 +36,9 @@ public final class Scope {
         var id = vx.nextDropState();
         var entry = new ScopeLevel.Entry(
                 Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()));
+        int at = levels.size();
+        while (!entryAt.isEmpty() && entryAt.get(entryAt.size() - 1) >= at) entryAt.removeLast();
+        entryAt.add(at);
         levels.add(entry);
         return entry;
     }
@@ -125,7 +129,38 @@ public final class Scope {
                         case ScopeLevel.Finally finally_ -> new ScopeLevel.Finally(finally_.pending, finally_.emission);
                     });
         }
+        out.indexEntries();
         return out;
+    }
+
+    Opt<ScopeLevel.Entry> entryNamed(ConstKey name) {
+        for (int k = entryAt.size() - 1; k >= 0; k--) {
+            int at = entryAt.get(k);
+            if (at >= levels.size()) continue;
+            switch (levels.get(at)) {
+                case ScopeLevel.Entry entry -> {
+                    if (entry.name.optIsSome() && entry.name.optUnwrap().equals(name)) return Opt.some(entry);
+                }
+                case ScopeLevel.Temp t -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
+        return Opt.none();
+    }
+
+    private void indexEntries() {
+        entryAt.clear();
+        for (int i = 0; i < levels.size(); i++) {
+            switch (levels.get(i)) {
+                case ScopeLevel.Entry entry -> entryAt.add(i);
+                case ScopeLevel.Temp t -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
     }
 
     private record MergedEntry(Binding binding, long state, long dropState) {}
@@ -225,5 +260,6 @@ public final class Scope {
         var src = TList.from(other.levels);
         levels.clear();
         levels.addAll(src);
+        indexEntries();
     }
 }

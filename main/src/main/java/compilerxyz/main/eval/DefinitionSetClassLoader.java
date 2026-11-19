@@ -1,6 +1,7 @@
 package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
+import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.prelude.util.IList;
@@ -33,8 +34,13 @@ public final class DefinitionSetClassLoader extends ClassLoader {
         pendingBytecode.put(binaryName, bytecode);
     }
 
-    public void registerLocs(String binaryName, IList<QExprId> locs) {
-        pendingLocs.put(binaryName, locs);
+    public void registerCompiled(String binaryName, JavaClassCompiled compiled) {
+        registerClass(binaryName, compiled.bytecode());
+        pendingLocs.put(binaryName, compiled.locs());
+        for (var companion : compiled.companions()) {
+            registerClass(companion.binaryName(), companion.bytecode());
+            pendingLocs.put(companion.binaryName(), companion.locs());
+        }
     }
 
     public void registerExternals(String binaryName, TOrderedMap<String, Object> staticFieldValues) {
