@@ -1,0 +1,328 @@
+package compilerxyz.main.tests;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.stream.JsonWriter;
+import compilerxyz.main.eval.ImportRequest;
+import compilerxyz.main.eval.builtin.Zbase32;
+import compilerxyz.main.gen.codec.SourceModuleCodec;
+import compilerxyz.main.langhelp.Compile;
+import compilerxyz.main.langhelp.Sources;
+import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.syntax.HashValue;
+import compilerxyz.main.syntax.RemoteOrigin;
+import compilerxyz.main.syntax.SourceExpr;
+import compilerxyz.main.syntax.SourceModule;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Result;
+import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringWriter;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+public final class T0239ZipBundleImportTest {
+
+    private record Served(ServerSocket server, AtomicInteger requests, RemoteOrigin.Http origin)
+            implements AutoCloseable {
+        @Override
+        public void close() throws IOException {
+            server.close();
+        }
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        var sb = new StringBuilder();
+        int c;
+        while ((c = in.read()) != -1) {
+            if (c == '\r') continue;
+            if (c == '\n') break;
+            sb.append((char) c);
+        }
+        return sb.toString();
+    }
+
+    private static Served serve(byte[] body) throws Exception {
+        var server = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
+        var requests = new AtomicInteger();
+        var thread = new Thread(() -> {
+            while (!server.isClosed()) {
+                try (var sock = server.accept()) {
+                    var in = sock.getInputStream();
+                    readLine(in);
+                    while (!readLine(in).isEmpty()) {}
+                    requests.incrementAndGet();
+                    var out = sock.getOutputStream();
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    out.write(body);
+                    out.flush();
+                } catch (IOException e) {
+                    return;
+                }
+            }
+        });
+        thread.setDaemon(true);
+        thread.start();
+        var digest = MessageDigest.getInstance("SHA-256").digest(body);
+        var url = "http://127.0.0.1:" + server.getLocalPort() + "/bundle.zip";
+        return new Served(server, requests, new RemoteOrigin.Http(url, new HashValue.Sha256(digest)));
+    }
+
+    private static TOrderedMap<String, byte[]> oracle(byte[] zip) throws IOException {
+        var out = new TOrderedMap<String, byte[]>();
+        try (var zin = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            ZipEntry entry;
+            while ((entry = zin.getNextEntry()) != null) {
+                out.putIfAbsent(entry.getName(), zin.readAllBytes());
+            }
+        }
+        return out;
+    }
+
+    private static void putDeflated(ZipOutputStream zip, String name, byte[] data) throws IOException {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(data);
+        zip.closeEntry();
+    }
+
+    private static byte[] moduleBytes(TList<SourceExpr> exprs) throws IOException {
+        var sw = new StringWriter();
+        var writer = new JsonWriter(sw);
+        writer.setSerializeNulls(true);
+        writer.setIndent("");
+        SourceModuleCodec.encode(writer, new SourceModule.V1(exprs));
+        writer.close();
+        return sw.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static byte[] mixedZip() throws IOException {
+        var mb = new TestMb();
+        var random = new Random(239);
+        var big = new byte[200_000];
+        random.nextBytes(big);
+        var text = "line\n".repeat(10_000).getBytes(StandardCharsets.UTF_8);
+        var stored = "stored entry bytes".getBytes(StandardCharsets.UTF_8);
+        var zipOut = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(zipOut)) {
+            putDeflated(zip, "mod.at", moduleBytes(TList.of(mb.return_(mb.str("from-mod")))));
+            putDeflated(zip, "data/big.bin", big);
+            putDeflated(zip, "data/text.txt", text);
+            putDeflated(zip, "data/empty.bin", new byte[0]);
+            var storedEntry = new ZipEntry("data/stored.bin");
+            storedEntry.setMethod(ZipEntry.STORED);
+            storedEntry.setSize(stored.length);
+            var crc = new CRC32();
+            crc.update(stored);
+            storedEntry.setCrc(crc.getValue());
+            zip.putNextEntry(storedEntry);
+            zip.write(stored);
+            zip.closeEntry();
+            putDeflated(zip, "deep/x/y.txt", "deep".getBytes(StandardCharsets.UTF_8));
+            zip.putNextEntry(new ZipEntry("emptydir/"));
+            zip.closeEntry();
+            putDeflated(zip, "top.txt", "first".getBytes(StandardCharsets.UTF_8));
+        }
+        return zipOut.toByteArray();
+    }
+
+    private static Sources.SourceResolved resolved(CacheReal cache, RemoteOrigin origin, String subpath) {
+        return switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+            case Result.Ok<Sources.SourceResolved, String> ok -> ok.value();
+            case Result.Err<Sources.SourceResolved, String> err ->
+                throw new AssertionError("resolve " + subpath + " failed: " + err.error());
+        };
+    }
+
+    private static boolean resolveFails(CacheReal cache, RemoteOrigin origin, String subpath) {
+        return switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+            case Result.Ok<Sources.SourceResolved, String> ok -> false;
+            case Result.Err<Sources.SourceResolved, String> err -> true;
+        };
+    }
+
+    private static byte[] data(CacheReal cache, RemoteOrigin origin, String subpath) {
+        return switch (cache.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+            case Result.Ok<Sources.SourceData, String> ok -> ok.value().bytes();
+            case Result.Err<Sources.SourceData, String> err ->
+                throw new AssertionError("data " + subpath + " failed: " + err.error());
+        };
+    }
+
+    private static String kind(Sources.SourceResolved resolved) {
+        return switch (resolved) {
+            case Sources.SourceResolved.Bundle b -> "bundle";
+            case Sources.SourceResolved.File f -> "file";
+            case Sources.SourceResolved.Module m -> "module";
+        };
+    }
+
+    @Test
+    public void test00100FilesDirectoriesAndMissing(@TempDir Path tmp) throws Exception {
+        var zip = mixedZip();
+        var expected = oracle(zip);
+        try (var served = serve(zip);
+                var cache = new CacheReal(tmp.resolve("cache"))) {
+            var origin = served.origin();
+            assertEquals("bundle", kind(resolved(cache, origin, "")));
+            assertArrayEquals(zip, data(cache, origin, ""));
+            assertEquals("module", kind(resolved(cache, origin, "mod.at")));
+            for (var dir : TList.of("data", "data/", "deep", "deep/x", "deep/x/", "emptydir", "emptydir/")) {
+                assertEquals("bundle", kind(resolved(cache, origin, dir)), dir);
+            }
+            for (var file : TList.of(
+                    "data/big.bin", "data/text.txt", "data/empty.bin", "data/stored.bin", "deep/x/y.txt", "top.txt")) {
+                assertEquals("file", kind(resolved(cache, origin, file)), file);
+                assertArrayEquals(expected.getOpt(file).optUnwrap(), data(cache, origin, file), file);
+            }
+            for (var missing : TList.of(
+                    "nope.bin", "dat", "data/big", "data/big.bin/", "deep/x/y", "missing.at", "data/missing.at")) {
+                assertTrue(resolveFails(cache, origin, missing), missing);
+                assertTrue(
+                        switch (cache.sourcesGetData(
+                                ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, missing)))) {
+                            case Result.Ok<Sources.SourceData, String> ok -> false;
+                            case Result.Err<Sources.SourceData, String> err -> true;
+                        },
+                        missing);
+            }
+            assertEquals(1, served.requests().get());
+        }
+    }
+
+    @Test
+    public void test00200ManyImportsOneBundle(@TempDir Path tmp) throws Exception {
+        var random = new Random(2390);
+        var zipOut = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(zipOut)) {
+            for (var i = 0; i < 3000; i++) {
+                var data = new byte[random.nextInt(4000)];
+                random.nextBytes(data);
+                putDeflated(zip, "ed/events/" + (i % 7) + "/f" + i + ".json", data);
+            }
+        }
+        var zip = zipOut.toByteArray();
+        var expected = oracle(zip);
+        var cacheDir = tmp.resolve("cache");
+        try (var served = serve(zip)) {
+            try (var cache = new CacheReal(cacheDir)) {
+                for (var e : expected.entrySet()) {
+                    assertEquals("file", kind(resolved(cache, served.origin(), e.getKey())));
+                    assertArrayEquals(e.getValue(), data(cache, served.origin(), e.getKey()), e.getKey());
+                }
+                assertEquals("bundle", kind(resolved(cache, served.origin(), "ed/events/3")));
+            }
+            assertEquals(1, served.requests().get());
+            served.close();
+            try (var cache = new CacheReal(cacheDir)) {
+                for (var e : expected.entrySet()) {
+                    assertArrayEquals(e.getValue(), data(cache, served.origin(), e.getKey()), e.getKey());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void test00300Zip64EntryCount(@TempDir Path tmp) throws Exception {
+        var count = 70_000;
+        var zipOut = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(zipOut)) {
+            for (var i = 0; i < count; i++) {
+                putDeflated(zip, "d" + (i % 100) + "/e" + i, ("entry " + i).getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        var zip = zipOut.toByteArray();
+        try (var served = serve(zip);
+                var cache = new CacheReal(tmp.resolve("cache"))) {
+            for (var i = 0; i < count; i += 997) {
+                var name = "d" + (i % 100) + "/e" + i;
+                assertEquals("file", kind(resolved(cache, served.origin(), name)));
+                assertArrayEquals(
+                        ("entry " + i).getBytes(StandardCharsets.UTF_8), data(cache, served.origin(), name), name);
+            }
+            assertEquals("file", kind(resolved(cache, served.origin(), "d99/e" + (count - 1))));
+            assertEquals("bundle", kind(resolved(cache, served.origin(), "d42")));
+            assertTrue(resolveFails(cache, served.origin(), "d0/e" + count));
+        }
+    }
+
+    private static SourceExpr len(TestMb mb, SourceExpr file) {
+        return mb.call(mb.field(mb.field(file, mb.str("len")), mb.str("to_string")), mb.tupleOf());
+    }
+
+    @Test
+    public void test00400CompileImportsFromBundle(@TempDir Path tmp) throws Exception {
+        var mb = new TestMb();
+        var zip = mixedZip();
+        try (var served = serve(zip)) {
+            var digest = MessageDigest.getInstance("SHA-256").digest(zip);
+            var bundle = mb.field(
+                    mb.importRecord(TList.of(new SourceExpr.RecordEntry(
+                            mb.str("b"),
+                            mb.sourceRemote(
+                                    mb.str(served.origin().url()),
+                                    mb.call(
+                                            mb.builtin("source", "sha256"),
+                                            mb.call(
+                                                    mb.builtin("zbase32", "decode"),
+                                                    mb.str(Zbase32.encode(digest)))))))),
+                    mb.str("b"));
+            var data = mb.field(bundle, mb.str("data"));
+            var src = tmp.resolve("src");
+            Files.createDirectories(src);
+            var mainFile = src.resolve("main.at");
+            Files.write(
+                    mainFile,
+                    moduleBytes(TList.of(mb.seqOf(
+                            mb.call(mb.log(), mb.field(bundle, mb.str("mod"))),
+                            mb.call(mb.log(), len(mb, mb.field(data, mb.str("big.bin")))),
+                            mb.call(mb.log(), len(mb, mb.field(data, mb.str("stored.bin")))),
+                            mb.call(mb.log(), len(mb, mb.field(data, mb.str("empty.bin")))),
+                            mb.call(
+                                    mb.log(),
+                                    len(
+                                            mb,
+                                            mb.field(
+                                                    mb.field(mb.field(bundle, mb.str("deep")), mb.str("x")),
+                                                    mb.str("y.txt"))))))));
+            var badFile = src.resolve("bad.at");
+            Files.write(badFile, moduleBytes(TList.of(mb.call(mb.log(), len(mb, mb.field(data, mb.str("nope.bin")))))));
+            try (var cache = new CacheReal(tmp.resolve("cache"))) {
+                Compile.CompileResult ok;
+                switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(mainFile.toString()))) {
+                    case Result.Ok<Compile.CompileResult, ?> o -> ok = o.value();
+                    case Result.Err<Compile.CompileResult, ?> e -> throw new AssertionError("compile failed: " + e);
+                }
+                var logs = TList.of("from-mod", "200000", "18", "0", "4");
+                assertEquals(logs.size(), ok.logs().size());
+                for (var i = 0; i < logs.size(); i++)
+                    assertEquals(logs.get(i), ok.logs().get(i).message());
+                assertTrue(
+                        switch (Helpers.compile(
+                                Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(badFile.toString()))) {
+                            case Result.Ok<?, ?> o -> false;
+                            case Result.Err<?, ?> e -> true;
+                        });
+            }
+            assertEquals(1, served.requests().get());
+        }
+    }
+}
