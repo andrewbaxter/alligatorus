@@ -40,7 +40,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
-import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.lower_empty.LowerEmpty;
 import compilerxyz.main.eval.value.object.ArtifactExporterObjectConstPayload;
@@ -147,8 +146,8 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.record_value", scopeId = 5082L)
-    public static Value recordValue(TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
-        return TypeCompositeDynamic.hostValue(fields);
+    public static CodeValue recordValue(ExprContext xx, QExprId loc, TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
+        return xx.target.targetRecord(xx, loc, Code.none(loc), fields);
     }
 
     @BuiltinPath(value = "eval.constkey_int", scopeId = 5084L)

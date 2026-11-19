@@ -1092,15 +1092,14 @@ public final class T0170NodejsTest {
                                                                                 mb.str("value")))))))),
                         rp(
                                 "record",
-                                mb.call(
-                                        mb.evalCodevalue(),
+                                mb.pipe(
+                                        mb.call(mb.builtin("eval", "target_dynamic"), mb.tupleOf()),
+                                        mb.field(mb.evalTarget(), mb.str("record")),
                                         mb.recordOf(TList.of(
+                                                rp("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
+                                                rp("loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
                                                 rp("code", mb.field(mb.scopeUse("arg"), mb.str("code"))),
-                                                rp(
-                                                        "value",
-                                                        mb.call(
-                                                                mb.builtin("eval", "record_value"),
-                                                                mb.field(mb.scopeUse("arg"), mb.str("fields")))))))),
+                                                rp("fields", mb.field(mb.scopeUse("arg"), mb.str("fields"))))))),
                         rp("source_value", targetPanic(mb, "source_value")),
                         rp(
                                 "exit_value",

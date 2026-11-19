@@ -141,7 +141,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         };
     }
 
-    public static Value hostValue(TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
+    static Value hostValue(TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
         var fields = new TOrderedMap<ConstKey, RecordField>();
         for (var entry : parts.entrySet()) {
             fields.put(entry.getKey(), new RecordField.EvalRes(entry.getValue()));

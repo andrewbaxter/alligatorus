@@ -46,6 +46,11 @@ public final class T0130DropThrowTest {
     }
 
     static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage, SourceExpr initialBinding) {
+        return makeCanaryInstance(mb, name, dropMessage, dropMessage, initialBinding);
+    }
+
+    static SourceExpr makeCanaryInstance(
+            TestMb mb, String name, String dropMessage, String bindingDropMessage, SourceExpr initialBinding) {
         return mb.call(
                 mb.lower(mb.seqOf(
                         mb.bind("d", mb.call(mb.define(), mb.tupleOf())),
@@ -633,7 +638,7 @@ public final class T0130DropThrowTest {
                                                                                                                                                         .log(),
                                                                                                                                                 mb
                                                                                                                                                         .str(
-                                                                                                                                                                dropMessage))))))))),
+                                                                                                                                                                bindingDropMessage))))))))),
                                                                 new TestMb.RecordPair(
                                                                         "use",
                                                                         mb.eresultCveOk(
