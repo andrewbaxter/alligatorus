@@ -264,6 +264,21 @@ public final class T0239ZipBundleImportTest {
         }
     }
 
+    @Test
+    public void test00350ClearRefetches(@TempDir Path tmp) throws Exception {
+        var zip = mixedZip();
+        var expected = oracle(zip);
+        try (var served = serve(zip);
+                var cache = new CacheReal(tmp.resolve("cache"))) {
+            assertArrayEquals(expected.getOpt("top.txt").optUnwrap(), data(cache, served.origin(), "top.txt"));
+            cache.cacheClear();
+            assertArrayEquals(
+                    expected.getOpt("data/big.bin").optUnwrap(), data(cache, served.origin(), "data/big.bin"));
+            assertEquals("bundle", kind(resolved(cache, served.origin(), "deep/x")));
+            assertEquals(2, served.requests().get());
+        }
+    }
+
     private static SourceExpr len(TestMb mb, SourceExpr file) {
         return mb.call(mb.field(mb.field(file, mb.str("len")), mb.str("to_string")), mb.tupleOf());
     }
