@@ -20,16 +20,17 @@ import static org.objectweb.asm.Opcodes.RETURN;
 
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.JumpKey;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TSet;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
@@ -59,6 +60,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
     private static final int METHOD_LIMIT = 65535;
     private static final int FRAME_LOAD_COST = 10;
     private static final int FRAME_STORE_COST = 14;
+    private static final int DRIVER_POOL_BASE = 64;
+    private static final int DRIVER_POOL_PER_CHUNK = 8;
     private static final JavaDataDescriptor DESC_FRAME_REFS = JvmConstants.DESC_OBJECT.arrayOf();
     private static final JavaDataDescriptor DESC_FRAME_PRIMS = JavaDataDescriptor.DESC_LONG.arrayOf();
     private static final JavaMethodDescriptor CHUNK_DESC = JavaMethodDescriptor.fromParts(
@@ -90,7 +93,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
         record Throw(JavaBytecodeThrow n) implements Item {}
 
-        record Line(Label label, int line) implements Item {}
+        record Line(QExprId loc) implements Item {}
 
         record RangeLabel(Label label) implements Item {}
 
@@ -281,10 +284,36 @@ public final class JavaBytecodeSequence implements JavaBytecode {
     public static final class Emitted {
         private final MethodNode node;
         private final int[] itemInsnIndex;
+        private final IdentityHashMap<LineNumberNode, QExprId> lineLocs;
 
-        private Emitted(MethodNode node, int[] itemInsnIndex) {
+        private Emitted(MethodNode node, int[] itemInsnIndex, IdentityHashMap<LineNumberNode, QExprId> lineLocs) {
             this.node = node;
             this.itemInsnIndex = itemInsnIndex;
+            this.lineLocs = lineLocs;
+        }
+
+        TList<QExprId> locs() {
+            var seen = new TSet<QExprId>();
+            var out = new TList<QExprId>();
+            for (var insn : node.instructions) {
+                switch (insn) {
+                    case LineNumberNode l -> {
+                        var loc = mapGet(lineLocs, l, "line");
+                        if (seen.add(loc)) out.add(loc);
+                    }
+                    default -> {}
+                }
+            }
+            return out;
+        }
+
+        void bindLines(JavaBytecodeLocTable locTable) {
+            for (var insn : node.instructions) {
+                switch (insn) {
+                    case LineNumberNode l -> l.line = locTable.line(mapGet(lineLocs, l, "line"));
+                    default -> {}
+                }
+            }
         }
 
         public MethodNode node() {
@@ -301,8 +330,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             TList<InitialSlot> initialSlots,
             JavaBytecodeRenderRefs refs,
             JavaBytecodeLocTable locTable) {
-        var layout = layout(refs, locTable, false, new boolean[0]);
+        var layout = layout(refs, false, new boolean[0]);
         var emitted = emit(layout, 0, layout.size(), initialSlots, refs, Opt.none());
+        emitted.bindLines(locTable);
         emitted.node().instructions.accept(out);
         for (var tcb : emitted.node().tryCatchBlocks) {
             out.visitTryCatchBlock(tcb.start.getLabel(), tcb.end.getLabel(), tcb.handler.getLabel(), tcb.type);
@@ -310,13 +340,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
     }
 
     public void render(
-            ClassWriter cw,
+            JavaClassOutput out,
             int access,
             String name,
             JavaMethodDescriptor desc,
             TList<InitialSlot> initialSlots,
             JavaBytecodeRenderRefs refs,
-            JavaBytecodeLocTable locTable,
             String context) {
         boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
         var paramDescs = new TList<JavaDataDescriptor>();
@@ -343,14 +372,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var barriers = new boolean[0];
         boolean expand = false;
         while (true) {
-            var layout = layout(refs, locTable, expand, barriers);
+            var layout = layout(refs, expand, barriers);
             var flat = layout.flat;
             int n = flat.size();
             var whole = emit(layout, 0, n, initialSlots, refs, Opt.none());
             var offsets = itemOffsets(whole);
             if (offsets[offsets.length - 1] <= METHOD_LIMIT) {
-                JavaBytecodeUtils.renderMethodNode(cw, access, name, desc, whole.node(), context);
-                return;
+                var wholePool = JavaClassPool.ofMethod(name, desc, whole.node());
+                if (out.main().fits(wholePool, whole.locs(), 0)) {
+                    out.main().place(wholePool);
+                    whole.bindLines(out.main().locTable);
+                    JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, whole.node(), context);
+                    return;
+                }
             }
             if (!expand) {
                 expand = true;
@@ -437,6 +471,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 continue;
             }
             var plan = new Chunking(layout, starts, indexedSlots);
+            int driverReserve = DRIVER_POOL_BASE + DRIVER_POOL_PER_CHUNK * starts.size();
+            var chunkOwners = new TList<JavaInternalName>(starts.size());
             for (int k = 0; k < starts.size(); k++) {
                 int from = starts.get(k);
                 int to = k + 1 < starts.size() ? starts.get(k + 1) : n;
@@ -447,15 +483,20 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     throw new IllegalStateException(
                             "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
                 }
+                var chunkName = name + "$" + k;
+                var partPool = JavaClassPool.ofMethod(chunkName, CHUNK_DESC, part.node());
+                var target = out.chunkTarget(partPool, part.locs(), driverReserve);
+                target.place(partPool);
+                part.bindLines(target.locTable);
+                chunkOwners.add(target.name);
                 JavaBytecodeUtils.renderMethodNode(
-                        cw,
+                        target.writer,
                         Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                        name + "$" + k,
+                        chunkName,
                         CHUNK_DESC,
                         part.node(),
                         context + "$" + k);
             }
-            var owner = refs.owner().value();
             int entryLocal = paramIndexes.isEmpty()
                     ? 0
                     : paramIndexes.get(paramIndexes.size() - 1)
@@ -496,7 +537,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 mv.visitVarInsn(ILOAD, entryLocal);
                 mv.visitVarInsn(Opcodes.ALOAD, frame.refs());
                 mv.visitVarInsn(Opcodes.ALOAD, frame.prims());
-                mv.visitMethodInsn(INVOKESTATIC, owner, name + "$" + k, CHUNK_DESC.value(), false);
+                mv.visitMethodInsn(INVOKESTATIC, chunkOwners.get(k).value(), name + "$" + k, CHUNK_DESC.value(), false);
                 mv.visitVarInsn(ISTORE, entryLocal);
                 mv.visitJumpInsn(GOTO, again);
             }
@@ -524,7 +565,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
                 mv.visitInsn(ATHROW);
             }
-            JavaBytecodeUtils.renderMethodNode(cw, access, name, desc, mv, context);
+            var driverPool = JavaClassPool.ofMethod(name, desc, mv);
+            if (!out.main().fits(driverPool, TList.of(), 0)) {
+                throw new IllegalStateException("chunk driver of " + context + " does not fit its class");
+            }
+            out.main().place(driverPool);
+            JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, mv, context);
             return;
         }
     }
@@ -610,8 +656,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return out;
     }
 
-    private Layout layout(
-            JavaBytecodeRenderRefs refs, JavaBytecodeLocTable locTable, boolean expand, boolean[] barriers) {
+    private Layout layout(JavaBytecodeRenderRefs refs, boolean expand, boolean[] barriers) {
         var base = new TList<Item>();
         final int[] realCount = {0};
         var destStack = new TList<JumpKey>();
@@ -637,7 +682,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
         }
         var runs = new Runs();
-        record Frame(Iterator<JavaBytecode> iterator, Opt<JumpKey> guard, Opt<Integer> line) {}
+        record Frame(Iterator<JavaBytecode> iterator, Opt<JumpKey> guard, Opt<QExprId> line) {}
         var frames = new ArrayDeque<Frame>();
         frames.addLast(new Frame(TList.<JavaBytecode>from(children).iterator(), Opt.none(), Opt.none()));
         while (!frames.isEmpty()) {
@@ -663,9 +708,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var bc = frame.iterator().next();
             switch (bc) {
                 case CodeDynamic cd -> {
-                    Opt<Integer> line =
+                    Opt<QExprId> line =
                             switch (cd.loc()) {
-                                case CodeLoc.Some some -> Opt.some(locTable.line(some.qExprId()));
+                                case CodeLoc.Some some -> Opt.some(some.qExprId());
                                 case CodeLoc.Infallible inf -> Opt.none();
                             };
                     if (line.optIsSome()) pushLine(base, line.optUnwrap());
@@ -717,9 +762,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                 var n = ins.n();
                                 var length = new JavaBytecodeReg(JavaDataDescriptor.DESC_INT);
                                 expanded.add(new Item.Insn(new JavaBytecodeInsn(
-                                        TList.of(),
-                                        Opt.some(length),
-                                        new JavaBytecodeInsnBody.Node(new LdcInsnNode(n.args.size())))));
+                                        TList.of(), Opt.some(length), intConstBody(n.args.size()))));
                                 var array = n.out.optUnwrap();
                                 expanded.add(new Item.Insn(new JavaBytecodeInsn(
                                         TList.of(length),
@@ -727,10 +770,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                         new JavaBytecodeInsnBody.ArrayAlloc(an.element()))));
                                 for (int i = 0; i < n.args.size(); i++) {
                                     var index = new JavaBytecodeReg(JavaDataDescriptor.DESC_INT);
-                                    expanded.add(new Item.Insn(new JavaBytecodeInsn(
-                                            TList.of(),
-                                            Opt.some(index),
-                                            new JavaBytecodeInsnBody.Node(new LdcInsnNode(i)))));
+                                    expanded.add(new Item.Insn(
+                                            new JavaBytecodeInsn(TList.of(), Opt.some(index), intConstBody(i))));
                                     expanded.add(new Item.Insn(new JavaBytecodeInsn(
                                             TList.of(array, index, n.args.get(i)),
                                             Opt.none(),
@@ -875,7 +916,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                     case JavaBytecodeInsnBody.Op op ->
                                         ins.n().args.isEmpty();
                                     case JavaBytecodeInsnBody.Node nd ->
-                                        ins.n().args.isEmpty() && nd.node() instanceof LdcInsnNode;
+                                        ins.n().args.isEmpty()
+                                                && (nd.node() instanceof LdcInsnNode
+                                                        || nd.node() instanceof IntInsnNode);
                                     case JavaBytecodeInsnBody.External e -> true;
                                     case JavaBytecodeInsnBody.Var v -> false;
                                     case JavaBytecodeInsnBody.VarIndexed v -> false;
@@ -1121,6 +1164,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var segments = new TMap<Integer, TList<TList<AbstractInsnNode>>>();
         var tryRanges = new TList<Item.TryRange>();
         var itemInsnIndex = new int[to - from + 1];
+        var lineLocs = new IdentityHashMap<LineNumberNode, QExprId>();
         var startLabel = new Label();
         var endLabel = new Label();
         var exits = new IdentityHashMap<JumpKey, Label>();
@@ -1257,7 +1301,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                 case JavaBytecodeInsnBody.External e -> true;
                                 case JavaBytecodeInsnBody.Op o -> n.args.isEmpty();
                                 case JavaBytecodeInsnBody.Node nd ->
-                                    n.args.isEmpty() && nd.node() instanceof LdcInsnNode;
+                                    n.args.isEmpty()
+                                            && (nd.node() instanceof LdcInsnNode || nd.node() instanceof IntInsnNode);
                                 case JavaBytecodeInsnBody.New nw -> false;
                                 case JavaBytecodeInsnBody.ArrayNew an -> false;
                                 case JavaBytecodeInsnBody.ArrayAlloc aa -> false;
@@ -1377,9 +1422,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     reachable = false;
                 }
                 case Item.Line l -> {
-                    var label = labelCopy(labelCopies, l.label());
-                    node.visitLabel(label);
-                    node.visitLineNumber(l.line(), label);
+                    var start = new LabelNode();
+                    var line = new LineNumberNode(0, start);
+                    node.instructions.add(start);
+                    node.instructions.add(line);
+                    lineLocs.put(line, l.loc());
                 }
                 case Item.RangeLabel l -> node.visitLabel(labelCopy(labelCopies, l.label()));
                 case Item.TryRange tr -> tryRanges.add(tr);
@@ -1405,7 +1452,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         handlerLabels.computeIfAbsent(tr.handler(), k -> new Label()),
                         null);
             }
-            return new Emitted(node, itemInsnIndex);
+            return new Emitted(node, itemInsnIndex, lineLocs);
         }
         var plan = part.optUnwrap().plan();
         node.visitLabel(endLabel);
@@ -1487,7 +1534,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     handler,
                     null);
         }
-        return new Emitted(node, itemInsnIndex);
+        return new Emitted(node, itemInsnIndex, lineLocs);
     }
 
     private static JavaDataDescriptor exceptionDesc(TList<JavaBytecodeReg> handlerParams) {
@@ -1522,14 +1569,14 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return found;
     }
 
-    private static void pushLine(TList<Item> flat, int line) {
+    private static void pushLine(TList<Item> flat, QExprId loc) {
         if (!flat.isEmpty()) {
             switch (flat.get(flat.size() - 1)) {
                 case Item.Line l -> flat.removeAt(flat.size() - 1);
                 default -> {}
             }
         }
-        flat.add(new Item.Line(new Label(), line));
+        flat.add(new Item.Line(loc));
     }
 
     private static TList<JavaBytecodeReg> argsOf(Item item) {
@@ -1637,6 +1684,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         } else {
             frameStore(out, CHUNK_FRAME, slot, varDesc(n, opcode));
         }
+    }
+
+    private static JavaBytecodeInsnBody intConstBody(int value) {
+        if (value >= -1 && value <= 5) return new JavaBytecodeInsnBody.Op(Opcodes.ICONST_0 + value);
+        return new JavaBytecodeInsnBody.Node(intConst(value));
     }
 
     private static AbstractInsnNode intConst(int value) {
@@ -1749,7 +1801,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                                     ? regName(r.n().value.optUnwrap())
                                                     : "");
                                 case Item.Throw t -> "throw " + regName(t.n().exception);
-                                case Item.Line l -> "line " + l.line();
+                                case Item.Line l -> "line " + l.loc();
                                 case Item.RangeLabel l -> "range-label";
                                 case Item.TryRange tr -> "try-range -> " + System.identityHashCode(tr.handler());
                                 case Item.Cut c -> "cut";

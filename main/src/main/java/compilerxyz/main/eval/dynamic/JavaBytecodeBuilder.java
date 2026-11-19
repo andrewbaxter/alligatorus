@@ -22,6 +22,7 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import java.lang.invoke.ConstantBootstraps;
@@ -140,6 +141,43 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg constString(String value) {
+        return node(new LdcInsnNode(stringConstant(value)), JvmConstants.DESC_STRING);
+    }
+
+    public JavaBytecodeReg constArray(JavaDataDescriptor element, String payload) {
+        var decode = GenCodegenDescriptors.JAVA_CONST_ARRAY_DECODE;
+        var arrayDesc = element.arrayOf();
+        return node(
+                new LdcInsnNode(new ConstantDynamic("constArray", arrayDesc.value(), invokeBootstrap(), new Object[] {
+                    new Handle(
+                            H_INVOKESTATIC,
+                            decode.owner.value(),
+                            decode.name,
+                            decode.descriptor.value(),
+                            decode.ownerIsInterface),
+                    element.value(),
+                    stringConstant(payload)
+                })),
+                arrayDesc);
+    }
+
+    private static Handle invokeBootstrap() {
+        return new Handle(
+                H_INVOKESTATIC,
+                JavaInternalName.fromClass(ConstantBootstraps.class).value(),
+                "invoke",
+                JavaMethodDescriptor.fromParts(
+                                JvmConstants.DESC_OBJECT,
+                                JavaDataDescriptor.fromClass(MethodHandles.Lookup.class),
+                                JvmConstants.DESC_STRING,
+                                JavaDataDescriptor.fromClass(Class.class),
+                                JavaDataDescriptor.fromClass(MethodHandle.class),
+                                JvmConstants.DESC_OBJECT.arrayOf())
+                        .value(),
+                false);
+    }
+
+    private static Object stringConstant(String value) {
         var chunks = new TList<String>();
         int start = 0;
         int bytes = 0;
@@ -159,7 +197,7 @@ public final class JavaBytecodeBuilder {
             bytes += width;
             i += units;
         }
-        if (chunks.isEmpty()) return node(new LdcInsnNode(value), JvmConstants.DESC_STRING);
+        if (chunks.isEmpty()) return value;
         chunks.add(value.substring(start));
         var charSequence = JavaDataDescriptor.fromClass(CharSequence.class);
         var bsmArgs = new TList<Object>();
@@ -172,23 +210,18 @@ public final class JavaBytecodeBuilder {
                 false));
         bsmArgs.add("");
         bsmArgs.addAll(chunks);
-        var bootstrap = new Handle(
-                H_INVOKESTATIC,
-                JavaInternalName.fromClass(ConstantBootstraps.class).value(),
-                "invoke",
-                JavaMethodDescriptor.fromParts(
-                                JvmConstants.DESC_OBJECT,
-                                JavaDataDescriptor.fromClass(MethodHandles.Lookup.class),
-                                JvmConstants.DESC_STRING,
-                                JavaDataDescriptor.fromClass(Class.class),
-                                JavaDataDescriptor.fromClass(MethodHandle.class),
-                                JvmConstants.DESC_OBJECT.arrayOf())
-                        .value(),
-                false);
-        return node(
-                new LdcInsnNode(new ConstantDynamic(
-                        "constString", JvmConstants.DESC_STRING.value(), bootstrap, bsmArgs.toArray(Object[]::new))),
-                JvmConstants.DESC_STRING);
+        return new ConstantDynamic(
+                "constString", JvmConstants.DESC_STRING.value(), invokeBootstrap(), bsmArgs.toArray(Object[]::new));
+    }
+
+    public JavaBytecodeReg arrayClone(JavaBytecodeReg array) {
+        return checkcast(
+                array.desc,
+                invokeVirtual(
+                        JavaInternalName.of(array.desc.value()),
+                        "clone",
+                        JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of()),
+                        array));
     }
 
     public JavaBytecodeReg load(BindingId slot, JavaDataDescriptor desc) {

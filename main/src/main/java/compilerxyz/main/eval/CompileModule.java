@@ -10,9 +10,9 @@ import compilerxyz.main.eval.dynamic.CodeLoc;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaBytecodeLocTable;
 import compilerxyz.main.eval.dynamic.JavaBytecodeRenderRefs;
 import compilerxyz.main.eval.dynamic.JavaBytecodeSequence;
+import compilerxyz.main.eval.dynamic.JavaClassOutput;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
@@ -178,7 +178,6 @@ public final class CompileModule {
                 {
                     var code = stage1Code.optUnwrap();
                     var internalName = EvalRootEmitter.toInternalName(evalBinaryName);
-                    var locTable = new JavaBytecodeLocTable();
                     var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
                         @Override
                         protected String getCommonSuperClass(String type1, String type2) {
@@ -202,6 +201,7 @@ public final class CompileModule {
                     var mdescRun = JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of());
                     var seq = new JavaBytecodeSequence();
                     var ownerInternal = JavaInternalName.of(internalName);
+                    var rootOut = new JavaClassOutput(ownerInternal, cw);
                     var refs = new JavaBytecodeRenderRefs(ownerInternal, "");
                     seq.add(code.code());
                     {
@@ -215,18 +215,16 @@ public final class CompileModule {
                     }
                     var context = ownerInternal.value() + ".run";
                     seq.render(
-                            cw,
+                            rootOut,
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
                             "run",
                             mdescRun,
                             TList.of(),
                             refs,
-                            locTable,
                             context);
                     var rootStaticFields = new TOrderedMap<String, Object>();
                     refs.declareFields(cw, rootStaticFields);
-                    cw.visitEnd();
-                    var bytecode = cw.toByteArray();
+                    var rootCompiled = rootOut.compiled();
                     var dependencyLoaders = new TList<DefinitionSetClassLoader>();
                     for (var ds : refs.defSets().values()) {
                         switch (ds.install(evalXx, evalRootLoc)) {
@@ -238,8 +236,7 @@ public final class CompileModule {
                         }
                     }
                     var loader = DynUtil.classLoaderOrCreate(evalXx.vx.ix, dependencyLoaders);
-                    loader.registerClass(evalBinaryName, bytecode);
-                    loader.registerLocs(evalBinaryName, locTable.locs());
+                    loader.registerCompiled(evalBinaryName, rootCompiled);
                     rootStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, evalXx);
                     loader.registerExternals(evalBinaryName, rootStaticFields);
                     Class<?> rootClass;

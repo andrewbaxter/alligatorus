@@ -24,7 +24,7 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeRenderRefs;
 import compilerxyz.main.eval.dynamic.JavaBytecodeSequence;
 import compilerxyz.main.eval.dynamic.JavaBytecodeUtils;
-import compilerxyz.main.eval.dynamic.JavaClassCompiled;
+import compilerxyz.main.eval.dynamic.JavaClassOutput;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
@@ -121,8 +121,7 @@ public final class DefinitionSet {
             if (obj.compiledClass.optIsSome()) {
                 var binaryName = obj.binaryName;
                 var compiled = obj.compiledClass.optUnwrap();
-                loader.registerClass(binaryName, compiled.bytecode());
-                loader.registerLocs(binaryName, compiled.locs());
+                loader.registerCompiled(binaryName, compiled);
                 if (obj.compiledStaticFieldValues.optIsSome()) {
                     var fields = new TOrderedMap<String, Object>();
                     fields.putAll(obj.compiledStaticFieldValues.optUnwrap());
@@ -135,8 +134,7 @@ public final class DefinitionSet {
                 }
                 var exporterBinaryName = SourceObjectExport.exporterBinaryName(binaryName);
                 var exporterCompiled = obj.compiledExporterClass.optUnwrap();
-                loader.registerClass(exporterBinaryName, exporterCompiled.bytecode());
-                loader.registerLocs(exporterBinaryName, exporterCompiled.locs());
+                loader.registerCompiled(exporterBinaryName, exporterCompiled);
                 var exporterFields = new TOrderedMap<String, Object>();
                 exporterFields.put(SourceObjectExport.EXPORTER_TYPE_FIELD, obj);
                 loader.registerExternals(exporterBinaryName, exporterFields);
@@ -162,10 +160,7 @@ public final class DefinitionSet {
         var emittedFuncsOpt = finishFunctions();
         if (emittedFuncsOpt.optIsSome()) {
             var emittedFuncs = emittedFuncsOpt.optUnwrap();
-            loader.registerClass(
-                    emittedFuncs.binaryName(), emittedFuncs.compiled().bytecode());
-            loader.registerLocs(
-                    emittedFuncs.binaryName(), emittedFuncs.compiled().locs());
+            loader.registerCompiled(emittedFuncs.binaryName(), emittedFuncs.compiled());
             var funcStaticFields = new TOrderedMap<String, Object>();
             funcStaticFields.putAll(emittedFuncs.staticFieldValues());
             funcStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, xx);
@@ -192,8 +187,7 @@ public final class DefinitionSet {
             if (functionsClass.optIsSome()) {
                 var fc = functionsClass.optUnwrap();
                 var binaryName = fc.binaryName;
-                loader.registerClass(binaryName, fc.compiled.bytecode());
-                loader.registerLocs(binaryName, fc.compiled.locs());
+                loader.registerCompiled(binaryName, fc.compiled);
                 mergedStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, xx);
                 loader.registerExternals(binaryName, mergedStaticFields);
                 try {
@@ -375,7 +369,6 @@ public final class DefinitionSet {
                 }
                 var interfacesArr =
                         implementsInternalNames.isEmpty() ? null : implementsInternalNames.toArray(String[]::new);
-                var soeLocTable = new JavaBytecodeLocTable();
                 var soeCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
                     @Override
                     protected String getCommonSuperClass(String type1, String type2) {
@@ -389,6 +382,8 @@ public final class DefinitionSet {
                         null,
                         JvmConstants.INTNAME_OBJECT.value(),
                         interfacesArr);
+                var soeOut = new JavaClassOutput(soeInternalName, soeCw);
+                var soeLocTable = soeOut.locTable();
                 var dataFieldDesc = JvmSort.descriptor(xx, obj.underlyingType.optUnwrap());
                 soeCw.visitField(
                                 Opcodes.ACC_PUBLIC,
@@ -559,14 +554,13 @@ public final class DefinitionSet {
                         var emmRefs = new JavaBytecodeRenderRefs(soeInternalName, emmPrefix);
                         JavaBytecodeUtils.renderMethodTyped(
                                 seq,
-                                soeCw,
+                                soeOut,
                                 methodName,
                                 initialSlots,
                                 obj.typeDesc() + "." + methodName,
                                 Opcodes.ACC_PUBLIC,
                                 descriptor,
-                                emmRefs,
-                                soeLocTable);
+                                emmRefs);
                         absorbRender(emmRefs, soeCw, staticFieldValues, method.capturedExternals);
                     }
                 }
@@ -648,14 +642,13 @@ public final class DefinitionSet {
                             var eimRefs = new JavaBytecodeRenderRefs(soeInternalName, eimPrefix);
                             JavaBytecodeUtils.renderMethodTyped(
                                     eimSeq,
-                                    soeCw,
+                                    soeOut,
                                     eimMethodName,
                                     eimInitialSlots,
                                     obj.typeDesc() + "." + eimMethodName,
                                     Opcodes.ACC_PUBLIC,
                                     eimDescriptor,
-                                    eimRefs,
-                                    soeLocTable);
+                                    eimRefs);
                             absorbRender(eimRefs, soeCw, staticFieldValues, m.capturedExternals);
                         }
                     }
@@ -761,15 +754,13 @@ public final class DefinitionSet {
                         }
                     }
                 }
-                soeCw.visitEnd();
-                obj.compiledClass = Opt.some(new JavaClassCompiled(soeCw.toByteArray(), soeLocTable.locs()));
+                obj.compiledClass = Opt.some(soeOut.compiled());
                 {
                     var exUnderlyingType = obj.underlyingType.optUnwrap();
                     var exInternal =
                             JavaInternalName.of(SourceObjectExport.exporterBinaryName(soeInternalName.value()));
                     var exDesc = JavaDataDescriptor.fromInternalName(exInternal);
                     var exObjectDesc = JavaDataDescriptor.fromInternalName(soeInternalName);
-                    var exLocTable = new JavaBytecodeLocTable();
                     var exCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
                         @Override
                         protected String getCommonSuperClass(String type1, String type2) {
@@ -788,6 +779,8 @@ public final class DefinitionSet {
                                 JavaInternalName.fromClass(SourceObjectConstructor.class)
                                         .value()
                             });
+                    var exOut = new JavaClassOutput(exInternal, exCw);
+                    var exLocTable = exOut.locTable();
                     exCw.visitField(
                                     Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
                                     SourceObjectExport.EXPORTER_TYPE_FIELD,
@@ -906,8 +899,7 @@ public final class DefinitionSet {
                         exSeq.add(eb.code());
                         JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
                     }
-                    exCw.visitEnd();
-                    obj.compiledExporterClass = Opt.some(new JavaClassCompiled(exCw.toByteArray(), exLocTable.locs()));
+                    obj.compiledExporterClass = Opt.some(exOut.compiled());
                 }
                 obj.compiledStaticFieldValues = Opt.some(staticFieldValues);
             }
@@ -1151,7 +1143,6 @@ public final class DefinitionSet {
         }
         var binaryName = DefSetFunctionsEmitter.functionsBinaryName(defSetId);
         var internalName = DefSetFunctionsEmitter.functionsInternalName(defSetId);
-        var locTable = new JavaBytecodeLocTable();
         var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
             @Override
             protected String getCommonSuperClass(String type1, String type2) {
@@ -1165,6 +1156,7 @@ public final class DefinitionSet {
                 null,
                 JvmConstants.INTNAME_OBJECT.value(),
                 null);
+        var functionsOut = new JavaClassOutput(JavaInternalName.of(internalName), cw);
         var staticFieldValues = new TOrderedMap<String, Object>();
         cw.visitField(
                         Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
@@ -1201,19 +1193,17 @@ public final class DefinitionSet {
             var efmRefs = new JavaBytecodeRenderRefs(ownerInternal, efmPrefix);
             JavaBytecodeUtils.renderMethodTyped(
                     seq,
-                    cw,
+                    functionsOut,
                     methodName,
                     initialSlots,
                     internalName + "." + spec.methodName(),
                     Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
                     JavaMethodDescriptor.fromParts(spec.retDesc(), argDescs),
-                    efmRefs,
-                    locTable);
+                    efmRefs);
             absorbRender(efmRefs, cw, staticFieldValues, contributors.get(specI).capturedExternals);
         }
-        cw.visitEnd();
         var emitted = new DefSetFunctionsEmitter.EmittedFunctions(
-                binaryName, internalName, new JavaClassCompiled(cw.toByteArray(), locTable.locs()), staticFieldValues);
+                binaryName, internalName, functionsOut.compiled(), staticFieldValues);
         var functionsClass = new DefSetFunctionsClass(emitted.binaryName(), emitted.compiled());
         for (var func : contributors) {
             func.compiledClass = Opt.some(functionsClass);

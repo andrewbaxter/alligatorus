@@ -66,7 +66,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 104;
+    private static final int SCHEMA_VERSION = 105;
 
     private final Connection conn;
     private final Object dbLock = new Object();

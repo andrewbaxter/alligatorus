@@ -11,12 +11,12 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeInsn;
 import compilerxyz.main.eval.dynamic.JavaBytecodeInsnBody;
 import compilerxyz.main.eval.dynamic.JavaBytecodeJump;
 import compilerxyz.main.eval.dynamic.JavaBytecodeLand;
-import compilerxyz.main.eval.dynamic.JavaBytecodeLocTable;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeRenderRefs;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReturn;
 import compilerxyz.main.eval.dynamic.JavaBytecodeSequence;
 import compilerxyz.main.eval.dynamic.JavaBytecodeThrow;
+import compilerxyz.main.eval.dynamic.JavaClassOutput;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
@@ -70,17 +70,16 @@ public final class T0238SplitDeadHandlerPrefixTest {
                 null,
                 JvmConstants.INTNAME_OBJECT.value(),
                 null);
+        var out = new JavaClassOutput(OWNER, cw);
         body.render(
-                cw,
+                out,
                 Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
                 "run",
                 JavaMethodDescriptor.VOID_NOARGS,
                 TList.of(),
                 new JavaBytecodeRenderRefs(OWNER, "x"),
-                new JavaBytecodeLocTable(),
                 "split dead handler prefix");
-        cw.visitEnd();
-        var lookup = MethodHandles.lookup().defineHiddenClass(cw.toByteArray(), true);
+        var lookup = MethodHandles.lookup().defineHiddenClass(out.compiled().bytecode(), true);
         assertTrue(Arrays.stream(lookup.lookupClass().getDeclaredMethods())
                 .anyMatch(m -> m.getName().equals("run$1")));
         lookup.findStatic(lookup.lookupClass(), "run", MethodType.methodType(void.class))
