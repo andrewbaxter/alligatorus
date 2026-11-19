@@ -117,6 +117,65 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         RegKind kind = RegKind.DEAD;
     }
 
+    private static final class PendingStack {
+        private final TList<JavaBytecodeReg> regs = new TList<>();
+        private final TList<Integer> below = new TList<>();
+        private final IdentityHashMap<BindingId, Integer> at = new IdentityHashMap<>();
+
+        boolean pendingIsEmpty() {
+            return at.isEmpty();
+        }
+
+        int pendingSize() {
+            return at.size();
+        }
+
+        void pendingPush(JavaBytecodeReg reg) {
+            at.put(reg.key, regs.size());
+            below.add(regs.size());
+            regs.add(reg);
+        }
+
+        int pendingLiveBelow(int index) {
+            int found = index;
+            while (found >= 0 && below.get(found) != found) found = below.get(found);
+            int walk = index;
+            while (walk >= 0 && below.get(walk) != walk) {
+                int next = below.get(walk);
+                below.set(walk, found);
+                walk = next;
+            }
+            return found;
+        }
+
+        BindingId pendingKeyAt(int index) {
+            return regs.get(index).key;
+        }
+
+        int pendingTop() {
+            return regs.size() - 1;
+        }
+
+        void pendingRemove(BindingId key) {
+            var index = at.remove(key);
+            if (index == null) throw new AssertionError("stack register is not pending");
+            below.set(index, index - 1);
+            while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
+                regs.removeLast();
+                below.removeLast();
+            }
+        }
+
+        void pendingPopTop() {
+            at.remove(regs.removeLast().key);
+            below.removeLast();
+            while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
+                regs.removeLast();
+                below.removeLast();
+            }
+        }
+    }
+
     private record Prefix(int consumer, int arg) {}
 
     private record Range(Item.TryRange item, int start, int end, int handler) {}
@@ -133,6 +192,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         private final TList<Range> ranges;
         private final boolean[] live;
         private final int[] liveCodeBefore;
+        private final int indexedEnd;
 
         private Layout(
                 TList<Item> flat,
@@ -145,7 +205,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 int[] baseIndex,
                 TList<Range> ranges,
                 boolean[] live,
-                int[] liveCodeBefore) {
+                int[] liveCodeBefore,
+                int indexedEnd) {
             this.flat = flat;
             this.infos = infos;
             this.landIndex = landIndex;
@@ -157,6 +218,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             this.ranges = ranges;
             this.live = live;
             this.liveCodeBefore = liveCodeBefore;
+            this.indexedEnd = indexedEnd;
         }
 
         public int size() {
@@ -842,7 +904,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var chainStart = new int[flat.size()];
         var argPos = new int[flat.size()][];
         {
-            var stack = new TList<JavaBytecodeReg>();
+            var stack = new PendingStack();
             for (int i = 0; i < flat.size(); i++) {
                 var item = flat.get(i);
                 var args = argsOf(item);
@@ -866,13 +928,13 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         pos[k] = next;
                     }
                 }
-                boolean inPlace = stack.size() >= s;
-                for (int k = n - 1, d = 0; inPlace && k >= 0; k--) {
+                boolean inPlace = stack.pendingSize() >= s;
+                for (int k = n - 1, cursor = stack.pendingTop() + 1; inPlace && k >= 0; k--) {
                     var info = regInfo(infos, args.get(k));
                     switch (info.kind) {
                         case STACK -> {
-                            d++;
-                            if (stack.get(stack.size() - d).key != args.get(k).key) inPlace = false;
+                            cursor = stack.pendingLiveBelow(cursor - 1);
+                            if (stack.pendingKeyAt(cursor) != args.get(k).key) inPlace = false;
                         }
                         case LOCAL -> {
                             if (info.def >= pos[k]) inPlace = false;
@@ -883,18 +945,13 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     }
                 }
                 if (inPlace) {
-                    for (int k = 0; k < s; k++) stack.removeLast();
+                    for (int k = 0; k < s; k++) stack.pendingPopTop();
                 } else {
                     for (var a : args) {
                         var info = regInfo(infos, a);
                         if (info.kind != RegKind.STACK) continue;
                         info.kind = RegKind.LOCAL;
-                        for (int k = stack.size() - 1; k >= 0; k--) {
-                            if (stack.get(k).key == a.key) {
-                                stack.removeAt(k);
-                                break;
-                            }
-                        }
+                        stack.pendingRemove(a.key);
                     }
                     for (int k = 0; k < n; k++) pos[k] = i;
                 }
@@ -929,13 +986,13 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             info.kind = RegKind.DEFER;
                         } else if (info.uses == 1 && barriersBefore[info.lastUse] == barriersBefore[i + 1]) {
                             info.kind = RegKind.STACK;
-                            stack.add(o);
+                            stack.pendingPush(o);
                         } else {
                             info.kind = RegKind.LOCAL;
                         }
                     }
                     case Item.Land land -> {
-                        if (!stack.isEmpty()) {
+                        if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a landing\n" + listing(flat, i));
                         }
                         for (var p : land.n().params) {
@@ -948,27 +1005,27 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         }
                     }
                     case Item.Jump j -> {
-                        if (!stack.isEmpty()) {
+                        if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a jump\n" + listing(flat, i));
                         }
                     }
                     case Item.Branch b -> {
-                        if (!stack.isEmpty()) {
+                        if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a branch\n" + listing(flat, i));
                         }
                     }
                     case Item.Return r -> {
-                        if (!stack.isEmpty()) {
+                        if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a return\n" + listing(flat, i));
                         }
                     }
                     case Item.Throw t -> {
-                        if (!stack.isEmpty()) {
+                        if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a throw\n" + listing(flat, i));
                         }
                     }
                     case Item.Cut c -> {
-                        if (!stack.isEmpty()) {
+                        if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a chunk cut\n" + listing(flat, i));
                         }
                     }
@@ -977,7 +1034,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     case Item.TryRange tr -> {}
                 }
             }
-            if (!stack.isEmpty()) {
+            if (!stack.pendingIsEmpty()) {
                 throw new AssertionError(
                         "operand stack not empty at end of method body\n" + listing(flat, flat.size() - 1));
             }
@@ -1091,6 +1148,24 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 }
             }
         }
+        int indexedEnd = 0;
+        for (var item : flat) {
+            switch (item) {
+                case Item.Insn ins -> {
+                    switch (ins.n().body) {
+                        case JavaBytecodeInsnBody.VarIndexed v -> {
+                            boolean wide = v.opcode() == Opcodes.LLOAD
+                                    || v.opcode() == Opcodes.DLOAD
+                                    || v.opcode() == Opcodes.LSTORE
+                                    || v.opcode() == Opcodes.DSTORE;
+                            indexedEnd = Math.max(indexedEnd, v.index() + (wide ? 2 : 1));
+                        }
+                        default -> {}
+                    }
+                }
+                default -> {}
+            }
+        }
         return new Layout(
                 flat,
                 infos,
@@ -1102,7 +1177,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 baseIndex,
                 ranges,
                 live,
-                liveCodeBefore);
+                liveCodeBefore,
+                indexedEnd);
     }
 
     private Emitted emit(
@@ -1131,23 +1207,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             fakeDesc.append(s.wide() ? "J" : "Ljava/lang/Object;");
         }
         fakeDesc.append(part.optIsSome() ? ")I" : ")V");
-        for (var item : flat) {
-            switch (item) {
-                case Item.Insn ins -> {
-                    switch (ins.n().body) {
-                        case JavaBytecodeInsnBody.VarIndexed v -> {
-                            boolean wide = v.opcode() == Opcodes.LLOAD
-                                    || v.opcode() == Opcodes.DLOAD
-                                    || v.opcode() == Opcodes.LSTORE
-                                    || v.opcode() == Opcodes.DSTORE;
-                            slots.reserveIndexed(v.index() + (wide ? 2 : 1));
-                        }
-                        default -> {}
-                    }
-                }
-                default -> {}
-            }
-        }
+        slots.reserveIndexed(layout.indexedEnd);
         var node = new MethodNode(
                 Opcodes.ASM9, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "render", fakeDesc.toString(), null, null);
         var labels = new IdentityHashMap<JumpKey, Label>();
