@@ -27,6 +27,8 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
@@ -118,9 +120,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     public static final class Layout {
         private final TList<Item> flat;
-        private final IdentityHashMap<JavaBytecodeReg, RegInfo> infos;
+        private final LinkedHashMap<JavaBytecodeReg, RegInfo> infos;
         private final IdentityHashMap<JumpKey, Integer> landIndex;
-        private final IdentityHashMap<JumpKey, TList<JavaBytecodeReg>> landParams;
+        private final LinkedHashMap<JumpKey, TList<JavaBytecodeReg>> landParams;
         private final IdentityHashMap<JumpKey, Boolean> handlerKeys;
         private final int[] chainStart;
         private final TMap<Integer, TList<Prefix>> prefixes;
@@ -131,9 +133,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
         private Layout(
                 TList<Item> flat,
-                IdentityHashMap<JavaBytecodeReg, RegInfo> infos,
+                LinkedHashMap<JavaBytecodeReg, RegInfo> infos,
                 IdentityHashMap<JumpKey, Integer> landIndex,
-                IdentityHashMap<JumpKey, TList<JavaBytecodeReg>> landParams,
+                LinkedHashMap<JumpKey, TList<JavaBytecodeReg>> landParams,
                 IdentityHashMap<JumpKey, Boolean> handlerKeys,
                 int[] chainStart,
                 TMap<Integer, TList<Prefix>> prefixes,
@@ -762,9 +764,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             baseIndex[flat.size()] = b;
         }
 
-        var infos = new IdentityHashMap<JavaBytecodeReg, RegInfo>();
+        var infos = new LinkedHashMap<JavaBytecodeReg, RegInfo>();
         var landIndex = new IdentityHashMap<JumpKey, Integer>();
-        var landParams = new IdentityHashMap<JumpKey, TList<JavaBytecodeReg>>();
+        var landParams = new LinkedHashMap<JumpKey, TList<JavaBytecodeReg>>();
         var handlerKeys = new IdentityHashMap<JumpKey, Boolean>();
         var barriersBefore = new int[flat.size() + 1];
         for (int i = 0; i < flat.size(); i++) {
@@ -1416,15 +1418,28 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             node.instructions.add(intConst(mapGet(plan.entries, key, "entry")));
             node.instructions.add(new InsnNode(IRETURN));
         }
+        var removedAt = new TList<Integer>();
         var tailNode = node.instructions.getLast();
+        int tailAt = node.instructions.size() - 1;
         while (tailNode != null) {
             var before = tailNode.getPrevious();
             switch (tailNode) {
                 case LabelNode l -> {}
-                case LineNumberNode l -> node.instructions.remove(tailNode);
+                case LineNumberNode l -> {
+                    node.instructions.remove(tailNode);
+                    removedAt.add(tailAt);
+                }
                 default -> before = null;
             }
             tailNode = before;
+            tailAt--;
+        }
+        for (int k = 0; k < itemInsnIndex.length; k++) {
+            int shift = 0;
+            for (var removed : removedAt) {
+                if (removed < itemInsnIndex[k]) shift++;
+            }
+            itemInsnIndex[k] -= shift;
         }
         var realBefore = new int[node.instructions.size() + 1];
         {
@@ -1501,7 +1516,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return copies.computeIfAbsent(label, k -> new Label());
     }
 
-    private static <K, V> V mapGet(IdentityHashMap<K, V> map, K key, String what) {
+    private static <K, V> V mapGet(Map<K, V> map, K key, String what) {
         var found = map.get(key);
         if (found == null) throw new IllegalStateException(what + " is not in this layout");
         return found;
@@ -1757,7 +1772,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return "r" + Integer.toHexString(System.identityHashCode(r)) + ":" + r.desc.value();
     }
 
-    private static RegInfo regInfo(IdentityHashMap<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
+    private static RegInfo regInfo(Map<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
         var info = infos.get(reg);
         if (info == null) throw new IllegalStateException("register has no allocation info");
         return info;
