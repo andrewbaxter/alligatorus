@@ -4105,7 +4105,9 @@ public final class T0160EvenOddTest {
                         bindEvenOddType(mb, "EvenOdd"),
                         mb.bind("a", evenCast(mb, 2.0)),
                         mb.tryCatchFinally(
-                                mb.set(mb.scopeUse("a"), mb.num(4.0)),
+                                mb.seqOf(
+                                        mb.set(mb.scopeUse("a"), mb.num(4.0)),
+                                        T0165MutableDropForkTest.maybeThrow(mb, false, "never")),
                                 Opt.some(
                                         new TestMb.Catch("e", mb.typesString(), mb.set(mb.scopeUse("a"), mb.num(6.0)))),
                                 Opt.none()),
@@ -4123,7 +4125,9 @@ public final class T0160EvenOddTest {
                         bindEvenOddType(mb, "EvenOdd"),
                         mb.bind("a", evenCast(mb, 2.0)),
                         mb.tryCatchFinally(
-                                mb.set(mb.scopeUse("a"), mb.num(4.0)),
+                                mb.seqOf(
+                                        mb.set(mb.scopeUse("a"), mb.num(4.0)),
+                                        T0165MutableDropForkTest.maybeThrow(mb, false, "never")),
                                 Opt.some(
                                         new TestMb.Catch("e", mb.typesString(), mb.set(mb.scopeUse("a"), mb.num(3.0)))),
                                 Opt.none()),

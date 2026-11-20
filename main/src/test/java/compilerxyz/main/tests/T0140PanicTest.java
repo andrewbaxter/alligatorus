@@ -59,7 +59,9 @@ public final class T0140PanicTest {
                 new SourceModule.V1(TList.of(
                         mb.bind("f", panickyFn(mb, "uncatchable")),
                         mb.tryCatchFinally(
-                                mb.seqOf(mb.call(mb.scopeUse("f"), mb.tupleOf())),
+                                mb.seqOf(
+                                        mb.call(mb.scopeUse("f"), mb.tupleOf()),
+                                        T0165MutableDropForkTest.maybeThrow(mb, false, "never")),
                                 Opt.some(new TestMb.Catch(
                                         "e", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
                                 Opt.none()))));
