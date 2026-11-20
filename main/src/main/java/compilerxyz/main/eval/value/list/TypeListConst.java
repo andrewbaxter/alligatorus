@@ -12,6 +12,7 @@ import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -325,7 +326,7 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
         var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
-        return dynamic.typeIsEqual(xx, destType) || dynamic.typeCanCastTo(xx, loc, destType);
+        return TypeListDynamic.canConvert(xx, loc, dynamic, destType);
     }
 
     @Override
@@ -337,9 +338,7 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                 return f.failedReerr();
             }
         }
-        var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
-        if (dynamic.typeIsEqual(xx, destType)) return EResult.ok(dynamicCv);
-        return dynamic.typeCastTo(xx, loc, dynamicCv, destType);
+        return Eval.typecheckConvert(xx, loc, destType, dynamicCv);
     }
 
     @Override

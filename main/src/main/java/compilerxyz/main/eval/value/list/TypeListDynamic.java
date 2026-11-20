@@ -369,7 +369,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return EResult.ok(DynUtil.regToValue(b.code(), b.load(listSlot, storeDesc), this));
     }
 
-    private static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
+    static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
         return source.typeCanCastTo(xx, loc, dest) || dest.typeCanCastFrom(xx, loc, source);
     }
 
