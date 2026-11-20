@@ -33,7 +33,6 @@ import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.lang.reflect.InvocationTargetException;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class CompileModule {
@@ -178,30 +177,19 @@ public final class CompileModule {
                 {
                     var code = stage1Code.optUnwrap();
                     var internalName = EvalRootEmitter.toInternalName(evalBinaryName);
-                    var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-                        @Override
-                        protected String getCommonSuperClass(String type1, String type2) {
-                            return JvmConstants.INTNAME_OBJECT.value();
-                        }
-                    };
-                    cw.visit(
+                    var ownerInternal = JavaInternalName.of(internalName);
+                    var rootOut = new JavaClassOutput(
+                            ownerInternal,
                             Opcodes.V11,
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                            internalName,
-                            null,
-                            JvmConstants.INTNAME_OBJECT.value(),
-                            null);
-                    cw.visitField(
-                                    Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                                    EvalRootEmitter.EXPR_CONTEXT_FIELD,
-                                    EvalRootEmitter.DESC_EXPR_CONTEXT.value(),
-                                    null,
-                                    null)
-                            .visitEnd();
+                            JvmConstants.INTNAME_OBJECT,
+                            TList.of());
+                    rootOut.declareField(
+                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                            EvalRootEmitter.EXPR_CONTEXT_FIELD,
+                            EvalRootEmitter.DESC_EXPR_CONTEXT);
                     var mdescRun = JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of());
                     var seq = new JavaBytecodeSequence();
-                    var ownerInternal = JavaInternalName.of(internalName);
-                    var rootOut = new JavaClassOutput(ownerInternal, cw);
                     var refs = new JavaBytecodeRenderRefs(ownerInternal, "");
                     seq.add(code.code());
                     {
@@ -223,7 +211,7 @@ public final class CompileModule {
                             refs,
                             context);
                     var rootStaticFields = new TOrderedMap<String, Object>();
-                    refs.declareFields(cw, rootStaticFields);
+                    refs.declareFields(rootOut, rootStaticFields);
                     var rootCompiled = rootOut.compiled();
                     var dependencyLoaders = new TList<DefinitionSetClassLoader>();
                     for (var ds : refs.defSets().values()) {

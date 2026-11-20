@@ -6,7 +6,6 @@ import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class JavaBytecodeRenderRefs {
@@ -53,11 +52,16 @@ public final class JavaBytecodeRenderRefs {
         return defSets;
     }
 
-    public void declareFields(ClassWriter cw, TOrderedMap<String, Object> staticFieldValues) {
+    JavaClassPool fieldsPool() {
+        var pool = JavaClassPool.ofClassRefs(TList.of());
+        for (var ref : fieldRefs) pool.addAll(JavaClassPool.ofField(ref.name, ref.descriptor.value()));
+        return pool;
+    }
+
+    public void declareFields(JavaClassOutput out, TOrderedMap<String, Object> staticFieldValues) {
         for (int i = 0; i < externals.size(); i++) {
             var ref = fieldRefs.get(i);
-            cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, ref.name, ref.descriptor.value(), null, null)
-                    .visitEnd();
+            out.declareField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, ref.name, ref.descriptor);
             staticFieldValues.put(ref.name, externals.get(i).external().externalHostValue());
         }
     }

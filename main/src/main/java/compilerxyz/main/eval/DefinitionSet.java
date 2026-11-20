@@ -19,11 +19,11 @@ import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaBytecodeLocTable;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeRenderRefs;
 import compilerxyz.main.eval.dynamic.JavaBytecodeSequence;
 import compilerxyz.main.eval.dynamic.JavaBytecodeUtils;
+import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaClassOutput;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -141,19 +141,20 @@ public final class DefinitionSet {
             }
         }
         for (var union : unions) {
-            if (union.compiled.baseBytecode.optIsSome()) {
-                loader.registerClass(union.baseBinaryName, union.compiled.baseBytecode.optUnwrap());
-                if (union.compiled.variantBytecode.optIsSome()) {
-                    var variantBytes = union.compiled.variantBytecode.optUnwrap();
-                    for (int i = 0; i < variantBytes.size(); i++) {
-                        loader.registerClass(
-                                SourceUnionEmitter.variantBinaryNameFor(union.baseBinaryName, i), variantBytes.get(i));
+            if (union.compiled.base.optIsSome()) {
+                loader.registerCompiled(union.baseBinaryName, union.compiled.base.optUnwrap());
+                if (union.compiled.variants.optIsSome()) {
+                    var variantClasses = union.compiled.variants.optUnwrap();
+                    for (int i = 0; i < variantClasses.size(); i++) {
+                        loader.registerCompiled(
+                                SourceUnionEmitter.variantBinaryNameFor(union.baseBinaryName, i),
+                                variantClasses.get(i));
                     }
                 }
-                if (union.compiled.constructorBytecode.optIsSome()) {
-                    loader.registerClass(
+                if (union.compiled.constructor.optIsSome()) {
+                    loader.registerCompiled(
                             SourceUnionEmitter.constructorBinaryNameFor(union.baseBinaryName),
-                            union.compiled.constructorBytecode.optUnwrap());
+                            union.compiled.constructor.optUnwrap());
                 }
             }
         }
@@ -209,10 +210,10 @@ public final class DefinitionSet {
 
     private void absorbRender(
             JavaBytecodeRenderRefs refs,
-            ClassWriter cw,
+            JavaClassOutput out,
             TOrderedMap<String, Object> staticFieldValues,
             TList<EvalContext.ExternalEntry> capturedExternals) {
-        refs.declareFields(cw, staticFieldValues);
+        refs.declareFields(out, staticFieldValues);
         capturedExternals.clear();
         capturedExternals.addAll(refs.externals());
         for (var dep : refs.defSets().values()) addDependency(dep);
@@ -367,43 +368,22 @@ public final class DefinitionSet {
                     implementsInternalNames.add(
                             soeIface.jvmInternalNameForSet(this).value());
                 }
-                var interfacesArr =
-                        implementsInternalNames.isEmpty() ? null : implementsInternalNames.toArray(String[]::new);
-                var soeCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-                    @Override
-                    protected String getCommonSuperClass(String type1, String type2) {
-                        return JvmConstants.INTNAME_OBJECT.value();
-                    }
-                };
-                soeCw.visit(
+                var soeInterfaces = new TList<JavaInternalName>();
+                for (var iface : implementsInternalNames) soeInterfaces.add(JavaInternalName.of(iface));
+                var soeOut = new JavaClassOutput(
+                        soeInternalName,
                         Opcodes.V11,
                         Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER,
-                        internalNameStr,
-                        null,
-                        JvmConstants.INTNAME_OBJECT.value(),
-                        interfacesArr);
-                var soeOut = new JavaClassOutput(soeInternalName, soeCw);
-                var soeLocTable = soeOut.locTable();
+                        JvmConstants.INTNAME_OBJECT,
+                        soeInterfaces);
                 var dataFieldDesc = JvmSort.descriptor(xx, obj.underlyingType.optUnwrap());
-                soeCw.visitField(
-                                Opcodes.ACC_PUBLIC,
-                                SourceObjectEmitter.DATA_INSTANCE_FIELD,
-                                dataFieldDesc.value(),
-                                null,
-                                null)
-                        .visitEnd();
-                soeCw.visitField(
-                                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL,
-                                SourceObjectEmitter.ARTIFACT_ID_INSTANCE_FIELD,
-                                SourceObjectEmitter.DESC_ARTIFACT_ID.value(),
-                                null,
-                                null)
-                        .visitEnd();
+                soeOut.declareField(Opcodes.ACC_PUBLIC, SourceObjectEmitter.DATA_INSTANCE_FIELD, dataFieldDesc);
+                soeOut.declareField(
+                        Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL,
+                        SourceObjectEmitter.ARTIFACT_ID_INSTANCE_FIELD,
+                        SourceObjectEmitter.DESC_ARTIFACT_ID);
                 var artifactIdCtor = JavaMethodDescriptor.fromConstructorParts(TList.of());
                 var artifactIdName = JavaInternalName.fromClass(ArtifactSupport.ArtifactIdHolder.class);
-                var ctor = soeCw.visitMethod(
-                        Opcodes.ACC_PUBLIC, "<init>", JavaMethodDescriptor.VOID_NOARGS.value(), null, null);
-                ctor.visitCode();
                 var ctorSeq = new JavaBytecodeSequence();
                 {
                     var cb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
@@ -418,11 +398,15 @@ public final class DefinitionSet {
                     cb.retVoid();
                     ctorSeq.add(cb.code());
                 }
-                JavaBytecodeUtils.renderMethod(ctorSeq, ctor, TList.of(), soeInternalName, soeLocTable);
+                JavaBytecodeUtils.renderIndexed(
+                        ctorSeq,
+                        soeOut,
+                        Opcodes.ACC_PUBLIC,
+                        "<init>",
+                        JavaMethodDescriptor.VOID_NOARGS,
+                        obj.typeDesc() + ".<init>");
                 var realCtorDesc =
                         JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID, TList.of(dataFieldDesc));
-                var realCtor = soeCw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", realCtorDesc.value(), null, null);
-                realCtor.visitCode();
                 var realCtorSeq = new JavaBytecodeSequence();
                 {
                     var cb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
@@ -441,12 +425,11 @@ public final class DefinitionSet {
                     cb.retVoid();
                     realCtorSeq.add(cb.code());
                 }
-                JavaBytecodeUtils.renderMethod(realCtorSeq, realCtor, TList.of(), soeInternalName, soeLocTable);
+                JavaBytecodeUtils.renderIndexed(
+                        realCtorSeq, soeOut, Opcodes.ACC_PUBLIC, "<init>", realCtorDesc, obj.typeDesc() + ".<init>");
                 {
                     var adoptDesc =
                             JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_VOID, JvmConstants.DESC_OBJECT);
-                    var adoptMv = soeCw.visitMethod(
-                            Opcodes.ACC_PUBLIC, SourceObjectEmitter.ADOPT_METHOD, adoptDesc.value(), null, null);
                     var adoptSeq = new JavaBytecodeSequence();
                     var cb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                     var self = cb.loadIndexed(0, JavaDataDescriptor.fromInternalName(soeInternalName));
@@ -456,16 +439,15 @@ public final class DefinitionSet {
                             soeInternalName, SourceObjectEmitter.DATA_INSTANCE_FIELD, dataFieldDesc, self, underlying);
                     cb.retVoid();
                     adoptSeq.add(cb.code());
-                    JavaBytecodeUtils.renderMethod(adoptSeq, adoptMv, TList.of(), soeInternalName, soeLocTable);
+                    JavaBytecodeUtils.renderIndexed(
+                            adoptSeq,
+                            soeOut,
+                            Opcodes.ACC_PUBLIC,
+                            SourceObjectEmitter.ADOPT_METHOD,
+                            adoptDesc,
+                            obj.typeDesc() + "." + SourceObjectEmitter.ADOPT_METHOD);
                 }
                 {
-                    var idMv = soeCw.visitMethod(
-                            Opcodes.ACC_PUBLIC,
-                            SourceObjectEmitter.ARTIFACT_ID_METHOD,
-                            JavaMethodDescriptor.fromParts(SourceObjectEmitter.DESC_ARTIFACT_ID, TList.of())
-                                    .value(),
-                            null,
-                            null);
                     var idSeq = new JavaBytecodeSequence();
                     var cb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                     cb.ret(cb.getField(
@@ -474,16 +456,19 @@ public final class DefinitionSet {
                             SourceObjectEmitter.DESC_ARTIFACT_ID,
                             cb.loadIndexed(0, JavaDataDescriptor.fromInternalName(soeInternalName))));
                     idSeq.add(cb.code());
-                    JavaBytecodeUtils.renderMethod(idSeq, idMv, TList.of(), soeInternalName, soeLocTable);
+                    JavaBytecodeUtils.renderIndexed(
+                            idSeq,
+                            soeOut,
+                            Opcodes.ACC_PUBLIC,
+                            SourceObjectEmitter.ARTIFACT_ID_METHOD,
+                            JavaMethodDescriptor.fromParts(SourceObjectEmitter.DESC_ARTIFACT_ID, TList.of()),
+                            obj.typeDesc() + "." + SourceObjectEmitter.ARTIFACT_ID_METHOD);
                 }
                 var staticFieldValues = new TOrderedMap<String, Object>();
-                soeCw.visitField(
-                                Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                                EvalRootEmitter.EXPR_CONTEXT_FIELD,
-                                EvalRootEmitter.DESC_EXPR_CONTEXT.value(),
-                                null,
-                                null)
-                        .visitEnd();
+                soeOut.declareField(
+                        Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                        EvalRootEmitter.EXPR_CONTEXT_FIELD,
+                        EvalRootEmitter.DESC_EXPR_CONTEXT);
                 for (long soeMethodIdx = 0; soeMethodIdx < obj.methods.size(); soeMethodIdx++) {
                     var method = obj.methods.get((int) soeMethodIdx);
                     if (method.compiledBodyCode.optIsNone()) {
@@ -552,16 +537,15 @@ public final class DefinitionSet {
                             seq.add(rb.code());
                         }
                         var emmRefs = new JavaBytecodeRenderRefs(soeInternalName, emmPrefix);
-                        JavaBytecodeUtils.renderMethodTyped(
-                                seq,
+                        seq.render(
                                 soeOut,
-                                methodName,
-                                initialSlots,
-                                obj.typeDesc() + "." + methodName,
                                 Opcodes.ACC_PUBLIC,
+                                methodName,
                                 descriptor,
-                                emmRefs);
-                        absorbRender(emmRefs, soeCw, staticFieldValues, method.capturedExternals);
+                                initialSlots,
+                                emmRefs,
+                                obj.typeDesc() + "." + methodName);
+                        absorbRender(emmRefs, soeOut, staticFieldValues, method.capturedExternals);
                     }
                 }
                 for (int soeImplIdx = 0; soeImplIdx < obj.interfaceImpls.size(); soeImplIdx++) {
@@ -640,16 +624,15 @@ public final class DefinitionSet {
                                 eimSeq.add(rb.code());
                             }
                             var eimRefs = new JavaBytecodeRenderRefs(soeInternalName, eimPrefix);
-                            JavaBytecodeUtils.renderMethodTyped(
-                                    eimSeq,
+                            eimSeq.render(
                                     soeOut,
-                                    eimMethodName,
-                                    eimInitialSlots,
-                                    obj.typeDesc() + "." + eimMethodName,
                                     Opcodes.ACC_PUBLIC,
+                                    eimMethodName,
                                     eimDescriptor,
-                                    eimRefs);
-                            absorbRender(eimRefs, soeCw, staticFieldValues, m.capturedExternals);
+                                    eimInitialSlots,
+                                    eimRefs,
+                                    obj.typeDesc() + "." + eimMethodName);
+                            absorbRender(eimRefs, soeOut, staticFieldValues, m.capturedExternals);
                         }
                     }
                 }
@@ -670,8 +653,6 @@ public final class DefinitionSet {
                                 continue;
                             }
                             {
-                                var ehaMv = soeCw.visitMethod(
-                                        Opcodes.ACC_PUBLIC, hostName, hostDescriptor.value(), null, null);
                                 var ehaLoc = CodeLoc.Infallible.INSTANCE;
                                 var ehaSeq = new JavaBytecodeSequence();
                                 var eb = new JavaBytecodeBuilder(ehaLoc);
@@ -749,7 +730,13 @@ public final class DefinitionSet {
                                     eb.ret(calleeRet.optUnwrap());
                                 }
                                 ehaSeq.add(eb.code());
-                                JavaBytecodeUtils.renderMethod(ehaSeq, ehaMv, TList.of(), soeInternalName, soeLocTable);
+                                JavaBytecodeUtils.renderIndexed(
+                                        ehaSeq,
+                                        soeOut,
+                                        Opcodes.ACC_PUBLIC,
+                                        hostName,
+                                        hostDescriptor,
+                                        obj.typeDesc() + "." + hostName);
                             }
                         }
                     }
@@ -761,36 +748,20 @@ public final class DefinitionSet {
                             JavaInternalName.of(SourceObjectExport.exporterBinaryName(soeInternalName.value()));
                     var exDesc = JavaDataDescriptor.fromInternalName(exInternal);
                     var exObjectDesc = JavaDataDescriptor.fromInternalName(soeInternalName);
-                    var exCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-                        @Override
-                        protected String getCommonSuperClass(String type1, String type2) {
-                            return JvmConstants.INTNAME_OBJECT.value();
-                        }
-                    };
-                    exCw.visit(
+                    var exOut = new JavaClassOutput(
+                            exInternal,
                             Opcodes.V11,
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER,
-                            exInternal.value(),
-                            null,
-                            JvmConstants.INTNAME_OBJECT.value(),
-                            new String[] {
-                                JavaInternalName.fromClass(ArtifactExporter.class)
-                                        .value(),
-                                JavaInternalName.fromClass(SourceObjectConstructor.class)
-                                        .value()
-                            });
-                    var exOut = new JavaClassOutput(exInternal, exCw);
-                    var exLocTable = exOut.locTable();
-                    exCw.visitField(
-                                    Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                                    SourceObjectExport.EXPORTER_TYPE_FIELD,
-                                    SourceObjectExport.DESC_TYPE.value(),
-                                    null,
-                                    null)
-                            .visitEnd();
+                            JvmConstants.INTNAME_OBJECT,
+                            TList.of(
+                                    JavaInternalName.fromClass(ArtifactExporter.class),
+                                    JavaInternalName.fromClass(SourceObjectConstructor.class)));
+                    var exContext = SourceObjectExport.exporterBinaryName(soeInternalName.value());
+                    exOut.declareField(
+                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                            SourceObjectExport.EXPORTER_TYPE_FIELD,
+                            SourceObjectExport.DESC_TYPE);
                     {
-                        var exCtor = exCw.visitMethod(
-                                Opcodes.ACC_PUBLIC, "<init>", JavaMethodDescriptor.VOID_NOARGS.value(), null, null);
                         var exSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var exSelf = eb.loadIndexed(0, exDesc);
@@ -798,7 +769,13 @@ public final class DefinitionSet {
                                 JvmConstants.INTNAME_OBJECT, "<init>", JavaMethodDescriptor.VOID_NOARGS, exSelf);
                         eb.retVoid();
                         exSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(exSeq, exCtor, TList.of(), exInternal, exLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                exSeq,
+                                exOut,
+                                Opcodes.ACC_PUBLIC,
+                                "<init>",
+                                JavaMethodDescriptor.VOID_NOARGS,
+                                exContext + ".<init>");
                     }
                     var exDescXx = JavaDataDescriptor.fromClass(ExprContext.class);
                     var exDescLoc = JavaDataDescriptor.fromClass(QExprId.class);
@@ -807,8 +784,6 @@ public final class DefinitionSet {
                     {
                         var exMethodDesc = JavaMethodDescriptor.fromParts(
                                 exDescEResult, exDescXx, exDescLoc, JvmConstants.DESC_OBJECT);
-                        var exMv = exCw.visitMethod(
-                                Opcodes.ACC_PUBLIC, "artifactExporterExport", exMethodDesc.value(), null, null);
                         var exSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var exXxReg = eb.loadIndexed(1, exDescXx);
@@ -847,7 +822,13 @@ public final class DefinitionSet {
                                 exIdCell,
                                 exBoxed));
                         exSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                exSeq,
+                                exOut,
+                                Opcodes.ACC_PUBLIC,
+                                "artifactExporterExport",
+                                exMethodDesc,
+                                exContext + ".artifactExporterExport");
                     }
                     {
                         var exDescJson = JavaDataDescriptor.fromClass(JsonValue.class);
@@ -857,8 +838,6 @@ public final class DefinitionSet {
                                 exDescLoc,
                                 JavaDataDescriptor.fromClass(Opt.class),
                                 exDescJson);
-                        var exMv = exCw.visitMethod(
-                                Opcodes.ACC_PUBLIC, "artifactExporterImportFromData", exMethodDesc.value(), null, null);
                         var exSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var exSelf = eb.loadIndexed(0, exDesc);
@@ -874,30 +853,44 @@ public final class DefinitionSet {
                                 exDataReg,
                                 exSelf));
                         exSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                exSeq,
+                                exOut,
+                                Opcodes.ACC_PUBLIC,
+                                "artifactExporterImportFromData",
+                                exMethodDesc,
+                                exContext + ".artifactExporterImportFromData");
                     }
                     {
                         var exMethodDesc =
                                 JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, JvmConstants.DESC_OBJECT);
-                        var exMv = exCw.visitMethod(
-                                Opcodes.ACC_PUBLIC, "sourceObjectConstructorNew", exMethodDesc.value(), null, null);
                         var exSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var exRaw = eb.loadIndexed(1, JvmConstants.DESC_OBJECT);
                         var exUnderlying = unboxUnderlying(xx, eb, exRaw, dataFieldDesc, exUnderlyingType);
                         eb.ret(eb.newInstance(soeInternalName, realCtorDesc, exUnderlying));
                         exSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                exSeq,
+                                exOut,
+                                Opcodes.ACC_PUBLIC,
+                                "sourceObjectConstructorNew",
+                                exMethodDesc,
+                                exContext + ".sourceObjectConstructorNew");
                     }
                     {
                         var exMethodDesc = JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of());
-                        var exMv = exCw.visitMethod(
-                                Opcodes.ACC_PUBLIC, "sourceObjectConstructorEmpty", exMethodDesc.value(), null, null);
                         var exSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         eb.ret(eb.newInstance(soeInternalName, JavaMethodDescriptor.VOID_NOARGS));
                         exSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(exSeq, exMv, TList.of(), exInternal, exLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                exSeq,
+                                exOut,
+                                Opcodes.ACC_PUBLIC,
+                                "sourceObjectConstructorEmpty",
+                                exMethodDesc,
+                                exContext + ".sourceObjectConstructorEmpty");
                     }
                     obj.compiledExporterClass = Opt.some(exOut.compiled());
                 }
@@ -905,7 +898,7 @@ public final class DefinitionSet {
             }
         }
         for (var seu : unions) {
-            if (seu.compiled.baseBytecode.optIsNone()) {
+            if (seu.compiled.base.optIsNone()) {
                 var seuBaseBinaryName = seu.baseBinaryName;
                 var baseInternalName = seuBaseBinaryName.replace('.', '/');
                 var variantBinaryNames = new TList<String>(seu.variants.size());
@@ -915,87 +908,84 @@ public final class DefinitionSet {
                     variantBinaryNames.add(vbn);
                     variantInternalNames.add(vbn.replace('.', '/'));
                 }
+                var ebInternal = JavaInternalName.of(baseInternalName);
                 {
-                    var ebCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
-                    ebCw.visit(
+                    var ebOut = new JavaClassOutput(
+                            ebInternal,
                             Opcodes.V17,
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_SUPER,
-                            baseInternalName,
-                            null,
-                            JvmConstants.INTNAME_OBJECT.value(),
-                            null);
+                            JvmConstants.INTNAME_OBJECT,
+                            TList.of());
                     for (var vin : variantInternalNames) {
-                        ebCw.visitPermittedSubclass(vin);
+                        ebOut.permitSubclass(JavaInternalName.of(vin));
                     }
-                    var ebCtor = ebCw.visitMethod(Opcodes.ACC_PROTECTED, "<init>", "()V", null, null);
-                    ebCtor.visitCode();
-                    ebCtor.visitVarInsn(Opcodes.ALOAD, 0);
-                    ebCtor.visitMethodInsn(
-                            Opcodes.INVOKESPECIAL, JvmConstants.INTNAME_OBJECT.value(), "<init>", "()V", false);
-                    ebCtor.visitInsn(Opcodes.RETURN);
-                    ebCtor.visitMaxs(0, 0);
-                    ebCtor.visitEnd();
-                    ebCw.visitEnd();
-                    seu.compiled.baseBytecode = Opt.some(ebCw.toByteArray());
+                    var ebSeq = new JavaBytecodeSequence();
+                    var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
+                    var self = eb.loadIndexed(0, JavaDataDescriptor.fromInternalName(ebInternal));
+                    eb.invokeSpecialVoid(JvmConstants.INTNAME_OBJECT, "<init>", JavaMethodDescriptor.VOID_NOARGS, self);
+                    eb.retVoid();
+                    ebSeq.add(eb.code());
+                    JavaBytecodeUtils.renderIndexed(
+                            ebSeq,
+                            ebOut,
+                            Opcodes.ACC_PROTECTED,
+                            "<init>",
+                            JavaMethodDescriptor.VOID_NOARGS,
+                            seuBaseBinaryName + ".<init>");
+                    seu.compiled.base = Opt.some(ebOut.compiled());
                 }
-                var seuVariantBytecode = new TList<byte[]>(seu.variants.size());
+                var seuVariantClasses = new TList<JavaClassCompiled>(seu.variants.size());
                 for (int i = 0; i < seu.variants.size(); i++) {
                     var variant = seu.variants.get(i);
                     var payloadDesc = SourceUnionEmitter.payloadDescriptor(xx, variant.type);
                     {
                         var variantInternalName = variantInternalNames.get(i);
-                        var evCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
-                        evCw.visit(
-                                Opcodes.V17,
-                                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                                variantInternalName,
-                                null,
-                                baseInternalName,
-                                new String[] {
-                                    JavaInternalName.fromClass(SourceUnionInstance.class)
-                                            .value()
-                                });
-                        evCw.visitField(
-                                        Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL,
-                                        SourceUnionEmitter.PAYLOAD_FIELD,
-                                        payloadDesc.value(),
-                                        null,
-                                        null)
-                                .visitEnd();
-                        var ctorDesc = "(" + payloadDesc.value() + ")V";
-                        var evCtor = evCw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", ctorDesc, null, null);
-                        evCtor.visitCode();
-                        evCtor.visitVarInsn(Opcodes.ALOAD, 0);
-                        evCtor.visitMethodInsn(Opcodes.INVOKESPECIAL, baseInternalName, "<init>", "()V", false);
-                        evCtor.visitVarInsn(Opcodes.ALOAD, 0);
-                        evCtor.visitVarInsn(payloadDesc.loadOpcode(), 1);
-                        evCtor.visitFieldInsn(
-                                Opcodes.PUTFIELD,
-                                variantInternalName,
-                                SourceUnionEmitter.PAYLOAD_FIELD,
-                                payloadDesc.value());
-                        evCtor.visitInsn(Opcodes.RETURN);
-                        evCtor.visitMaxs(0, 0);
-                        evCtor.visitEnd();
-                        var evLocTable = new JavaBytecodeLocTable();
                         var evInternal = JavaInternalName.of(variantInternalName);
                         var evDesc = JavaDataDescriptor.fromInternalName(evInternal);
+                        var evOut = new JavaClassOutput(
+                                evInternal,
+                                Opcodes.V17,
+                                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
+                                ebInternal,
+                                TList.of(JavaInternalName.fromClass(SourceUnionInstance.class)));
+                        evOut.declareField(
+                                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, SourceUnionEmitter.PAYLOAD_FIELD, payloadDesc);
                         {
-                            var evMv = evCw.visitMethod(
-                                    Opcodes.ACC_PUBLIC, SourceUnionEmitter.VARIANT_INDEX_METHOD, "()I", null, null);
+                            var ctorDesc = JavaMethodDescriptor.fromConstructorParts(TList.of(payloadDesc));
+                            var evSeq = new JavaBytecodeSequence();
+                            var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
+                            var self = eb.loadIndexed(0, evDesc);
+                            eb.invokeSpecialVoid(ebInternal, "<init>", JavaMethodDescriptor.VOID_NOARGS, self);
+                            eb.putField(
+                                    evInternal,
+                                    SourceUnionEmitter.PAYLOAD_FIELD,
+                                    payloadDesc,
+                                    eb.loadIndexed(0, evDesc),
+                                    eb.loadIndexed(1, payloadDesc));
+                            eb.retVoid();
+                            evSeq.add(eb.code());
+                            JavaBytecodeUtils.renderIndexed(
+                                    evSeq,
+                                    evOut,
+                                    Opcodes.ACC_PUBLIC,
+                                    "<init>",
+                                    ctorDesc,
+                                    variantBinaryNames.get(i) + ".<init>");
+                        }
+                        {
                             var evSeq = new JavaBytecodeSequence();
                             var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                             eb.ret(eb.constInt(i));
                             evSeq.add(eb.code());
-                            JavaBytecodeUtils.renderMethod(evSeq, evMv, TList.of(), evInternal, evLocTable);
+                            JavaBytecodeUtils.renderIndexed(
+                                    evSeq,
+                                    evOut,
+                                    Opcodes.ACC_PUBLIC,
+                                    SourceUnionEmitter.VARIANT_INDEX_METHOD,
+                                    JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_INT, TList.of()),
+                                    variantBinaryNames.get(i) + "." + SourceUnionEmitter.VARIANT_INDEX_METHOD);
                         }
                         {
-                            var evMv = evCw.visitMethod(
-                                    Opcodes.ACC_PUBLIC,
-                                    SourceUnionEmitter.PAYLOAD_METHOD,
-                                    "()" + JvmConstants.DESC_OBJECT.value(),
-                                    null,
-                                    null);
                             var evSeq = new JavaBytecodeSequence();
                             var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                             var self = eb.loadIndexed(0, evDesc);
@@ -1020,36 +1010,29 @@ public final class DefinitionSet {
                             }
                             eb.ret(boxedPayload);
                             evSeq.add(eb.code());
-                            JavaBytecodeUtils.renderMethod(evSeq, evMv, TList.of(), evInternal, evLocTable);
+                            JavaBytecodeUtils.renderIndexed(
+                                    evSeq,
+                                    evOut,
+                                    Opcodes.ACC_PUBLIC,
+                                    SourceUnionEmitter.PAYLOAD_METHOD,
+                                    JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of()),
+                                    variantBinaryNames.get(i) + "." + SourceUnionEmitter.PAYLOAD_METHOD);
                         }
-                        evCw.visitEnd();
-                        seuVariantBytecode.add(evCw.toByteArray());
+                        seuVariantClasses.add(evOut.compiled());
                     }
                 }
-                seu.compiled.variantBytecode = Opt.some(seuVariantBytecode);
+                seu.compiled.variants = Opt.some(seuVariantClasses);
                 {
                     var ecInternal = JavaInternalName.of(SourceUnionEmitter.constructorBinaryNameFor(seuBaseBinaryName)
                             .replace('.', '/'));
-                    var ecCw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-                        @Override
-                        protected String getCommonSuperClass(String type1, String type2) {
-                            return JvmConstants.INTNAME_OBJECT.value();
-                        }
-                    };
-                    ecCw.visit(
+                    var ecOut = new JavaClassOutput(
+                            ecInternal,
                             Opcodes.V17,
                             Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                            ecInternal.value(),
-                            null,
-                            JvmConstants.INTNAME_OBJECT.value(),
-                            new String[] {
-                                JavaInternalName.fromClass(SourceUnionConstructor.class)
-                                        .value()
-                            });
-                    var ecLocTable = new JavaBytecodeLocTable();
+                            JvmConstants.INTNAME_OBJECT,
+                            TList.of(JavaInternalName.fromClass(SourceUnionConstructor.class)));
+                    var ecContext = SourceUnionEmitter.constructorBinaryNameFor(seuBaseBinaryName);
                     {
-                        var ecCtor = ecCw.visitMethod(
-                                Opcodes.ACC_PUBLIC, "<init>", JavaMethodDescriptor.VOID_NOARGS.value(), null, null);
                         var ecSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var self = eb.loadIndexed(0, JavaDataDescriptor.fromInternalName(ecInternal));
@@ -1057,17 +1040,17 @@ public final class DefinitionSet {
                                 JvmConstants.INTNAME_OBJECT, "<init>", JavaMethodDescriptor.VOID_NOARGS, self);
                         eb.retVoid();
                         ecSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(ecSeq, ecCtor, TList.of(), ecInternal, ecLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                ecSeq,
+                                ecOut,
+                                Opcodes.ACC_PUBLIC,
+                                "<init>",
+                                JavaMethodDescriptor.VOID_NOARGS,
+                                ecContext + ".<init>");
                     }
                     {
                         var ecMethodDesc = JavaMethodDescriptor.fromParts(
                                 JvmConstants.DESC_OBJECT, JavaDataDescriptor.DESC_INT, JvmConstants.DESC_OBJECT);
-                        var ecMv = ecCw.visitMethod(
-                                Opcodes.ACC_PUBLIC,
-                                SourceUnionEmitter.CONSTRUCTOR_METHOD,
-                                ecMethodDesc.value(),
-                                null,
-                                null);
                         var ecSeq = new JavaBytecodeSequence();
                         var eb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
                         var index = eb.loadIndexed(1, JavaDataDescriptor.DESC_INT);
@@ -1105,10 +1088,15 @@ public final class DefinitionSet {
                                 JavaMethodDescriptor.fromConstructorParts(TList.of(JvmConstants.DESC_STRING)),
                                 eb.constString(seuBaseBinaryName + ": variant index out of range")));
                         ecSeq.add(eb.code());
-                        JavaBytecodeUtils.renderMethod(ecSeq, ecMv, TList.of(), ecInternal, ecLocTable);
+                        JavaBytecodeUtils.renderIndexed(
+                                ecSeq,
+                                ecOut,
+                                Opcodes.ACC_PUBLIC,
+                                SourceUnionEmitter.CONSTRUCTOR_METHOD,
+                                ecMethodDesc,
+                                ecContext + "." + SourceUnionEmitter.CONSTRUCTOR_METHOD);
                     }
-                    ecCw.visitEnd();
-                    seu.compiled.constructorBytecode = Opt.some(ecCw.toByteArray());
+                    seu.compiled.constructor = Opt.some(ecOut.compiled());
                 }
             }
         }
@@ -1143,28 +1131,17 @@ public final class DefinitionSet {
         }
         var binaryName = DefSetFunctionsEmitter.functionsBinaryName(defSetId);
         var internalName = DefSetFunctionsEmitter.functionsInternalName(defSetId);
-        var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-            @Override
-            protected String getCommonSuperClass(String type1, String type2) {
-                return JvmConstants.INTNAME_OBJECT.value();
-            }
-        };
-        cw.visit(
+        var functionsOut = new JavaClassOutput(
+                JavaInternalName.of(internalName),
                 Opcodes.V11,
                 Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                internalName,
-                null,
-                JvmConstants.INTNAME_OBJECT.value(),
-                null);
-        var functionsOut = new JavaClassOutput(JavaInternalName.of(internalName), cw);
+                JvmConstants.INTNAME_OBJECT,
+                TList.of());
         var staticFieldValues = new TOrderedMap<String, Object>();
-        cw.visitField(
-                        Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                        EvalRootEmitter.EXPR_CONTEXT_FIELD,
-                        EvalRootEmitter.DESC_EXPR_CONTEXT.value(),
-                        null,
-                        null)
-                .visitEnd();
+        functionsOut.declareField(
+                Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                EvalRootEmitter.EXPR_CONTEXT_FIELD,
+                EvalRootEmitter.DESC_EXPR_CONTEXT);
         for (int specI = 0; specI < specs.size(); specI++) {
             var spec = specs.get(specI);
             var methodName = spec.methodName();
@@ -1191,16 +1168,15 @@ public final class DefinitionSet {
                         efmSlot.id(), efmSlot.jvmDesc().isWide()));
             }
             var efmRefs = new JavaBytecodeRenderRefs(ownerInternal, efmPrefix);
-            JavaBytecodeUtils.renderMethodTyped(
-                    seq,
+            seq.render(
                     functionsOut,
-                    methodName,
-                    initialSlots,
-                    internalName + "." + spec.methodName(),
                     Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                    methodName,
                     JavaMethodDescriptor.fromParts(spec.retDesc(), argDescs),
-                    efmRefs);
-            absorbRender(efmRefs, cw, staticFieldValues, contributors.get(specI).capturedExternals);
+                    initialSlots,
+                    efmRefs,
+                    internalName + "." + spec.methodName());
+            absorbRender(efmRefs, functionsOut, staticFieldValues, contributors.get(specI).capturedExternals);
         }
         var emitted = new DefSetFunctionsEmitter.EmittedFunctions(
                 binaryName, internalName, functionsOut.compiled(), staticFieldValues);

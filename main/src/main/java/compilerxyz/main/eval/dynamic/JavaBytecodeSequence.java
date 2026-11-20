@@ -31,8 +31,8 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import org.objectweb.asm.Label;
-import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -60,8 +60,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
     private static final int METHOD_LIMIT = 65535;
     private static final int FRAME_LOAD_COST = 10;
     private static final int FRAME_STORE_COST = 14;
-    private static final int DRIVER_POOL_BASE = 64;
-    private static final int DRIVER_POOL_PER_CHUNK = 8;
     private static final JavaDataDescriptor DESC_FRAME_REFS = JvmConstants.DESC_OBJECT.arrayOf();
     private static final JavaDataDescriptor DESC_FRAME_PRIMS = JavaDataDescriptor.DESC_LONG.arrayOf();
     private static final JavaMethodDescriptor CHUNK_DESC = JavaMethodDescriptor.fromParts(
@@ -117,6 +115,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         RegKind kind = RegKind.DEAD;
     }
 
+    private static final AtomicLong PENDING_VISITS = new AtomicLong();
+
+    public static long pendingVisits() {
+        return PENDING_VISITS.get();
+    }
+
     private static final class PendingStack {
         private final TList<JavaBytecodeReg> regs = new TList<>();
         private final TList<Integer> below = new TList<>();
@@ -138,7 +142,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
         int pendingLiveBelow(int index) {
             int found = index;
-            while (found >= 0 && below.get(found) != found) found = below.get(found);
+            while (found >= 0 && below.get(found) != found) {
+                found = below.get(found);
+                PENDING_VISITS.incrementAndGet();
+            }
             int walk = index;
             while (walk >= 0 && below.get(walk) != walk) {
                 int next = below.get(walk);
@@ -163,6 +170,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
                 regs.removeLast();
                 below.removeLast();
+                PENDING_VISITS.incrementAndGet();
             }
         }
 
@@ -172,6 +180,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
                 regs.removeLast();
                 below.removeLast();
+                PENDING_VISITS.incrementAndGet();
             }
         }
     }
@@ -387,21 +396,30 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
     }
 
-    void renderInternal(
-            MethodVisitor out,
+    public void render(
+            JavaClassOutput out,
+            int access,
+            String name,
+            JavaMethodDescriptor desc,
             TList<InitialSlot> initialSlots,
             JavaBytecodeRenderRefs refs,
-            JavaBytecodeLocTable locTable) {
-        var layout = layout(refs, false, new boolean[0]);
-        var emitted = emit(layout, 0, layout.size(), initialSlots, refs, Opt.none());
-        emitted.bindLines(locTable);
-        emitted.node().instructions.accept(out);
-        for (var tcb : emitted.node().tryCatchBlocks) {
-            out.visitTryCatchBlock(tcb.start.getLabel(), tcb.end.getLabel(), tcb.handler.getLabel(), tcb.type);
+            String context) {
+        try {
+            renderPlaced(out, access, name, desc, initialSlots, refs, context);
+        } catch (RuntimeException e) {
+            String dump;
+            try {
+                var layout = layout(refs, false, new boolean[0]);
+                var whole = emit(layout, 0, layout.size(), initialSlots, refs, Opt.none());
+                dump = JavaBytecodeUtils.dumpNode(whole.node(), access, desc);
+            } catch (RuntimeException dumpFailure) {
+                dump = "render: " + dumpFailure.getMessage();
+            }
+            throw new IllegalStateException("bytecode rendering failed for " + context + ":\n" + dump, e);
         }
     }
 
-    public void render(
+    private void renderPlaced(
             JavaClassOutput out,
             int access,
             String name,
@@ -441,8 +459,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var offsets = itemOffsets(whole);
             if (offsets[offsets.length - 1] <= METHOD_LIMIT) {
                 var wholePool = JavaClassPool.ofMethod(name, desc, whole.node());
-                if (out.main().fits(wholePool, whole.locs(), 0)) {
-                    out.main().place(wholePool);
+                var wholeLocs = whole.locs();
+                if (out.main().fits(TList.of(wholePool, refs.fieldsPool()), wholeLocs)) {
+                    out.main().place(wholePool, wholeLocs, context);
                     whole.bindLines(out.main().locTable);
                     JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, whole.node(), context);
                     return;
@@ -533,31 +552,15 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 continue;
             }
             var plan = new Chunking(layout, starts, indexedSlots);
-            int driverReserve = DRIVER_POOL_BASE + DRIVER_POOL_PER_CHUNK * starts.size();
-            var chunkOwners = new TList<JavaInternalName>(starts.size());
             for (int k = 0; k < starts.size(); k++) {
-                int from = starts.get(k);
-                int to = k + 1 < starts.size() ? starts.get(k + 1) : n;
-                var part = emit(layout, from, to, TList.of(), refs, Opt.some(new Part(plan, k)));
+                var part = emit(
+                        layout, starts.get(k), chunkEnd(starts, k, n), TList.of(), refs, Opt.some(new Part(plan, k)));
                 var partOffsets = itemOffsets(part);
                 int size = partOffsets[partOffsets.length - 1];
                 if (size > METHOD_LIMIT) {
                     throw new IllegalStateException(
                             "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
                 }
-                var chunkName = name + "$" + k;
-                var partPool = JavaClassPool.ofMethod(chunkName, CHUNK_DESC, part.node());
-                var target = out.chunkTarget(partPool, part.locs(), driverReserve);
-                target.place(partPool);
-                part.bindLines(target.locTable);
-                chunkOwners.add(target.name);
-                JavaBytecodeUtils.renderMethodNode(
-                        target.writer,
-                        Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                        chunkName,
-                        CHUNK_DESC,
-                        part.node(),
-                        context + "$" + k);
             }
             int entryLocal = paramIndexes.isEmpty()
                     ? 0
@@ -594,12 +597,16 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var caseLabels = new Label[plan.entryChunk.size()];
             for (int e = 0; e < caseLabels.length; e++) caseLabels[e] = chunkLabels[plan.entryChunk.get(e)];
             mv.visitTableSwitchInsn(0, caseLabels.length - 1, bad, caseLabels);
+            var chunkCalls = new TList<MethodInsnNode>(starts.size());
             for (int k = 0; k < chunkLabels.length; k++) {
                 mv.visitLabel(chunkLabels[k]);
                 mv.visitVarInsn(ILOAD, entryLocal);
                 mv.visitVarInsn(Opcodes.ALOAD, frame.refs());
                 mv.visitVarInsn(Opcodes.ALOAD, frame.prims());
-                mv.visitMethodInsn(INVOKESTATIC, chunkOwners.get(k).value(), name + "$" + k, CHUNK_DESC.value(), false);
+                var call =
+                        new MethodInsnNode(INVOKESTATIC, out.name().value(), name + "$" + k, CHUNK_DESC.value(), false);
+                chunkCalls.add(call);
+                mv.instructions.add(call);
                 mv.visitVarInsn(ISTORE, entryLocal);
                 mv.visitJumpInsn(GOTO, again);
             }
@@ -627,14 +634,35 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
                 mv.visitInsn(ATHROW);
             }
-            var driverPool = JavaClassPool.ofMethod(name, desc, mv);
-            if (!out.main().fits(driverPool, TList.of(), 0)) {
-                throw new IllegalStateException("chunk driver of " + context + " does not fit its class");
+            var mainDemand = TList.of(
+                    JavaClassPool.ofMethod(name, desc, mv),
+                    JavaClassPool.ofClassRefs(out.chunkOwnerCandidates(starts.size())),
+                    refs.fieldsPool());
+            for (int k = 0; k < starts.size(); k++) {
+                var part = emit(
+                        layout, starts.get(k), chunkEnd(starts, k, n), TList.of(), refs, Opt.some(new Part(plan, k)));
+                var chunkName = name + "$" + k;
+                var chunkContext = context + "$" + k;
+                var partPool = JavaClassPool.ofMethod(chunkName, CHUNK_DESC, part.node());
+                var target = out.placeChunk(partPool, part.locs(), mainDemand, chunkContext);
+                part.bindLines(target.locTable);
+                chunkCalls.get(k).owner = target.name.value();
+                JavaBytecodeUtils.renderMethodNode(
+                        target.writer,
+                        Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                        chunkName,
+                        CHUNK_DESC,
+                        part.node(),
+                        chunkContext);
             }
-            out.main().place(driverPool);
+            out.main().place(JavaClassPool.ofMethod(name, desc, mv), TList.of(), context);
             JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, mv, context);
             return;
         }
+    }
+
+    private static int chunkEnd(TList<Integer> starts, int k, int n) {
+        return k + 1 < starts.size() ? starts.get(k + 1) : n;
     }
 
     private static void frameLoad(

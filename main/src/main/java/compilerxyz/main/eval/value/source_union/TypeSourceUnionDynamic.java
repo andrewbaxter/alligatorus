@@ -26,6 +26,7 @@ import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JvmConstants;
@@ -287,9 +288,9 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         tu.identity,
                         variantsOut,
                         tu.baseBinaryName,
-                        tu.compiled.baseBytecode,
-                        tu.compiled.variantBytecode,
-                        tu.compiled.constructorBytecode);
+                        tu.compiled.base.optMap(ArtifactJavaClassCompiled::fromCompiled),
+                        tu.compiled.variants.optMap(ArtifactJavaClassCompiled::fromCompiledList),
+                        tu.compiled.constructor.optMap(ArtifactJavaClassCompiled::fromCompiled));
                 return EResult.ok(makeBody.apply(ArtifactDataSourceUnionCodec.toValue(body)));
             });
         }
@@ -319,9 +320,11 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                     (body) -> {
                         var tu = new TypeSourceUnionDynamic(body.identity(), body.baseBinaryName());
                         tu.artifactIdCell.set(idValue);
-                        tu.compiled.baseBytecode = body.compiledBaseBytecode();
-                        tu.compiled.variantBytecode = body.compiledVariantBytecode();
-                        tu.compiled.constructorBytecode = body.compiledConstructorBytecode();
+                        tu.compiled.base = body.compiledBase().optMap(ArtifactJavaClassCompiled::toCompiled);
+                        tu.compiled.variants =
+                                body.compiledVariants().optMap(ArtifactJavaClassCompiled::toCompiledList);
+                        tu.compiled.constructor =
+                                body.compiledConstructor().optMap(ArtifactJavaClassCompiled::toCompiled);
                         for (var v : body.variants()) {
                             tu.active.add(tu.variants.size());
                             tu.variants.add(new SourceUnionVariant(v.tag(), GenType.dynamicType()));

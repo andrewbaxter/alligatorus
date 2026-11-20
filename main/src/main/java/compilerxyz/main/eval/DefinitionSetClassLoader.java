@@ -35,6 +35,9 @@ public final class DefinitionSetClassLoader extends ClassLoader {
     }
 
     public void registerCompiled(String binaryName, JavaClassCompiled compiled) {
+        if (gx.captureBytecode) {
+            gx.capturedCompiled.put(binaryName, compiled);
+        }
         registerClass(binaryName, compiled.bytecode());
         pendingLocs.put(binaryName, compiled.locs());
         for (var companion : compiled.companions()) {
@@ -140,8 +143,8 @@ public final class DefinitionSetClassLoader extends ClassLoader {
                         + " slots: "
                         + name);
             }
-            var composite = CompositeClassEmitter.emitBytecode(name, slotDescs);
-            return defineClass(name, composite, 0, composite.length);
+            registerCompiled(name, CompositeClassEmitter.emitCompiled(name, slotDescs));
+            return findClass(name);
         }
         for (var dep : dependencyLoaders) {
             try {

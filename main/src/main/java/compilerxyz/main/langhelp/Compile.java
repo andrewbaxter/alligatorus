@@ -7,6 +7,7 @@ import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.LogEntry;
+import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
@@ -37,8 +38,12 @@ public final class Compile {
                     case CompileResResult.Err err ->
                         throw new IllegalStateException("root compile errors not collected");
                 };
-        return Result.ok(new CompileResult(res.logs(), gx.capturedBytecode, artifact));
+        return Result.ok(new CompileResult(res.logs(), gx.capturedBytecode, gx.capturedCompiled, artifact));
     }
 
-    public record CompileResult(TList<LogEntry> logs, TOrderedMap<String, byte[]> bytecode, Opt<Artifact> artifact) {}
+    public record CompileResult(
+            TList<LogEntry> logs,
+            TOrderedMap<String, byte[]> bytecode,
+            TOrderedMap<String, JavaClassCompiled> compiled,
+            Opt<Artifact> artifact) {}
 }

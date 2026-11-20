@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -15,6 +16,7 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TOrderedMap;
 import org.junit.jupiter.api.Test;
 
 public final class T0241ClassSplitTest {
@@ -52,9 +54,9 @@ public final class T0241ClassSplitTest {
         return e.listNew(e.mb.typesLong(), elements);
     }
 
-    private static boolean hasCompanion(Compile.CompileResult result) {
-        for (var name : result.bytecode().keySet()) {
-            if (name.contains("$Chunks")) return true;
+    private static boolean hasCompanion(TOrderedMap<String, JavaClassCompiled> compiled) {
+        for (var klass : compiled.values()) {
+            if (!klass.companions().isEmpty()) return true;
         }
         return false;
     }
@@ -111,7 +113,7 @@ public final class T0241ClassSplitTest {
         body.add(e.mb.bind("l", distinctDynamicLongs(e, n, e.v("x"))));
         body.addAll(probe(e, "l", n - 1));
         var result = Helpers.compileCaptured(mainOf(body));
-        assertTrue(hasCompanion(result));
+        assertTrue(hasCompanion(result.compiled()));
         assertIterableEquals(TList.of("40000", "1000000000001", "1000000040000"), messages(result));
     }
 
@@ -125,7 +127,7 @@ public final class T0241ClassSplitTest {
         body.add(e.mb.bind("l", e.listNew(e.mb.typesString(), elements)));
         body.add(log(e.mb, e.callM(e.v("l"), "get", e.mb.num(n - 1))));
         var result = Helpers.compileCaptured(mainOf(body));
-        assertTrue(hasCompanion(result));
+        assertTrue(hasCompanion(result.compiled()));
         assertIterableEquals(TList.of("69999"), messages(result));
     }
 
@@ -148,11 +150,7 @@ public final class T0241ClassSplitTest {
                         throw new AssertionError("expected evaluation to fail; got: " + res);
                     case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> err.error();
                 };
-        boolean companion = false;
-        for (var name : gx.capturedBytecode.keySet()) {
-            if (name.contains("$Chunks")) companion = true;
-        }
-        assertTrue(companion);
+        assertTrue(hasCompanion(gx.capturedCompiled));
         assertEquals(1, errs.size());
         assertEquals(div.id().value(), errs.get(0).loc().expr().optUnwrap());
     }
@@ -192,8 +190,31 @@ public final class T0241ClassSplitTest {
                 log(e.mb, e.call(e.v("f"), dynLong(e.mb, 2))),
                 log(e.mb, e.call(e.v("f"), dynLong(e.mb, 3))));
         var result = Helpers.compileCaptured(mainOf(body));
-        assertTrue(hasCompanion(result));
+        assertTrue(hasCompanion(result.compiled()));
         assertIterableEquals(TList.of("1000000040001", "1000000040002"), messages(result));
+    }
+
+    @Test
+    public void test00750ObjectMethodBodyUsesCompanionClasses() {
+        var e = new TestMbShorthand();
+        int n = 40000;
+        var methodBody = e.seq(
+                e.let("l", distinctDynamicLongs(e, n, e.mb.operatorAdd(e.v("arg"), e.v("inner")))),
+                e.ret(e.toStr(e.callM(e.v("l"), "get", e.mb.num(n - 1)))));
+        var lib = e.lower(e.seq(
+                e.let("d", e.define()),
+                e.let("o", e.defObject(e.v("d"), "o")),
+                e.objectImpl(e.v("o"), e.mb.typesLong()),
+                e.methodImpl(e.v("o"), "get", e.mb.typesLong(), e.retSome(e.mb.typesString()), e.stage(methodBody)),
+                e.finish(e.v("d")),
+                e.ret(e.fld(e.v("o"), "new"))));
+        var body = TList.of(
+                e.let("make", lib),
+                e.let("h", e.call(e.v("make"), dynLong(e.mb, 1))),
+                log(e.mb, e.callM(e.v("h"), "get", dynLong(e.mb, 2))));
+        var result = Helpers.compileCaptured(mainOf(body));
+        assertTrue(hasCompanion(result.compiled()));
+        assertIterableEquals(TList.of("1000000040002"), messages(result));
     }
 
     @Test
