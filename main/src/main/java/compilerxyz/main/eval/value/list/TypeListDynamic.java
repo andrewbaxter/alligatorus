@@ -318,6 +318,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
+        if (elementsDrop(xx)) return elementsMoveRefused(loc, sourceType, this);
         var sourceElementDesc = JvmSort.descriptor(xx, sourceElementType);
         var arrayDesc = sourceElementDesc.arrayOf();
         var storeDesc = storeDescriptor();
@@ -394,9 +395,21 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return arrayOpt.optIsSome() && canConvert(xx, loc, elementType, arrayOpt.optUnwrap().elementType);
     }
 
+    private boolean elementsDrop(ExprContext xx) {
+        return GenAspectDropDynamic.getMaybe(xx, elementType).optIsSome();
+    }
+
+    private EResult<CodeValue> elementsMoveRefused(QExprId loc, Type sourceType, Type destType) {
+        return EResult.err(
+                loc,
+                sourceType.typeDesc() + " as " + destType.typeDesc() + ": the elements (" + elementType.typeDesc()
+                        + ") drop; this target cannot move a container's elements and copying them would drop each twice");
+    }
+
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var array = destArray(xx, destType).optUnwrap();
+        if (elementsDrop(xx)) return elementsMoveRefused(loc, this, destType);
         var destElementType = array.elementType;
         var destElementDesc = JvmSort.descriptor(xx, destElementType);
         var arrayDesc = array.descriptor(xx);
