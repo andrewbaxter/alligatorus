@@ -4,7 +4,6 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.analysis.Analyzer;
@@ -43,46 +42,23 @@ public final class JavaBytecodeUtils {
         };
     }
 
-    public static void renderMethod(
-            JavaBytecodeSequence seq,
-            MethodVisitor mv,
-            TList<BindingId> initialIndexes,
-            JavaInternalName owner,
-            JavaBytecodeLocTable locTable) {
-        var slots = new TList<JavaBytecodeSequence.InitialSlot>(initialIndexes.size());
-        for (var k : initialIndexes) slots.add(new JavaBytecodeSequence.InitialSlot(k));
-        var refs = new JavaBytecodeRenderRefs(owner, "");
-        seq.renderInternal(mv, slots, refs, locTable);
-        if (!refs.isEmpty()) {
-            throw new IllegalStateException(
-                    "method body references externals or definition sets but its class declares none: "
-                            + owner.value());
-        }
-        mv.visitMaxs(0, 0);
-        mv.visitEnd();
-    }
-
-    public static void renderMethodTyped(
+    public static void renderIndexed(
             JavaBytecodeSequence seq,
             JavaClassOutput out,
-            String name,
-            TList<JavaBytecodeSequence.InitialSlot> initialSlots,
-            String context,
             int access,
+            String name,
             JavaMethodDescriptor descriptor,
-            JavaBytecodeRenderRefs refs) {
-        try {
-            seq.render(out, access, name, descriptor, initialSlots, refs, context);
-        } catch (RuntimeException e) {
-            var node = new MethodNode(Opcodes.ASM9, access, "dump", descriptor.value(), null, null);
-            String dump;
-            try {
-                seq.renderInternal(node, initialSlots, refs, new JavaBytecodeLocTable());
-                dump = dumpNode(node, access, descriptor);
-            } catch (RuntimeException dumpFailure) {
-                dump = "render: " + dumpFailure.getMessage() + "\n" + dumpNode(node, access, descriptor);
-            }
-            throw new IllegalStateException("bytecode rendering failed for " + context + ":\n" + dump, e);
+            String context) {
+        var slots = new TList<JavaBytecodeSequence.InitialSlot>();
+        if ((access & Opcodes.ACC_STATIC) == 0) slots.add(new JavaBytecodeSequence.InitialSlot(new BindingId()));
+        for (var arg : descriptor.argumentDescriptors()) {
+            slots.add(new JavaBytecodeSequence.InitialSlot(new BindingId(), arg.isWide()));
+        }
+        var refs = new JavaBytecodeRenderRefs(out.name(), "");
+        seq.render(out, access, name, descriptor, slots, refs, context);
+        if (!refs.isEmpty()) {
+            throw new IllegalStateException(
+                    "method body references externals or definition sets but its class declares none: " + context);
         }
     }
 
@@ -106,7 +82,7 @@ public final class JavaBytecodeUtils {
         }
     }
 
-    private static String dumpNode(MethodNode source, int access, JavaMethodDescriptor descriptor) {
+    static String dumpNode(MethodNode source, int access, JavaMethodDescriptor descriptor) {
         var node = new MethodNode(Opcodes.ASM9, access, "dump", descriptor.value(), null, null);
         source.instructions.accept(node);
         for (var tcb : source.tryCatchBlocks) {

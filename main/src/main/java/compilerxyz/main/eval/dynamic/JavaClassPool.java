@@ -55,23 +55,47 @@ public final class JavaClassPool {
         return size;
     }
 
-    int missing(JavaClassPool other) {
+    int missing(TList<JavaClassPool> demands) {
+        var seen = new TSet<Entry>();
         int out = 0;
-        for (var e : other.entries) {
-            if (!entries.contains(e)) out += weight(e);
+        for (var demand : demands) {
+            for (var e : demand.entries) {
+                if (!entries.contains(e) && seen.add(e)) out += weight(e);
+            }
         }
         return out;
     }
 
     private JavaClassPool() {}
 
-    JavaClassPool(JavaInternalName header) {
-        classRef(header.value());
-        classRef(JvmConstants.INTNAME_OBJECT.value());
+    JavaClassPool(JavaInternalName name, JavaInternalName superName, TList<JavaInternalName> interfaces) {
+        classRef(name.value());
+        classRef(superName.value());
+        for (var iface : interfaces) classRef(iface.value());
     }
 
     void addAll(JavaClassPool other) {
         for (var e : other.entries) add(e);
+    }
+
+    static JavaClassPool ofField(String name, String desc) {
+        var pool = new JavaClassPool();
+        pool.utf8(name);
+        pool.utf8(desc);
+        return pool;
+    }
+
+    static JavaClassPool ofClassRefs(TList<JavaInternalName> names) {
+        var pool = new JavaClassPool();
+        for (var name : names) pool.classRef(name.value());
+        return pool;
+    }
+
+    static JavaClassPool ofPermittedSubclass(JavaInternalName name) {
+        var pool = new JavaClassPool();
+        pool.utf8("PermittedSubclasses");
+        pool.classRef(name.value());
+        return pool;
     }
 
     static JavaClassPool ofMethod(String name, JavaMethodDescriptor desc, MethodNode node) {
@@ -201,6 +225,7 @@ public final class JavaClassPool {
             case String s -> {
                 add(new Entry.Str(s));
                 utf8(s);
+                valueType(Type.getType(String.class));
             }
             case Type t -> {
                 if (t.getSort() == Type.METHOD) {
@@ -239,7 +264,10 @@ public final class JavaClassPool {
             case Type.OBJECT -> classRef(type.getInternalName());
             case Type.ARRAY -> {
                 var descriptor = type.getDescriptor();
-                for (int d = 0; d < type.getDimensions(); d++) classRef(descriptor.substring(d));
+                for (int d = 0; d < type.getDimensions(); d++) {
+                    classRef(descriptor.substring(d));
+                    classRef(descriptor.substring(0, d + 1) + JvmConstants.DESC_OBJECT.value());
+                }
                 valueType(type.getElementType());
             }
             default -> {}

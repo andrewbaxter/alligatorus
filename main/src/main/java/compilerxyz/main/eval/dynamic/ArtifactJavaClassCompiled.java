@@ -33,6 +33,18 @@ public record ArtifactJavaClassCompiled(
         return new ArtifactJavaClassCompiled(compiled.bytecode(), exportLocs(compiled.locs()), companions);
     }
 
+    public static TList<ArtifactJavaClassCompiled> fromCompiledList(TList<JavaClassCompiled> compiled) {
+        var out = new TList<ArtifactJavaClassCompiled>(compiled.size());
+        for (var klass : compiled) out.add(fromCompiled(klass));
+        return out;
+    }
+
+    public static TList<JavaClassCompiled> toCompiledList(TList<ArtifactJavaClassCompiled> artifacts) {
+        var out = new TList<JavaClassCompiled>(artifacts.size());
+        for (var artifact : artifacts) out.add(artifact.toCompiled());
+        return out;
+    }
+
     public JavaClassCompiled toCompiled() {
         var out = new TList<JavaClassCompanion>(companions.size());
         for (var companion : companions) {

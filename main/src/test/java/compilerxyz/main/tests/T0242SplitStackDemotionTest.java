@@ -8,6 +8,7 @@ import compilerxyz.main.eval.dynamic.CodeLoc;
 import compilerxyz.main.eval.dynamic.JavaBytecode;
 import compilerxyz.main.eval.dynamic.JavaBytecodeInsn;
 import compilerxyz.main.eval.dynamic.JavaBytecodeInsnBody;
+import compilerxyz.main.eval.dynamic.JavaBytecodePendingStack;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeRenderRefs;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReturn;
@@ -22,7 +23,6 @@ import compilerxyz.prelude.util.TList;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import org.junit.jupiter.api.Test;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.LdcInsnNode;
 
@@ -60,16 +60,8 @@ public final class T0242SplitStackDemotionTest {
         var acc = ldc(body, JavaDataDescriptor.DESC_LONG, 0L);
         for (var value : values) acc = op(body, Opcodes.LADD, TList.of(acc, value));
         body.add(code(new JavaBytecodeReturn(Opt.some(acc))));
-        var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
-        cw.visit(
-                Opcodes.V21,
-                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL,
-                OWNER.value(),
-                null,
-                JvmConstants.INTNAME_OBJECT.value(),
-                null);
-        var out = new JavaClassOutput(OWNER, cw);
-        long start = System.nanoTime();
+        var out = new JavaClassOutput(
+                OWNER, Opcodes.V21, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, JvmConstants.INTNAME_OBJECT, TList.of());
         body.render(
                 out,
                 Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
@@ -78,7 +70,6 @@ public final class T0242SplitStackDemotionTest {
                 TList.of(),
                 new JavaBytecodeRenderRefs(OWNER, "x"),
                 "stack demotion");
-        long elapsed = System.nanoTime() - start;
         var compiled = out.compiled();
         var lookup = MethodHandles.lookup();
         for (var companion : compiled.companions()) lookup.defineClass(companion.bytecode());
@@ -86,6 +77,27 @@ public final class T0242SplitStackDemotionTest {
         long sum = (long) lookup.findStatic(main, "run", MethodType.methodType(long.class))
                 .invoke();
         assertEquals(expected, sum);
-        assertTrue(elapsed < 60_000_000_000L);
+    }
+
+    @Test
+    public void test00100OldestFirstDemotionKeepsLinksShort() {
+        int n = 150_000;
+        var stack = new JavaBytecodePendingStack();
+        var regs = new TList<JavaBytecodeReg>(n);
+        for (int i = 0; i < n; i++) {
+            var reg = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
+            regs.add(reg);
+            stack.pendingPush(reg);
+        }
+        for (int i = 0; i < n - 1; i++) {
+            stack.pendingRemove(regs.get(i).key);
+            assertEquals(n - 1 - i, stack.pendingSize());
+            assertEquals(n - 1, stack.pendingTop());
+            assertTrue(stack.pendingLinkDepth(i) <= 2);
+            assertEquals(-1, stack.pendingLiveBelow(i));
+            assertEquals(1, stack.pendingLinkDepth(i));
+        }
+        stack.pendingPopTop();
+        assertTrue(stack.pendingIsEmpty());
     }
 }

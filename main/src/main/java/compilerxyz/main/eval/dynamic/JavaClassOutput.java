@@ -3,76 +3,73 @@ package compilerxyz.main.eval.dynamic;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.TList;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class JavaClassOutput {
-    private static final int POOL_LIMIT = 65534;
-    private static final int LOC_LIMIT = 65535;
-    private static final int SCAFFOLD_RESERVE = 4096;
+    private final JavaClassOutputTarget main;
+    private final int version;
+    private final TList<JavaClassOutputTarget> companions = new TList<>();
 
-    static final class Target {
-        final JavaInternalName name;
-        final ClassWriter writer;
-        final JavaBytecodeLocTable locTable = new JavaBytecodeLocTable();
-        private final JavaClassPool pool;
-
-        private Target(JavaInternalName name, ClassWriter writer) {
-            this.name = name;
-            this.writer = writer;
-            this.pool = new JavaClassPool(name);
-        }
-
-        boolean fits(JavaClassPool method, TList<QExprId> locs, int reserve) {
-            return pool.size() + pool.missing(method) + reserve <= POOL_LIMIT - SCAFFOLD_RESERVE
-                    && locTable.size() + locTable.missing(locs) <= LOC_LIMIT - SCAFFOLD_RESERVE;
-        }
-
-        void place(JavaClassPool method) {
-            pool.addAll(method);
-        }
+    public JavaClassOutput(
+            JavaInternalName name,
+            int version,
+            int access,
+            JavaInternalName superName,
+            TList<JavaInternalName> interfaces) {
+        this.version = version;
+        this.main = new JavaClassOutputTarget(name, version, access, superName, interfaces);
     }
 
-    private final Target main;
-    private final TList<Target> companions = new TList<>();
-
-    public JavaClassOutput(JavaInternalName name, ClassWriter writer) {
-        this.main = new Target(name, writer);
+    public JavaInternalName name() {
+        return main.name;
     }
 
-    public JavaBytecodeLocTable locTable() {
-        return main.locTable;
-    }
-
-    Target main() {
+    JavaClassOutputTarget main() {
         return main;
     }
 
-    Target chunkTarget(JavaClassPool method, TList<QExprId> locs, int mainReserve) {
-        if (main.fits(method, locs, mainReserve)) return main;
-        if (!companions.isEmpty()) {
-            var last = companions.get(companions.size() - 1);
-            if (last.fits(method, locs, 0)) return last;
+    public void declareField(int access, String fieldName, JavaDataDescriptor desc) {
+        main.declareField(access, fieldName, desc);
+    }
+
+    public void permitSubclass(JavaInternalName subclass) {
+        main.place(JavaClassPool.ofPermittedSubclass(subclass), TList.of(), "permitted subclass " + subclass.value());
+        main.writer.visitPermittedSubclass(subclass.value());
+    }
+
+    private JavaInternalName companionName(int index) {
+        return JavaInternalName.of(main.name.value() + "$" + Prefixes.COMPANION_PREFIX + index);
+    }
+
+    TList<JavaInternalName> chunkOwnerCandidates(int chunks) {
+        var out = new TList<JavaInternalName>(companions.size() + chunks);
+        for (var companion : companions) out.add(companion.name);
+        for (int i = 0; i < chunks; i++) out.add(companionName(companions.size() + i));
+        return out;
+    }
+
+    JavaClassOutputTarget placeChunk(
+            JavaClassPool chunk, TList<QExprId> locs, TList<JavaClassPool> mainDemand, String what) {
+        var demand = new TList<JavaClassPool>(mainDemand.size() + 1);
+        demand.add(chunk);
+        demand.addAll(mainDemand);
+        if (main.fits(demand, locs)) {
+            main.place(chunk, locs, what);
+            return main;
         }
-        var name = JavaInternalName.of(main.name.value() + "$" + Prefixes.COMPANION_PREFIX + companions.size());
-        var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
-            @Override
-            protected String getCommonSuperClass(String type1, String type2) {
-                return JvmConstants.INTNAME_OBJECT.value();
+        for (var companion : companions) {
+            if (companion.fits(TList.of(chunk), locs)) {
+                companion.place(chunk, locs, what);
+                return companion;
             }
-        };
-        writer.visit(
-                Opcodes.V11,
-                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                name.value(),
-                null,
-                JvmConstants.INTNAME_OBJECT.value(),
-                null);
-        var companion = new Target(name, writer);
-        if (!companion.fits(method, locs, 0)) {
-            throw new IllegalStateException("method chunk exceeds the class limits of an empty companion class: "
-                    + method.size() + " constant pool entries, " + locs.size() + " source locations");
         }
+        var companion = new JavaClassOutputTarget(
+                companionName(companions.size()),
+                version,
+                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
+                JvmConstants.INTNAME_OBJECT,
+                TList.of());
+        companion.place(chunk, locs, what);
         companions.add(companion);
         return companion;
     }

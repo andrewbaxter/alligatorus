@@ -27,7 +27,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class T0238SplitDeadHandlerPrefixTest {
@@ -62,15 +61,8 @@ public final class T0238SplitDeadHandlerPrefixTest {
                 .add(code(new JavaBytecodeLand(after)))
                 .add(nops(70000))
                 .add(code(new JavaBytecodeReturn(Opt.none())));
-        var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
-        cw.visit(
-                Opcodes.V21,
-                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL,
-                OWNER.value(),
-                null,
-                JvmConstants.INTNAME_OBJECT.value(),
-                null);
-        var out = new JavaClassOutput(OWNER, cw);
+        var out = new JavaClassOutput(
+                OWNER, Opcodes.V21, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, JvmConstants.INTNAME_OBJECT, TList.of());
         body.render(
                 out,
                 Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
