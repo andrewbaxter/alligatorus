@@ -1141,6 +1141,7 @@ public final class T0170NodejsTest {
                         rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
+                        rp("condition", targetPanic(mb, "condition")),
                         rp("if", targetPanic(mb, "if")),
                         rp("loop", targetPanic(mb, "loop")),
                         rp("try_catch_finally", targetPanic(mb, "try_catch_finally")),
