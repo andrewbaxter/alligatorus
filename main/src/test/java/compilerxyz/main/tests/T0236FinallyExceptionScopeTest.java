@@ -384,6 +384,158 @@ public final class T0236FinallyExceptionScopeTest {
         assertIterableEquals(TList.of("fin", "boom", "after"), messages);
     }
 
+    private static SourceExpr dyn(TestMb mb, boolean value) {
+        return mb.operatorEq(mb.as(mb.num(1.0), mb.typesLong()), mb.as(mb.num(value ? 1.0 : 2.0), mb.typesLong()));
+    }
+
+    private static SourceExpr ifDyn(TestMb mb, boolean value, SourceExpr then) {
+        return mb.ifOf(TList.of(new TestMb.Branch(dyn(mb, value), then)), Opt.none());
+    }
+
+    private static TMap<String, SourceModule> program(TestMb mb, SourceExpr... main) {
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(moduleSeq(bindEvenOddType(mb, "MutCanary"), main)));
+        return modules;
+    }
+
+    @Test
+    public void test01500FinallyBodyThrowingRefused() {
+        var mb = new TestMb();
+        assertRefused(program(
+                mb,
+                mb.tryCatchFinally(
+                        mb.tryCatchFinally(
+                                maybeThrow(mb, true, "boom"), Opt.none(), Opt.some(mb.throw_(mb.str("fin")))),
+                        Opt.some(catchLog(mb)),
+                        Opt.none())));
+    }
+
+    @Test
+    public void test01510FinallyBodyReturningRefused() {
+        var mb = new TestMb();
+        assertRefused(program(
+                mb,
+                mb.labeled(
+                        "out",
+                        mb.tryCatchFinally(
+                                mb.seqOf(log(mb, "body"), mb.tupleOf()),
+                                Opt.none(),
+                                Opt.some(mb.returnLabel("out"))))));
+    }
+
+    @Test
+    public void test01700ReturnCrossingTwoFinallies() {
+        var mb = new TestMb();
+        var messages = run(
+                mb,
+                mb.bind("a", canary(mb, 2)),
+                mb.labeled(
+                        "out",
+                        mb.tryCatchFinally(
+                                mb.tryCatchFinally(
+                                        mb.returnLabel("out"),
+                                        Opt.none(),
+                                        Opt.some(mb.seqOf(setA(mb, 3), mb.tupleOf()))),
+                                Opt.none(),
+                                Opt.some(mb.seqOf(observeA(mb), setA(mb, 4), mb.tupleOf())))),
+                log(mb, "after"));
+        assertIterableEquals(TList.of("drop_odd", "after", "drop_even"), messages);
+    }
+
+    @Test
+    public void test01710ReturnValueCrossingTwoFinallies() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var messages = run(
+                mb,
+                mb.bind("a", canary(mb, 2)),
+                mb.bind(
+                        "r",
+                        mb.labeled(
+                                "out",
+                                mb.tryCatchFinally(
+                                        mb.tryCatchFinally(
+                                                mb.return_("out", mb.as(mb.num(5), mb.typesLong())),
+                                                Opt.none(),
+                                                Opt.some(mb.seqOf(setA(mb, 3), mb.tupleOf()))),
+                                        Opt.none(),
+                                        Opt.some(mb.seqOf(observeA(mb), setA(mb, 4), mb.tupleOf()))))),
+                mb.call(mb.log(), e.toStr(e.v("r"))));
+        assertIterableEquals(TList.of("drop_odd", "5", "drop_even"), messages);
+    }
+
+    @Test
+    public void test01600ThrowSitesInsideNestedCatchBodyReachOuterCatch() {
+        var mb = new TestMb();
+        var messages = run(
+                mb,
+                mb.bind("a", canary(mb, 2)),
+                mb.tryCatchFinally(
+                        mb.tryCatchFinally(
+                                maybeThrow(mb, true, "b1"),
+                                Opt.some(new TestMb.Catch(
+                                        "e",
+                                        mb.typesString(),
+                                        mb.seqOf(
+                                                setA(mb, 3),
+                                                ifDyn(mb, true, mb.throw_(mb.str("b2"))),
+                                                mb.throw_(mb.str("b3"))))),
+                                Opt.none()),
+                        Opt.some(catchLog(mb, observeA(mb), setA(mb, 2))),
+                        Opt.none()),
+                log(mb, "after"));
+        assertIterableEquals(TList.of("b2", "drop_odd", "after", "drop_even"), messages);
+    }
+
+    @Test
+    public void test01800LoopBodyEndsBreakArrivalsWithDivergedStateRefused() {
+        var mb = new TestMb();
+        assertRefused(program(
+                mb,
+                mb.bind("a", canary(mb, 2)),
+                mb.labeled(
+                        "brk",
+                        mb.loop(mb.seqOf(ifDyn(mb, true, mb.returnLabel("brk")), setA(mb, 3), mb.returnLabel("brk")))),
+                log(mb, "after")));
+    }
+
+    @Test
+    public void test01810LoopBodyEndsBreakScopeNotBodyEndScope() {
+        for (var breaks : TList.of(true, false)) {
+            var mb = new TestMb();
+            var messages = run(
+                    mb,
+                    mb.bind("a", canary(mb, 2)),
+                    mb.labeled(
+                            "out",
+                            mb.seqOf(
+                                    mb.labeled(
+                                            "brk",
+                                            mb.loop(mb.seqOf(
+                                                    setA(mb, 3),
+                                                    ifDyn(mb, breaks, mb.returnLabel("brk")),
+                                                    setA(mb, 2),
+                                                    mb.returnLabel("out")))),
+                                    observeA(mb),
+                                    log(mb, "broke"),
+                                    setA(mb, 2),
+                                    mb.tupleOf())),
+                    log(mb, "after"));
+            var expected =
+                    breaks ? TList.of("drop_odd", "broke", "after", "drop_even") : TList.of("after", "drop_even");
+            assertIterableEquals(expected, messages);
+        }
+    }
+
+    @Test
+    public void test01820LoopWithoutBreakMakesFollowingCodeUnreachable() {
+        var mb = new TestMb();
+        assertRefused(program(
+                mb,
+                mb.labeled("out", mb.seqOf(mb.loop(mb.returnLabel("out")), log(mb, "dead"), mb.tupleOf())),
+                log(mb, "after")));
+    }
+
     private static void assertRefused(TMap<String, SourceModule> modules) {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
