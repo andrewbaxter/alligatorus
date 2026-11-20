@@ -279,15 +279,18 @@ public record JavaDataDescriptor(String value) {
         };
     }
 
+    private static final JavaInternalName DOUBLE_NAME = JavaInternalName.fromClass(Double.class);
+    private static final JavaInternalName FLOAT_NAME = JavaInternalName.fromClass(Float.class);
+
     void longBitsEncode(TList<AbstractInsnNode> out) {
         switch (sortChar()) {
             case 'J' -> {}
             case 'D' ->
                 out.add(new MethodInsnNode(
-                        Opcodes.INVOKESTATIC, "java/lang/Double", "doubleToRawLongBits", "(D)J", false));
+                        Opcodes.INVOKESTATIC, DOUBLE_NAME.value(), "doubleToRawLongBits", "(D)J", false));
             case 'F' -> {
                 out.add(new MethodInsnNode(
-                        Opcodes.INVOKESTATIC, "java/lang/Float", "floatToRawIntBits", "(F)I", false));
+                        Opcodes.INVOKESTATIC, FLOAT_NAME.value(), "floatToRawIntBits", "(F)I", false));
                 out.add(new InsnNode(Opcodes.I2L));
             }
             case 'I', 'Z', 'B', 'S', 'C' -> out.add(new InsnNode(Opcodes.I2L));
@@ -300,10 +303,10 @@ public record JavaDataDescriptor(String value) {
             case 'J' -> {}
             case 'D' ->
                 out.add(new MethodInsnNode(
-                        Opcodes.INVOKESTATIC, "java/lang/Double", "longBitsToDouble", "(J)D", false));
+                        Opcodes.INVOKESTATIC, DOUBLE_NAME.value(), "longBitsToDouble", "(J)D", false));
             case 'F' -> {
                 out.add(new InsnNode(Opcodes.L2I));
-                out.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Float", "intBitsToFloat", "(I)F", false));
+                out.add(new MethodInsnNode(Opcodes.INVOKESTATIC, FLOAT_NAME.value(), "intBitsToFloat", "(I)F", false));
             }
             case 'I', 'Z', 'B', 'S', 'C' -> out.add(new InsnNode(Opcodes.L2I));
             default -> throw new IllegalStateException("JavaDataDescriptor: not a primitive (" + value + ")");
