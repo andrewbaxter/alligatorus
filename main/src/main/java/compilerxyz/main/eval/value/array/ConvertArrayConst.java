@@ -7,7 +7,6 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -36,21 +35,20 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var n = Array.getLength(data);
-        var elements = new TList<CodeDynamicReg>(n);
-        var erb = new Erb(loc);
-        for (int i = 0; i < n; i++) {
-            var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, Array.get(data, i)));
-            if (elementOpt.optIsSome()) elements.add(elementOpt.optUnwrap());
-        }
-        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var elementDesc = JvmSort.descriptor(xx, elementType);
-        var constant = JavaConstArray.fromElements(elementDesc, elements);
-        if (constant.optIsSome()) {
-            var made = b.arrayClone(b.constArray(elementDesc, constant.optUnwrap()));
+        if (n > 0 && JavaConstArray.encodable(elementDesc)) {
+            var values = new TList<Object>(n);
+            for (int i = 0; i < n; i++) values.add(Array.get(data, i));
+            var made = b.arrayClone(b.constArray(elementDesc, JavaConstArray.encode(elementDesc, values)));
             return EResult.ok(DynUtil.regToValue(b.code(), made, dynamic));
         }
+        var erb = new Erb(loc);
         var regs = new TList<JavaBytecodeReg>(n);
-        for (var element : elements) regs.add(b.reg(element));
+        for (int i = 0; i < n; i++) {
+            var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, Array.get(data, i)));
+            if (elementOpt.optIsSome()) regs.add(b.reg(elementOpt.optUnwrap()));
+        }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var made = b.newArray(elementDesc, regs);
         return EResult.ok(DynUtil.regToValue(b.code(), made, dynamic));
     }

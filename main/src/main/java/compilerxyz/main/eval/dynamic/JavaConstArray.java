@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.prelude.annotations.CodegenDescriptor;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import java.nio.ByteBuffer;
@@ -13,8 +14,15 @@ public final class JavaConstArray {
 
     private static final char STRING_SEPARATOR = ',';
 
-    public static Opt<String> fromElements(JavaDataDescriptor element, TList<CodeDynamicReg> elements) {
-        if (elements.isEmpty()) return Opt.none();
+    public static boolean encodable(JavaDataDescriptor element) {
+        if (element.equals(JvmConstants.DESC_STRING)) return true;
+        return switch (element.value()) {
+            case "Z", "B", "S", "I", "J", "F", "D" -> true;
+            default -> false;
+        };
+    }
+
+    public static Opt<TList<Object>> recognize(JavaDataDescriptor element, TList<CodeDynamicReg> elements) {
         var values = new TList<Object>(elements.size());
         for (var e : elements) {
             if (!e.reg().desc.equals(element)) return Opt.none();
@@ -67,68 +75,22 @@ public final class JavaConstArray {
                     return Opt.none();
                 }
             }
-            values.add(value);
-        }
-        var encoder = Base64.getEncoder();
-        int n = values.size();
-        if (element.equals(JvmConstants.DESC_STRING)) {
-            var lengths = ByteBuffer.allocate(n * Integer.BYTES);
-            var text = new StringBuilder();
-            for (var v : values) {
-                switch (v) {
-                    case String str -> {
-                        lengths.putInt(str.length());
-                        text.append(str);
-                    }
-                    default -> {
-                        return Opt.none();
-                    }
+            var isString = element.equals(JvmConstants.DESC_STRING);
+            switch (value) {
+                case String str -> {
+                    if (!isString) return Opt.none();
+                    values.add(str);
                 }
-            }
-            return Opt.some(encoder.encodeToString(lengths.array()) + STRING_SEPARATOR + text);
-        }
-        int width =
-                switch (element.value()) {
-                    case "Z", "B" -> 1;
-                    case "S", "C" -> 2;
-                    case "I", "F" -> 4;
-                    case "J", "D" -> 8;
-                    default -> 0;
-                };
-        if (width == 0) return Opt.none();
-        var buf = ByteBuffer.allocate(n * width);
-        for (var v : values) {
-            switch (v) {
-                case Integer i -> {
-                    switch (element.value()) {
-                        case "Z" -> buf.put((byte) (i != 0 ? 1 : 0));
-                        case "B" -> buf.put((byte) (int) i);
-                        case "S" -> buf.putShort((short) (int) i);
-                        case "C" -> buf.putChar((char) (int) i);
-                        case "I" -> buf.putInt(i);
-                        default -> {
-                            return Opt.none();
-                        }
-                    }
-                }
-                case Long l -> {
-                    if (!element.value().equals("J")) return Opt.none();
-                    buf.putLong(l);
-                }
-                case Float f -> {
-                    if (!element.value().equals("F")) return Opt.none();
-                    buf.putFloat(f);
-                }
-                case Double d -> {
-                    if (!element.value().equals("D")) return Opt.none();
-                    buf.putDouble(d);
+                case Number num -> {
+                    if (isString) return Opt.none();
+                    values.add(element.equals(JavaDataDescriptor.DESC_BOOL) ? (Object) (num.intValue() != 0) : num);
                 }
                 default -> {
                     return Opt.none();
                 }
             }
         }
-        return Opt.some(encoder.encodeToString(buf.array()));
+        return Opt.some(values);
     }
 
     private static boolean flatInsns(JavaBytecode code, TList<JavaBytecodeInsn> out) {
@@ -152,6 +114,35 @@ public final class JavaConstArray {
             case JavaBytecodeGuarded x -> false;
             case JavaBytecodeDefSet x -> false;
         };
+    }
+
+    public static String encode(JavaDataDescriptor element, TList<Object> values) {
+        var encoder = Base64.getEncoder();
+        int n = values.size();
+        if (element.equals(JvmConstants.DESC_STRING)) {
+            var lengths = ByteBuffer.allocate(n * Integer.BYTES);
+            var text = new StringBuilder();
+            for (var v : values) {
+                var str = MustCast.mustCast(String.class, v);
+                lengths.putInt(str.length());
+                text.append(str);
+            }
+            return encoder.encodeToString(lengths.array()) + STRING_SEPARATOR + text;
+        }
+        var buf = ByteBuffer.allocate(n * element.packedWidth());
+        for (var v : values) {
+            switch (element.value()) {
+                case "Z" -> buf.put((byte) (MustCast.mustCast(Boolean.class, v) ? 1 : 0));
+                case "B" -> buf.put(MustCast.mustCast(Number.class, v).byteValue());
+                case "S" -> buf.putShort(MustCast.mustCast(Number.class, v).shortValue());
+                case "I" -> buf.putInt(MustCast.mustCast(Number.class, v).intValue());
+                case "J" -> buf.putLong(MustCast.mustCast(Number.class, v).longValue());
+                case "F" -> buf.putFloat(MustCast.mustCast(Number.class, v).floatValue());
+                case "D" -> buf.putDouble(MustCast.mustCast(Number.class, v).doubleValue());
+                default -> throw new IllegalStateException("JavaConstArray: no constant encoding for " + element);
+            }
+        }
+        return encoder.encodeToString(buf.array());
     }
 
     @CodegenDescriptor

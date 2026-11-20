@@ -152,28 +152,36 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     public CodeDynamicReg emitNew(ExprContext xx, QExprId loc, TList<CodeDynamicReg> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
-        var elementDesc = elementDescriptor(xx);
-        var constant = JavaConstArray.fromElements(elementDesc, elements);
-        if (constant.optIsSome()) {
-            var array = b.constArray(elementDesc, constant.optUnwrap());
-            if (boxedStore) {
-                return b.code(b.invokeStatic(
-                        storeName,
-                        "of",
-                        JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JvmConstants.DESC_OBJECT.arrayOf())),
-                        array));
-            }
-            return b.code(b.invokeStatic(
-                    storeName,
-                    "ofArray",
-                    JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(array.desc)),
-                    b.arrayClone(array)));
+        if (!elements.isEmpty() && elementsEncodable(xx)) {
+            var constants = JavaConstArray.recognize(elementDescriptor(xx), elements);
+            if (constants.optIsSome()) return b.code(emitNewConst(xx, b, constants.optUnwrap()));
         }
         var regs = new TList<JavaBytecodeReg>(elements.size());
         for (var element : elements) regs.add(b.reg(element));
         var list = b.newInstance(storeName, JavaMethodDescriptor.fromConstructorParts(TList.of()));
         for (var reg : regs) b.invokeVirtualVoid(storeName, "add", addDesc, list, reg);
         return b.code(list);
+    }
+
+    public boolean elementsEncodable(ExprContext xx) {
+        return JavaConstArray.encodable(elementDescriptor(xx));
+    }
+
+    public JavaBytecodeReg emitNewConst(ExprContext xx, JavaBytecodeBuilder b, TList<Object> values) {
+        var elementDesc = elementDescriptor(xx);
+        var array = b.constArray(elementDesc, JavaConstArray.encode(elementDesc, values));
+        if (boxedStore) {
+            return b.invokeStatic(
+                    storeName,
+                    "of",
+                    JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JvmConstants.DESC_OBJECT.arrayOf())),
+                    array);
+        }
+        return b.invokeStatic(
+                storeName,
+                "ofArray",
+                JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(array.desc)),
+                b.arrayClone(array));
     }
 
     public JavaBytecodeReg emitStoreCopy(JavaBytecodeBuilder b, JavaBytecodeReg store) {
