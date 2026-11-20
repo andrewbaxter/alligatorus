@@ -180,6 +180,8 @@ public final class BuiltinTreeGen {
                             "aspect_field_id",
                             "aspect_bind_id",
                             "aspect_drop_dynamic_id",
+                            "aspect_reference",
+                            "aspect_reference_id",
                             "aspect_consume_dynamic_id",
                             "aspect_bind_dynamic_id",
                             "aspect_set_id",
