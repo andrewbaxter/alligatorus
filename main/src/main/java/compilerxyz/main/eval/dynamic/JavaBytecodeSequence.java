@@ -31,7 +31,6 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -113,76 +112,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         int lastUse = -1;
         int def = -1;
         RegKind kind = RegKind.DEAD;
-    }
-
-    private static final AtomicLong PENDING_VISITS = new AtomicLong();
-
-    public static long pendingVisits() {
-        return PENDING_VISITS.get();
-    }
-
-    private static final class PendingStack {
-        private final TList<JavaBytecodeReg> regs = new TList<>();
-        private final TList<Integer> below = new TList<>();
-        private final IdentityHashMap<BindingId, Integer> at = new IdentityHashMap<>();
-
-        boolean pendingIsEmpty() {
-            return at.isEmpty();
-        }
-
-        int pendingSize() {
-            return at.size();
-        }
-
-        void pendingPush(JavaBytecodeReg reg) {
-            at.put(reg.key, regs.size());
-            below.add(regs.size());
-            regs.add(reg);
-        }
-
-        int pendingLiveBelow(int index) {
-            int found = index;
-            while (found >= 0 && below.get(found) != found) {
-                found = below.get(found);
-                PENDING_VISITS.incrementAndGet();
-            }
-            int walk = index;
-            while (walk >= 0 && below.get(walk) != walk) {
-                int next = below.get(walk);
-                below.set(walk, found);
-                walk = next;
-            }
-            return found;
-        }
-
-        BindingId pendingKeyAt(int index) {
-            return regs.get(index).key;
-        }
-
-        int pendingTop() {
-            return regs.size() - 1;
-        }
-
-        void pendingRemove(BindingId key) {
-            var index = at.remove(key);
-            if (index == null) throw new AssertionError("stack register is not pending");
-            below.set(index, index - 1);
-            while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
-                regs.removeLast();
-                below.removeLast();
-                PENDING_VISITS.incrementAndGet();
-            }
-        }
-
-        void pendingPopTop() {
-            at.remove(regs.removeLast().key);
-            below.removeLast();
-            while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
-                regs.removeLast();
-                below.removeLast();
-                PENDING_VISITS.incrementAndGet();
-            }
-        }
     }
 
     private record Prefix(int consumer, int arg) {}
@@ -932,7 +861,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var chainStart = new int[flat.size()];
         var argPos = new int[flat.size()][];
         {
-            var stack = new PendingStack();
+            var stack = new JavaBytecodePendingStack();
             for (int i = 0; i < flat.size(); i++) {
                 var item = flat.get(i);
                 var args = argsOf(item);
