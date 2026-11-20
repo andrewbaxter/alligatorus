@@ -64,7 +64,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -96,14 +95,18 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     private static final class Memo<V> {
         private final ReentrantLock lock = new ReentrantLock();
         private Opt<V> value = Opt.none();
+        private long version;
 
-        Result<V, String> memoGet(Predicate<V> current, Supplier<Result<V, String>> compute) {
+        Result<V, String> memoGet(long currentVersion, Supplier<Result<V, String>> compute) {
             lock.lock();
             try {
-                if (value.optIsSome() && current.test(value.optUnwrap())) return Result.ok(value.optUnwrap());
+                if (value.optIsSome() && version == currentVersion) return Result.ok(value.optUnwrap());
                 var computed = compute.get();
                 switch (computed) {
-                    case Result.Ok<V, String> ok -> value = Opt.some(ok.value());
+                    case Result.Ok<V, String> ok -> {
+                        value = Opt.some(ok.value());
+                        version = currentVersion;
+                    }
                     case Result.Err<V, String> err -> {}
                 }
                 return computed;
@@ -170,8 +173,20 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             }
             createTablesLocked();
             Files.createDirectories(remoteDir);
+            partialsSweep();
         } catch (ClassNotFoundException | SQLException | IOException e) {
             throw new RuntimeException("CacheReal: failed to open cache database", e);
+        }
+    }
+
+    private static final String PARTIAL_SUFFIX = ".partial";
+
+    private void partialsSweep() throws IOException {
+        try (var files = Files.list(remoteDir)) {
+            for (var it = files.iterator(); it.hasNext(); ) {
+                var file = it.next();
+                if (file.getFileName().toString().endsWith(PARTIAL_SUFFIX)) Files.delete(file);
+            }
         }
     }
 
@@ -344,13 +359,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     }
 
     private Result<SourceResolved.Module, String> sourceShared(
-            String specKey, Opt<Long> mtime, Supplier<Result<SourceResolved.Module, String>> parse) {
-        return sourceSlot(specKey)
-                .module
-                .memoGet(
-                        cached ->
-                                mtime.optIsNone() || cached.local().optUnwrap().timestampMs() == mtime.optUnwrap(),
-                        parse);
+            String specKey, long version, Supplier<Result<SourceResolved.Module, String>> parse) {
+        return sourceSlot(specKey).module.memoGet(version, parse);
     }
 
     private void remoteBundlesClose() {
@@ -411,7 +421,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     return Result.err("failed to read local source " + l.path() + ": " + e.getMessage());
                 }
                 var specKey = l.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(specKey, Opt.some(mtime), () -> {
+                return widen(sourceShared(specKey, mtime, () -> {
                     byte[] raw;
                     try {
                         raw = Files.readAllBytes(file);
@@ -447,7 +457,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                 return Result.ok(new SourceResolved.File());
                             }
                             var specKey = r.sourceSpecAbsoluteSpecKey();
-                            return widen(sourceShared(specKey, Opt.none(), () -> {
+                            return widen(sourceShared(specKey, 0L, () -> {
                                 SourceModule module;
                                 try {
                                     module = SourceModuleCodec.deserialize(moduleText(blob.bytes()));
@@ -467,13 +477,18 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         return Result.err("remote source is not a bundle but a subpath was requested: " + r.subpath());
                     }
                 }
-                if (bundle.directories().contains(r.subpath().endsWith("/") ? r.subpath() : r.subpath() + "/")) {
-                    return Result.ok(new SourceResolved.Bundle(r));
-                }
+                var subpath = r.subpath();
+                var directory = subpath.endsWith("/") ? subpath : subpath + "/";
+                Result<ZipEntry, String> entryRes = subpath.endsWith("/")
+                        ? Result.err("bundle entry not found: " + subpath)
+                        : bundleEntry(bundle, subpath);
                 ZipEntry entry;
-                switch (bundleEntry(bundle, r.subpath())) {
+                switch (entryRes) {
                     case Result.Ok<ZipEntry, String> ok -> entry = ok.value();
                     case Result.Err<ZipEntry, String> err -> {
+                        if (bundle.directories().contains(directory)) {
+                            return Result.ok(new SourceResolved.Bundle(r));
+                        }
                         return Result.err(err.error());
                     }
                 }
@@ -481,7 +496,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     return Result.ok(new SourceResolved.File());
                 }
                 var entryKey = r.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(entryKey, Opt.none(), () -> {
+                return widen(sourceShared(entryKey, 0L, () -> {
                     byte[] entryBytes;
                     switch (bundleEntryBytes(bundle, entry)) {
                         case Result.Ok<byte[], String> ok -> entryBytes = ok.value();
@@ -509,7 +524,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     private Result<RemoteContent, String> remoteContent(RemoteOrigin origin, TOrderedMap<String, String> headers) {
         return sourceSlot(new SourceSpecAbsolute.Remote(origin, "").sourceSpecAbsoluteSpecKey())
                 .remote
-                .memoGet(cached -> true, () -> {
+                .memoGet(0L, () -> {
                     var file = remoteDir.resolve(HexFormat.of()
                             .formatHex(sha256(origin.remoteOriginKey().getBytes(StandardCharsets.UTF_8))));
                     Result<byte[], String> loaded;
@@ -600,7 +615,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         switch (fetched) {
                             case Result.Ok<byte[], String> ok -> {
                                 try {
-                                    var partial = Files.createTempFile(remoteDir, "fetch", ".partial");
+                                    var partial = Files.createTempFile(remoteDir, "fetch", PARTIAL_SUFFIX);
                                     Files.write(partial, ok.value());
                                     Files.move(
                                             partial,

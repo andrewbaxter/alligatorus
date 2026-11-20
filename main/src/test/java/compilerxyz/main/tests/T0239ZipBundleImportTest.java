@@ -2,6 +2,7 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.stream.JsonWriter;
@@ -137,6 +138,8 @@ public final class T0239ZipBundleImportTest {
             zip.write(stored);
             zip.closeEntry();
             putDeflated(zip, "deep/x/y.txt", "deep".getBytes(StandardCharsets.UTF_8));
+            putDeflated(zip, "dup", "dup-file".getBytes(StandardCharsets.UTF_8));
+            putDeflated(zip, "dup/inner.txt", "dup-inner".getBytes(StandardCharsets.UTF_8));
             zip.putNextEntry(new ZipEntry("emptydir/"));
             zip.closeEntry();
             putDeflated(zip, "top.txt", "first".getBytes(StandardCharsets.UTF_8));
@@ -188,8 +191,17 @@ public final class T0239ZipBundleImportTest {
             for (var dir : TList.of("data", "data/", "deep", "deep/x", "deep/x/", "emptydir", "emptydir/")) {
                 assertEquals("bundle", kind(resolved(cache, origin, dir)), dir);
             }
+            assertEquals("file", kind(resolved(cache, origin, "dup")));
+            assertEquals("bundle", kind(resolved(cache, origin, "dup/")));
             for (var file : TList.of(
-                    "data/big.bin", "data/text.txt", "data/empty.bin", "data/stored.bin", "deep/x/y.txt", "top.txt")) {
+                    "data/big.bin",
+                    "data/text.txt",
+                    "data/empty.bin",
+                    "data/stored.bin",
+                    "deep/x/y.txt",
+                    "top.txt",
+                    "dup",
+                    "dup/inner.txt")) {
                 assertEquals("file", kind(resolved(cache, origin, file)), file);
                 assertArrayEquals(expected.getOpt(file).optUnwrap(), data(cache, origin, file), file);
             }
@@ -205,6 +217,21 @@ public final class T0239ZipBundleImportTest {
                         missing);
             }
             assertEquals(1, served.requests().get());
+        }
+    }
+
+    @Test
+    public void test00150PartialFetchFilesSweptAtOpen(@TempDir Path tmp) throws Exception {
+        var cacheDir = tmp.resolve("cache");
+        var remote = cacheDir.resolve("remote");
+        Files.createDirectories(remote);
+        var stale = remote.resolve("fetch123.partial");
+        Files.write(stale, new byte[] {1, 2, 3});
+        var complete = remote.resolve("00ff");
+        Files.write(complete, new byte[] {4});
+        try (var cache = new CacheReal(cacheDir)) {
+            assertFalse(Files.exists(stale));
+            assertTrue(Files.isRegularFile(complete));
         }
     }
 
