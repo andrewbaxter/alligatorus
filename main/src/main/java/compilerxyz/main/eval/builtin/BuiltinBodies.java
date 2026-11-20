@@ -22,6 +22,7 @@ import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.ReferenceKind;
 import compilerxyz.main.eval.Scope;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
@@ -482,6 +483,16 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.exit_value", scopeId = 5053L)
     public static Target.ExitValue exitValue(boolean carries, CodeValue cv) {
         return new Target.ExitValue(carries, cv);
+    }
+
+    @BuiltinPath(value = "eval.reference_kind_ref", scopeId = 5129L)
+    public static ReferenceKind referenceKindRef() {
+        return new ReferenceKind.Ref();
+    }
+
+    @BuiltinPath(value = "eval.reference_kind_mut", scopeId = 5130L)
+    public static ReferenceKind referenceKindMut() {
+        return new ReferenceKind.Mut();
     }
 
     @BuiltinPath(value = "eval.initial_bind_result", scopeId = 5099L)
