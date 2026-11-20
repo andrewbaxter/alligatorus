@@ -259,6 +259,18 @@ public final class T0244AspectReferenceTest {
     }
 
     @Test
+    public void test00015FieldWriteThroughUnboundKeptMutReachesTheObject() {
+        var res = T0130DropThrowTest.compileOk(modules(e -> TList.of(
+                e.let("r", e.rec(e.p("a", dynInt(e, 5)))),
+                e.mb.set(e.fld(libCall(e, "keep_mut", e.v("r")), "a"), dynInt(e, 9)),
+                logStr(e, e.fld(e.v("r"), "a")),
+                e.let("n", e.rec(e.p("inner", e.rec(e.p("b", dynInt(e, 1)))))),
+                e.mb.set(e.fld(e.fld(libCall(e, "keep_mut", e.v("n")), "inner"), "b"), dynInt(e, 4)),
+                logStr(e, e.fld(e.fld(e.v("n"), "inner"), "b")))));
+        assertIterableEquals(TList.of("9", "4"), T0130DropThrowTest.messages(res));
+    }
+
+    @Test
     public void test00020WriteThroughUnmaterializedMutReachesTheBinding() {
         var res = T0130DropThrowTest.compileOk(modules(e -> TList.of(
                 e.let("x", dynInt(e, 5)),
@@ -296,9 +308,10 @@ public final class T0244AspectReferenceTest {
                 logStr(e, libCall(e, "is_place", e.v("x"))),
                 e.let("r", e.rec(e.p("a", dynInt(e, 1)))),
                 logStr(e, libCall(e, "is_place", e.fld(e.v("r"), "a"))),
+                logStr(e, libCall(e, "is_place", e.fld(libCall(e, "keep_mut", e.v("r")), "a"))),
                 logStr(e, libCall(e, "is_place", dynInt(e, 5))),
                 logStr(e, libCall(e, "is_place", e.intOf(5))))));
-        assertIterableEquals(TList.of("1", "1", "0", "0"), T0130DropThrowTest.messages(res));
+        assertIterableEquals(TList.of("1", "1", "1", "0", "0"), T0130DropThrowTest.messages(res));
     }
 
     @Test

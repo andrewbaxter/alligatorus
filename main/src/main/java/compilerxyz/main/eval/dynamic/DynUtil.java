@@ -183,7 +183,7 @@ public final class DynUtil {
         return switch (source) {
             case ValueDynamicSource.Reg r -> false;
             case ValueDynamicSource.Slot slot -> true;
-            case ValueDynamicSource.Field field -> sourceIsPlace(field.base());
+            case ValueDynamicSource.Field field -> true;
         };
     }
 
@@ -363,9 +363,6 @@ public final class DynUtil {
                 b.store(slot.slot(), newValue);
             }
             case ValueDynamicSource.Field field -> {
-                if (!sourceIsPlace(field)) {
-                    return EResult.err(loc, "Cannot modify a temporary value");
-                }
                 var base = sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass()));
                 var newValue = b.reg(valueDyn);
                 CompositeClassEmitter.slotWrite(b, field.klass(), field.field(), field.desc(), base, newValue);
