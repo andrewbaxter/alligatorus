@@ -1402,7 +1402,10 @@ public final class T0130DropThrowTest {
                 "main",
                 new SourceModule.V1(TList.of(
                         mb.tryCatchFinally(
-                                mb.seqOf(mb.call(mb.log(), mb.str("body")), mb.tupleOf()),
+                                mb.seqOf(
+                                        mb.call(mb.log(), mb.str("body")),
+                                        T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
+                                        mb.tupleOf()),
                                 Opt.some(new TestMb.Catch(
                                         "e",
                                         mb.builtin("types", "string"),

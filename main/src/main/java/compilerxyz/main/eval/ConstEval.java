@@ -1354,16 +1354,17 @@ public final class ConstEval {
                     popByBox(bodyRanScope, catchLevel);
                     var catchArrivals = catchLevel.arrivals;
                     if (catchArrivals.isEmpty()) {
-                        catchEntry = Opt.some(xx.scope.fork());
-                    } else {
-                        var tryLevelCount = xx.scope.levelCount();
-                        for (var arrival : catchArrivals) arrival.popToLevelCount(tryLevelCount);
-                        var catchFirst = catchArrivals.get(0);
-                        var catchRest = new TList<Scope>(catchArrivals.size() - 1);
-                        for (int ai = 1; ai < catchArrivals.size(); ai++) catchRest.add(catchArrivals.get(ai));
-                        if (!erb.mustMerge(catchFirst.merge(xx, loc, catchRest))) yield EResult.errs(erb.errors());
-                        catchEntry = Opt.some(catchFirst);
+                        erb.errPush("catch handler is unreachable: nothing in the try body can throw (no exception"
+                                + " site was registered through eval.exc_dest)");
+                        yield EResult.errs(erb.errors());
                     }
+                    var tryLevelCount = xx.scope.levelCount();
+                    for (var arrival : catchArrivals) arrival.popToLevelCount(tryLevelCount);
+                    var catchFirst = catchArrivals.get(0);
+                    var catchRest = new TList<Scope>(catchArrivals.size() - 1);
+                    for (int ai = 1; ai < catchArrivals.size(); ai++) catchRest.add(catchArrivals.get(ai));
+                    if (!erb.mustMerge(catchFirst.merge(xx, loc, catchRest))) yield EResult.errs(erb.errors());
+                    catchEntry = Opt.some(catchFirst);
                 }
                 Opt<TryCatchClause> catch_ = Opt.none();
                 if (e.catchClause().optIsSome()) {

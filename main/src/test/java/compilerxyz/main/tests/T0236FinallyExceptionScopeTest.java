@@ -322,6 +322,69 @@ public final class T0236FinallyExceptionScopeTest {
                                         Opt.some(mb.seqOf(log(mb, "fin"), mb.tupleOf()))),
                                 Opt.some(catchLog(mb)),
                                 Opt.none()))));
+        assertRefused(modules);
+    }
+
+    @Test
+    public void test01310CatchSitesWithDivergedOuterStateRefused() {
+        var mb = new TestMb();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(moduleSeq(
+                        bindEvenOddType(mb, "MutCanary"),
+                        mb.bind("a", canary(mb, 2)),
+                        mb.tryCatchFinally(
+                                mb.seqOf(maybeThrow(mb, true, "b1"), setA(mb, 3), maybeThrow(mb, false, "b2")),
+                                Opt.some(catchLog(mb)),
+                                Opt.none()))));
+        assertRefused(modules);
+    }
+
+    @Test
+    public void test01400CatchOverBodyThatCannotThrowRefused() {
+        var mb = new TestMb();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        mb.tryCatchFinally(mb.seqOf(log(mb, "body"), mb.tupleOf()), Opt.some(catchLog(mb)), Opt.none()),
+                        log(mb, "after"))));
+        assertRefused(modules);
+    }
+
+    @Test
+    public void test01410CatchOverBodyWhoseThrowsAreAllCaughtInsideRefused() {
+        var mb = new TestMb();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        mb.tryCatchFinally(
+                                mb.tryCatchFinally(maybeThrow(mb, true, "inner"), Opt.some(catchLog(mb)), Opt.none()),
+                                Opt.some(catchLog(mb)),
+                                Opt.none()),
+                        log(mb, "after"))));
+        assertRefused(modules);
+    }
+
+    @Test
+    public void test01420CatchOverBodyThrowingOnlyThroughFinallyAccepted() {
+        var mb = new TestMb();
+        var messages = run(
+                mb,
+                mb.tryCatchFinally(
+                        mb.tryCatchFinally(
+                                maybeThrow(mb, true, "boom"),
+                                Opt.none(),
+                                Opt.some(mb.seqOf(log(mb, "fin"), mb.tupleOf()))),
+                        Opt.some(catchLog(mb)),
+                        Opt.none()),
+                log(mb, "after"));
+        assertIterableEquals(TList.of("fin", "boom", "after"), messages);
+    }
+
+    private static void assertRefused(TMap<String, SourceModule> modules) {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
