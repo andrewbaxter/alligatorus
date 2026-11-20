@@ -15,6 +15,7 @@ import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.DynCursorIndexed;
 import compilerxyz.main.eval.dynamic.DynCursorIterator;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -29,6 +30,7 @@ import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
@@ -83,6 +85,9 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicObject.INSTANCE);

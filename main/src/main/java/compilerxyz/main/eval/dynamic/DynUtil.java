@@ -374,6 +374,50 @@ public final class DynUtil {
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }
 
+    public static EResult<CodeValue> referenceMake(QExprId loc, CodeValue cv) {
+        var vdOpt = runtimeValue(cv);
+        if (vdOpt.optIsNone()) {
+            return EResult.err(loc, "not a place: the value has no runtime place on the dynamic target");
+        }
+        if (!sourceIsPlace(vdOpt.optUnwrap().source())) {
+            return EResult.err(loc, "not a place: a temporary cannot be referenced");
+        }
+        return EResult.ok(cv);
+    }
+
+    public static EResult<CodeValue> referenceRead(QExprId loc, CodeValue cv) {
+        if (runtimeValue(cv).optIsNone()) {
+            return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
+        }
+        return EResult.ok(cv);
+    }
+
+    public static EResult<Code> referenceWrite(ExprContext xx, QExprId loc, CodeValue cv, CodeValue value) {
+        var vdOpt = runtimeValue(cv);
+        if (vdOpt.optIsNone()) {
+            return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
+        }
+        if (!sourceIsPlace(vdOpt.optUnwrap().source())) {
+            return EResult.err(loc, "the dynamic target cannot replace a place through a kept reference");
+        }
+        return switch (dynamicSet(xx, loc, cv, value)) {
+            case EResult.Ok<CodeValue> ok -> EResult.ok(ok.value().code());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
+    }
+
+    public static EResult<CodeValue> referenceMaterialize(ExprContext xx, QExprId loc, CodeValue cv) {
+        var vdOpt = runtimeValue(cv);
+        if (vdOpt.optIsNone()) {
+            return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
+        }
+        return switch (valueReg(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok ->
+                EResult.ok(regToValue(ok.value(), vdOpt.optUnwrap().type()));
+            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+        };
+    }
+
     public static boolean zeroArgSignature(ExprContext xx, Type argType) {
         return Eval.recordIsEmpty(xx, argType);
     }
