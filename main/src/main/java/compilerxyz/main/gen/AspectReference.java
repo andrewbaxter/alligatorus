@@ -16,6 +16,8 @@ import compilerxyz.prelude.annotations.BuiltinPath;
 public interface AspectReference extends Aspect {
     Type aspectReferenceRefType(ExprContext xx, ReferenceKind kind);
 
+    boolean aspectReferenceIsPlace(ExprContext xx, CodeValue cv);
+
     EResult<CodeValue> aspectReferenceMake(ExprContext xx, QExprId loc, CodeValue cv, ReferenceKind kind);
 
     EResult<CodeValue> aspectReferenceRead(ExprContext xx, QExprId loc, CodeValue cv);

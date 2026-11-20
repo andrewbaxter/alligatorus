@@ -8,6 +8,7 @@ import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
@@ -83,6 +84,28 @@ public final class T0244AspectReferenceTest {
                         e.p("description", e.optNone(e.mb.typesString())))));
     }
 
+    private static void constFuncIsPlace(TList<SourceExpr> out, TestMbShorthand e, String name) {
+        var argument = e.fld(e.v("arg"), "argument");
+        var type = e.pipe(cveValue(e, argument), e.fld(e.mb.evalValue(), "type"), e.tup());
+        var lookup = e.call(e.mb.evalAspectLookup(), e.tup(type, aspectRef(e), xx(e)));
+        var isPlace = e.pipe(e.v("asp"), e.fld(aspectRef(e), "is_place"), e.rec(e.p("xx", xx(e)), e.p("cv", argument)));
+        var body = e.mb.matchOf(
+                lookup,
+                e.mb.str("asp"),
+                TList.of(
+                        new TestMb.Branch(e.mb.str("some"), e.ifElse(isPlace, constInt(e, 1), constInt(e, 0))),
+                        new TestMb.Branch(e.mb.str("none"), constInt(e, 0))),
+                Opt.none());
+        out.add(e.let(name, e.callM(e.v("d"), "const_func", e.s(name))));
+        out.add(e.callM(
+                e.v(name),
+                "impl",
+                e.rec(
+                        e.p("impl_body", e.stage(body)),
+                        e.p("exception_type", e.mb.optNoneType()),
+                        e.p("description", e.optNone(e.mb.typesString())))));
+    }
+
     private static SourceExpr readKept(TestMbShorthand e, String kind) {
         return bindEr(
                 e,
@@ -116,7 +139,7 @@ public final class T0244AspectReferenceTest {
     }
 
     private static final TList<String> FUNCS =
-            TList.of("shared_read", "keep_mut", "assign_through", "write_kept_shared", "write_kept_mut");
+            TList.of("shared_read", "keep_mut", "assign_through", "write_kept_shared", "write_kept_mut", "is_place");
 
     private static TMap<String, SourceModule> modules(Function<TestMbShorthand, TList<SourceExpr>> main) {
         var e = new TestMbShorthand();
@@ -163,6 +186,7 @@ public final class T0244AspectReferenceTest {
                                         le.rec(
                                                 le.p("code", le.call(le.mb.builtin("eval", "code_none"), loc(le))),
                                                 le.p("value", cveValue(le, le.fld(le.v("arg"), "argument"))))))));
+        constFuncIsPlace(lbody, le, "is_place");
         lbody.add(le.finish(le.v("d")));
         lbody.add(le.ret(le.rec(exported.toArray(TestMbShorthand.P[]::new))));
         var modules = new TMap<String, SourceModule>();
@@ -263,6 +287,18 @@ public final class T0244AspectReferenceTest {
         assertCompileFails(modules(e -> TList.of(
                 e.let("l", e.listNew(e.mb.typesInt(), dynInt(e, 1))),
                 e.let("l2", libCall(e, "write_kept_mut", e.v("l"))))));
+    }
+
+    @Test
+    public void test00045IsPlaceOfBindingAndPartNotTemporaryOrConstant() {
+        var res = T0130DropThrowTest.compileOk(modules(e -> TList.of(
+                e.let("x", dynInt(e, 5)),
+                logStr(e, libCall(e, "is_place", e.v("x"))),
+                e.let("r", e.rec(e.p("a", dynInt(e, 1)))),
+                logStr(e, libCall(e, "is_place", e.fld(e.v("r"), "a"))),
+                logStr(e, libCall(e, "is_place", dynInt(e, 5))),
+                logStr(e, libCall(e, "is_place", e.intOf(5))))));
+        assertIterableEquals(TList.of("1", "1", "0", "0"), T0130DropThrowTest.messages(res));
     }
 
     @Test

@@ -374,13 +374,16 @@ public final class DynUtil {
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }
 
-    public static EResult<CodeValue> referenceMake(QExprId loc, CodeValue cv) {
+    public static boolean referenceIsPlace(CodeValue cv) {
         var vdOpt = runtimeValue(cv);
-        if (vdOpt.optIsNone()) {
-            return EResult.err(loc, "not a place: the value has no runtime place on the dynamic target");
-        }
-        if (!sourceIsPlace(vdOpt.optUnwrap().source())) {
-            return EResult.err(loc, "not a place: a temporary cannot be referenced");
+        return vdOpt.optIsSome() && sourceIsPlace(vdOpt.optUnwrap().source());
+    }
+
+    public static EResult<CodeValue> referenceMake(QExprId loc, CodeValue cv) {
+        if (!referenceIsPlace(cv)) {
+            return EResult.err(
+                    loc,
+                    "not a place: the value is a constant or a temporary, it has no runtime place on the dynamic target");
         }
         return EResult.ok(cv);
     }

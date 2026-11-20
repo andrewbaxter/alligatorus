@@ -17,6 +17,11 @@ public record AspectReferenceDynamicSlot(Type type) implements AspectReference {
     }
 
     @Override
+    public boolean aspectReferenceIsPlace(ExprContext xx, CodeValue cv) {
+        return DynUtil.referenceIsPlace(cv);
+    }
+
+    @Override
     public EResult<CodeValue> aspectReferenceMake(ExprContext xx, QExprId loc, CodeValue cv, ReferenceKind kind) {
         return DynUtil.referenceMake(loc, cv);
     }
