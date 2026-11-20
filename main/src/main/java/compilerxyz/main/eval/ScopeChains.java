@@ -34,13 +34,12 @@ public final class ScopeChains {
             Opt<ScopeLevel.Labeled> target,
             Opt<Type> argument,
             TList<ScopeLevel.Arrival> returns) {
-        var levels = xx.scope.levels;
         var cleanups = new TList<ScopeLevel>();
         Opt<JumpKey> terminal = Opt.none();
         boolean reached = target.optIsNone();
         boolean landing = false;
-        for (int i = levels.size() - 1; i >= 0; i--) {
-            var level = levels.get(i);
+        for (int i = xx.scope.levelCount() - 1; i >= 0; i--) {
+            var level = xx.scope.levelAt(i);
             boolean done = false;
             switch (level) {
                 case ScopeLevel.Entry entry -> {
@@ -50,7 +49,7 @@ public final class ScopeChains {
                 case ScopeLevel.Finally finally_ -> {
                     var dropStates = new TList<Long>();
                     for (int j = i - 1; j >= 0; j--) {
-                        var below = levels.get(j);
+                        var below = xx.scope.levelAt(j);
                         if (exitStops(target, below)) break;
                         switch (below) {
                             case ScopeLevel.Entry entry -> {
@@ -62,14 +61,15 @@ public final class ScopeChains {
                             case ScopeLevel.Catch catch_ -> {}
                         }
                     }
-                    var argumentIdx = finally_.scopeLevelEmission().argumentIntern(xx, argument);
                     Opt<ScopeLevel.FinallyPending> found = Opt.none();
-                    for (var pending : finally_.pending) {
+                    for (var pending : finally_.landing.pending) {
                         if (pending.target.optIsSome() != target.optIsSome()) continue;
                         if (target.optIsSome()
                                 && pending.target.optUnwrap().scopeLevelEmission().id
                                         != target.optUnwrap().scopeLevelEmission().id) continue;
-                        if (pending.argumentIdx != argumentIdx) continue;
+                        if (pending.argument.optIsSome() != argument.optIsSome()) continue;
+                        if (argument.optIsSome()
+                                && !pending.argument.optUnwrap().typeIsEqual(xx, argument.optUnwrap())) continue;
                         if (pending.dropStates.size() != dropStates.size()) continue;
                         boolean same = true;
                         for (int k = 0; k < dropStates.size() && same; k++) {
@@ -85,8 +85,8 @@ public final class ScopeChains {
                     if (found.optIsSome()) {
                         pending = found.optUnwrap();
                     } else {
-                        pending = new ScopeLevel.FinallyPending(new JumpKey(), target, argumentIdx, dropStates);
-                        finally_.pending.add(pending);
+                        pending = new ScopeLevel.FinallyPending(new JumpKey(), target, argument, dropStates);
+                        finally_.landing.pending.add(pending);
                     }
                     pending.arrivals.add(xx.scope.fork());
                     pending.returns.addAll(returns);
@@ -96,7 +96,7 @@ public final class ScopeChains {
                 case ScopeLevel.Catch catch_ -> {
                     if (exitStops(target, catch_)) {
                         terminal = Opt.some(catch_.handler);
-                        catch_.arrivals.add(xx.scope.fork());
+                        catch_.landing.arrivals.add(xx.scope.fork());
                         done = true;
                     }
                 }
@@ -187,13 +187,13 @@ public final class ScopeChains {
 
     @BuiltinPath(value = "eval.drop_scope", scopeId = 5125L)
     public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
-        var levels = xx.scope.levels;
-        var bindings = new TList<Opt<Binding>>(levels.size());
-        for (int i = levels.size() - 1; i >= 0; i--) bindings.add(levelBinding(levels.get(i), fork));
+        var count = xx.scope.levelCount();
+        var bindings = new TList<Opt<Binding>>(count);
+        for (int i = count - 1; i >= 0; i--) bindings.add(levelBinding(xx.scope.levelAt(i), fork));
         var codes = new TList<Code>();
         var erb = new Erb(loc);
-        for (int i = levels.size() - 1; i >= 0; i--) {
-            var codeOpt = erb.mustEr(levelDrop(xx, loc, levels.get(i), bindings.get(levels.size() - 1 - i)));
+        for (int i = count - 1; i >= 0; i--) {
+            var codeOpt = erb.mustEr(levelDrop(xx, loc, xx.scope.levelAt(i), bindings.get(count - 1 - i)));
             if (codeOpt.optIsNone()) continue;
             var code = codeOpt.optUnwrap();
             if (code.optIsSome()) codes.add(code.optUnwrap());

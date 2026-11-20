@@ -1300,16 +1300,13 @@ public final class ConstEval {
                 }
                 ScopeLevel.Finally finallyLevel = null;
                 if (e.finallyBlock().optIsSome()) {
-                    finallyLevel = new ScopeLevel.Finally(new TList<>(), new ScopeLevel.Emission(xx.vx.nextEmission()));
-                    xx.scope.levels.add(finallyLevel);
+                    finallyLevel = xx.scope.pushFinally();
                 }
                 ScopeLevel.Catch catchLevel = null;
                 JumpKey handlerKey = null;
                 if (e.catchClause().optIsSome()) {
                     handlerKey = new JumpKey();
-                    catchLevel = new ScopeLevel.Catch(
-                            handlerKey, new ScopeLevel.Emission(xx.vx.nextEmission()), new TList<>());
-                    xx.scope.levels.add(catchLevel);
+                    catchLevel = xx.scope.pushCatch(handlerKey);
                 }
                 var bodyXx = new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, bodyExcType, xx.site);
                 var bodyResultKept = erb.mustErKeep(constEval(bodyXx, e.body()));
@@ -1352,7 +1349,7 @@ public final class ConstEval {
                 if (catchLevel != null) {
                     popByBox(xx.scope, catchLevel);
                     popByBox(bodyRanScope, catchLevel);
-                    var catchArrivals = catchLevel.arrivals;
+                    var catchArrivals = catchLevel.landing.arrivals;
                     if (catchArrivals.isEmpty()) {
                         erb.errPush("catch handler is unreachable: nothing in the try body can throw (no exception"
                                 + " site was registered through eval.exc_dest)");
@@ -1441,7 +1438,7 @@ public final class ConstEval {
                     if (normalOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var emission = finallyLevel.scopeLevelEmission();
                     var finallyBase = xx.scope.levelCount();
-                    for (var pendingEntry : finallyLevel.pending) {
+                    for (var pendingEntry : finallyLevel.landing.pending) {
                         var arrivals = pendingEntry.arrivals;
                         for (var arrival : arrivals) arrival.popToLevelCount(finallyBase);
                         var siteScope = arrivals.get(0);
@@ -1452,9 +1449,7 @@ public final class ConstEval {
                                 siteScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
                         var siteOpt = constEvalFinally(siteXx, loc, finExpr, erb);
                         if (siteOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        Opt<Type> argument = pendingEntry.argumentIdx < 0
-                                ? Opt.none()
-                                : Opt.some(emission.argumentType(pendingEntry.argumentIdx));
+                        var argument = pendingEntry.argument;
                         var nextOpt = erb.mustEr(
                                 ScopeChains.exitDest(siteXx, loc, pendingEntry.target, argument, pendingEntry.returns));
                         if (nextOpt.optIsNone()) yield EResult.errs(erb.errors());
@@ -1472,7 +1467,7 @@ public final class ConstEval {
                         }
                         emission.blocks().add(nodeResOk.optUnwrap());
                     }
-                    finallyLevel.pending.clear();
+                    finallyLevel.landing.pending.clear();
                     finallyNormal = Opt.some(normalOpt.optUnwrap());
                 }
                 var tryOpt = erb.mustErMaybeUnreachable(xx.target.targetTryCatchFinally(
@@ -1525,8 +1520,8 @@ public final class ConstEval {
                     valCv = new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE);
                 }
                 ScopeLevel.Labeled target = null;
-                for (int i = xx.scope.levels.size() - 1; i >= 0 && target == null; i--) {
-                    var level = xx.scope.levels.get(i);
+                for (int i = xx.scope.levelCount() - 1; i >= 0 && target == null; i--) {
+                    var level = xx.scope.levelAt(i);
                     switch (level) {
                         case ScopeLevel.Labeled lb -> {
                             if (e.label().optIsSome()) {
@@ -1919,7 +1914,7 @@ public final class ConstEval {
             pendingDiscard = null;
         }
         for (int i = entries.size() - 1; i >= 0; i--) {
-            var top = xx.scope.levels.get(xx.scope.levels.size() - 1);
+            var top = xx.scope.levelTop();
             ScopeLevel.Entry current;
             switch (top) {
                 case ScopeLevel.Entry en -> current = en;
@@ -1935,7 +1930,7 @@ public final class ConstEval {
             }
             var dropOpt = erb.mustEr(Eval.dropBinding(xx, loc, current.binding));
             var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks(), erb);
-            xx.scope.levels.removeLast();
+            xx.scope.pop();
             if (dropOpt.optIsNone() || spliceOpt.optIsNone()) {
                 failed = true;
                 continue;
@@ -2013,7 +2008,8 @@ public final class ConstEval {
         var codes = new TList<Code>();
         codes.add(ev.cv().code());
         boolean landings = false;
-        for (var level : sited.scope.levels) {
+        for (int i = 0; i < sited.scope.levelCount(); i++) {
+            var level = sited.scope.levelAt(i);
             if (level.scopeLevelEmission().blocksEmpty()) continue;
             landings = true;
             var spliceOpt = blocksSplice(sited, loc, level.scopeLevelEmission().blocks(), erb);
@@ -2084,8 +2080,8 @@ public final class ConstEval {
 
     private static TList<Code> operandPendingClose(ExprContext xx, int operandBase) {
         var blocks = new TList<Code>();
-        for (int i = operandBase; i < xx.scope.levels.size(); i++) {
-            switch (xx.scope.levels.get(i)) {
+        for (int i = operandBase; i < xx.scope.levelCount(); i++) {
+            switch (xx.scope.levelAt(i)) {
                 case ScopeLevel.Temp temp ->
                     blocks.addAll(temp.scopeLevelEmission().blocks());
                 case ScopeLevel.Entry en ->
@@ -2128,7 +2124,7 @@ public final class ConstEval {
     }
 
     private static Opt<Code> entryDrop(ExprContext xx, QExprId loc, Erb erb, Scope ranScope, ScopeLevel.Entry entry) {
-        var top = ranScope.levels.get(ranScope.levels.size() - 1);
+        var top = ranScope.levelTop();
         ScopeLevel.Entry current;
         switch (top) {
             case ScopeLevel.Entry en -> current = en;
@@ -2148,7 +2144,7 @@ public final class ConstEval {
     }
 
     private static void popByBox(Scope scope, ScopeLevel level) {
-        var top = scope.levels.removeLast();
+        var top = scope.pop();
         if (top.scopeLevelEmission().id != level.scopeLevelEmission().id) {
             throw new AssertionError("scope level pop does not match the owning level");
         }
@@ -2189,7 +2185,7 @@ public final class ConstEval {
         }
         var inner = innerOpt.optUnwrap();
         xx.scope.adopt(inner.scope());
-        var topLevelRaw = xx.scope.levels.get(xx.scope.levels.size() - 1);
+        var topLevelRaw = xx.scope.levelTop();
         ScopeLevel.Labeled top;
         switch (topLevelRaw) {
             case ScopeLevel.Labeled lb -> top = lb;
@@ -2201,7 +2197,7 @@ public final class ConstEval {
         if (top.scopeLevelEmission().id != level.scopeLevelEmission().id) {
             throw new AssertionError("labeledConsume: consumer level is not on top");
         }
-        xx.scope.levels.removeLast();
+        xx.scope.pop();
         var innerCv = inner.cv();
         var arrivals = level.landing.arrivals;
         if (!arrivals.isEmpty()
