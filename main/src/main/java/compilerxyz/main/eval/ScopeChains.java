@@ -1,6 +1,7 @@
 package compilerxyz.main.eval;
 
 import compilerxyz.main.gen.Binding;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -33,11 +34,11 @@ public final class ScopeChains {
             QExprId loc,
             Opt<ScopeLevel.Labeled> target,
             Opt<Type> argument,
-            TList<ScopeLevel.Arrival> returns) {
+            TList<Opt<Value>> returns) {
         var cleanups = new TList<ScopeLevel>();
         Opt<JumpKey> terminal = Opt.none();
         boolean reached = target.optIsNone();
-        boolean landing = false;
+        Opt<ScopeLevel.Landing> landing = Opt.none();
         for (int i = xx.scope.levelCount() - 1; i >= 0; i--) {
             var level = xx.scope.levelAt(i);
             boolean done = false;
@@ -103,7 +104,7 @@ public final class ScopeChains {
                 case ScopeLevel.Labeled labeled -> {
                     if (exitStops(target, labeled)) {
                         terminal = Opt.some(labeled.end);
-                        landing = true;
+                        landing = Opt.some(labeled.landing);
                         done = true;
                     }
                 }
@@ -179,8 +180,10 @@ public final class ScopeChains {
             emission.dests().put(key, resolved);
             parent = resolved;
         }
-        if (landing) {
-            for (var site : returns) site.scope = xx.scope.fork();
+        if (landing.optIsSome()) {
+            for (var value : returns) {
+                landing.optUnwrap().arrivals.add(new ScopeLevel.Arrival(value, xx.scope.fork()));
+            }
         }
         return EResult.ok(parent);
     }

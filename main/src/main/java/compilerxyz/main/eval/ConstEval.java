@@ -715,8 +715,8 @@ public final class ConstEval {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
                         }
+                        xx.scope.adopt(bodyRanScope);
                     }
-                    xx.scope.adopt(bodyRanScope);
                     if (bodyCv.value().optIsSome()) {
                         var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, loc, bodyCv));
                         if (dropOpt.optIsNone()) {
@@ -1565,7 +1565,7 @@ public final class ConstEval {
                 Opt<Type> argument = Opt.none();
                 if (retValue.optIsSome()) {
                     if (target.landing.resultType.optIsNone()) {
-                        if (!target.landing.arrivals.isEmpty()) {
+                        if (target.landing.sites != 0) {
                             erb.errPush(
                                     "return: this return yields a value but an earlier return in the block does not");
                             yield EResult.errs(erb.errors());
@@ -1599,14 +1599,13 @@ public final class ConstEval {
                     erb.errPush("return: this return yields no value but an earlier return in the block does");
                     yield EResult.errs(erb.errors());
                 }
-                var arrival = new ScopeLevel.Arrival(retValue, xx.scope.fork());
+                target.landing.sites++;
                 var destResOk =
-                        erb.mustEr(ScopeChains.exitDest(xx, loc, Opt.some(target), argument, TList.of(arrival)));
+                        erb.mustEr(ScopeChains.exitDest(xx, loc, Opt.some(target), argument, TList.of(retValue)));
                 if (destResOk.optIsNone()) {
                     yield EResult.errs(erb.errors());
                 }
                 var dest = destResOk.optUnwrap().optUnwrap();
-                target.landing.arrivals.add(arrival);
                 var exitOpt = erb.mustEr(xx.target.targetExit(xx, loc, dest, argument, valCv));
                 if (exitOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var cv = new CodeValue(exitOpt.optUnwrap(), EvalOutcome.CONTROL_ENDED);
@@ -2200,6 +2199,9 @@ public final class ConstEval {
         xx.scope.pop();
         var innerCv = inner.cv();
         var arrivals = level.landing.arrivals;
+        if (arrivals.size() != level.landing.sites) {
+            throw new AssertionError("labeledConsume: a return site is still pending in an unresolved finally");
+        }
         if (!arrivals.isEmpty()
                 && level.landing.resultType.optIsSome()
                 && innerCv.value().optIsSome()) {
@@ -2248,8 +2250,8 @@ public final class ConstEval {
         if (!arrivals.isEmpty()) {
             var arrivalScopes = new TList<Scope>(arrivals.size());
             for (var a : arrivals) {
-                a.scope.popToLevelCount(baseLevelCount);
-                arrivalScopes.add(a.scope);
+                a.scope().popToLevelCount(baseLevelCount);
+                arrivalScopes.add(a.scope());
             }
             if (fallsThrough) {
                 var mergeRes = xx.scope.merge(xx, loc, arrivalScopes);
@@ -2270,7 +2272,8 @@ public final class ConstEval {
             }
         }
         var code = innerCv.code();
-        Opt<Value> resultValue = arrivals.isEmpty() ? innerCv.value() : arrivals.get(0).value;
+        Opt<Value> resultValue =
+                arrivals.isEmpty() ? innerCv.value() : arrivals.get(0).value();
         if (!arrivals.isEmpty() || !blocks.isEmpty()) {
             var parts = new TList<Code>();
             if (fallsThrough && argument.optIsSome()) {
