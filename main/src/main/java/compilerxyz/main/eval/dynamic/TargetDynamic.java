@@ -475,6 +475,14 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
+    public EResult<CodeValue> targetCondition(ExprContext xx, QExprId loc, CodeValue cv) {
+        return switch (DynUtil.materialize(xx, loc, new TypeBoolDynamic(), cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(DynUtil.regToValue(ok.value(), new TypeBoolDynamic()));
+            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+        };
+    }
+
+    @Override
     public EResult<CodeValue> targetIf(ExprContext xx, QExprId loc, TList<IfBranch> conditions, Opt<CodeValue> else_) {
         var rawArms = new TList<CodeValue>();
         for (var branch : conditions) rawArms.add(branch.body);

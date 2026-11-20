@@ -1086,7 +1086,12 @@ public final class ConstEval {
                             conditionsEvaluated.add(new IfEval(val, cond, branch.body()));
                         } else {
                             allConst = false;
-                            conditionsEvaluated.add(new IfEval(false, cond, branch.body()));
+                            var convertedOpt = erb.mustErCv(xx.target.targetCondition(xx, loc, cond));
+                            if (convertedOpt.optIsNone()) {
+                                condsFailed = true;
+                                continue;
+                            }
+                            conditionsEvaluated.add(new IfEval(false, convertedOpt.optUnwrap(), branch.body()));
                         }
                     }
                     if (condsFailed) {

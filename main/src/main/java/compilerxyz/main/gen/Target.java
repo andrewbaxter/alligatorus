@@ -66,6 +66,8 @@ public interface Target {
             TList<CodeValue> lowerValues,
             TList<CodeValue> graftValues);
 
+    EResult<CodeValue> targetCondition(ExprContext xx, QExprId loc, CodeValue cv);
+
     EResult<CodeValue> targetIf(ExprContext xx, QExprId loc, TList<IfBranch> conditions, Opt<CodeValue> else_);
 
     EResult<CodeValue> targetLoop(ExprContext xx, QExprId loc, CodeValue body);
