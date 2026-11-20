@@ -42,17 +42,21 @@ public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
         if (ConstHost.packedDescriptor(xx, type.elementType).optIsSome()) {
             return ConstHost.loadDataCopy(xx, loc, cv, dynamic, host, dynamic::emitStoreCopy);
         }
+        var hostElements = TypeListConst.hostElements(host);
+        var b = new JavaBytecodeBuilder(loc);
+        var carryRes = b.addCode(loc, cv.code());
+        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+        if (!hostElements.isEmpty() && dynamic.elementsEncodable(xx)) {
+            return EResult.ok(DynUtil.regToValue(b.code(), dynamic.emitNewConst(xx, b, hostElements), dynamic));
+        }
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
         var elements = new TList<CodeDynamicReg>();
         var erb = new Erb(loc);
-        for (var data : TypeListConst.hostElements(host)) {
+        for (var data : hostElements) {
             var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, data));
             if (elementOpt.optIsSome()) elements.add(elementOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var b = new JavaBytecodeBuilder(loc);
-        var carryRes = b.addCode(loc, cv.code());
-        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var made = dynamic.emitNew(xx, loc, elements);
         return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), dynamic));
     }

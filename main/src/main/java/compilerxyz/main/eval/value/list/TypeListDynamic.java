@@ -152,28 +152,36 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     public CodeDynamicReg emitNew(ExprContext xx, QExprId loc, TList<CodeDynamicReg> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
-        var elementDesc = elementDescriptor(xx);
-        var constant = JavaConstArray.fromElements(elementDesc, elements);
-        if (constant.optIsSome()) {
-            var array = b.constArray(elementDesc, constant.optUnwrap());
-            if (boxedStore) {
-                return b.code(b.invokeStatic(
-                        storeName,
-                        "of",
-                        JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JvmConstants.DESC_OBJECT.arrayOf())),
-                        array));
-            }
-            return b.code(b.invokeStatic(
-                    storeName,
-                    "ofArray",
-                    JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(array.desc)),
-                    b.arrayClone(array)));
+        if (!elements.isEmpty() && elementsEncodable(xx)) {
+            var constants = JavaConstArray.recognize(elementDescriptor(xx), elements);
+            if (constants.optIsSome()) return b.code(emitNewConst(xx, b, constants.optUnwrap()));
         }
         var regs = new TList<JavaBytecodeReg>(elements.size());
         for (var element : elements) regs.add(b.reg(element));
         var list = b.newInstance(storeName, JavaMethodDescriptor.fromConstructorParts(TList.of()));
         for (var reg : regs) b.invokeVirtualVoid(storeName, "add", addDesc, list, reg);
         return b.code(list);
+    }
+
+    public boolean elementsEncodable(ExprContext xx) {
+        return JavaConstArray.encodable(elementDescriptor(xx));
+    }
+
+    public JavaBytecodeReg emitNewConst(ExprContext xx, JavaBytecodeBuilder b, TList<Object> values) {
+        var elementDesc = elementDescriptor(xx);
+        var array = b.constArray(elementDesc, JavaConstArray.encode(elementDesc, values));
+        if (boxedStore) {
+            return b.invokeStatic(
+                    storeName,
+                    "of",
+                    JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JvmConstants.DESC_OBJECT.arrayOf())),
+                    array);
+        }
+        return b.invokeStatic(
+                storeName,
+                "ofArray",
+                JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(array.desc)),
+                b.arrayClone(array));
     }
 
     public JavaBytecodeReg emitStoreCopy(JavaBytecodeBuilder b, JavaBytecodeReg store) {
@@ -310,6 +318,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
+        if (elementsDrop(xx)) return elementsMoveRefused(loc, sourceType, this);
         var sourceElementDesc = JvmSort.descriptor(xx, sourceElementType);
         var arrayDesc = sourceElementDesc.arrayOf();
         var storeDesc = storeDescriptor();
@@ -361,7 +370,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return EResult.ok(DynUtil.regToValue(b.code(), b.load(listSlot, storeDesc), this));
     }
 
-    private static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
+    static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
         return source.typeCanCastTo(xx, loc, dest) || dest.typeCanCastFrom(xx, loc, source);
     }
 
@@ -386,9 +395,21 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return arrayOpt.optIsSome() && canConvert(xx, loc, elementType, arrayOpt.optUnwrap().elementType);
     }
 
+    private boolean elementsDrop(ExprContext xx) {
+        return GenAspectDropDynamic.getMaybe(xx, elementType).optIsSome();
+    }
+
+    private EResult<CodeValue> elementsMoveRefused(QExprId loc, Type sourceType, Type destType) {
+        return EResult.err(
+                loc,
+                sourceType.typeDesc() + " as " + destType.typeDesc() + ": the elements (" + elementType.typeDesc()
+                        + ") drop; this target cannot move a container's elements and copying them would drop each twice");
+    }
+
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var array = destArray(xx, destType).optUnwrap();
+        if (elementsDrop(xx)) return elementsMoveRefused(loc, this, destType);
         var destElementType = array.elementType;
         var destElementDesc = JvmSort.descriptor(xx, destElementType);
         var arrayDesc = array.descriptor(xx);

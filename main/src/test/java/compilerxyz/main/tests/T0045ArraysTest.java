@@ -291,4 +291,27 @@ public final class T0045ArraysTest {
                 e.foreach(e.v("i"), "x", logStr(e, e.v("x"))))));
         assertIterableEquals(TList.of("104", "-61", "-87", "104", "-61", "-87", "1000"), logs);
     }
+
+    @Test
+    public void test00100DroppingListElementsRefused() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.let("canary", e.lower(T0130DropThrowTest.makeCanaryInstance(mb, "Canary", "dropped"))),
+                        e.let(
+                                "l",
+                                e.listNew(
+                                        e.v("canary"),
+                                        mb.as(mb.as(e.s("a"), mb.typesString()), e.v("canary")),
+                                        mb.as(mb.as(e.s("b"), mb.typesString()), e.v("canary")))),
+                        e.let("a", mb.as(e.v("l"), e.call(mb.typesArray(), e.v("canary")))),
+                        logStr(e, e.fld(e.v("a"), "len")))));
+        switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compiled");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {}
+        }
+    }
 }
