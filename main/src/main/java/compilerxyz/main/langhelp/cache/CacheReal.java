@@ -63,6 +63,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
@@ -73,6 +74,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     private final Connection conn;
     private final Path remoteDir;
+    private final Path partialDir;
+    private final AtomicLong partialCounter = new AtomicLong();
     private final Object dbLock = new Object();
     private final HttpClient http =
             HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
@@ -156,6 +159,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     public CacheReal(Path dir) {
         remoteDir = dir.resolve("remote");
+        partialDir = dir.resolve("partial");
         try {
             Class.forName("org.sqlite.JDBC");
             Files.createDirectories(dir);
@@ -173,20 +177,27 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             }
             createTablesLocked();
             Files.createDirectories(remoteDir);
-            partialsSweep();
+            Files.createDirectories(partialDir);
         } catch (ClassNotFoundException | SQLException | IOException e) {
             throw new RuntimeException("CacheReal: failed to open cache database", e);
         }
     }
 
-    private static final String PARTIAL_SUFFIX = ".partial";
+    private Path partialNew() {
+        return partialDir.resolve(ProcessHandle.current().pid() + "-" + partialCounter.getAndIncrement() + ".partial");
+    }
 
-    private void partialsSweep() throws IOException {
-        try (var files = Files.list(remoteDir)) {
-            for (var it = files.iterator(); it.hasNext(); ) {
-                var file = it.next();
-                if (file.getFileName().toString().endsWith(PARTIAL_SUFFIX)) Files.delete(file);
+    private static void partialStore(Path partial, byte[] bytes, Path file) {
+        try {
+            Files.write(partial, bytes);
+            Files.move(partial, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            try {
+                Files.deleteIfExists(partial);
+            } catch (IOException discard) {
+                e.addSuppressed(discard);
             }
+            throw new RuntimeException("CacheReal.storeRemote " + file, e);
         }
     }
 
@@ -613,19 +624,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                     case Result.Err<byte[], String> err -> " failed";
                                 });
                         switch (fetched) {
-                            case Result.Ok<byte[], String> ok -> {
-                                try {
-                                    var partial = Files.createTempFile(remoteDir, "fetch", PARTIAL_SUFFIX);
-                                    Files.write(partial, ok.value());
-                                    Files.move(
-                                            partial,
-                                            file,
-                                            StandardCopyOption.ATOMIC_MOVE,
-                                            StandardCopyOption.REPLACE_EXISTING);
-                                } catch (IOException e) {
-                                    throw new RuntimeException("CacheReal.storeRemote " + file, e);
-                                }
-                            }
+                            case Result.Ok<byte[], String> ok -> partialStore(partialNew(), ok.value(), file);
                             case Result.Err<byte[], String> err -> {}
                         }
                         loaded = fetched;

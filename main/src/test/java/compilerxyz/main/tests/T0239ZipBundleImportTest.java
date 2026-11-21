@@ -2,7 +2,7 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.stream.JsonWriter;
@@ -221,17 +221,23 @@ public final class T0239ZipBundleImportTest {
     }
 
     @Test
-    public void test00150PartialFetchFilesSweptAtOpen(@TempDir Path tmp) throws Exception {
+    public void test00150AnotherProcessPartialFetchSurvivesOpenAndFetch(@TempDir Path tmp) throws Exception {
         var cacheDir = tmp.resolve("cache");
-        var remote = cacheDir.resolve("remote");
-        Files.createDirectories(remote);
-        var stale = remote.resolve("fetch123.partial");
-        Files.write(stale, new byte[] {1, 2, 3});
-        var complete = remote.resolve("00ff");
-        Files.write(complete, new byte[] {4});
-        try (var cache = new CacheReal(cacheDir)) {
-            assertFalse(Files.exists(stale));
-            assertTrue(Files.isRegularFile(complete));
+        var zip = mixedZip();
+        try (var served = serve(zip);
+                var first = new CacheReal(cacheDir)) {
+            var partial = cacheDir.resolve("partial").resolve("1-0.partial");
+            Files.write(partial, new byte[] {1, 2, 3});
+            try (var second = new CacheReal(cacheDir)) {
+                assertTrue(Files.isRegularFile(partial));
+                assertArrayEquals(zip, data(second, served.origin(), ""));
+                assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(partial));
+                try (var left = Files.list(cacheDir.resolve("partial"))) {
+                    assertIterableEquals(TList.of(partial), TList.from(left.toList()));
+                }
+            }
+            assertArrayEquals(zip, data(first, served.origin(), ""));
+            assertEquals(1, served.requests().get());
         }
     }
 
