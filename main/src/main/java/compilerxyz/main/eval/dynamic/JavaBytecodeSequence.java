@@ -31,6 +31,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Function;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -1171,12 +1172,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var handlerLabels = new IdentityHashMap<JumpKey, Label>();
         var labelCopies = new IdentityHashMap<Label, Label>();
         var paramSlots = new IdentityHashMap<JavaBytecodeReg, Integer>();
-        for (var e : landParams.entrySet()) {
-            for (var p : e.getValue()) {
-                if (regField(part, p).optIsSome()) continue;
-                paramSlots.put(p, slots.permanent(p.desc.isWide()));
-            }
-        }
+        Function<JavaBytecodeReg, Integer> paramSlot =
+                p -> paramSlots.computeIfAbsent(p, q -> slots.permanent(q.desc.isWide()));
         var regSlots = new IdentityHashMap<JavaBytecodeReg, Integer>();
         var segments = new TMap<Integer, TList<TList<AbstractInsnNode>>>();
         var tryRanges = new TList<Item.TryRange>();
@@ -1279,7 +1276,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             if (field.optIsSome()) {
                                 frameLoadInto(node, field.optUnwrap(), a.desc);
                             } else {
-                                node.instructions.add(new VarInsnNode(a.desc.loadOpcode(), paramSlots.get(a)));
+                                node.instructions.add(new VarInsnNode(a.desc.loadOpcode(), paramSlot.apply(a)));
                             }
                         }
                         case LOCAL -> {
@@ -1364,7 +1361,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             if (field.optIsSome()) {
                                 frameStoreInto(node, field.optUnwrap(), p.desc);
                             } else {
-                                node.instructions.add(new VarInsnNode(ASTORE, paramSlots.get(p)));
+                                node.instructions.add(new VarInsnNode(ASTORE, paramSlot.apply(p)));
                             }
                         } else {
                             throw new IllegalStateException(
@@ -1388,7 +1385,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         if (field.optIsSome()) {
                             frameStoreInto(node, field.optUnwrap(), p.desc);
                         } else {
-                            node.instructions.add(new VarInsnNode(p.desc.storeOpcode(), paramSlots.get(p)));
+                            node.instructions.add(new VarInsnNode(p.desc.storeOpcode(), paramSlot.apply(p)));
                         }
                     }
                     if (part.optIsSome()
