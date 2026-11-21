@@ -38,6 +38,7 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.IincInsnNode;
+import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
@@ -564,10 +565,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
                 mv.visitInsn(ATHROW);
             }
+            int driverSize = insnsSize(mv.instructions);
+            if (driverSize > METHOD_LIMIT) {
+                throw new IllegalStateException("chunk driver of " + context + " exceeds the method size limit: "
+                        + driverSize + " bytes for " + starts.size() + " chunks");
+            }
             var mainDemand = TList.of(
                     JavaClassPool.ofMethod(name, desc, mv),
                     JavaClassPool.ofClassRefs(out.chunkOwnerCandidates(starts.size())),
                     refs.fieldsPool());
+            if (!out.main().fits(mainDemand, TList.of())) {
+                throw new IllegalStateException("chunk driver of " + context + " does not fit the class limits of "
+                        + out.name().value() + " with " + starts.size() + " chunks");
+            }
             for (int k = 0; k < starts.size(); k++) {
                 var part = emit(
                         layout, starts.get(k), chunkEnd(starts, k, n), TList.of(), refs, Opt.some(new Part(plan, k)));
@@ -639,6 +649,36 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         }
     }
 
+    private static int insnSize(AbstractInsnNode insn) {
+        return switch (insn) {
+            case LabelNode l -> 0;
+            case LineNumberNode l -> 0;
+            case FrameNode f -> 0;
+            case InsnNode n -> 1;
+            case IntInsnNode n -> n.getOpcode() == Opcodes.SIPUSH ? 3 : 2;
+            case VarInsnNode n -> n.var < 256 ? 2 : 4;
+            case TypeInsnNode n -> 3;
+            case FieldInsnNode n -> 3;
+            case MethodInsnNode n -> n.getOpcode() == Opcodes.INVOKEINTERFACE ? 5 : 3;
+            case InvokeDynamicInsnNode n -> 5;
+            case JumpInsnNode n -> 3;
+            case LdcInsnNode n -> 3;
+            case IincInsnNode n -> n.var < 256 && n.incr >= Byte.MIN_VALUE && n.incr <= Byte.MAX_VALUE ? 3 : 6;
+            case TableSwitchInsnNode n -> 19 + 4 * n.labels.size();
+            case LookupSwitchInsnNode n -> 15 + 8 * n.keys.size();
+            case MultiANewArrayInsnNode n -> 4;
+            default ->
+                throw new IllegalStateException(
+                        "unsized instruction node " + insn.getClass().getName());
+        };
+    }
+
+    private static int insnsSize(InsnList insns) {
+        int size = 0;
+        for (var insn : insns) size += insnSize(insn);
+        return size;
+    }
+
     private static int[] itemOffsets(Emitted emitted) {
         var insns = emitted.node().instructions;
         var at = new int[insns.size() + 1];
@@ -646,27 +686,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         int size = 0;
         for (var insn : insns) {
             at[i++] = size;
-            size += switch (insn) {
-                case LabelNode l -> 0;
-                case LineNumberNode l -> 0;
-                case FrameNode f -> 0;
-                case InsnNode n -> 1;
-                case IntInsnNode n -> n.getOpcode() == Opcodes.SIPUSH ? 3 : 2;
-                case VarInsnNode n -> n.var < 256 ? 2 : 4;
-                case TypeInsnNode n -> 3;
-                case FieldInsnNode n -> 3;
-                case MethodInsnNode n -> n.getOpcode() == Opcodes.INVOKEINTERFACE ? 5 : 3;
-                case InvokeDynamicInsnNode n -> 5;
-                case JumpInsnNode n -> 3;
-                case LdcInsnNode n -> 3;
-                case IincInsnNode n -> n.var < 256 && n.incr >= Byte.MIN_VALUE && n.incr <= Byte.MAX_VALUE ? 3 : 6;
-                case TableSwitchInsnNode n -> 19 + 4 * n.labels.size();
-                case LookupSwitchInsnNode n -> 15 + 8 * n.keys.size();
-                case MultiANewArrayInsnNode n -> 4;
-                default ->
-                    throw new IllegalStateException(
-                            "unsized instruction node " + insn.getClass().getName());
-            };
+            size += insnSize(insn);
         }
         at[i] = size;
         var index = emitted.itemInsnIndex();

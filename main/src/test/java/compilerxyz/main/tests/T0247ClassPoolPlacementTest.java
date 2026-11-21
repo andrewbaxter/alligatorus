@@ -246,6 +246,27 @@ public final class T0247ClassPoolPlacementTest {
         }
     }
 
+    private static void fillPool(JavaClassOutput out) {
+        for (int i = 0; ; i++) {
+            try {
+                out.declareField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "f" + i, JavaDataDescriptor.DESC_LONG);
+            } catch (IllegalStateException e) {
+                return;
+            }
+        }
+    }
+
+    @Test
+    public void test00250DriverThatDoesNotFitAFullMainFailsBeforeChunksSpill() {
+        var out = newOutput(owner("FullDriver"));
+        fill(out);
+        fillPool(out);
+        var e = assertThrows(IllegalStateException.class, () -> sumMethod(out, "big", BIG * 3, 24000));
+        var cause = String.valueOf(e.getCause());
+        assertTrue(cause.contains("chunk driver of big does not fit the class limits"), cause);
+        assertEquals(0, out.compiled().companions().size());
+    }
+
     @Test
     public void test00300FieldsCountAgainstThePool() {
         var out = newOutput(owner("Fields"));
