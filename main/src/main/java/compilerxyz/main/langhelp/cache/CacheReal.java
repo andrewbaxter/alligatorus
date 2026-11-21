@@ -489,15 +489,11 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     }
                 }
                 var subpath = r.subpath();
-                var directory = subpath.endsWith("/") ? subpath : subpath + "/";
-                Result<ZipEntry, String> entryRes = subpath.endsWith("/")
-                        ? Result.err("bundle entry not found: " + subpath)
-                        : bundleEntry(bundle, subpath);
                 ZipEntry entry;
-                switch (entryRes) {
+                switch (bundleEntry(bundle, subpath)) {
                     case Result.Ok<ZipEntry, String> ok -> entry = ok.value();
                     case Result.Err<ZipEntry, String> err -> {
-                        if (bundle.directories().contains(directory)) {
+                        if (bundle.directories().contains(subpath.endsWith("/") ? subpath : subpath + "/")) {
                             return Result.ok(new SourceResolved.Bundle(r));
                         }
                         return Result.err(err.error());
@@ -658,6 +654,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     }
 
     private static Result<ZipEntry, String> bundleEntry(RemoteContent.Bundle bundle, String name) {
+        if (name.endsWith("/")) return Result.err("bundle entry is a directory: " + name);
         var entry = bundle.zip().getEntry(name);
         if (entry == null || !entry.getName().equals(name)) return Result.err("bundle entry not found: " + name);
         return Result.ok(entry);

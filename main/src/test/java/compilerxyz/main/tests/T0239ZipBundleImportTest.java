@@ -170,6 +170,13 @@ public final class T0239ZipBundleImportTest {
         };
     }
 
+    private static boolean dataFails(CacheReal cache, RemoteOrigin origin, String subpath) {
+        return switch (cache.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+            case Result.Ok<Sources.SourceData, String> ok -> false;
+            case Result.Err<Sources.SourceData, String> err -> true;
+        };
+    }
+
     private static String kind(Sources.SourceResolved resolved) {
         return switch (resolved) {
             case Sources.SourceResolved.Bundle b -> "bundle";
@@ -190,6 +197,7 @@ public final class T0239ZipBundleImportTest {
             assertEquals("module", kind(resolved(cache, origin, "mod.at")));
             for (var dir : TList.of("data", "data/", "deep", "deep/x", "deep/x/", "emptydir", "emptydir/")) {
                 assertEquals("bundle", kind(resolved(cache, origin, dir)), dir);
+                assertTrue(dataFails(cache, origin, dir), dir);
             }
             assertEquals("file", kind(resolved(cache, origin, "dup")));
             assertEquals("bundle", kind(resolved(cache, origin, "dup/")));
@@ -208,13 +216,7 @@ public final class T0239ZipBundleImportTest {
             for (var missing : TList.of(
                     "nope.bin", "dat", "data/big", "data/big.bin/", "deep/x/y", "missing.at", "data/missing.at")) {
                 assertTrue(resolveFails(cache, origin, missing), missing);
-                assertTrue(
-                        switch (cache.sourcesGetData(
-                                ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, missing)))) {
-                            case Result.Ok<Sources.SourceData, String> ok -> false;
-                            case Result.Err<Sources.SourceData, String> err -> true;
-                        },
-                        missing);
+                assertTrue(dataFails(cache, origin, missing), missing);
             }
             assertEquals(1, served.requests().get());
         }
