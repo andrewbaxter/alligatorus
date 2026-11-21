@@ -158,10 +158,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var b = new JavaBytecodeBuilder(loc);
         var constants = elementConstants(elements);
         if (constants.optIsSome() && elementsEncodable(xx)) {
-            for (var element : elements) {
-                var carryRes = b.addCode(loc, element.code());
-                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            }
             return EResult.ok(b.code(emitNewConst(xx, b, constants.optUnwrap())));
         }
         var regs = new TList<JavaBytecodeReg>(elements.size());

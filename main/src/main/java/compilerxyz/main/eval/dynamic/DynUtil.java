@@ -348,8 +348,15 @@ public final class DynUtil {
         return regToValue(code, reg, type, new ValueDynamicSourceOrigin.Temporary());
     }
 
-    public static CodeValue regToValueConst(CodeDynamic code, JavaBytecodeReg reg, Type type, Object constant) {
-        return regToValue(code, reg, type, new ValueDynamicSourceOrigin.Constant(constant));
+    public static CodeValue regToValueConst(
+            CodeDynamic code, Code carried, JavaBytecodeReg reg, Type type, Object constant) {
+        return regToValue(
+                code,
+                reg,
+                type,
+                carried.codeIsNone()
+                        ? new ValueDynamicSourceOrigin.Constant(constant)
+                        : new ValueDynamicSourceOrigin.Temporary());
     }
 
     private static CodeValue regToValue(

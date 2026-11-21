@@ -896,16 +896,17 @@ public final class Numerics {
                 }
                 if (to.wide()) {
                     long value = exact.optUnwrap().longValue();
-                    return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constLong(value), dest, value));
+                    return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constLong(value), dest, value));
                 }
                 int value = exact.optUnwrap().intValue();
-                return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constInt(value), dest, value));
+                return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constInt(value), dest, value));
             }
             var d = constDouble(src.kind(), n);
             if (to == NumericKind.FLOAT) {
-                return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constFloat((float) d), dest, (float) d));
+                return EResult.ok(
+                        DynUtil.regToValueConst(jb.code(), cv.code(), jb.constFloat((float) d), dest, (float) d));
             }
-            return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constDouble(d), dest, d));
+            return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constDouble(d), dest, d));
         }
         if (!lossless(src.kind(), to)) {
             return EResult.err(
@@ -915,7 +916,9 @@ public final class Numerics {
                             + dest.typeDesc()
                             + " without loss; convert it with wrap, to_float or trunc");
         }
-        if (src.kind() == to) return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, dest));
+        if (src.kind() == to && DynUtil.sourceOf(src.value()).optIsSome()) {
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, dest));
+        }
         CodeDynamicReg consumed;
         switch (DynUtil.materialize(xx, loc, cv)) {
             case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();

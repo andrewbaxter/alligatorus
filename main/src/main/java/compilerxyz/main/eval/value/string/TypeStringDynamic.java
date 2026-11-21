@@ -161,7 +161,7 @@ public record TypeStringDynamic() implements Aspect, Type {
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
             var raw = b.constString(strVal);
-            return EResult.ok(DynUtil.regToValueConst(b.code(), raw, this, strVal));
+            return EResult.ok(DynUtil.regToValueConst(b.code(), cv.code(), raw, this, strVal));
         }
         return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
     }
