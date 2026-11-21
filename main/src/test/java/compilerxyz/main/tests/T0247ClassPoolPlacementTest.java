@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.LdcInsnNode;
 
-public final class T0244ClassPoolPlacementTest {
+public final class T0247ClassPoolPlacementTest {
     private static final long BIG = 1_000_000_000_000L;
     private static final int FILL_METHODS = 32;
     private static final int FILL_CONSTANTS = 1000;
@@ -39,7 +39,7 @@ public final class T0244ClassPoolPlacementTest {
             JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_LONG, TList.of());
 
     private static JavaInternalName owner(String test) {
-        return JavaInternalName.of("compilerxyz/main/tests/T0244ClassPoolPlacementGenerated" + test);
+        return JavaInternalName.of("compilerxyz/main/tests/T0247ClassPoolPlacementGenerated" + test);
     }
 
     private static JavaClassOutput newOutput(JavaInternalName owner) {
