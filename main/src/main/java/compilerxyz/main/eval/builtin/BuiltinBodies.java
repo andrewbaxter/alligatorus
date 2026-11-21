@@ -485,6 +485,11 @@ public final class BuiltinBodies {
         return new Target.ExitValue(carries, cv);
     }
 
+    @BuiltinPath(value = "eval.arrive_value", scopeId = 5131L)
+    public static Target.ArriveValue arriveValue(Type landing, CodeValue cv) {
+        return new Target.ArriveValue(landing, cv);
+    }
+
     @BuiltinPath(value = "eval.reference_kind_ref", scopeId = 5129L)
     public static ReferenceKind referenceKindRef() {
         return new ReferenceKind.Ref();

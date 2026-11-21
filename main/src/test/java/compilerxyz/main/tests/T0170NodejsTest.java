@@ -1135,6 +1135,7 @@ public final class T0170NodejsTest {
                                                                         "cv",
                                                                         mb.field(
                                                                                 mb.scopeUse("arg"), mb.str("cv")))))))),
+                        rp("arrive_value", targetPanic(mb, "arrive_value")),
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),

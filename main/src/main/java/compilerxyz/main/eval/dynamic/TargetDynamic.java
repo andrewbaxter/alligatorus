@@ -121,6 +121,14 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
+    public EResult<ArriveValue> targetArriveValue(ExprContext xx, QExprId loc, Type landing, CodeValue cv) {
+        return switch (Eval.typecheckConvert(xx, loc, landing, cv)) {
+            case EResult.Ok<CodeValue> ok -> EResult.ok(new ArriveValue(landing, ok.value()));
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
+    }
+
+    @Override
     public EResult<Code> targetExit(ExprContext xx, QExprId loc, JumpKey dest, Opt<Type> argument, CodeValue value) {
         var b = new JavaBytecodeBuilder(loc);
         if (argument.optIsSome()) {

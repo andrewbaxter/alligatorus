@@ -40,6 +40,12 @@ public interface Target {
 
     EResult<ExitValue> targetExitValue(ExprContext xx, QExprId loc, CodeValue cv);
 
+    @BuiltinFull(uniqueId = 6605L)
+    @BuiltinPath("types.arrive_value")
+    record ArriveValue(Type landing, CodeValue cv) {}
+
+    EResult<ArriveValue> targetArriveValue(ExprContext xx, QExprId loc, Type landing, CodeValue cv);
+
     EResult<Code> targetExit(ExprContext xx, QExprId loc, JumpKey dest, Opt<Type> argument, CodeValue value);
 
     EResult<CodeValue> targetLand(ExprContext xx, QExprId loc, JumpKey dest, Opt<Type> argument);

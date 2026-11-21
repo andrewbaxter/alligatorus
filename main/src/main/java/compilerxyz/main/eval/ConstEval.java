@@ -886,12 +886,14 @@ public final class ConstEval {
                         var bodyCv = bodyEv.cv();
                         if (bodyCv.value().optIsSome()) {
                             if (resultType != null) {
-                                var convertedOpt = erb.mustErCv(Eval.typecheckConvert(caseXx, loc, resultType, bodyCv));
-                                if (convertedOpt.optIsNone()) {
+                                var arrivedOpt =
+                                        erb.mustEr(xx.target.targetArriveValue(caseXx, loc, resultType, bodyCv));
+                                if (arrivedOpt.optIsNone()) {
                                     casesFailed = true;
                                     continue;
                                 }
-                                bodyCv = convertedOpt.optUnwrap();
+                                resultType = arrivedOpt.optUnwrap().landing();
+                                bodyCv = arrivedOpt.optUnwrap().cv();
                             }
                             var exitOpt = erb.mustEr(xx.target.targetExitValue(caseXx, loc, bodyCv));
                             if (exitOpt.optIsNone()) {
@@ -975,13 +977,14 @@ public final class ConstEval {
                             var fbCv = fallbackEv.cv();
                             if (fbCv.value().optIsSome()) {
                                 if (resultType != null) {
-                                    var convertedOpt =
-                                            erb.mustErCv(Eval.typecheckConvert(fallbackXx, loc, resultType, fbCv));
-                                    if (convertedOpt.optIsNone()) {
+                                    var arrivedOpt =
+                                            erb.mustEr(xx.target.targetArriveValue(fallbackXx, loc, resultType, fbCv));
+                                    if (arrivedOpt.optIsNone()) {
                                         casesFailed = true;
                                         break fallbackBody;
                                     }
-                                    fbCv = convertedOpt.optUnwrap();
+                                    resultType = arrivedOpt.optUnwrap().landing();
+                                    fbCv = arrivedOpt.optUnwrap().cv();
                                 }
                                 var exitOpt = erb.mustEr(xx.target.targetExitValue(fallbackXx, loc, fbCv));
                                 if (exitOpt.optIsNone()) {
@@ -1192,13 +1195,14 @@ public final class ConstEval {
                             if (resultType == null) {
                                 resultType = bodyCv.value().optUnwrap().valueType();
                             } else {
-                                var convertedOpt =
-                                        erb.mustErCv(Eval.typecheckConvert(branchXx, loc, resultType, bodyCv));
-                                if (convertedOpt.optIsNone()) {
+                                var arrivedOpt =
+                                        erb.mustEr(xx.target.targetArriveValue(branchXx, loc, resultType, bodyCv));
+                                if (arrivedOpt.optIsNone()) {
                                     branchesFailed = true;
                                     continue;
                                 }
-                                bodyCv = convertedOpt.optUnwrap();
+                                resultType = arrivedOpt.optUnwrap().landing();
+                                bodyCv = arrivedOpt.optUnwrap().cv();
                             }
                         }
                         branches.add(new IfBranch(ie.cond, bodyCv));
@@ -1227,13 +1231,14 @@ public final class ConstEval {
                                 if (resultType == null) {
                                     resultType = eCv.value().optUnwrap().valueType();
                                 } else {
-                                    var convertedOpt =
-                                            erb.mustErCv(Eval.typecheckConvert(elseXx, loc, resultType, eCv));
-                                    if (convertedOpt.optIsNone()) {
+                                    var arrivedOpt =
+                                            erb.mustEr(xx.target.targetArriveValue(elseXx, loc, resultType, eCv));
+                                    if (arrivedOpt.optIsNone()) {
                                         branchesFailed = true;
                                         break elseBody;
                                     }
-                                    eCv = convertedOpt.optUnwrap();
+                                    resultType = arrivedOpt.optUnwrap().landing();
+                                    eCv = arrivedOpt.optUnwrap().cv();
                                 }
                             }
                             elseCv = Opt.some(eCv);
@@ -1576,10 +1581,12 @@ public final class ConstEval {
                             yield EResult.errs(erb.errors());
                         }
                     } else {
-                        var convOpt = erb.mustErCv(
-                                Eval.typecheckConvert(xx, loc, target.landing.resultType.optUnwrap(), valCv));
-                        if (convOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        valCv = convOpt.optUnwrap();
+                        var arrivedOpt = erb.mustEr(
+                                xx.target.targetArriveValue(xx, loc, target.landing.resultType.optUnwrap(), valCv));
+                        if (arrivedOpt.optIsNone()) yield EResult.errs(erb.errors());
+                        target.landing.resultType =
+                                Opt.some(arrivedOpt.optUnwrap().landing());
+                        valCv = arrivedOpt.optUnwrap().cv();
                     }
                     var exitOpt0 = erb.mustEr(xx.target.targetExitValue(xx, loc, valCv));
                     if (exitOpt0.optIsNone()) yield EResult.errs(erb.errors());
@@ -2210,12 +2217,13 @@ public final class ConstEval {
         if (!arrivals.isEmpty()
                 && level.landing.resultType.optIsSome()
                 && innerCv.value().optIsSome()) {
-            var fallConvResOk =
-                    erb.mustEr(Eval.typecheckConvert(xx, loc, level.landing.resultType.optUnwrap(), innerCv));
-            if (fallConvResOk.optIsNone()) {
+            var arrivedOpt =
+                    erb.mustEr(xx.target.targetArriveValue(xx, loc, level.landing.resultType.optUnwrap(), innerCv));
+            if (arrivedOpt.optIsNone()) {
                 return EResult.errs(erb.errors());
             }
-            innerCv = fallConvResOk.optUnwrap();
+            level.landing.resultType = Opt.some(arrivedOpt.optUnwrap().landing());
+            innerCv = arrivedOpt.optUnwrap().cv();
         }
         var blocks = level.scopeLevelEmission().blocks();
         boolean fallsThrough =
