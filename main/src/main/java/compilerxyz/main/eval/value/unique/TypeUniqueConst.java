@@ -108,14 +108,12 @@ public record TypeUniqueConst() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return sourceType
-                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)
-                .optIsSome();
+        return false;
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
+        throw new UnsupportedOperationException("TypeUniqueConst::typeCastFrom unreachable");
     }
 
     @Override

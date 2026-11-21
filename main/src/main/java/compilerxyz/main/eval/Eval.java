@@ -16,6 +16,7 @@ import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectStringConst;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
@@ -289,7 +290,7 @@ public final class Eval {
         return EResult.ok(dest);
     }
 
-    public static EResult<Type> joinDefault(ExprContext xx, QExprId loc, TList<Type> arrivals) {
+    public static EResult<Target.JoinResult> joinDefault(ExprContext xx, QExprId loc, TList<Type> arrivals) {
         if (arrivals.isEmpty()) throw new IllegalArgumentException("joinDefault: no arrivals");
         for (int i = 0; i < arrivals.size(); i++) {
             var candidate = arrivals.get(i);
@@ -299,7 +300,7 @@ public final class Eval {
                 var other = arrivals.get(j);
                 all = other.typeCanCastTo(xx, loc, candidate) || candidate.typeCanCastFrom(xx, loc, other);
             }
-            if (all) return EResult.ok(candidate);
+            if (all) return EResult.ok(new Target.JoinResult(candidate, Opt.some((long) i)));
         }
         var descs = new StringBuilder();
         for (int i = 0; i < arrivals.size(); i++) {

@@ -121,7 +121,7 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<Type> targetJoin(ExprContext xx, QExprId loc, TList<Type> arrivals) {
+    public EResult<JoinResult> targetJoin(ExprContext xx, QExprId loc, TList<Type> arrivals) {
         return Eval.joinDefault(xx, loc, arrivals);
     }
 

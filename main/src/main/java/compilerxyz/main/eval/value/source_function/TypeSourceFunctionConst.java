@@ -292,7 +292,8 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        return EResult.ok(cv);
+        throw new UnsupportedOperationException(
+                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -307,7 +308,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return typeIsEqual(xx, sourceType);
+        return false;
     }
 
     @Override

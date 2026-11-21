@@ -1002,7 +1002,7 @@ public final class ConstEval {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
                     }
-                    var joinedOpt = joinArms(xx, loc, erb, "match", arms);
+                    var joinedOpt = joinArms(xx, loc, erb, arms);
                     if (joinedOpt.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
@@ -1190,7 +1190,7 @@ public final class ConstEval {
                         res = EResult.errs(erb.errors());
                         break ifCompute;
                     }
-                    var joinedOpt = joinArms(xx, loc, erb, "if", arms);
+                    var joinedOpt = joinArms(xx, loc, erb, arms);
                     if (joinedOpt.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break ifCompute;
@@ -1371,7 +1371,6 @@ public final class ConstEval {
                             xx,
                             loc,
                             erb,
-                            "try",
                             TList.of(
                                     new Arm(armContext(xx, bodyRanScope), bodyCv),
                                     new Arm(armContext(xx, catchRanScope), catchCv)));
@@ -2139,7 +2138,7 @@ public final class ConstEval {
 
     private record Joined(Opt<Type> join, TList<CodeValue> arms, boolean carries) {}
 
-    private static Opt<Joined> joinArms(ExprContext xx, QExprId loc, Erb erb, String what, TList<Arm> arms) {
+    private static Opt<Joined> joinArms(ExprContext xx, QExprId loc, Erb erb, TList<Arm> arms) {
         var types = new TList<Type>(arms.size());
         for (var arm : arms) {
             if (arm.cv().value().optIsSome())
@@ -2152,34 +2151,43 @@ public final class ConstEval {
         }
         var joinOpt = erb.mustEr(xx.target.targetJoin(xx, loc, types));
         if (joinOpt.optIsNone()) return Opt.none();
-        var join = joinOpt.optUnwrap();
+        var join = joinOpt.optUnwrap().join();
+        var anchor = joinOpt.optUnwrap().anchor();
+        if (anchor.optIsSome() && (anchor.optUnwrap() < 0 || anchor.optUnwrap() >= types.size())) {
+            erb.errPush("join: the target named arrival " + anchor.optUnwrap() + " as the anchor but there are only "
+                    + types.size() + " valued arrivals");
+            return Opt.none();
+        }
         boolean failed = false;
         boolean carries = false;
-        int valued = 0;
+        long valuedIndex = 0;
         for (var arm : arms) {
             if (arm.cv().value().optIsNone()) {
                 out.add(arm.cv());
                 continue;
             }
-            var convOpt = erb.mustErCv(Eval.typecheckConvert(arm.xx(), loc, join, arm.cv()));
-            if (convOpt.optIsNone()) {
-                failed = true;
-                continue;
+            boolean isAnchor = anchor.optIsSome() && anchor.optUnwrap() == valuedIndex;
+            valuedIndex++;
+            CodeValue converted;
+            if (isAnchor) {
+                converted = arm.cv();
+            } else {
+                var convOpt = erb.mustErCv(Eval.typecheckConvert(arm.xx(), loc, join, arm.cv()));
+                if (convOpt.optIsNone()) {
+                    failed = true;
+                    continue;
+                }
+                converted = convOpt.optUnwrap();
             }
-            var exitOpt = erb.mustEr(xx.target.targetExitValue(arm.xx(), loc, convOpt.optUnwrap()));
+            var exitOpt = erb.mustEr(xx.target.targetExitValue(arm.xx(), loc, converted));
             if (exitOpt.optIsNone()) {
                 failed = true;
                 continue;
             }
-            valued++;
             carries |= exitOpt.optUnwrap().carries();
             out.add(exitOpt.optUnwrap().cv());
         }
         if (failed) return Opt.none();
-        if (!carries && valued > 1) {
-            erb.errPush(what + ": several branches yield compile-time values; cast them to a dynamic type");
-            return Opt.none();
-        }
         return Opt.some(new Joined(Opt.some(join), out, carries));
     }
 
@@ -2320,7 +2328,7 @@ public final class ConstEval {
             if (fallLandOpt.optIsNone()) return EResult.errs(erb.errors());
             arms.add(new Arm(xx, siteValue(fallLandOpt.optUnwrap(), innerCv.value(), fallArgument)));
         }
-        var joinedOpt = joinArms(xx, loc, erb, "block", arms);
+        var joinedOpt = joinArms(xx, loc, erb, arms);
         if (joinedOpt.optIsNone()) return EResult.errs(erb.errors());
         var joined = joinedOpt.optUnwrap();
         Opt<Type> argument = joined.carries() ? joined.join() : Opt.none();

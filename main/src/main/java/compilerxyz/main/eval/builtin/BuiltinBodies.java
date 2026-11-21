@@ -486,8 +486,13 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.join_default", scopeId = 5131L)
-    public static EResult<Type> joinDefault(ExprContext xx, QExprId loc, TList<Type> arrivals) {
+    public static EResult<Target.JoinResult> joinDefault(ExprContext xx, QExprId loc, TList<Type> arrivals) {
         return Eval.joinDefault(xx, loc, arrivals);
+    }
+
+    @BuiltinPath(value = "eval.join_result", scopeId = 5132L)
+    public static Target.JoinResult joinResult(Type join, Opt<Long> anchor) {
+        return new Target.JoinResult(join, anchor);
     }
 
     @BuiltinPath(value = "eval.reference_kind_ref", scopeId = 5129L)

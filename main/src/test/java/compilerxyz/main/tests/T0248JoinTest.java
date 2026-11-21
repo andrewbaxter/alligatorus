@@ -17,7 +17,7 @@ import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import org.junit.jupiter.api.Test;
 
-public final class T0246JoinTest {
+public final class T0248JoinTest {
     private static TMap<String, SourceModule> program(SourceExpr... main) {
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(TList.of(main)));

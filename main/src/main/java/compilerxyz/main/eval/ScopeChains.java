@@ -28,15 +28,8 @@ public final class ScopeChains {
         };
     }
 
-    private static Opt<ScopeLevel.Labeled> exitTarget(Opt<ScopeLevel.LabeledExit> exit) {
-        return switch (exit) {
-            case Opt.None<ScopeLevel.LabeledExit> none -> Opt.none();
-            case Opt.Some<ScopeLevel.LabeledExit> some -> Opt.some(some.value().target());
-        };
-    }
-
     public static EResult<Opt<JumpKey>> exitDest(ExprContext xx, QExprId loc, Opt<ScopeLevel.LabeledExit> exit) {
-        var target = exitTarget(exit);
+        var target = exit.optMap(ScopeLevel.LabeledExit::target);
         var cleanups = new TList<ScopeLevel>();
         Opt<JumpKey> terminal = Opt.none();
         boolean reached = target.optIsNone();
