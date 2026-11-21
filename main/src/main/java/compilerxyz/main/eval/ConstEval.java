@@ -848,8 +848,6 @@ public final class ConstEval {
                     }
                     var initialScope = xx.scope.fork();
                     var branchScopes = new TList<Scope>();
-                    boolean matchValued = false;
-                    boolean matchCarries = false;
                     var caseTests = new TList<CodeValue>(e.cases().size());
                     var arms = new TList<Arm>(e.cases().size() + 1);
                     boolean casesFailed = false;
@@ -891,17 +889,7 @@ public final class ConstEval {
                                 casesFailed = true;
                                 continue;
                             }
-                            var exitValue = exitOpt.optUnwrap();
-                            bodyCv = exitValue.cv();
-                            if (!matchValued) {
-                                matchValued = true;
-                                matchCarries = exitValue.carries();
-                            } else if (matchCarries != exitValue.carries()) {
-                                erb.errPush("match: this case and an earlier one yield a runtime and a compile-time"
-                                        + " value; cast the compile-time one to a dynamic type");
-                                casesFailed = true;
-                                continue;
-                            }
+                            bodyCv = exitOpt.optUnwrap().cv();
                         }
                         var payloadSpliceOpt = blocksSplice(
                                 caseXx, loc, payloadEntry.scopeLevelEmission().blocks(), erb);
@@ -973,17 +961,7 @@ public final class ConstEval {
                                     casesFailed = true;
                                     break fallbackBody;
                                 }
-                                var exitValue = exitOpt.optUnwrap();
-                                fbCv = exitValue.cv();
-                                if (!matchValued) {
-                                    matchValued = true;
-                                    matchCarries = exitValue.carries();
-                                } else if (matchCarries != exitValue.carries()) {
-                                    erb.errPush("match: the fallback and a case yield a runtime and a compile-time"
-                                            + " value; cast the compile-time one to a dynamic type");
-                                    casesFailed = true;
-                                    break fallbackBody;
-                                }
+                                fbCv = exitOpt.optUnwrap().cv();
                             }
                             var fallbackSpliceOpt = blocksSplice(
                                     fallbackXx,
@@ -1024,7 +1002,7 @@ public final class ConstEval {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
                     }
-                    var joinedOpt = joinArms(xx, loc, erb, arms);
+                    var joinedOpt = joinArms(xx, loc, erb, "match", arms);
                     if (joinedOpt.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
@@ -1212,7 +1190,7 @@ public final class ConstEval {
                         res = EResult.errs(erb.errors());
                         break ifCompute;
                     }
-                    var joinedOpt = joinArms(xx, loc, erb, arms);
+                    var joinedOpt = joinArms(xx, loc, erb, "if", arms);
                     if (joinedOpt.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break ifCompute;
@@ -1393,6 +1371,7 @@ public final class ConstEval {
                             xx,
                             loc,
                             erb,
+                            "try",
                             TList.of(
                                     new Arm(armContext(xx, bodyRanScope), bodyCv),
                                     new Arm(armContext(xx, catchRanScope), catchCv)));
@@ -1559,15 +1538,8 @@ public final class ConstEval {
                         case EvalOutcome.NoValue nv -> throw new AssertionError("return conversion lost value");
                         case EvalOutcome.ControlEnded ce -> throw new AssertionError("return conversion lost value");
                     }
-                    if (target.landing.sites == 0) {
-                        target.landing.valued = true;
-                        target.landing.carries = exitValue.carries();
-                    } else if (target.landing.carries != exitValue.carries()) {
-                        erb.errPush("return: this return and an earlier one yield a runtime and a compile-time value;"
-                                + " cast the compile-time one to a dynamic type");
-                        yield EResult.errs(erb.errors());
-                    }
-                    if (target.landing.carries)
+                    target.landing.valued = true;
+                    if (exitValue.carries())
                         argument = Opt.some(retValue.optUnwrap().valueType());
                 } else if (target.landing.sites != 0 && target.landing.valued) {
                     erb.errPush("return: this return yields no value but an earlier return in the block does");
@@ -1575,7 +1547,10 @@ public final class ConstEval {
                 }
                 target.landing.sites++;
                 var destResOk = erb.mustEr(ScopeChains.exitDest(
-                        xx, loc, Opt.some(new ScopeLevel.LabeledExit(target, new JumpKey(), argument, retValue))));
+                        xx,
+                        loc,
+                        Opt.some(new ScopeLevel.LabeledExit(
+                                target, retValue.optIsSome() ? new JumpKey() : target.end, argument, retValue))));
                 if (destResOk.optIsNone()) {
                     yield EResult.errs(erb.errors());
                 }
@@ -2162,9 +2137,9 @@ public final class ConstEval {
 
     private record Arm(ExprContext xx, CodeValue cv) {}
 
-    private record Joined(Opt<Type> join, TList<CodeValue> arms) {}
+    private record Joined(Opt<Type> join, TList<CodeValue> arms, boolean carries) {}
 
-    private static Opt<Joined> joinArms(ExprContext xx, QExprId loc, Erb erb, TList<Arm> arms) {
+    private static Opt<Joined> joinArms(ExprContext xx, QExprId loc, Erb erb, String what, TList<Arm> arms) {
         var types = new TList<Type>(arms.size());
         for (var arm : arms) {
             if (arm.cv().value().optIsSome())
@@ -2173,12 +2148,14 @@ public final class ConstEval {
         var out = new TList<CodeValue>(arms.size());
         if (types.isEmpty()) {
             for (var arm : arms) out.add(arm.cv());
-            return Opt.some(new Joined(Opt.none(), out));
+            return Opt.some(new Joined(Opt.none(), out, false));
         }
         var joinOpt = erb.mustEr(xx.target.targetJoin(xx, loc, types));
         if (joinOpt.optIsNone()) return Opt.none();
         var join = joinOpt.optUnwrap();
         boolean failed = false;
+        boolean carries = false;
+        int valued = 0;
         for (var arm : arms) {
             if (arm.cv().value().optIsNone()) {
                 out.add(arm.cv());
@@ -2189,10 +2166,43 @@ public final class ConstEval {
                 failed = true;
                 continue;
             }
-            out.add(convOpt.optUnwrap());
+            var exitOpt = erb.mustEr(xx.target.targetExitValue(arm.xx(), loc, convOpt.optUnwrap()));
+            if (exitOpt.optIsNone()) {
+                failed = true;
+                continue;
+            }
+            valued++;
+            carries |= exitOpt.optUnwrap().carries();
+            out.add(exitOpt.optUnwrap().cv());
         }
         if (failed) return Opt.none();
-        return Opt.some(new Joined(Opt.some(join), out));
+        if (!carries && valued > 1) {
+            erb.errPush(what + ": several branches yield compile-time values; cast them to a dynamic type");
+            return Opt.none();
+        }
+        return Opt.some(new Joined(Opt.some(join), out, carries));
+    }
+
+    private static boolean mergeArrivals(
+            ExprContext xx, QExprId loc, Erb erb, boolean fallsThrough, TList<Scope> arrivalScopes) {
+        if (fallsThrough) {
+            var mergeRes = xx.scope.merge(xx, loc, arrivalScopes);
+            if (mergeRes.optIsSome()) {
+                erb.errors().addAll(mergeRes.optUnwrap());
+                return false;
+            }
+            return true;
+        }
+        var first = arrivalScopes.get(0);
+        var rest = new TList<Scope>(arrivalScopes.size() - 1);
+        for (int i = 1; i < arrivalScopes.size(); i++) rest.add(arrivalScopes.get(i));
+        var mergeRes = first.merge(xx, loc, rest);
+        if (mergeRes.optIsSome()) {
+            erb.errors().addAll(mergeRes.optUnwrap());
+            return false;
+        }
+        xx.scope.adopt(first);
+        return true;
     }
 
     private static EResult<EvalRes> labeledConsume(
@@ -2261,6 +2271,31 @@ public final class ConstEval {
             erb.errPush("block: return sites yield no value but the end of the block yields one");
             return EResult.errs(erb.errors());
         }
+        var arrivalScopes = new TList<Scope>(arrivals.size());
+        for (var a : arrivals) {
+            a.scope().popToLevelCount(baseLevelCount);
+            arrivalScopes.add(a.scope());
+        }
+        if (!level.landing.valued) {
+            if (!mergeArrivals(xx, loc, erb, fallsThrough, arrivalScopes)) return EResult.errs(erb.errors());
+            var parts = new TList<Code>();
+            parts.add(innerCv.code());
+            if (fallsThrough) {
+                var jumpOpt = erb.mustEr(xx.target.targetJump(loc, level.end));
+                if (jumpOpt.optIsNone()) return EResult.errs(erb.errors());
+                parts.add(jumpOpt.optUnwrap());
+            }
+            parts.addAll(blocks);
+            blocks.clear();
+            var landOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, level.end, Opt.none()));
+            if (landOpt.optIsNone()) return EResult.errs(erb.errors());
+            parts.add(landOpt.optUnwrap().code());
+            var seqOpt = seqCode(xx, loc, erb, parts);
+            if (seqOpt.optIsNone()) return EResult.errs(erb.errors());
+            var res = EvalRes.of(new CodeValue(seqOpt.optUnwrap(), EvalOutcome.NO_VALUE), xx.scope);
+            if (erb.errors().isEmpty()) return EResult.ok(res);
+            return EResult.mixed(res, erb.errors());
+        }
         Opt<Type> fallArgument = Opt.none();
         if (fallsThrough && innerCv.value().optIsSome()) {
             var exitResOk = erb.mustEr(xx.target.targetExitValue(xx, loc, innerCv));
@@ -2269,19 +2304,11 @@ public final class ConstEval {
             }
             var exitValue = exitResOk.optUnwrap();
             innerCv = exitValue.cv();
-            if (exitValue.carries() != level.landing.carries) {
-                erb.errPush("block: the end of the block and a return site yield a runtime and a compile-time"
-                        + " value; cast the compile-time one to a dynamic type");
-                return EResult.errs(erb.errors());
-            }
-            if (level.landing.carries)
+            if (exitValue.carries())
                 fallArgument = Opt.some(innerCv.value().optUnwrap().valueType());
         }
         var arms = new TList<Arm>(arrivals.size() + 1);
-        var arrivalScopes = new TList<Scope>(arrivals.size());
         for (var a : arrivals) {
-            a.scope().popToLevelCount(baseLevelCount);
-            arrivalScopes.add(a.scope());
             var siteXx = armContext(xx, a.scope());
             var siteLandOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(siteXx, loc, a.stub(), a.argument()));
             if (siteLandOpt.optIsNone()) return EResult.errs(erb.errors());
@@ -2293,10 +2320,10 @@ public final class ConstEval {
             if (fallLandOpt.optIsNone()) return EResult.errs(erb.errors());
             arms.add(new Arm(xx, siteValue(fallLandOpt.optUnwrap(), innerCv.value(), fallArgument)));
         }
-        var joinedOpt = joinArms(xx, loc, erb, arms);
+        var joinedOpt = joinArms(xx, loc, erb, "block", arms);
         if (joinedOpt.optIsNone()) return EResult.errs(erb.errors());
         var joined = joinedOpt.optUnwrap();
-        Opt<Type> argument = level.landing.carries ? joined.join() : Opt.none();
+        Opt<Type> argument = joined.carries() ? joined.join() : Opt.none();
         var stubs = new TList<Code>(arms.size());
         for (int i = 0; i < arms.size(); i++) {
             var stubOpt = erb.mustEr(xx.target.targetExit(
@@ -2304,23 +2331,7 @@ public final class ConstEval {
             if (stubOpt.optIsNone()) return EResult.errs(erb.errors());
             stubs.add(stubOpt.optUnwrap());
         }
-        if (fallsThrough) {
-            var mergeRes = xx.scope.merge(xx, loc, arrivalScopes);
-            if (mergeRes.optIsSome()) {
-                erb.errors().addAll(mergeRes.optUnwrap());
-                return EResult.errs(erb.errors());
-            }
-        } else {
-            var first = arrivalScopes.get(0);
-            var rest = new TList<Scope>(arrivalScopes.size() - 1);
-            for (int i = 1; i < arrivalScopes.size(); i++) rest.add(arrivalScopes.get(i));
-            var mergeRes = first.merge(xx, loc, rest);
-            if (mergeRes.optIsSome()) {
-                erb.errors().addAll(mergeRes.optUnwrap());
-                return EResult.errs(erb.errors());
-            }
-            xx.scope.adopt(first);
-        }
+        if (!mergeArrivals(xx, loc, erb, fallsThrough, arrivalScopes)) return EResult.errs(erb.errors());
         var parts = new TList<Code>();
         if (fallsThrough) {
             var fallExitOpt = erb.mustEr(xx.target.targetExit(xx, loc, fallStub, fallArgument, innerCv));

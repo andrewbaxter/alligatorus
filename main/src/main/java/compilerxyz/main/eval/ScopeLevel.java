@@ -148,8 +148,6 @@ public sealed interface ScopeLevel {
         public final TList<Arrival> arrivals = new TList<>();
         public int sites = 0;
         public boolean valued = false;
-
-        public boolean carries = false;
     }
 
     @BuiltinFull(uniqueId = 6603L)

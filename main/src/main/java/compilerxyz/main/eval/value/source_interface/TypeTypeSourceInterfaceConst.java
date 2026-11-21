@@ -90,6 +90,7 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
+        if (typeIsEqual(xx, destType)) return EResult.ok(cv);
         if (TypeOfTypeCast.canCastTo(xx, destType)) {
             return TypeOfTypeCast.castTo(xx, loc, cv, destType, type);
         }
@@ -107,8 +108,7 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+        return EResult.ok(cv);
     }
 
     @Override
@@ -123,7 +123,7 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return false;
+        return typeIsEqual(xx, sourceType);
     }
 
     @Override

@@ -223,12 +223,12 @@ public record TypeLongDynamic() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return Numerics.isNumeric(xx, sourceType);
+        return Numerics.castableFrom(xx, NumericKind.LONG, sourceType);
     }
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return Numerics.isDynamicNumeric(xx, destType);
+        return Numerics.castableTo(xx, NumericKind.LONG, destType);
     }
 
     @Override

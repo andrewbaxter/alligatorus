@@ -56,7 +56,7 @@ public final class T0018MergeCodegenTest {
                 e.mb.evalType(),
                 e.seq(e.let("t", e.ifElse(lt5(e), e.lowerV("ta"), e.lowerV("tb"))), e.ret(e.v("t"))));
         var message = failure(lib, e.s("ok"), tmp);
-        assertTrue(message.contains("Incompatible types"), message);
+        assertTrue(message.contains("compile-time values"), message);
     }
 
     @Test
@@ -67,7 +67,7 @@ public final class T0018MergeCodegenTest {
                 e.mb.evalType(),
                 e.seq(e.let("t", e.ifElse(lt5(e), e.lowerV("ta"), e.lowerV("ta"))), e.ret(e.v("t"))));
         var message = failure(lib, e.s("ok"), tmp);
-        assertTrue(message.contains("Incompatible types"), message);
+        assertTrue(message.contains("compile-time values"), message);
     }
 
     @Test
@@ -75,7 +75,7 @@ public final class T0018MergeCodegenTest {
         var e = new TestMbShorthand();
         var lib = lib(e, e.typesDouble(), e.ret(e.ifElse(lt5(e), e.n(1.5), e.n(2.5))));
         var message = failure(lib, e.s("ok"), tmp);
-        assertTrue(message.contains("Incompatible types"), message);
+        assertTrue(message.contains("compile-time values"), message);
     }
 
     @Test
@@ -83,7 +83,7 @@ public final class T0018MergeCodegenTest {
         var e = new TestMbShorthand();
         var lib = lib(e, e.typesDouble(), e.seq(e.ifOnly(lt5(e), e.ret(e.n(1.5))), e.ret(e.n(2.5))));
         var message = failure(lib, e.s("ok"), tmp);
-        assertTrue(message.contains("Incompatible types"), message);
+        assertTrue(message.contains("compile-time values"), message);
     }
 
     private static SourceExpr partialRecord(TestMbShorthand e, SourceExpr a) {
@@ -116,7 +116,7 @@ public final class T0018MergeCodegenTest {
     }
 
     @Test
-    public void test00120RecordsWithDifferingHeldConstsIsError(@TempDir Path tmp) {
+    public void test00120RecordsWithDifferingHeldConstsConvertToDeclared(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
         var lib = lib(
                 e,
@@ -124,7 +124,6 @@ public final class T0018MergeCodegenTest {
                 e.seq(
                         e.ifOnly(lt5(e), e.ret(e.rec(e.p("k", e.n(1.5)), e.p("v", e.dstr("lo"))))),
                         e.ret(e.rec(e.p("k", e.n(2.5)), e.p("v", e.dstr("hi"))))));
-        var message = failure(lib, e.fld(e.v("r"), "v"), tmp);
-        assertTrue(message.contains("compile failed"), message);
+        assertEquals("lo", run(lib, e.fld(e.v("r"), "v"), tmp));
     }
 }

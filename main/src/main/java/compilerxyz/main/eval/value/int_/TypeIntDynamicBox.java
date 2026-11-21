@@ -113,14 +113,14 @@ public record TypeIntDynamicBox() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return Numerics.isNumeric(xx, sourceType);
+        return Numerics.castableFrom(xx, NumericKind.INT, sourceType);
     }
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
         return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_INT_DYNAMIC_BOX_IDENTITY)
                         .optIsSome()
-                || Numerics.isDynamicNumeric(xx, destType);
+                || Numerics.castableTo(xx, NumericKind.INT, destType);
     }
 
     @Override

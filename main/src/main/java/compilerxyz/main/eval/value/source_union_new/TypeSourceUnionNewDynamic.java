@@ -168,8 +168,7 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+        return EResult.ok(cv);
     }
 
     @Override
@@ -186,7 +185,7 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return false;
+        return typeIsEqual(xx, sourceType);
     }
 
     @Override

@@ -199,13 +199,14 @@ public record TypeUshortConst() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return false;
+        return sourceType
+                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_USHORT_CONST_IDENTITY)
+                .optIsSome();
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+        return EResult.ok(cv);
     }
 
     @Override

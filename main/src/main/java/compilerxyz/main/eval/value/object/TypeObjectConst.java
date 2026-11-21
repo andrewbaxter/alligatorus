@@ -190,6 +190,7 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
+        if (typeIsEqual(xx, sourceType)) return true;
         for (var rule : castFromRules()) if (rule.typeObjectCastFromRuleMatches(xx, sourceType)) return true;
         return false;
     }
@@ -200,6 +201,7 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
             return EResult.err(loc, typeDesc() + "::typeCastFrom: CodeValue has no value");
         }
         var sourceType = cv.value().optUnwrap().valueType();
+        if (typeIsEqual(xx, sourceType)) return EResult.ok(cv);
         for (var rule : castFromRules()) {
             if (rule.typeObjectCastFromRuleMatches(xx, sourceType)) {
                 return rule.typeObjectCastFromRuleApply(xx, loc, this, cv);

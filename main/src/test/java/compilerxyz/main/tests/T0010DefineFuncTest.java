@@ -483,9 +483,13 @@ public final class T0010DefineFuncTest {
             GOTO L0
            L0
             ILOAD 2
+            ISTORE 3
+            GOTO L1
+           L1
+            ILOAD 3
             IRETURN
             MAXSTACK = 1
-            MAXLOCALS = 3
+            MAXLOCALS = 4
         }
         """,
                 Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
