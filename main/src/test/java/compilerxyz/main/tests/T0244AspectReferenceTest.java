@@ -271,6 +271,17 @@ public final class T0244AspectReferenceTest {
     }
 
     @Test
+    public void test00017FieldOfATemporaryCompositeReadsButRefusesTheStore() {
+        var res = T0130DropThrowTest.compileOk(modules(e -> TList.of(
+                logStr(e, e.fld(e.rec(e.p("a", dynInt(e, 1))), "a")),
+                logStr(e, e.fld(e.fld(e.rec(e.p("inner", e.rec(e.p("b", dynInt(e, 2))))), "inner"), "b")))));
+        assertIterableEquals(TList.of("1", "2"), T0130DropThrowTest.messages(res));
+        assertCompileFails(modules(e -> TList.of(e.mb.set(e.fld(e.rec(e.p("a", dynInt(e, 1))), "a"), dynInt(e, 5)))));
+        assertCompileFails(modules(e -> TList.of(e.mb.set(
+                e.fld(e.fld(e.rec(e.p("inner", e.rec(e.p("b", dynInt(e, 2))))), "inner"), "b"), dynInt(e, 5)))));
+    }
+
+    @Test
     public void test00020WriteThroughUnmaterializedMutReachesTheBinding() {
         var res = T0130DropThrowTest.compileOk(modules(e -> TList.of(
                 e.let("x", dynInt(e, 5)),

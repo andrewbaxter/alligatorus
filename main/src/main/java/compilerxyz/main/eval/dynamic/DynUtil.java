@@ -19,6 +19,7 @@ import compilerxyz.main.eval.binding.BindingValue;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectDynamicBoxed;
@@ -183,7 +184,20 @@ public final class DynUtil {
         return switch (source) {
             case ValueDynamicSource.Reg r -> false;
             case ValueDynamicSource.Slot slot -> true;
-            case ValueDynamicSource.Field field -> true;
+            case ValueDynamicSource.Field field -> sourceHoldsPlace(field.base());
+        };
+    }
+
+    private static boolean sourceHoldsPlace(ValueDynamicSource base) {
+        return switch (base) {
+            case ValueDynamicSource.Reg r ->
+                switch (r.origin()) {
+                    case ValueDynamicSourceOrigin.Reference ref -> true;
+                    case ValueDynamicSourceOrigin.Temporary t -> false;
+                    case ValueDynamicSourceOrigin.Constant c -> false;
+                };
+            case ValueDynamicSource.Slot slot -> true;
+            case ValueDynamicSource.Field field -> sourceHoldsPlace(field.base());
         };
     }
 
@@ -320,8 +334,18 @@ public final class DynUtil {
     }
 
     public static CodeValue regToValue(CodeDynamic code, JavaBytecodeReg reg, Type type) {
+        return regToValue(code, reg, type, new ValueDynamicSourceOrigin.Temporary());
+    }
+
+    public static CodeValue regToValueConst(CodeDynamic code, JavaBytecodeReg reg, Type type, Object constant) {
+        return regToValue(code, reg, type, new ValueDynamicSourceOrigin.Constant(constant));
+    }
+
+    private static CodeValue regToValue(
+            CodeDynamic code, JavaBytecodeReg reg, Type type, ValueDynamicSourceOrigin origin) {
         return new CodeValue(
-                Code.target(code), EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(reg), type)));
+                Code.target(code),
+                EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(reg, origin), type)));
     }
 
     public static CodeValue regToValue(CodeDynamicReg value, Type type) {
@@ -334,7 +358,10 @@ public final class DynUtil {
             case EResult.Ok<AspectElementUseDynamic> ok ->
                 ok.value()
                         .aspectElementUseDynamicElementUseDynamic(
-                                xx, loc, new ValueDynamicSource.Reg(element), Code.target(b.code()));
+                                xx,
+                                loc,
+                                new ValueDynamicSource.Reg(element, new ValueDynamicSourceOrigin.Temporary()),
+                                Code.target(b.code()));
             case EResult.Failed<AspectElementUseDynamic> f -> f.failedReerr();
         };
     }
@@ -363,6 +390,9 @@ public final class DynUtil {
                 b.store(slot.slot(), newValue);
             }
             case ValueDynamicSource.Field field -> {
+                if (!sourceIsPlace(field)) {
+                    return EResult.err(loc, "Cannot modify a temporary value");
+                }
                 var base = sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass()));
                 var newValue = b.reg(valueDyn);
                 CompositeClassEmitter.slotWrite(b, field.klass(), field.field(), field.desc(), base, newValue);
@@ -413,7 +443,11 @@ public final class DynUtil {
         }
         return switch (valueReg(xx, loc, cv)) {
             case EResult.Ok<CodeDynamicReg> ok ->
-                EResult.ok(regToValue(ok.value(), vdOpt.optUnwrap().type()));
+                EResult.ok(regToValue(
+                        ok.value().code(),
+                        ok.value().reg(),
+                        vdOpt.optUnwrap().type(),
+                        new ValueDynamicSourceOrigin.Reference()));
             case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
         };
     }

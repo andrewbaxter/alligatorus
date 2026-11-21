@@ -885,7 +885,6 @@ public final class Numerics {
         }
         var src = ((Opt.Some<Operand>) classOpt).value();
         var jb = new JavaBytecodeBuilder(loc);
-        JavaBytecodeReg out;
         if (src.isConst()) {
             var n = constNumber(xx, src.value());
             var carriedRes = jb.addCode(loc, cv.code());
@@ -895,32 +894,35 @@ public final class Numerics {
                 if (exact.optIsNone()) {
                     return EResult.err(loc, "constant " + n + " is not representable as " + dest.typeDesc());
                 }
-                out = to.wide()
-                        ? jb.constLong(exact.optUnwrap().longValue())
-                        : jb.constInt(exact.optUnwrap().intValue());
-            } else {
-                var d = constDouble(src.kind(), n);
-                out = to == NumericKind.FLOAT ? jb.constFloat((float) d) : jb.constDouble(d);
-            }
-        } else {
-            if (!lossless(src.kind(), to)) {
-                return EResult.err(
-                        loc,
-                        src.value().valueType().typeDesc()
-                                + " does not convert to "
-                                + dest.typeDesc()
-                                + " without loss; convert it with wrap, to_float or trunc");
-            }
-            CodeDynamicReg consumed;
-            switch (DynUtil.materialize(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();
-                case EResult.Failed<CodeDynamicReg> f -> {
-                    return f.failedReerr();
+                if (to.wide()) {
+                    long value = exact.optUnwrap().longValue();
+                    return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constLong(value), dest, value));
                 }
+                int value = exact.optUnwrap().intValue();
+                return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constInt(value), dest, value));
             }
-            out = convert(jb, src.kind(), to, jb.reg(consumed));
+            var d = constDouble(src.kind(), n);
+            if (to == NumericKind.FLOAT) {
+                return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constFloat((float) d), dest, (float) d));
+            }
+            return EResult.ok(DynUtil.regToValueConst(jb.code(), jb.constDouble(d), dest, d));
         }
-        return EResult.ok(DynUtil.regToValue(jb.code(), out, dest));
+        if (!lossless(src.kind(), to)) {
+            return EResult.err(
+                    loc,
+                    src.value().valueType().typeDesc()
+                            + " does not convert to "
+                            + dest.typeDesc()
+                            + " without loss; convert it with wrap, to_float or trunc");
+        }
+        CodeDynamicReg consumed;
+        switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
+        return EResult.ok(DynUtil.regToValue(jb.code(), convert(jb, src.kind(), to, jb.reg(consumed)), dest));
     }
 
     private static boolean lossless(NumericKind from, NumericKind to) {

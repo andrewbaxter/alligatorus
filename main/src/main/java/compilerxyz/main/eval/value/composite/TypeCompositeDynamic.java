@@ -35,6 +35,7 @@ import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
@@ -518,7 +519,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     regs[i]);
         }
         return EResult.ok(new CodeValue(
-                Code.target(b.code()), EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(obj), this))));
+                Code.target(b.code()),
+                EvalOutcome.ofValue(new ValueDynamic(
+                        new ValueDynamicSource.Reg(obj, new ValueDynamicSourceOrigin.Temporary()), this))));
     }
 
     @Override

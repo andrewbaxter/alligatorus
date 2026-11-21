@@ -166,7 +166,7 @@ public record TypeBoolDynamic() implements Aspect, Type {
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
             var raw = b.constBool(boolVal);
-            return EResult.ok(DynUtil.regToValue(b.code(), raw, this));
+            return EResult.ok(DynUtil.regToValueConst(b.code(), raw, this, boolVal));
         }
         return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
     }

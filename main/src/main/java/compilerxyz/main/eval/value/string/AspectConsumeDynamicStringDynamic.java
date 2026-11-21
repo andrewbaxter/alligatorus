@@ -22,8 +22,8 @@ public final class AspectConsumeDynamicStringDynamic implements AspectConsumeDyn
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var raw = b.constString(MustCast.mustCast(String.class, v.data()));
-            return EResult.ok(DynUtil.regToValue(b.code(), raw, v.type()));
+            var str = MustCast.mustCast(String.class, v.data());
+            return EResult.ok(DynUtil.regToValueConst(b.code(), b.constString(str), v.type(), str));
         }
         return EResult.ok(cv);
     }
