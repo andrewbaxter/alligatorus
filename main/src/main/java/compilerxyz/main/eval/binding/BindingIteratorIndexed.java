@@ -23,7 +23,7 @@ public record BindingIteratorIndexed(BindingId baseSlot, BindingId indexSlot) im
     }
 
     @Override
-    public Binding bindingFork() {
+    public Binding bindingFork(long scope) {
         return this;
     }
 

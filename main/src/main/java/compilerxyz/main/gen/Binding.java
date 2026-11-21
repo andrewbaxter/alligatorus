@@ -31,7 +31,7 @@ public interface Binding {
         return Eval.codeConcat(xx, loc, useCv.code(), drop);
     }
 
-    Binding bindingFork();
+    Binding bindingFork(long scope);
 
     EResult<Binding> bindingMerge(ExprContext xx, QExprId loc, TList<Binding> others);
 }

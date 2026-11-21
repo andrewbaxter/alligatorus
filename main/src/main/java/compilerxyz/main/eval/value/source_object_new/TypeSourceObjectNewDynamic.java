@@ -73,7 +73,7 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
         }
 
         @Override
-        public Binding bindingFork() {
+        public Binding bindingFork(long scope) {
             return this;
         }
 

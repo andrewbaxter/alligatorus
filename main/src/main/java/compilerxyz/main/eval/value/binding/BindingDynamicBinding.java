@@ -25,7 +25,7 @@ public record BindingDynamicBinding(BindingId dynamicKey, Type type) implements 
     }
 
     @Override
-    public Binding bindingFork() {
+    public Binding bindingFork(long scope) {
         return this;
     }
 

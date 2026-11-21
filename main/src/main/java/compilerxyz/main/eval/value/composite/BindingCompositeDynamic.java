@@ -83,14 +83,14 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
     }
 
     @Override
-    public Binding bindingFork() {
+    public Binding bindingFork(long scope) {
         var forked = new TOrderedMap<ConstKey, CompositeScopeField>();
         for (var entry : fields.entrySet()) {
             forked.put(
                     entry.getKey(),
                     switch (entry.getValue()) {
                         case CompositeScopeField.Scope s ->
-                            new CompositeScopeField.Scope(s.binding().bindingFork());
+                            new CompositeScopeField.Scope(s.binding().bindingFork(scope));
                         case CompositeScopeField.Slot s -> s;
                     });
         }

@@ -213,6 +213,11 @@ public final class BuiltinBodies {
         return xx.scope.body;
     }
 
+    @BuiltinPath(value = "eval.scope_id", scopeId = 5133L)
+    public static long scopeId(ExprContext xx) {
+        return xx.scope.id();
+    }
+
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {

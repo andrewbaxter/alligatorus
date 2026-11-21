@@ -28,6 +28,10 @@ public final class Scope {
         this.id = vx.ix.scopeIdNext();
     }
 
+    public long id() {
+        return id;
+    }
+
     public int levelCount() {
         return levels.size();
     }
@@ -139,7 +143,7 @@ public final class Scope {
                         case ScopeLevel.Entry entry ->
                             new ScopeLevel.Entry(
                                     entry.name,
-                                    entry.binding.bindingFork(),
+                                    entry.binding.bindingFork(out.id),
                                     entry.stackOnly,
                                     entry.state,
                                     entry.dropState,

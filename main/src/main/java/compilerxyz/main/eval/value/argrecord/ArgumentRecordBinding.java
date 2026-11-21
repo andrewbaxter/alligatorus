@@ -19,7 +19,7 @@ public record ArgumentRecordBinding(TOrderedMap<ConstKey, ArgumentEntry> fields)
     }
 
     @Override
-    public Binding bindingFork() {
+    public Binding bindingFork(long scope) {
         return this;
     }
 
