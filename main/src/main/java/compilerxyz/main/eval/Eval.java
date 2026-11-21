@@ -289,6 +289,26 @@ public final class Eval {
         return EResult.ok(dest);
     }
 
+    public static EResult<Type> joinDefault(ExprContext xx, QExprId loc, TList<Type> arrivals) {
+        if (arrivals.isEmpty()) throw new IllegalArgumentException("joinDefault: no arrivals");
+        for (int i = 0; i < arrivals.size(); i++) {
+            var candidate = arrivals.get(i);
+            boolean all = true;
+            for (int j = 0; j < arrivals.size() && all; j++) {
+                if (j == i) continue;
+                var other = arrivals.get(j);
+                all = other.typeCanCastTo(xx, loc, candidate) || candidate.typeCanCastFrom(xx, loc, other);
+            }
+            if (all) return EResult.ok(candidate);
+        }
+        var descs = new StringBuilder();
+        for (int i = 0; i < arrivals.size(); i++) {
+            if (i > 0) descs.append(", ");
+            descs.append(arrivals.get(i).typeDesc());
+        }
+        return EResult.err(loc, "Incompatible arrivals: no arrival type accepts every other arrival: " + descs);
+    }
+
     public static TOrderedMap<ConstKey, Binding> bodyBuiltinScope(ExprContext xx) {
         if (xx.vx.ix.builtinScopeRootBinding.optIsNone()) {
             throw new IllegalStateException("bodyBuiltinScope called before initBuiltinScope");

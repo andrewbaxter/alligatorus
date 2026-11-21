@@ -121,11 +121,8 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<ArriveValue> targetArriveValue(ExprContext xx, QExprId loc, Type landing, CodeValue cv) {
-        return switch (Eval.typecheckConvert(xx, loc, landing, cv)) {
-            case EResult.Ok<CodeValue> ok -> EResult.ok(new ArriveValue(landing, ok.value()));
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
-        };
+    public EResult<Type> targetJoin(ExprContext xx, QExprId loc, TList<Type> arrivals) {
+        return Eval.joinDefault(xx, loc, arrivals);
     }
 
     @Override

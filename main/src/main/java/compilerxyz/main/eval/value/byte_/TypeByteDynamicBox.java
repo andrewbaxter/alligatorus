@@ -120,7 +120,7 @@ public record TypeByteDynamicBox() implements Aspect, Type {
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
         return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_BYTE_DYNAMIC_BOX_IDENTITY)
                         .optIsSome()
-                || Numerics.isNumeric(xx, destType);
+                || Numerics.isDynamicNumeric(xx, destType);
     }
 
     @Override
