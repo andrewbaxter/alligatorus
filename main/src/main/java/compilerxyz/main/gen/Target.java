@@ -40,11 +40,11 @@ public interface Target {
 
     EResult<ExitValue> targetExitValue(ExprContext xx, QExprId loc, CodeValue cv);
 
-    @BuiltinFull(uniqueId = 6605L)
-    @BuiltinPath("types.arrive_value")
-    record ArriveValue(Type landing, CodeValue cv) {}
+    @BuiltinFull(uniqueId = 1071L)
+    @BuiltinPath("types.join_result")
+    record JoinResult(Type join, Opt<Long> anchor) {}
 
-    EResult<ArriveValue> targetArriveValue(ExprContext xx, QExprId loc, Type landing, CodeValue cv);
+    EResult<JoinResult> targetJoin(ExprContext xx, QExprId loc, TList<Type> arrivals);
 
     EResult<Code> targetExit(ExprContext xx, QExprId loc, JumpKey dest, Opt<Type> argument, CodeValue value);
 

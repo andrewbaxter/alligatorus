@@ -223,12 +223,12 @@ public record TypeUintDynamic() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return Numerics.isNumeric(xx, sourceType);
+        return Numerics.castableFrom(xx, NumericKind.UINT, sourceType);
     }
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return Numerics.isNumeric(xx, destType);
+        return Numerics.castableTo(xx, NumericKind.UINT, destType);
     }
 
     @Override

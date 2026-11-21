@@ -123,33 +123,31 @@ public sealed interface ScopeLevel {
         }
     }
 
+    @BuiltinFull(uniqueId = 6605L)
+    record LabeledExit(Labeled target, JumpKey stub, Opt<Type> argument, Opt<Value> value) {}
+
     @BuiltinFull(uniqueId = 6531L)
     final class FinallyPending {
         public final JumpKey self;
-        public final Opt<Labeled> target;
-        public final Opt<Type> argument;
+        public final Opt<LabeledExit> exit;
         final TList<Long> dropStates;
         final TList<Scope> arrivals = new TList<>();
-        final TList<Opt<Value>> returns = new TList<>();
 
-        public FinallyPending(JumpKey self, Opt<Labeled> target, Opt<Type> argument, TList<Long> dropStates) {
+        public FinallyPending(JumpKey self, Opt<LabeledExit> exit, TList<Long> dropStates) {
             this.self = self;
-            this.target = target;
-            this.argument = argument;
+            this.exit = exit;
             this.dropStates = dropStates;
         }
     }
 
     @BuiltinFull(uniqueId = 6489L)
-    record Arrival(Opt<Value> value, Scope scope) {}
+    record Arrival(Opt<Value> value, Opt<Type> argument, JumpKey stub, Scope scope) {}
 
     @BuiltinFull(uniqueId = 6490L)
     final class Landing {
         public final TList<Arrival> arrivals = new TList<>();
         public int sites = 0;
-        public Opt<Type> resultType = Opt.none();
-
-        public boolean carries = false;
+        public boolean valued = false;
     }
 
     @BuiltinFull(uniqueId = 6603L)

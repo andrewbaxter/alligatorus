@@ -1,7 +1,6 @@
 package compilerxyz.main.eval;
 
 import compilerxyz.main.gen.Binding;
-import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -11,7 +10,7 @@ public final class ScopeChains {
 
     @BuiltinPath(value = "eval.exc_dest", scopeId = 5061L)
     public static EResult<Opt<JumpKey>> excDest(ExprContext xx, QExprId loc) {
-        return exitDest(xx, loc, Opt.none(), Opt.none(), TList.of());
+        return exitDest(xx, loc, Opt.none());
     }
 
     private static boolean exitCleans(Opt<ScopeLevel.Labeled> target, ScopeLevel.Entry entry) {
@@ -29,15 +28,12 @@ public final class ScopeChains {
         };
     }
 
-    public static EResult<Opt<JumpKey>> exitDest(
-            ExprContext xx,
-            QExprId loc,
-            Opt<ScopeLevel.Labeled> target,
-            Opt<Type> argument,
-            TList<Opt<Value>> returns) {
+    public static EResult<Opt<JumpKey>> exitDest(ExprContext xx, QExprId loc, Opt<ScopeLevel.LabeledExit> exit) {
+        var target = exit.optMap(ScopeLevel.LabeledExit::target);
         var cleanups = new TList<ScopeLevel>();
         Opt<JumpKey> terminal = Opt.none();
         boolean reached = target.optIsNone();
+        Opt<TList<Scope>> arrivalScopes = Opt.none();
         Opt<ScopeLevel.Landing> landing = Opt.none();
         for (int i = xx.scope.levelCount() - 1; i >= 0; i--) {
             var level = xx.scope.levelAt(i);
@@ -63,47 +59,42 @@ public final class ScopeChains {
                         }
                     }
                     Opt<ScopeLevel.FinallyPending> found = Opt.none();
-                    for (var pending : finally_.landing.pending) {
-                        if (pending.target.optIsSome() != target.optIsSome()) continue;
-                        if (target.optIsSome()
-                                && pending.target.optUnwrap().scopeLevelEmission().id
-                                        != target.optUnwrap().scopeLevelEmission().id) continue;
-                        if (pending.argument.optIsSome() != argument.optIsSome()) continue;
-                        if (argument.optIsSome()
-                                && !pending.argument.optUnwrap().typeIsEqual(xx, argument.optUnwrap())) continue;
-                        if (pending.dropStates.size() != dropStates.size()) continue;
-                        boolean same = true;
-                        for (int k = 0; k < dropStates.size() && same; k++) {
-                            same = pending.dropStates.get(k).longValue()
-                                    == dropStates.get(k).longValue();
-                        }
-                        if (same) {
-                            found = Opt.some(pending);
-                            break;
+                    if (exit.optIsNone()) {
+                        for (var pending : finally_.landing.pending) {
+                            if (pending.exit.optIsSome()) continue;
+                            if (pending.dropStates.size() != dropStates.size()) continue;
+                            boolean same = true;
+                            for (int k = 0; k < dropStates.size() && same; k++) {
+                                same = pending.dropStates.get(k).longValue()
+                                        == dropStates.get(k).longValue();
+                            }
+                            if (same) {
+                                found = Opt.some(pending);
+                                break;
+                            }
                         }
                     }
                     ScopeLevel.FinallyPending pending;
                     if (found.optIsSome()) {
                         pending = found.optUnwrap();
                     } else {
-                        pending = new ScopeLevel.FinallyPending(new JumpKey(), target, argument, dropStates);
+                        pending = new ScopeLevel.FinallyPending(new JumpKey(), exit, dropStates);
                         finally_.landing.pending.add(pending);
                     }
-                    pending.arrivals.add(xx.scope.fork());
-                    pending.returns.addAll(returns);
+                    arrivalScopes = Opt.some(pending.arrivals);
                     terminal = Opt.some(pending.self);
                     done = true;
                 }
                 case ScopeLevel.Catch catch_ -> {
                     if (exitStops(target, catch_)) {
                         terminal = Opt.some(catch_.handler);
-                        catch_.landing.arrivals.add(xx.scope.fork());
+                        arrivalScopes = Opt.some(catch_.landing.arrivals);
                         done = true;
                     }
                 }
                 case ScopeLevel.Labeled labeled -> {
                     if (exitStops(target, labeled)) {
-                        terminal = Opt.some(labeled.end);
+                        terminal = Opt.some(exit.optUnwrap().stub());
                         landing = Opt.some(labeled.landing);
                         done = true;
                     }
@@ -125,6 +116,11 @@ public final class ScopeChains {
             var targetLabel = target.optUnwrap().label;
             label = Opt.some(targetLabel.optIsSome() ? targetLabel.optUnwrap() : "");
         }
+        var argument =
+                switch (exit) {
+                    case Opt.None<ScopeLevel.LabeledExit> none -> Opt.<Type>none();
+                    case Opt.Some<ScopeLevel.LabeledExit> some -> some.value().argument();
+                };
         var drops = new TList<Opt<Code>>(cleanups.size());
         var erb = new Erb(loc);
         for (var level : cleanups) {
@@ -180,10 +176,14 @@ public final class ScopeChains {
             emission.dests().put(key, resolved);
             parent = resolved;
         }
+        if (arrivalScopes.optIsSome()) {
+            arrivalScopes.optUnwrap().add(xx.scope.fork());
+        }
         if (landing.optIsSome()) {
-            for (var value : returns) {
-                landing.optUnwrap().arrivals.add(new ScopeLevel.Arrival(value, xx.scope.fork()));
-            }
+            var e = exit.optUnwrap();
+            landing.optUnwrap()
+                    .arrivals
+                    .add(new ScopeLevel.Arrival(e.value(), e.argument(), e.stub(), xx.scope.fork()));
         }
         return EResult.ok(parent);
     }

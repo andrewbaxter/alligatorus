@@ -794,11 +794,12 @@ public final class Numerics {
         return IMap.from(fields);
     }
 
-    public static boolean isDynamicNumeric(ExprContext xx, Type type) {
+    private static Opt<NumericKind> dynamicKind(ExprContext xx, Type type) {
         var kind = GenAspectNumericDynamic.getMaybe(xx, type);
-        if (kind.optIsNone()) return false;
+        if (kind.optIsNone()) return Opt.none();
+        var k = kind.optUnwrap().aspectNumericDynamicKind(xx);
         var identity =
-                switch (kind.optUnwrap().aspectNumericDynamicKind(xx)) {
+                switch (k) {
                     case BYTE -> GenTrivialIdentityAspects.TYPE_BYTE_DYNAMIC_IDENTITY;
                     case SHORT -> GenTrivialIdentityAspects.TYPE_SHORT_DYNAMIC_IDENTITY;
                     case INT -> GenTrivialIdentityAspects.TYPE_INT_DYNAMIC_IDENTITY;
@@ -810,11 +811,23 @@ public final class Numerics {
                     case UINT -> GenTrivialIdentityAspects.TYPE_UINT_DYNAMIC_IDENTITY;
                     case ULONG -> GenTrivialIdentityAspects.TYPE_ULONG_DYNAMIC_IDENTITY;
                 };
-        return type.typeAspect(xx, identity).optIsSome();
+        if (type.typeAspect(xx, identity).optIsNone()) return Opt.none();
+        return Opt.some(k);
     }
 
-    public static boolean isNumeric(ExprContext xx, Type type) {
-        return GenAspectNumericConst.getMaybe(xx, type).optIsSome() || isDynamicNumeric(xx, type);
+    public static boolean isDynamicNumeric(ExprContext xx, Type type) {
+        return dynamicKind(xx, type).optIsSome();
+    }
+
+    public static boolean castableTo(ExprContext xx, NumericKind from, Type dest) {
+        var kind = dynamicKind(xx, dest);
+        return kind.optIsSome() && lossless(from, kind.optUnwrap());
+    }
+
+    public static boolean castableFrom(ExprContext xx, NumericKind to, Type source) {
+        if (GenAspectNumericConst.getMaybe(xx, source).optIsSome()) return true;
+        var kind = dynamicKind(xx, source);
+        return kind.optIsSome() && lossless(kind.optUnwrap(), to);
     }
 
     public static Opt<NumericKind> kindOf(ExprContext xx, Type type) {
@@ -909,12 +922,8 @@ public final class Numerics {
             return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constDouble(d), dest, d));
         }
         if (!lossless(src.kind(), to)) {
-            return EResult.err(
-                    loc,
-                    src.value().valueType().typeDesc()
-                            + " does not convert to "
-                            + dest.typeDesc()
-                            + " without loss; convert it with wrap, to_float or trunc");
+            throw new IllegalStateException("Numerics::castTo: lossy " + src.kind() + " -> " + to
+                    + " unreachable (castableTo/castableFrom returned false)");
         }
         if (src.kind() == to && DynUtil.sourceOf(src.value()).optIsSome()) {
             return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, dest));
