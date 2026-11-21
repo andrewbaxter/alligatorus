@@ -192,7 +192,8 @@ public final class ScopeChains {
     public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
         var count = xx.scope.levelCount();
         var bindings = new TList<Opt<Binding>>(count);
-        for (int i = count - 1; i >= 0; i--) bindings.add(levelBinding(xx.scope.id(), xx.scope.levelAt(i), fork));
+        var scope = fork ? xx.vx.ix.scopeIdNext() : xx.scope.id();
+        for (int i = count - 1; i >= 0; i--) bindings.add(levelBinding(scope, xx.scope.levelAt(i), fork));
         var codes = new TList<Code>();
         var erb = new Erb(loc);
         for (int i = count - 1; i >= 0; i--) {
