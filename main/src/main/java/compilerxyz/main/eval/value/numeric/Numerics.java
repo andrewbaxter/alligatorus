@@ -915,6 +915,7 @@ public final class Numerics {
                             + dest.typeDesc()
                             + " without loss; convert it with wrap, to_float or trunc");
         }
+        if (src.kind() == to) return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, dest));
         CodeDynamicReg consumed;
         switch (DynUtil.materialize(xx, loc, cv)) {
             case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();

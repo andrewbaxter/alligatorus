@@ -2,12 +2,9 @@ package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.MustCast;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import java.nio.ByteBuffer;
 import java.util.Base64;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.tree.LdcInsnNode;
 
 public final class JavaConstArray {
     private JavaConstArray() {}
@@ -19,100 +16,6 @@ public final class JavaConstArray {
         return switch (element.value()) {
             case "Z", "B", "S", "I", "J", "F", "D" -> true;
             default -> false;
-        };
-    }
-
-    public static Opt<TList<Object>> recognize(JavaDataDescriptor element, TList<CodeDynamicReg> elements) {
-        var values = new TList<Object>(elements.size());
-        for (var e : elements) {
-            if (!e.reg().desc.equals(element)) return Opt.none();
-            var insns = new TList<JavaBytecodeInsn>();
-            if (!flatInsns(e.code(), insns) || insns.size() != 1) return Opt.none();
-            var insn = insns.get(0);
-            if (!insn.args.isEmpty() || insn.out.optIsNone() || insn.out.optUnwrap().key != e.reg().key) {
-                return Opt.none();
-            }
-            Object value;
-            switch (insn.body) {
-                case JavaBytecodeInsnBody.Node n -> {
-                    switch (n.node()) {
-                        case LdcInsnNode ldc -> value = ldc.cst;
-                        default -> {
-                            return Opt.none();
-                        }
-                    }
-                }
-                case JavaBytecodeInsnBody.Op o -> {
-                    int op = o.opcode();
-                    if (op >= Opcodes.ICONST_M1 && op <= Opcodes.ICONST_5) {
-                        value = op - Opcodes.ICONST_0;
-                    } else if (op == Opcodes.LCONST_0 || op == Opcodes.LCONST_1) {
-                        value = (long) (op - Opcodes.LCONST_0);
-                    } else if (op >= Opcodes.FCONST_0 && op <= Opcodes.FCONST_2) {
-                        value = (float) (op - Opcodes.FCONST_0);
-                    } else if (op == Opcodes.DCONST_0 || op == Opcodes.DCONST_1) {
-                        value = (double) (op - Opcodes.DCONST_0);
-                    } else {
-                        return Opt.none();
-                    }
-                }
-                case JavaBytecodeInsnBody.Var x -> {
-                    return Opt.none();
-                }
-                case JavaBytecodeInsnBody.VarIndexed x -> {
-                    return Opt.none();
-                }
-                case JavaBytecodeInsnBody.New x -> {
-                    return Opt.none();
-                }
-                case JavaBytecodeInsnBody.ArrayNew x -> {
-                    return Opt.none();
-                }
-                case JavaBytecodeInsnBody.ArrayAlloc x -> {
-                    return Opt.none();
-                }
-                case JavaBytecodeInsnBody.External x -> {
-                    return Opt.none();
-                }
-            }
-            var isString = element.equals(JvmConstants.DESC_STRING);
-            switch (value) {
-                case String str -> {
-                    if (!isString) return Opt.none();
-                    values.add(str);
-                }
-                case Number num -> {
-                    if (isString) return Opt.none();
-                    values.add(element.equals(JavaDataDescriptor.DESC_BOOL) ? (Object) (num.intValue() != 0) : num);
-                }
-                default -> {
-                    return Opt.none();
-                }
-            }
-        }
-        return Opt.some(values);
-    }
-
-    private static boolean flatInsns(JavaBytecode code, TList<JavaBytecodeInsn> out) {
-        return switch (code) {
-            case CodeDynamic cd -> flatInsns(cd.code(), out);
-            case JavaBytecodeSequence seq -> {
-                for (var child : seq.children) {
-                    if (!flatInsns(child, out)) yield false;
-                }
-                yield true;
-            }
-            case JavaBytecodeInsn insn -> {
-                out.add(insn);
-                yield true;
-            }
-            case JavaBytecodeLand x -> false;
-            case JavaBytecodeJump x -> false;
-            case JavaBytecodeBranch x -> false;
-            case JavaBytecodeReturn x -> false;
-            case JavaBytecodeThrow x -> false;
-            case JavaBytecodeGuarded x -> false;
-            case JavaBytecodeDefSet x -> false;
         };
     }
 

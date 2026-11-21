@@ -36,6 +36,8 @@ import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
 import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
@@ -151,18 +153,56 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return JavaDataDescriptor.fromInternalName(storeName);
     }
 
-    public CodeDynamicReg emitNew(ExprContext xx, QExprId loc, TList<CodeDynamicReg> elements) {
+    public EResult<CodeDynamicReg> emitNew(ExprContext xx, QExprId loc, TList<CodeValue> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
-        if (!elements.isEmpty() && elementsEncodable(xx)) {
-            var constants = JavaConstArray.recognize(elementDescriptor(xx), elements);
-            if (constants.optIsSome()) return b.code(emitNewConst(xx, b, constants.optUnwrap()));
+        var constants = elementConstants(elements);
+        if (constants.optIsSome() && elementsEncodable(xx)) {
+            for (var element : elements) {
+                var carryRes = b.addCode(loc, element.code());
+                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+            }
+            return EResult.ok(b.code(emitNewConst(xx, b, constants.optUnwrap())));
         }
         var regs = new TList<JavaBytecodeReg>(elements.size());
-        for (var element : elements) regs.add(b.reg(element));
+        var erb = new Erb(loc);
+        for (var element : elements) {
+            var regOpt = erb.mustEr(DynUtil.valueReg(xx, loc, element));
+            if (regOpt.optIsSome()) regs.add(b.reg(regOpt.optUnwrap()));
+        }
+        if (!erb.errors().isEmpty()) return erb.failed();
         var list = b.newInstance(storeName, JavaMethodDescriptor.fromConstructorParts(TList.of()));
         for (var reg : regs) b.invokeVirtualVoid(storeName, "add", addDesc, list, reg);
-        return b.code(list);
+        return EResult.ok(b.code(list));
+    }
+
+    private static Opt<TList<Object>> elementConstants(TList<CodeValue> elements) {
+        if (elements.isEmpty()) return Opt.none();
+        var values = new TList<Object>(elements.size());
+        for (var element : elements) {
+            var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
+            if (sourceOpt.optIsNone()) return Opt.none();
+            switch (sourceOpt.optUnwrap()) {
+                case ValueDynamicSource.Reg r -> {
+                    switch (r.origin()) {
+                        case ValueDynamicSourceOrigin.Constant c -> values.add(c.value());
+                        case ValueDynamicSourceOrigin.Temporary t -> {
+                            return Opt.none();
+                        }
+                        case ValueDynamicSourceOrigin.Reference ref -> {
+                            return Opt.none();
+                        }
+                    }
+                }
+                case ValueDynamicSource.Slot slot -> {
+                    return Opt.none();
+                }
+                case ValueDynamicSource.Field field -> {
+                    return Opt.none();
+                }
+            }
+        }
+        return Opt.some(values);
     }
 
     public boolean elementsEncodable(ExprContext xx) {
@@ -308,19 +348,19 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var erb = new Erb(loc);
             var elementsOpt = erb.mustEr(Eval.recordElements(xx, loc, value, typeDesc() + " from a tuple"));
             if (elementsOpt.optIsNone()) return erb.failed();
-            var elements = new TList<CodeDynamicReg>();
+            var elements = new TList<CodeValue>();
             for (var elementRes : elementsOpt.optUnwrap()) {
                 var elementOpt = erb.mustEr(elementRes);
                 if (elementOpt.optIsNone()) continue;
-                var dynOpt = erb.mustEr(DynUtil.materialize(xx, loc, elementType, elementOpt.optUnwrap()));
+                var dynOpt = erb.mustEr(DynUtil.materializeValue(xx, loc, elementType, elementOpt.optUnwrap()));
                 if (dynOpt.optIsSome()) elements.add(dynOpt.optUnwrap());
             }
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+            var madeOpt = erb.mustEr(emitNew(xx, loc, elements));
+            if (madeOpt.optIsNone()) return erb.failed();
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var made = emitNew(xx, loc, elements);
-            return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), this));
+            return EResult.ok(DynUtil.regToValue(b.code(), b.reg(madeOpt.optUnwrap()), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
         if (elementsDrop(xx)) return elementsMoveRefused(loc, sourceType, this);

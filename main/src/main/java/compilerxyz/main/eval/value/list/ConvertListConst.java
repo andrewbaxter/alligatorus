@@ -7,7 +7,6 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.ConstHost;
@@ -36,7 +35,7 @@ public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
         if (cv.value().optIsNone()) {
             return EResult.err(loc, type.typeDesc() + "::toDynamic: CodeValue has no compile-time value");
         }
-        var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
+        TypeListDynamic<?> dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
         var host = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                 .data();
         if (ConstHost.packedDescriptor(xx, type.elementType).optIsSome()) {
@@ -50,14 +49,14 @@ public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
             return EResult.ok(DynUtil.regToValue(b.code(), dynamic.emitNewConst(xx, b, hostElements), dynamic));
         }
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
-        var elements = new TList<CodeDynamicReg>();
+        var elements = new TList<CodeValue>();
         var erb = new Erb(loc);
         for (var data : hostElements) {
-            var elementOpt = erb.mustEr(ConstHost.elementRegister(xx, loc, elementType, data));
+            var elementOpt = erb.mustEr(ConstHost.elementDynamic(xx, loc, elementType, data));
             if (elementOpt.optIsSome()) elements.add(elementOpt.optUnwrap());
         }
-        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var made = dynamic.emitNew(xx, loc, elements);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), dynamic));
+        var madeOpt = erb.mustEr(dynamic.emitNew(xx, loc, elements));
+        if (madeOpt.optIsNone()) return erb.failed();
+        return EResult.ok(DynUtil.regToValue(b.code(), b.reg(madeOpt.optUnwrap()), dynamic));
     }
 }

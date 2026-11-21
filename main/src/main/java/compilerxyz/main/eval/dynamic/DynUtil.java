@@ -219,7 +219,7 @@ public final class DynUtil {
         return EResult.ok(b.code(sourceReg(xx, b, vd)));
     }
 
-    public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<CodeValue> materializeValue(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
             return EResult.err(loc, "expression has no value to materialize");
         }
@@ -229,15 +229,26 @@ public final class DynUtil {
         if (consumeOpt.optIsNone()) {
             return EResult.err(loc, "value of type " + vtype.typeDesc() + " has no runtime form");
         }
-        return switch (consumeOpt.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv)) {
+        return consumeOpt.optUnwrap().aspectConsumeDynamicToDynamic(xx, loc, cv);
+    }
+
+    public static EResult<CodeValue> materializeValue(ExprContext xx, QExprId loc, Type as, CodeValue cv) {
+        return switch (Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, as), cv)) {
+            case EResult.Ok<CodeValue> ok -> materializeValue(xx, loc, ok.value());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
+    }
+
+    public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, CodeValue cv) {
+        return switch (materializeValue(xx, loc, cv)) {
             case EResult.Ok<CodeValue> ok -> valueReg(xx, loc, ok.value());
             case EResult.Failed<CodeValue> f -> f.failedReerr();
         };
     }
 
     public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, Type as, CodeValue cv) {
-        return switch (Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, as), cv)) {
-            case EResult.Ok<CodeValue> ok -> materialize(xx, loc, ok.value());
+        return switch (materializeValue(xx, loc, as, cv)) {
+            case EResult.Ok<CodeValue> ok -> valueReg(xx, loc, ok.value());
             case EResult.Failed<CodeValue> f -> f.failedReerr();
         };
     }

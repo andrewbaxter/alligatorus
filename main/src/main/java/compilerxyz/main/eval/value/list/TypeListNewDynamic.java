@@ -9,7 +9,6 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
-import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
@@ -39,8 +38,8 @@ public record TypeListNewDynamic(TypeListDynamic<?> listType) implements Aspect,
         return Opt.none();
     }
 
-    EResult<CodeDynamicReg> elementToDynamic(ExprContext xx, QExprId loc, CodeValue element) {
-        return DynUtil.materialize(xx, loc, listType.elementType, element);
+    EResult<CodeValue> elementToDynamic(ExprContext xx, QExprId loc, CodeValue element) {
+        return DynUtil.materializeValue(xx, loc, listType.elementType, element);
     }
 
     @Override

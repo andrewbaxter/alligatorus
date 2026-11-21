@@ -7,7 +7,6 @@ import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectFunction;
@@ -22,7 +21,7 @@ public record AspectFunctionListNewDynamic(TypeListNewDynamic type) implements A
             return EResult.err(loc, "TypeListNewDynamic::call: argument has no compile-time value");
         }
         var argValue = argument.value().optUnwrap();
-        var dynamicElements = new TList<CodeDynamicReg>();
+        var dynamicElements = new TList<CodeValue>();
         var erb = new Erb(loc);
         var elementsOpt = erb.mustEr(Eval.recordElements(xx, loc, argValue, "list.new (the elements)"));
         if (elementsOpt.optIsNone()) return erb.failed();
@@ -38,8 +37,9 @@ public record AspectFunctionListNewDynamic(TypeListNewDynamic type) implements A
         if (selfRes.optIsSome()) return EResult.errs(selfRes.optUnwrap());
         var carryAdd = b.addCode(loc, argument.code());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
-        var list = b.reg(type.listType().emitNew(xx, loc, dynamicElements));
-        return EResult.ok(DynUtil.regToValue(b.code(), list, type.listType()));
+        var madeOpt = erb.mustEr(type.listType().emitNew(xx, loc, dynamicElements));
+        if (madeOpt.optIsNone()) return erb.failed();
+        return EResult.ok(DynUtil.regToValue(b.code(), b.reg(madeOpt.optUnwrap()), type.listType()));
     }
 
     @Override
