@@ -136,7 +136,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         return GenAspectDynamic.getMaybe(xx, value.valueType()).optIsSome();
     }
 
-    private static Opt<Value> partValue(EResult<CodeValue> part) {
+    public static Opt<Value> partValue(EResult<CodeValue> part) {
         return switch (part) {
             case EResult.Ok<CodeValue> cvOk -> cvOk.value().value();
             case EResult.Mixed<CodeValue> mixed -> mixed.value().value();
@@ -144,23 +144,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         };
     }
 
-    public static EResult<Value> hostRecord(
-            ExprContext xx, QExprId loc, TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
-        var erb = new Erb(loc);
-        for (var entry : parts.entrySet()) {
-            var valueOpt = partValue(entry.getValue());
-            if (valueOpt.optIsSome() && register(xx, valueOpt.optUnwrap())) {
-                erb.errPush("record_value: field " + entry.getKey().constKeyToCanonical()
-                        + " holds a runtime value of type "
-                        + valueOpt.optUnwrap().valueType().typeDesc()
-                        + "; a record of runtime values is made by the target's record");
-            }
-        }
-        if (!erb.errors().isEmpty()) return erb.failed();
-        return EResult.ok(hostValue(parts));
-    }
-
-    static Value hostValue(TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
+    public static Value hostValue(TOrderedMap<ConstKey, EResult<CodeValue>> parts) {
         var fields = new TOrderedMap<ConstKey, RecordField>();
         for (var entry : parts.entrySet()) {
             fields.put(entry.getKey(), new RecordField.EvalRes(entry.getValue()));

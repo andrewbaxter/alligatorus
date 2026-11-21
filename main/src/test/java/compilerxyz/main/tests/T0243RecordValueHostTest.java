@@ -17,7 +17,8 @@ import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 public final class T0243RecordValueHostTest {
-    private static SourceExpr recordValueImpl(TestMbShorthand e) {
+    private static TMap<String, SourceModule> modules(BiFunction<TestMbShorthand, SourceExpr, SourceExpr> makeRecord) {
+        var e = new TestMbShorthand();
         var mb = e.mb;
         var fields = e.mapNew(
                 mb.typesConstkey(),
@@ -33,25 +34,20 @@ public final class T0243RecordValueHostTest {
                         mb.typesCve(),
                         e.call(mb.evalCodevalue(), e.rec(e.p("code", codeNone), e.p("value", e.v("__r"))))),
                 errs -> e.eresultErrs(mb.typesCve(), errs));
-        return e.callM(
+        var recordValueImpl = e.callM(
                 e.v("rv"),
                 "impl",
                 e.rec(
                         e.p("impl_body", e.stage(cv)),
                         e.p("exception_type", mb.optNoneType()),
                         e.p("description", e.optNone(mb.typesString()))));
-    }
-
-    private static TMap<String, SourceModule> modules(BiFunction<TestMbShorthand, SourceExpr, SourceExpr> makeRecord) {
-        var e = new TestMbShorthand();
-        var mb = e.mb;
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "lib",
                 new SourceModule.V1(TList.of(e.ret(e.lower(e.seq(
                         e.let("d", e.define()),
                         e.let("rv", e.callM(e.v("d"), "const_func", e.s("rv"))),
-                        recordValueImpl(e),
+                        recordValueImpl,
                         e.finish(e.v("d")),
                         e.ret(e.rec(e.p("rv", e.fld(e.v("rv"), "func"))))))))));
         modules.put(

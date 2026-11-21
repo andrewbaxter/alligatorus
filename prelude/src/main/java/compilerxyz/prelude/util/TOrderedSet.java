@@ -2,7 +2,6 @@ package compilerxyz.prelude.util;
 
 import java.util.Iterator;
 import java.util.LinkedHashSet;
-import java.util.function.IntFunction;
 
 public final class TOrderedSet<T> implements Iterable<T> {
     private final LinkedHashSet<T> backing;
@@ -15,10 +14,6 @@ public final class TOrderedSet<T> implements Iterable<T> {
         this.backing = new LinkedHashSet<>(initialCapacity);
     }
 
-    public boolean isEmpty() {
-        return backing.isEmpty();
-    }
-
     @Override
     public Iterator<T> iterator() {
         return backing.iterator();
@@ -26,10 +21,6 @@ public final class TOrderedSet<T> implements Iterable<T> {
 
     public boolean add(T element) {
         return backing.add(element);
-    }
-
-    public T[] toArray(IntFunction<T[]> generator) {
-        return backing.toArray(generator);
     }
 
     @Override

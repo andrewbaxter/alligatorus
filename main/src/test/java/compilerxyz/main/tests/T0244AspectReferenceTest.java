@@ -84,28 +84,6 @@ public final class T0244AspectReferenceTest {
                         e.p("description", e.optNone(e.mb.typesString())))));
     }
 
-    private static void constFuncIsPlace(TList<SourceExpr> out, TestMbShorthand e, String name) {
-        var argument = e.fld(e.v("arg"), "argument");
-        var type = e.pipe(cveValue(e, argument), e.fld(e.mb.evalValue(), "type"), e.tup());
-        var lookup = e.call(e.mb.evalAspectLookup(), e.tup(type, aspectRef(e), xx(e)));
-        var isPlace = e.pipe(e.v("asp"), e.fld(aspectRef(e), "is_place"), e.rec(e.p("xx", xx(e)), e.p("cv", argument)));
-        var body = e.mb.matchOf(
-                lookup,
-                e.mb.str("asp"),
-                TList.of(
-                        new TestMb.Branch(e.mb.str("some"), e.ifElse(isPlace, constInt(e, 1), constInt(e, 0))),
-                        new TestMb.Branch(e.mb.str("none"), constInt(e, 0))),
-                Opt.none());
-        out.add(e.let(name, e.callM(e.v("d"), "const_func", e.s(name))));
-        out.add(e.callM(
-                e.v(name),
-                "impl",
-                e.rec(
-                        e.p("impl_body", e.stage(body)),
-                        e.p("exception_type", e.mb.optNoneType()),
-                        e.p("description", e.optNone(e.mb.typesString())))));
-    }
-
     private static SourceExpr readKept(TestMbShorthand e, String kind) {
         return bindEr(
                 e,
@@ -186,7 +164,28 @@ public final class T0244AspectReferenceTest {
                                         le.rec(
                                                 le.p("code", le.call(le.mb.builtin("eval", "code_none"), loc(le))),
                                                 le.p("value", cveValue(le, le.fld(le.v("arg"), "argument"))))))));
-        constFuncIsPlace(lbody, le, "is_place");
+        var isPlaceArgument = le.fld(le.v("arg"), "argument");
+        var isPlaceType = le.pipe(cveValue(le, isPlaceArgument), le.fld(le.mb.evalValue(), "type"), le.tup());
+        var isPlaceLookup = le.call(le.mb.evalAspectLookup(), le.tup(isPlaceType, aspectRef(le), xx(le)));
+        var isPlace = le.pipe(
+                le.v("asp"),
+                le.fld(aspectRef(le), "is_place"),
+                le.rec(le.p("xx", xx(le)), le.p("cv", isPlaceArgument)));
+        var isPlaceBody = le.mb.matchOf(
+                isPlaceLookup,
+                le.mb.str("asp"),
+                TList.of(
+                        new TestMb.Branch(le.mb.str("some"), le.ifElse(isPlace, constInt(le, 1), constInt(le, 0))),
+                        new TestMb.Branch(le.mb.str("none"), constInt(le, 0))),
+                Opt.none());
+        lbody.add(le.let("is_place", le.callM(le.v("d"), "const_func", le.s("is_place"))));
+        lbody.add(le.callM(
+                le.v("is_place"),
+                "impl",
+                le.rec(
+                        le.p("impl_body", le.stage(isPlaceBody)),
+                        le.p("exception_type", le.mb.optNoneType()),
+                        le.p("description", le.optNone(le.mb.typesString())))));
         lbody.add(le.finish(le.v("d")));
         lbody.add(le.ret(le.rec(exported.toArray(TestMbShorthand.P[]::new))));
         var modules = new TMap<String, SourceModule>();

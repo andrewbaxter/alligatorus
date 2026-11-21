@@ -183,24 +183,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    private Path partialNew() {
-        return partialDir.resolve(ProcessHandle.current().pid() + "-" + partialCounter.getAndIncrement() + ".partial");
-    }
-
-    private static void partialStore(Path partial, byte[] bytes, Path file) {
-        try {
-            Files.write(partial, bytes);
-            Files.move(partial, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            try {
-                Files.deleteIfExists(partial);
-            } catch (IOException discard) {
-                e.addSuppressed(discard);
-            }
-            throw new RuntimeException("CacheReal.storeRemote " + file, e);
-        }
-    }
-
     private void dropTablesLocked() throws SQLException {
         try (var st = conn.createStatement()) {
             st.executeUpdate("DROP TABLE IF EXISTS schema_version");
@@ -620,7 +602,25 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                     case Result.Err<byte[], String> err -> " failed";
                                 });
                         switch (fetched) {
-                            case Result.Ok<byte[], String> ok -> partialStore(partialNew(), ok.value(), file);
+                            case Result.Ok<byte[], String> ok -> {
+                                var partial = partialDir.resolve(ProcessHandle.current()
+                                                .pid() + "-" + partialCounter.getAndIncrement() + ".partial");
+                                try {
+                                    Files.write(partial, ok.value());
+                                    Files.move(
+                                            partial,
+                                            file,
+                                            StandardCopyOption.ATOMIC_MOVE,
+                                            StandardCopyOption.REPLACE_EXISTING);
+                                } catch (IOException e) {
+                                    try {
+                                        Files.deleteIfExists(partial);
+                                    } catch (IOException discard) {
+                                        e.addSuppressed(discard);
+                                    }
+                                    throw new RuntimeException("CacheReal.storeRemote " + file, e);
+                                }
+                            }
                             case Result.Err<byte[], String> err -> {}
                         }
                         loaded = fetched;

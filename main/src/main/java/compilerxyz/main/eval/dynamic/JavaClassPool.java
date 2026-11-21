@@ -66,7 +66,7 @@ public final class JavaClassPool {
         return out;
     }
 
-    private JavaClassPool() {}
+    JavaClassPool() {}
 
     JavaClassPool(JavaInternalName name, JavaInternalName superName, TList<JavaInternalName> interfaces) {
         classRef(name.value());
@@ -88,13 +88,6 @@ public final class JavaClassPool {
     static JavaClassPool ofClassRefs(TList<JavaInternalName> names) {
         var pool = new JavaClassPool();
         for (var name : names) pool.classRef(name.value());
-        return pool;
-    }
-
-    static JavaClassPool ofPermittedSubclass(JavaInternalName name) {
-        var pool = new JavaClassPool();
-        pool.utf8("PermittedSubclasses");
-        pool.classRef(name.value());
         return pool;
     }
 
@@ -181,11 +174,11 @@ public final class JavaClassPool {
         if (entries.add(e)) size += weight(e);
     }
 
-    private void utf8(String value) {
+    void utf8(String value) {
         add(new Entry.Utf8(value));
     }
 
-    private void classRef(String internalName) {
+    void classRef(String internalName) {
         add(new Entry.ClassRef(internalName));
         utf8(internalName);
     }

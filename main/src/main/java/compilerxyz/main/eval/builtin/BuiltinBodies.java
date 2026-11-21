@@ -14,6 +14,7 @@ import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
@@ -151,7 +152,19 @@ public final class BuiltinBodies {
     @BuiltinEvalContext
     public static EResult<Value> recordValue(
             EvalContext vx, QExprId loc, TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
-        return TypeCompositeDynamic.hostRecord(DefinitionSetBuilder.builderContext(vx), loc, fields);
+        var xx = DefinitionSetBuilder.builderContext(vx);
+        var erb = new Erb(loc);
+        for (var entry : fields.entrySet()) {
+            var valueOpt = TypeCompositeDynamic.partValue(entry.getValue());
+            if (valueOpt.optIsSome() && TypeCompositeDynamic.register(xx, valueOpt.optUnwrap())) {
+                erb.errPush("record_value: field " + entry.getKey().constKeyToCanonical()
+                        + " holds a runtime value of type "
+                        + valueOpt.optUnwrap().valueType().typeDesc()
+                        + "; a record of runtime values is made by the target's record");
+            }
+        }
+        if (!erb.errors().isEmpty()) return erb.failed();
+        return EResult.ok(TypeCompositeDynamic.hostValue(fields));
     }
 
     @BuiltinPath(value = "eval.constkey_int", scopeId = 5084L)

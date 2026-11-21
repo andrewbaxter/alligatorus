@@ -156,9 +156,33 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     public EResult<CodeDynamicReg> emitNew(ExprContext xx, QExprId loc, TList<CodeValue> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
-        var constants = elementConstants(elements);
-        if (constants.optIsSome() && elementsEncodable(xx)) {
-            return EResult.ok(b.code(emitNewConst(xx, b, constants.optUnwrap())));
+        boolean allConstant = !elements.isEmpty();
+        var constants = new TList<Object>(elements.size());
+        for (var element : elements) {
+            var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
+            Opt<Object> constant =
+                    switch (sourceOpt) {
+                        case Opt.None<ValueDynamicSource> none -> Opt.none();
+                        case Opt.Some<ValueDynamicSource> some ->
+                            switch (some.value()) {
+                                case ValueDynamicSource.Reg r ->
+                                    switch (r.origin()) {
+                                        case ValueDynamicSourceOrigin.Constant c -> Opt.some(c.value());
+                                        case ValueDynamicSourceOrigin.Temporary t -> Opt.none();
+                                        case ValueDynamicSourceOrigin.Reference ref -> Opt.none();
+                                    };
+                                case ValueDynamicSource.Slot slot -> Opt.none();
+                                case ValueDynamicSource.Field field -> Opt.none();
+                            };
+                    };
+            if (constant.optIsNone()) {
+                allConstant = false;
+                break;
+            }
+            constants.add(constant.optUnwrap());
+        }
+        if (allConstant && elementsEncodable(xx)) {
+            return EResult.ok(b.code(emitNewConst(xx, b, constants)));
         }
         var regs = new TList<JavaBytecodeReg>(elements.size());
         var erb = new Erb(loc);
@@ -170,35 +194,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var list = b.newInstance(storeName, JavaMethodDescriptor.fromConstructorParts(TList.of()));
         for (var reg : regs) b.invokeVirtualVoid(storeName, "add", addDesc, list, reg);
         return EResult.ok(b.code(list));
-    }
-
-    private static Opt<TList<Object>> elementConstants(TList<CodeValue> elements) {
-        if (elements.isEmpty()) return Opt.none();
-        var values = new TList<Object>(elements.size());
-        for (var element : elements) {
-            var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
-            if (sourceOpt.optIsNone()) return Opt.none();
-            switch (sourceOpt.optUnwrap()) {
-                case ValueDynamicSource.Reg r -> {
-                    switch (r.origin()) {
-                        case ValueDynamicSourceOrigin.Constant c -> values.add(c.value());
-                        case ValueDynamicSourceOrigin.Temporary t -> {
-                            return Opt.none();
-                        }
-                        case ValueDynamicSourceOrigin.Reference ref -> {
-                            return Opt.none();
-                        }
-                    }
-                }
-                case ValueDynamicSource.Slot slot -> {
-                    return Opt.none();
-                }
-                case ValueDynamicSource.Field field -> {
-                    return Opt.none();
-                }
-            }
-        }
-        return Opt.some(values);
     }
 
     public boolean elementsEncodable(ExprContext xx) {

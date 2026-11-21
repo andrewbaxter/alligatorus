@@ -33,7 +33,10 @@ public final class JavaClassOutput {
     }
 
     public void permitSubclass(JavaInternalName subclass) {
-        main.place(JavaClassPool.ofPermittedSubclass(subclass), TList.of(), "permitted subclass " + subclass.value());
+        var pool = new JavaClassPool();
+        pool.utf8("PermittedSubclasses");
+        pool.classRef(subclass.value());
+        main.place(pool, TList.of(), "permitted subclass " + subclass.value());
         main.writer.visitPermittedSubclass(subclass.value());
     }
 

@@ -17,7 +17,7 @@ public final class T0246ListConstElementsTest {
     private static final String ADD = "ListStoreInt.add";
     private static final int COUNT = 300;
 
-    private static Compile.CompileResult compile(TestMbShorthand e, TList<SourceExpr> body) {
+    private static Compile.CompileResult compile(TList<SourceExpr> body) {
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(body));
         return Helpers.compileCaptured(modules);
@@ -28,12 +28,10 @@ public final class T0246ListConstElementsTest {
         var e = new TestMbShorthand();
         var elements = new TList<SourceExpr>(COUNT);
         for (int i = 0; i < COUNT; i++) elements.add(e.intOf(i * 3));
-        var ok = compile(
-                e,
-                TList.of(
-                        e.let("l", e.listNew(e.mb.typesInt(), elements.toArray(SourceExpr[]::new))),
-                        e.call(e.mb.log(), e.toStr(e.fld(e.v("l"), "len"))),
-                        e.call(e.mb.log(), e.toStr(e.callM(e.v("l"), "get", e.intOf(COUNT - 1))))));
+        var ok = compile(TList.of(
+                e.let("l", e.listNew(e.mb.typesInt(), elements.toArray(SourceExpr[]::new))),
+                e.call(e.mb.log(), e.toStr(e.fld(e.v("l"), "len"))),
+                e.call(e.mb.log(), e.toStr(e.callM(e.v("l"), "get", e.intOf(COUNT - 1))))));
         assertIterableEquals(TList.of(Integer.toString(COUNT), Integer.toString((COUNT - 1) * 3)), messages(ok));
         var listing = Helpers.disassembled(ok, ROOT);
         assertTrue(listing.contains(CONST_ARRAY), listing);
@@ -43,12 +41,10 @@ public final class T0246ListConstElementsTest {
     @Test
     public void test00010MixedConstantAndRuntimeElementsAddOneByOne() {
         var e = new TestMbShorthand();
-        var ok = compile(
-                e,
-                TList.of(
-                        e.let("x", e.mb.as(e.n(5), e.mb.typesInt())),
-                        e.let("l", e.listNew(e.mb.typesInt(), e.intOf(1), e.v("x"), e.intOf(2))),
-                        e.call(e.mb.log(), e.toStr(e.callM(e.v("l"), "get", e.intOf(1))))));
+        var ok = compile(TList.of(
+                e.let("x", e.mb.as(e.n(5), e.mb.typesInt())),
+                e.let("l", e.listNew(e.mb.typesInt(), e.intOf(1), e.v("x"), e.intOf(2))),
+                e.call(e.mb.log(), e.toStr(e.callM(e.v("l"), "get", e.intOf(1))))));
         assertIterableEquals(TList.of("5"), messages(ok));
         var listing = Helpers.disassembled(ok, ROOT);
         assertFalse(listing.contains(CONST_ARRAY), listing);

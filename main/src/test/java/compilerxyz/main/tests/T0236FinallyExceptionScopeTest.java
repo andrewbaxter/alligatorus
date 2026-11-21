@@ -384,12 +384,9 @@ public final class T0236FinallyExceptionScopeTest {
         assertIterableEquals(TList.of("fin", "boom", "after"), messages);
     }
 
-    private static SourceExpr dyn(TestMb mb, boolean value) {
-        return mb.operatorEq(mb.as(mb.num(1.0), mb.typesLong()), mb.as(mb.num(value ? 1.0 : 2.0), mb.typesLong()));
-    }
-
     private static SourceExpr ifDyn(TestMb mb, boolean value, SourceExpr then) {
-        return mb.ifOf(TList.of(new TestMb.Branch(dyn(mb, value), then)), Opt.none());
+        var dyn = mb.operatorEq(mb.as(mb.num(1.0), mb.typesLong()), mb.as(mb.num(value ? 1.0 : 2.0), mb.typesLong()));
+        return mb.ifOf(TList.of(new TestMb.Branch(dyn, then)), Opt.none());
     }
 
     private static TMap<String, SourceModule> program(TestMb mb, SourceExpr... main) {

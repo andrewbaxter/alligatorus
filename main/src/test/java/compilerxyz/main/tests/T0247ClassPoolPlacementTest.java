@@ -51,26 +51,8 @@ public final class T0247ClassPoolPlacementTest {
         return new CodeDynamic(CodeLoc.Infallible.INSTANCE, bytecode);
     }
 
-    private static JavaBytecodeReg ldcLong(JavaBytecodeSequence seq, long value) {
-        var out = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
-        seq.add(code(new JavaBytecodeInsn(
-                TList.of(), Opt.some(out), new JavaBytecodeInsnBody.Node(new LdcInsnNode(value)))));
-        return out;
-    }
-
-    private static JavaBytecodeReg ladd(JavaBytecodeSequence seq, JavaBytecodeReg a, JavaBytecodeReg b) {
-        var out = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
-        seq.add(code(new JavaBytecodeInsn(TList.of(a, b), Opt.some(out), new JavaBytecodeInsnBody.Op(Opcodes.LADD))));
-        return out;
-    }
-
     private static CodeLoc.Some loc(long expr) {
         return new CodeLoc.Some(new QExprId(new SourceId(1), Opt.some(expr), Opt.none()));
-    }
-
-    private static CodeDynamic locatedNop(long expr) {
-        return new CodeDynamic(
-                loc(expr), new JavaBytecodeInsn(TList.of(), Opt.none(), new JavaBytecodeInsnBody.Op(Opcodes.NOP)));
     }
 
     private static void render(JavaClassOutput out, JavaBytecodeSequence body, String name, JavaMethodDescriptor desc) {
@@ -86,14 +68,19 @@ public final class T0247ClassPoolPlacementTest {
 
     private static long sumMethod(JavaClassOutput out, String name, long base, int count, Opt<Long> firstExpr) {
         var body = new JavaBytecodeSequence();
-        var acc = ldcLong(body, 0L);
+        var acc = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
+        body.add(code(
+                new JavaBytecodeInsn(TList.of(), Opt.some(acc), new JavaBytecodeInsnBody.Node(new LdcInsnNode(0L)))));
         long expected = 0;
         for (int i = 0; i < count; i++) {
             var value = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
             var insn = new JavaBytecodeInsn(
                     TList.of(), Opt.some(value), new JavaBytecodeInsnBody.Node(new LdcInsnNode(base + i)));
             body.add(firstExpr.optIsSome() ? new CodeDynamic(loc(firstExpr.optUnwrap() + i), insn) : code(insn));
-            acc = ladd(body, acc, value);
+            var sum = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
+            body.add(code(new JavaBytecodeInsn(
+                    TList.of(acc, value), Opt.some(sum), new JavaBytecodeInsnBody.Op(Opcodes.LADD))));
+            acc = sum;
             expected += base + i;
         }
         body.add(code(new JavaBytecodeReturn(Opt.some(acc))));
@@ -107,7 +94,11 @@ public final class T0247ClassPoolPlacementTest {
 
     private static void locatedMethod(JavaClassOutput out, String name, long firstExpr, int count) {
         var body = new JavaBytecodeSequence();
-        for (int i = 0; i < count; i++) body.add(locatedNop(firstExpr + i));
+        for (int i = 0; i < count; i++) {
+            body.add(new CodeDynamic(
+                    loc(firstExpr + i),
+                    new JavaBytecodeInsn(TList.of(), Opt.none(), new JavaBytecodeInsnBody.Op(Opcodes.NOP))));
+        }
         body.add(code(new JavaBytecodeReturn(Opt.none())));
         render(out, body, name, JavaMethodDescriptor.VOID_NOARGS);
     }
@@ -246,21 +237,18 @@ public final class T0247ClassPoolPlacementTest {
         }
     }
 
-    private static void fillPool(JavaClassOutput out) {
-        for (int i = 0; ; i++) {
-            try {
-                out.declareField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "f" + i, JavaDataDescriptor.DESC_LONG);
-            } catch (IllegalStateException e) {
-                return;
-            }
-        }
-    }
-
     @Test
     public void test00250DriverThatDoesNotFitAFullMainFailsBeforeChunksSpill() {
         var out = newOutput(owner("FullDriver"));
         fill(out);
-        fillPool(out);
+        boolean poolFull = false;
+        for (int i = 0; !poolFull; i++) {
+            try {
+                out.declareField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "f" + i, JavaDataDescriptor.DESC_LONG);
+            } catch (IllegalStateException full) {
+                poolFull = true;
+            }
+        }
         var e = assertThrows(IllegalStateException.class, () -> sumMethod(out, "big", BIG * 3, 24000));
         var cause = String.valueOf(e.getCause());
         assertTrue(cause.contains("chunk driver of big does not fit the class limits"), cause);

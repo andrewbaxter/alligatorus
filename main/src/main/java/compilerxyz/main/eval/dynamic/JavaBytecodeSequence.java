@@ -38,7 +38,6 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.IincInsnNode;
-import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
@@ -336,7 +335,259 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             JavaBytecodeRenderRefs refs,
             String context) {
         try {
-            renderPlaced(out, access, name, desc, initialSlots, refs, context);
+            boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
+            var paramDescs = new TList<JavaDataDescriptor>();
+            if (!isStatic) paramDescs.add(JavaDataDescriptor.fromInternalName(refs.owner()));
+            paramDescs.addAll(desc.argumentDescriptors());
+            if (paramDescs.size() != initialSlots.size()) {
+                throw new IllegalStateException("method " + context + " has " + paramDescs.size()
+                        + " parameter locals but " + initialSlots.size() + " initial slots");
+            }
+            var indexedSlots = new TMap<Integer, BindingId>();
+            var paramIndexes = new TList<Integer>(initialSlots.size());
+            {
+                int index = 0;
+                for (int i = 0; i < initialSlots.size(); i++) {
+                    if (initialSlots.get(i).wide() != paramDescs.get(i).isWide()) {
+                        throw new IllegalStateException(
+                                "method " + context + " initial slot " + i + " width does not match its parameter");
+                    }
+                    indexedSlots.put(index, initialSlots.get(i).key());
+                    paramIndexes.add(index);
+                    index += paramDescs.get(i).slotWidth();
+                }
+            }
+            var barriers = new boolean[0];
+            boolean expand = false;
+            while (true) {
+                var layout = layout(refs, expand, barriers);
+                var flat = layout.flat;
+                int n = flat.size();
+                var whole = emit(layout, 0, n, initialSlots, refs, Opt.none());
+                var offsets = itemOffsets(whole);
+                if (offsets[offsets.length - 1] <= METHOD_LIMIT) {
+                    var wholePool = JavaClassPool.ofMethod(name, desc, whole.node());
+                    var wholeLocs = whole.locs();
+                    if (out.main().fits(TList.of(wholePool, refs.fieldsPool()), wholeLocs)) {
+                        out.main().place(wholePool, wholeLocs, context);
+                        whole.bindLines(out.main().locTable);
+                        JavaBytecodeUtils.renderMethodNode(
+                                out.main().writer, access, name, desc, whole.node(), context);
+                        return;
+                    }
+                }
+                if (!expand) {
+                    expand = true;
+                    continue;
+                }
+                var cost = new int[n + 1];
+                for (int i = 0; i < n; i++) {
+                    cost[i + 1] = cost[i]
+                            + offsets[i + 1]
+                            - offsets[i]
+                            + switch (flat.get(i)) {
+                                case Item.Insn ins ->
+                                    FRAME_STORE_COST
+                                            + FRAME_LOAD_COST * ins.n().args.size();
+                                case Item.Jump j ->
+                                    8
+                                            + (FRAME_LOAD_COST + FRAME_STORE_COST)
+                                                    * j.n().args.size();
+                                case Item.Branch b ->
+                                    8 + FRAME_LOAD_COST * b.n().args.size();
+                                case Item.Return r -> 4 + FRAME_LOAD_COST + FRAME_STORE_COST;
+                                case Item.Throw t -> FRAME_LOAD_COST;
+                                case Item.Land l -> 16 + FRAME_LOAD_COST + FRAME_STORE_COST;
+                                case Item.TryRange tr -> 8 + FRAME_STORE_COST;
+                                case Item.Line l -> 0;
+                                case Item.RangeLabel l -> 0;
+                                case Item.Cut c -> 0;
+                            };
+                }
+                var pending = new boolean[n + 1];
+                {
+                    int minChain = Integer.MAX_VALUE;
+                    for (int c = n - 1; c >= 1; c--) {
+                        minChain = Math.min(minChain, layout.chainStart[c]);
+                        if (minChain < c) pending[c] = true;
+                    }
+                }
+                var forbidden = new boolean[n + 1];
+                for (int c = n - 1; c >= 0; c--) {
+                    forbidden[c] = switch (flat.get(c)) {
+                        case Item.Land l ->
+                            layout.handlerKeys.containsKey(l.n().jumpKey) || !layout.live[c] && forbidden[c + 1];
+                        case Item.Cut x -> forbidden[c + 1];
+                        case Item.Line x -> forbidden[c + 1];
+                        case Item.RangeLabel x -> forbidden[c + 1];
+                        case Item.TryRange x -> forbidden[c + 1];
+                        case Item.Insn x -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Jump x -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Branch x -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Return x -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Throw x -> !layout.live[c] && forbidden[c + 1];
+                    };
+                }
+                var starts = new TList<Integer>();
+                starts.add(0);
+                var nextBarriers = Arrays.copyOf(barriers, Math.max(barriers.length, layout.baseIndex[n] + 1));
+                boolean added = false;
+                int start = 0;
+                while (cost[n] - cost[start] > CHUNK_BUDGET) {
+                    int clean = -1;
+                    int any = -1;
+                    for (int c = n - 1; c > start; c--) {
+                        if (forbidden[c] || cost[c] - cost[start] > CHUNK_BUDGET) continue;
+                        if (any < 0) any = c;
+                        if (!pending[c]) {
+                            clean = c;
+                            break;
+                        }
+                    }
+                    int cut = clean >= 0 ? clean : any;
+                    if (cut < 0) {
+                        throw new IllegalStateException("method body cannot be split: one item exceeds " + CHUNK_BUDGET
+                                + " bytes after item " + start + "\n" + listing(flat, Math.min(n - 1, start + 1)));
+                    }
+                    if (clean < 0) {
+                        nextBarriers[layout.baseIndex[cut]] = true;
+                        added = true;
+                    }
+                    starts.add(cut);
+                    start = cut;
+                }
+                if (added) {
+                    barriers = nextBarriers;
+                    continue;
+                }
+                var plan = new Chunking(layout, starts, indexedSlots);
+                for (int k = 0; k < starts.size(); k++) {
+                    var part = emit(
+                            layout,
+                            starts.get(k),
+                            chunkEnd(starts, k, n),
+                            TList.of(),
+                            refs,
+                            Opt.some(new Part(plan, k)));
+                    var partOffsets = itemOffsets(part);
+                    int size = partOffsets[partOffsets.length - 1];
+                    if (size > METHOD_LIMIT) {
+                        throw new IllegalStateException(
+                                "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
+                    }
+                }
+                int entryLocal = paramIndexes.isEmpty()
+                        ? 0
+                        : paramIndexes.get(paramIndexes.size() - 1)
+                                + paramDescs.get(paramDescs.size() - 1).slotWidth();
+                var frame = new FrameLocals(entryLocal + 1, entryLocal + 2);
+                var mv = new MethodNode(Opcodes.ASM9, access, name, desc.value(), null, null);
+                var code = new TList<AbstractInsnNode>();
+                code.add(intConst(plan.refCount));
+                code.add(new TypeInsnNode(Opcodes.ANEWARRAY, JvmConstants.INTNAME_OBJECT.value()));
+                code.add(new VarInsnNode(ASTORE, frame.refs()));
+                code.add(intConst(plan.primCount));
+                code.add(JavaDataDescriptor.DESC_LONG.arrayNewInsn());
+                code.add(new VarInsnNode(ASTORE, frame.prims()));
+                for (int i = 0; i < initialSlots.size(); i++) {
+                    var slot = plan.slots.getOpt(initialSlots.get(i).key());
+                    if (slot.optIsNone()) continue;
+                    var paramDesc = paramDescs.get(i);
+                    code.add(new VarInsnNode(paramDesc.loadOpcode(), paramIndexes.get(i)));
+                    frameStore(code, frame, slot.optUnwrap(), paramDesc);
+                }
+                for (var insn : code) mv.instructions.add(insn);
+                var again = new Label();
+                var done = new Label();
+                var bad = new Label();
+                mv.visitInsn(ICONST_0);
+                mv.visitVarInsn(ISTORE, entryLocal);
+                mv.visitLabel(again);
+                mv.visitVarInsn(ILOAD, entryLocal);
+                mv.visitJumpInsn(IFLT, done);
+                mv.visitVarInsn(ILOAD, entryLocal);
+                var chunkLabels = new Label[starts.size()];
+                for (int k = 0; k < chunkLabels.length; k++) chunkLabels[k] = new Label();
+                var caseLabels = new Label[plan.entryChunk.size()];
+                for (int e = 0; e < caseLabels.length; e++) caseLabels[e] = chunkLabels[plan.entryChunk.get(e)];
+                mv.visitTableSwitchInsn(0, caseLabels.length - 1, bad, caseLabels);
+                var chunkCalls = new TList<MethodInsnNode>(starts.size());
+                for (int k = 0; k < chunkLabels.length; k++) {
+                    mv.visitLabel(chunkLabels[k]);
+                    mv.visitVarInsn(ILOAD, entryLocal);
+                    mv.visitVarInsn(Opcodes.ALOAD, frame.refs());
+                    mv.visitVarInsn(Opcodes.ALOAD, frame.prims());
+                    var call = new MethodInsnNode(
+                            INVOKESTATIC, out.name().value(), name + "$" + k, CHUNK_DESC.value(), false);
+                    chunkCalls.add(call);
+                    mv.instructions.add(call);
+                    mv.visitVarInsn(ISTORE, entryLocal);
+                    mv.visitJumpInsn(GOTO, again);
+                }
+                mv.visitLabel(bad);
+                mv.visitTypeInsn(NEW, "java/lang/IllegalStateException");
+                mv.visitInsn(DUP);
+                mv.visitLdcInsn("chunk driver: no such entry");
+                mv.visitMethodInsn(
+                        INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
+                mv.visitInsn(ATHROW);
+                mv.visitLabel(done);
+                var retDesc = desc.returnDescriptor();
+                if (plan.result.optIsSome()) {
+                    var tail = new TList<AbstractInsnNode>();
+                    frameLoad(tail, frame, plan.result.optUnwrap(), retDesc);
+                    for (var insn : tail) mv.instructions.add(insn);
+                    mv.visitInsn(retDesc.returnOpcode());
+                } else if (retDesc.equals(JavaDataDescriptor.DESC_VOID)) {
+                    mv.visitInsn(RETURN);
+                } else {
+                    mv.visitTypeInsn(NEW, "java/lang/IllegalStateException");
+                    mv.visitInsn(DUP);
+                    mv.visitLdcInsn("chunk driver: body returned no value");
+                    mv.visitMethodInsn(
+                            INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
+                    mv.visitInsn(ATHROW);
+                }
+                int driverSize = 0;
+                for (var insn : mv.instructions) driverSize += insnSize(insn);
+                if (driverSize > METHOD_LIMIT) {
+                    throw new IllegalStateException("chunk driver of " + context + " exceeds the method size limit: "
+                            + driverSize + " bytes for " + starts.size() + " chunks");
+                }
+                var mainDemand = TList.of(
+                        JavaClassPool.ofMethod(name, desc, mv),
+                        JavaClassPool.ofClassRefs(out.chunkOwnerCandidates(starts.size())),
+                        refs.fieldsPool());
+                if (!out.main().fits(mainDemand, TList.of())) {
+                    throw new IllegalStateException("chunk driver of " + context + " does not fit the class limits of "
+                            + out.name().value() + " with " + starts.size() + " chunks");
+                }
+                for (int k = 0; k < starts.size(); k++) {
+                    var part = emit(
+                            layout,
+                            starts.get(k),
+                            chunkEnd(starts, k, n),
+                            TList.of(),
+                            refs,
+                            Opt.some(new Part(plan, k)));
+                    var chunkName = name + "$" + k;
+                    var chunkContext = context + "$" + k;
+                    var partPool = JavaClassPool.ofMethod(chunkName, CHUNK_DESC, part.node());
+                    var target = out.placeChunk(partPool, part.locs(), mainDemand, chunkContext);
+                    part.bindLines(target.locTable);
+                    chunkCalls.get(k).owner = target.name.value();
+                    JavaBytecodeUtils.renderMethodNode(
+                            target.writer,
+                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                            chunkName,
+                            CHUNK_DESC,
+                            part.node(),
+                            chunkContext);
+                }
+                out.main().place(JavaClassPool.ofMethod(name, desc, mv), TList.of(), context);
+                JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, mv, context);
+                return;
+            }
         } catch (RuntimeException e) {
             String dump;
             try {
@@ -347,257 +598,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 dump = "render: " + dumpFailure.getMessage();
             }
             throw new IllegalStateException("bytecode rendering failed for " + context + ":\n" + dump, e);
-        }
-    }
-
-    private void renderPlaced(
-            JavaClassOutput out,
-            int access,
-            String name,
-            JavaMethodDescriptor desc,
-            TList<InitialSlot> initialSlots,
-            JavaBytecodeRenderRefs refs,
-            String context) {
-        boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
-        var paramDescs = new TList<JavaDataDescriptor>();
-        if (!isStatic) paramDescs.add(JavaDataDescriptor.fromInternalName(refs.owner()));
-        paramDescs.addAll(desc.argumentDescriptors());
-        if (paramDescs.size() != initialSlots.size()) {
-            throw new IllegalStateException("method " + context + " has " + paramDescs.size() + " parameter locals but "
-                    + initialSlots.size() + " initial slots");
-        }
-        var indexedSlots = new TMap<Integer, BindingId>();
-        var paramIndexes = new TList<Integer>(initialSlots.size());
-        {
-            int index = 0;
-            for (int i = 0; i < initialSlots.size(); i++) {
-                if (initialSlots.get(i).wide() != paramDescs.get(i).isWide()) {
-                    throw new IllegalStateException(
-                            "method " + context + " initial slot " + i + " width does not match its parameter");
-                }
-                indexedSlots.put(index, initialSlots.get(i).key());
-                paramIndexes.add(index);
-                index += paramDescs.get(i).slotWidth();
-            }
-        }
-        var barriers = new boolean[0];
-        boolean expand = false;
-        while (true) {
-            var layout = layout(refs, expand, barriers);
-            var flat = layout.flat;
-            int n = flat.size();
-            var whole = emit(layout, 0, n, initialSlots, refs, Opt.none());
-            var offsets = itemOffsets(whole);
-            if (offsets[offsets.length - 1] <= METHOD_LIMIT) {
-                var wholePool = JavaClassPool.ofMethod(name, desc, whole.node());
-                var wholeLocs = whole.locs();
-                if (out.main().fits(TList.of(wholePool, refs.fieldsPool()), wholeLocs)) {
-                    out.main().place(wholePool, wholeLocs, context);
-                    whole.bindLines(out.main().locTable);
-                    JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, whole.node(), context);
-                    return;
-                }
-            }
-            if (!expand) {
-                expand = true;
-                continue;
-            }
-            var cost = new int[n + 1];
-            for (int i = 0; i < n; i++) {
-                cost[i + 1] = cost[i]
-                        + offsets[i + 1]
-                        - offsets[i]
-                        + switch (flat.get(i)) {
-                            case Item.Insn ins ->
-                                FRAME_STORE_COST
-                                        + FRAME_LOAD_COST * ins.n().args.size();
-                            case Item.Jump j ->
-                                8
-                                        + (FRAME_LOAD_COST + FRAME_STORE_COST)
-                                                * j.n().args.size();
-                            case Item.Branch b ->
-                                8 + FRAME_LOAD_COST * b.n().args.size();
-                            case Item.Return r -> 4 + FRAME_LOAD_COST + FRAME_STORE_COST;
-                            case Item.Throw t -> FRAME_LOAD_COST;
-                            case Item.Land l -> 16 + FRAME_LOAD_COST + FRAME_STORE_COST;
-                            case Item.TryRange tr -> 8 + FRAME_STORE_COST;
-                            case Item.Line l -> 0;
-                            case Item.RangeLabel l -> 0;
-                            case Item.Cut c -> 0;
-                        };
-            }
-            var pending = new boolean[n + 1];
-            {
-                int minChain = Integer.MAX_VALUE;
-                for (int c = n - 1; c >= 1; c--) {
-                    minChain = Math.min(minChain, layout.chainStart[c]);
-                    if (minChain < c) pending[c] = true;
-                }
-            }
-            var forbidden = new boolean[n + 1];
-            for (int c = n - 1; c >= 0; c--) {
-                forbidden[c] = switch (flat.get(c)) {
-                    case Item.Land l ->
-                        layout.handlerKeys.containsKey(l.n().jumpKey) || !layout.live[c] && forbidden[c + 1];
-                    case Item.Cut x -> forbidden[c + 1];
-                    case Item.Line x -> forbidden[c + 1];
-                    case Item.RangeLabel x -> forbidden[c + 1];
-                    case Item.TryRange x -> forbidden[c + 1];
-                    case Item.Insn x -> !layout.live[c] && forbidden[c + 1];
-                    case Item.Jump x -> !layout.live[c] && forbidden[c + 1];
-                    case Item.Branch x -> !layout.live[c] && forbidden[c + 1];
-                    case Item.Return x -> !layout.live[c] && forbidden[c + 1];
-                    case Item.Throw x -> !layout.live[c] && forbidden[c + 1];
-                };
-            }
-            var starts = new TList<Integer>();
-            starts.add(0);
-            var nextBarriers = Arrays.copyOf(barriers, Math.max(barriers.length, layout.baseIndex[n] + 1));
-            boolean added = false;
-            int start = 0;
-            while (cost[n] - cost[start] > CHUNK_BUDGET) {
-                int clean = -1;
-                int any = -1;
-                for (int c = n - 1; c > start; c--) {
-                    if (forbidden[c] || cost[c] - cost[start] > CHUNK_BUDGET) continue;
-                    if (any < 0) any = c;
-                    if (!pending[c]) {
-                        clean = c;
-                        break;
-                    }
-                }
-                int cut = clean >= 0 ? clean : any;
-                if (cut < 0) {
-                    throw new IllegalStateException("method body cannot be split: one item exceeds " + CHUNK_BUDGET
-                            + " bytes after item " + start + "\n" + listing(flat, Math.min(n - 1, start + 1)));
-                }
-                if (clean < 0) {
-                    nextBarriers[layout.baseIndex[cut]] = true;
-                    added = true;
-                }
-                starts.add(cut);
-                start = cut;
-            }
-            if (added) {
-                barriers = nextBarriers;
-                continue;
-            }
-            var plan = new Chunking(layout, starts, indexedSlots);
-            for (int k = 0; k < starts.size(); k++) {
-                var part = emit(
-                        layout, starts.get(k), chunkEnd(starts, k, n), TList.of(), refs, Opt.some(new Part(plan, k)));
-                var partOffsets = itemOffsets(part);
-                int size = partOffsets[partOffsets.length - 1];
-                if (size > METHOD_LIMIT) {
-                    throw new IllegalStateException(
-                            "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
-                }
-            }
-            int entryLocal = paramIndexes.isEmpty()
-                    ? 0
-                    : paramIndexes.get(paramIndexes.size() - 1)
-                            + paramDescs.get(paramDescs.size() - 1).slotWidth();
-            var frame = new FrameLocals(entryLocal + 1, entryLocal + 2);
-            var mv = new MethodNode(Opcodes.ASM9, access, name, desc.value(), null, null);
-            var code = new TList<AbstractInsnNode>();
-            code.add(intConst(plan.refCount));
-            code.add(new TypeInsnNode(Opcodes.ANEWARRAY, JvmConstants.INTNAME_OBJECT.value()));
-            code.add(new VarInsnNode(ASTORE, frame.refs()));
-            code.add(intConst(plan.primCount));
-            code.add(JavaDataDescriptor.DESC_LONG.arrayNewInsn());
-            code.add(new VarInsnNode(ASTORE, frame.prims()));
-            for (int i = 0; i < initialSlots.size(); i++) {
-                var slot = plan.slots.getOpt(initialSlots.get(i).key());
-                if (slot.optIsNone()) continue;
-                var paramDesc = paramDescs.get(i);
-                code.add(new VarInsnNode(paramDesc.loadOpcode(), paramIndexes.get(i)));
-                frameStore(code, frame, slot.optUnwrap(), paramDesc);
-            }
-            for (var insn : code) mv.instructions.add(insn);
-            var again = new Label();
-            var done = new Label();
-            var bad = new Label();
-            mv.visitInsn(ICONST_0);
-            mv.visitVarInsn(ISTORE, entryLocal);
-            mv.visitLabel(again);
-            mv.visitVarInsn(ILOAD, entryLocal);
-            mv.visitJumpInsn(IFLT, done);
-            mv.visitVarInsn(ILOAD, entryLocal);
-            var chunkLabels = new Label[starts.size()];
-            for (int k = 0; k < chunkLabels.length; k++) chunkLabels[k] = new Label();
-            var caseLabels = new Label[plan.entryChunk.size()];
-            for (int e = 0; e < caseLabels.length; e++) caseLabels[e] = chunkLabels[plan.entryChunk.get(e)];
-            mv.visitTableSwitchInsn(0, caseLabels.length - 1, bad, caseLabels);
-            var chunkCalls = new TList<MethodInsnNode>(starts.size());
-            for (int k = 0; k < chunkLabels.length; k++) {
-                mv.visitLabel(chunkLabels[k]);
-                mv.visitVarInsn(ILOAD, entryLocal);
-                mv.visitVarInsn(Opcodes.ALOAD, frame.refs());
-                mv.visitVarInsn(Opcodes.ALOAD, frame.prims());
-                var call =
-                        new MethodInsnNode(INVOKESTATIC, out.name().value(), name + "$" + k, CHUNK_DESC.value(), false);
-                chunkCalls.add(call);
-                mv.instructions.add(call);
-                mv.visitVarInsn(ISTORE, entryLocal);
-                mv.visitJumpInsn(GOTO, again);
-            }
-            mv.visitLabel(bad);
-            mv.visitTypeInsn(NEW, "java/lang/IllegalStateException");
-            mv.visitInsn(DUP);
-            mv.visitLdcInsn("chunk driver: no such entry");
-            mv.visitMethodInsn(
-                    INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
-            mv.visitInsn(ATHROW);
-            mv.visitLabel(done);
-            var retDesc = desc.returnDescriptor();
-            if (plan.result.optIsSome()) {
-                var tail = new TList<AbstractInsnNode>();
-                frameLoad(tail, frame, plan.result.optUnwrap(), retDesc);
-                for (var insn : tail) mv.instructions.add(insn);
-                mv.visitInsn(retDesc.returnOpcode());
-            } else if (retDesc.equals(JavaDataDescriptor.DESC_VOID)) {
-                mv.visitInsn(RETURN);
-            } else {
-                mv.visitTypeInsn(NEW, "java/lang/IllegalStateException");
-                mv.visitInsn(DUP);
-                mv.visitLdcInsn("chunk driver: body returned no value");
-                mv.visitMethodInsn(
-                        INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
-                mv.visitInsn(ATHROW);
-            }
-            int driverSize = insnsSize(mv.instructions);
-            if (driverSize > METHOD_LIMIT) {
-                throw new IllegalStateException("chunk driver of " + context + " exceeds the method size limit: "
-                        + driverSize + " bytes for " + starts.size() + " chunks");
-            }
-            var mainDemand = TList.of(
-                    JavaClassPool.ofMethod(name, desc, mv),
-                    JavaClassPool.ofClassRefs(out.chunkOwnerCandidates(starts.size())),
-                    refs.fieldsPool());
-            if (!out.main().fits(mainDemand, TList.of())) {
-                throw new IllegalStateException("chunk driver of " + context + " does not fit the class limits of "
-                        + out.name().value() + " with " + starts.size() + " chunks");
-            }
-            for (int k = 0; k < starts.size(); k++) {
-                var part = emit(
-                        layout, starts.get(k), chunkEnd(starts, k, n), TList.of(), refs, Opt.some(new Part(plan, k)));
-                var chunkName = name + "$" + k;
-                var chunkContext = context + "$" + k;
-                var partPool = JavaClassPool.ofMethod(chunkName, CHUNK_DESC, part.node());
-                var target = out.placeChunk(partPool, part.locs(), mainDemand, chunkContext);
-                part.bindLines(target.locTable);
-                chunkCalls.get(k).owner = target.name.value();
-                JavaBytecodeUtils.renderMethodNode(
-                        target.writer,
-                        Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                        chunkName,
-                        CHUNK_DESC,
-                        part.node(),
-                        chunkContext);
-            }
-            out.main().place(JavaClassPool.ofMethod(name, desc, mv), TList.of(), context);
-            JavaBytecodeUtils.renderMethodNode(out.main().writer, access, name, desc, mv, context);
-            return;
         }
     }
 
@@ -671,12 +671,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 throw new IllegalStateException(
                         "unsized instruction node " + insn.getClass().getName());
         };
-    }
-
-    private static int insnsSize(InsnList insns) {
-        int size = 0;
-        for (var insn : insns) size += insnSize(insn);
-        return size;
     }
 
     private static int[] itemOffsets(Emitted emitted) {
