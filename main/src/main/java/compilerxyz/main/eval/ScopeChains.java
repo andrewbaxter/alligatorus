@@ -132,8 +132,7 @@ public final class ScopeChains {
         var erb = new Erb(loc);
         for (int i = 0; i < cleanups.size(); i++) {
             var level = cleanups.get(i);
-            var dropOpt = erb.mustEr(
-                    levelDrop(xx, loc, level, cleanupLevels.get(i), levelBinding(xx.scope.id(), level, false)));
+            var dropOpt = erb.mustEr(levelDrop(xx, loc, level, cleanupLevels.get(i), levelBinding(level, false)));
             if (dropOpt.optIsSome()) drops.add(dropOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return erb.failed();
@@ -201,8 +200,7 @@ public final class ScopeChains {
     public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
         var count = xx.scope.levelCount();
         var bindings = new TList<Opt<Binding>>(count);
-        var scope = fork ? xx.vx.ix.scopeIdNext() : xx.scope.id();
-        for (int i = count - 1; i >= 0; i--) bindings.add(levelBinding(scope, xx.scope.levelAt(i), fork));
+        for (int i = count - 1; i >= 0; i--) bindings.add(levelBinding(xx.scope.levelAt(i), fork));
         var codes = new TList<Code>();
         var erb = new Erb(loc);
         for (int i = count - 1; i >= 0; i--) {
@@ -215,10 +213,10 @@ public final class ScopeChains {
         return xx.target.targetSeq(loc, codes);
     }
 
-    private static Opt<Binding> levelBinding(long scope, ScopeLevel level, boolean fork) {
+    private static Opt<Binding> levelBinding(ScopeLevel level, boolean fork) {
         return switch (level) {
             case ScopeLevel.Entry entry
-            when !entry.stackOnly -> Opt.some(fork ? entry.binding.bindingFork(scope) : entry.binding);
+            when !entry.stackOnly -> Opt.some(fork ? entry.binding.bindingFork() : entry.binding);
             default -> Opt.none();
         };
     }

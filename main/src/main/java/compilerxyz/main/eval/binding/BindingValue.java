@@ -18,7 +18,7 @@ public record BindingValue(Value value) implements Binding {
     }
 
     @Override
-    public Binding bindingFork(long scope) {
+    public Binding bindingFork() {
         return this;
     }
 

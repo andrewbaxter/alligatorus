@@ -50,10 +50,6 @@ public final class Scope {
         return out;
     }
 
-    public long id() {
-        return id;
-    }
-
     public int levelCount() {
         return levels.size();
     }
@@ -165,7 +161,7 @@ public final class Scope {
                         case ScopeLevel.Entry entry ->
                             new ScopeLevel.Entry(
                                     entry.name,
-                                    entry.binding.bindingFork(out.id),
+                                    entry.binding.bindingFork(),
                                     entry.stackOnly,
                                     entry.state,
                                     entry.dropState,

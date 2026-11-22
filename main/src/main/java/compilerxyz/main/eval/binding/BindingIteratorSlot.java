@@ -23,7 +23,7 @@ public record BindingIteratorSlot(BindingId iteratorSlot) implements Binding {
     }
 
     @Override
-    public Binding bindingFork(long scope) {
+    public Binding bindingFork() {
         return this;
     }
 

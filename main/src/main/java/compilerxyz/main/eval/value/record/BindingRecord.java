@@ -41,14 +41,14 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
     }
 
     @Override
-    public Binding bindingFork(long scope) {
+    public Binding bindingFork() {
         var forked = new TOrderedMap<ConstKey, RecordScopeField>();
         for (var entry : fields.entrySet()) {
             forked.put(
                     entry.getKey(),
                     switch (entry.getValue()) {
                         case RecordScopeField.Scope s ->
-                            new RecordScopeField.Scope(s.binding().bindingFork(scope));
+                            new RecordScopeField.Scope(s.binding().bindingFork());
                     });
         }
         return new BindingRecord(forked);

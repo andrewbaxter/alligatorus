@@ -275,7 +275,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
         }
 
         @Override
-        public Binding bindingFork(long scope) {
+        public Binding bindingFork() {
             return this;
         }
 

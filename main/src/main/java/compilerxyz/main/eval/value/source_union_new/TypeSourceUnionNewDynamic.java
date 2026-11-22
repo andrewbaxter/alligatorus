@@ -151,7 +151,7 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
         }
 
         @Override
-        public Binding bindingFork(long scope) {
+        public Binding bindingFork() {
             return this;
         }
 
