@@ -25,6 +25,7 @@ import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.ReferenceKind;
 import compilerxyz.main.eval.Scope;
+import compilerxyz.main.eval.ScopeLevel;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
@@ -211,6 +212,21 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.scope_body", scopeId = 5126L)
     public static Unique scopeBody(ExprContext xx) {
         return xx.scope.body;
+    }
+
+    @BuiltinPath(value = "eval.scope_bindings", scopeId = 5135L)
+    public static TList<Binding> scopeBindings(ExprContext xx) {
+        var out = new TList<Binding>();
+        for (int i = 0; i < xx.scope.levelCount(); i++) {
+            switch (xx.scope.levelAt(i)) {
+                case ScopeLevel.Entry entry -> out.add(entry.binding);
+                case ScopeLevel.Temp t -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
+        return out;
     }
 
     @BuiltinPath(value = "eval.scope_id", scopeId = 5133L)
