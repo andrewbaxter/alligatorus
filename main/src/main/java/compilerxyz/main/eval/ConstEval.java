@@ -150,9 +150,10 @@ public final class ConstEval {
                 var aopt = erb.mustCv(xx, constEvalOperand(xx, p.arg()));
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (fopt.optIsNone() || aopt.optIsNone()) yield EResult.errs(erb.errors());
-                var argumentCodes = new TList<Code>();
-                var arg = codeHoisted(loc, argumentCodes, aopt.optUnwrap());
-                var callOut = callValues(xx, loc, erb, argumentCodes, fopt.optUnwrap(), arg, pendingBlocks);
+                var operandCodes = new TList<Code>();
+                var func = codeHoisted(loc, operandCodes, fopt.optUnwrap());
+                var arg = codeHoisted(loc, operandCodes, aopt.optUnwrap());
+                var callOut = callValues(xx, loc, erb, operandCodes, func, arg, pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
             }
@@ -164,9 +165,10 @@ public final class ConstEval {
                 var aopt = erb.mustCv(xx, constEvalOperand(xx, p.arg()));
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (sopt.optIsNone() || fopt.optIsNone() || aopt.optIsNone()) yield EResult.errs(erb.errors());
-                var argumentCodes = new TList<Code>();
-                var selfElement = codeHoisted(loc, argumentCodes, sopt.optUnwrap());
-                var arg = codeHoisted(loc, argumentCodes, aopt.optUnwrap());
+                var operandCodes = new TList<Code>();
+                var selfElement = codeHoisted(loc, operandCodes, sopt.optUnwrap());
+                var func = codeHoisted(loc, operandCodes, fopt.optUnwrap());
+                var arg = codeHoisted(loc, operandCodes, aopt.optUnwrap());
                 var argVal = (Opt.Some<Value>) arg.value();
                 var argType = argVal.value().valueType();
                 CodeValue combinedCv;
@@ -198,7 +200,7 @@ public final class ConstEval {
                     }
                     combinedCv = xx.target.targetRecord(xx, loc, Code.none(loc), fields);
                 }
-                var callOut = callValues(xx, loc, erb, argumentCodes, fopt.optUnwrap(), combinedCv, pendingBlocks);
+                var callOut = callValues(xx, loc, erb, operandCodes, func, combinedCv, pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
             }
@@ -1566,7 +1568,7 @@ public final class ConstEval {
             ExprContext xx,
             QExprId loc,
             Erb erb,
-            TList<Code> argumentCodes,
+            TList<Code> operandCodes,
             CodeValue func,
             CodeValue arg,
             TList<Code> pendingBlocks) {
@@ -1645,9 +1647,9 @@ public final class ConstEval {
         }
         if (wrapped.optIsNone()) return Opt.none();
         var wrappedCv = wrapped.optUnwrap();
-        if (argumentCodes.isEmpty()) return withPendingBlocks(xx, loc, erb, wrappedCv, pendingBlocks);
+        if (operandCodes.isEmpty()) return withPendingBlocks(xx, loc, erb, wrappedCv, pendingBlocks);
         var codes = new TList<Code>();
-        codes.addAll(argumentCodes);
+        codes.addAll(operandCodes);
         codes.add(wrappedCv.code());
         var codeOpt = seqCode(xx, loc, erb, codes);
         if (codeOpt.optIsNone()) return Opt.none();

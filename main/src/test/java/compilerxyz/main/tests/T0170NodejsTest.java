@@ -508,25 +508,10 @@ public final class T0170NodejsTest {
     }
 
     private static SourceExpr nvalueToCode(TestMb mb, SourceExpr cveExpr) {
-        return codeToNodejs(mb, mb.field(cveExpr, mb.str("code")));
-    }
-
-    private static SourceExpr codeToNodejs(TestMb mb, SourceExpr codeExpr) {
-        return mb.matchOf(
-                codeExpr,
-                mb.str("__c"),
-                TList.of(
-                        new TestMb.Branch(
-                                mb.str("target"),
-                                mb.matchEr(
-                                        mb.call(
-                                                mb.field(mb.scopeUse("__c"), mb.str("cast")),
-                                                mb.lower(mb.field(mb.scopeUse("code"), mb.str("type")))),
-                                        "__r",
-                                        mb.scopeUse("__r"),
-                                        errs -> mb.panic(mb.str("nodejs: code is not nodejs code")))),
-                        new TestMb.Branch(mb.str("none"), mb.panic(mb.str("nodejs: expected code, got none")))),
-                Opt.none());
+        var value = mb.field(mb.call(mb.field(cveExpr, mb.str("value")), mb.tupleOf()), mb.str("value"));
+        var nvalue = mb.call(
+                mb.mustReinterpret(), mb.tupleOf(value, mb.lower(mb.field(mb.scopeUse("nvalue"), mb.str("type")))));
+        return mb.call(mb.field(nvalue, mb.str("expr")), mb.tupleOf());
     }
 
     private static SourceExpr eresultOk(TestMb mb, SourceExpr resultType, SourceExpr value) {
@@ -627,7 +612,9 @@ public final class T0170NodejsTest {
                 "nvalue_expr",
                 mb.call(
                         mb.field(mb.scopeUse("nvalue_base"), mb.str("variant")),
-                        mb.recordOf(TList.of(rp("tag", mb.str("expr")), rp("type_ref", mb.tupleOf()))))));
+                        mb.recordOf(TList.of(
+                                rp("tag", mb.str("expr")),
+                                rp("type_ref", mb.field(mb.scopeUse("code"), mb.str("type"))))))));
         exprs.add(mb.bind("nvalue_base_t", mb.field(mb.scopeUse("nvalue_base"), mb.str("type"))));
         exprs.add(mb.bind("nvalue", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs value"))));
         exprs.add(mb.call(
@@ -638,6 +625,28 @@ public final class T0170NodejsTest {
                                 mb.recordOf(
                                         TList.of(rp("base", mb.scopeUse("nvalue_base_t")), rp("type", mb.evalType())))),
                         new TestMb.RecordPair("description", mb.optNoneString())))));
+        exprs.add(mb.bind("nvalue_expr_fn", mb.call(mb.field(mb.scopeUse("nvalue"), mb.str("func")), mb.str("expr"))));
+        exprs.add(mb.call(
+                mb.field(mb.scopeUse("nvalue_expr_fn"), mb.str("impl")),
+                mb.recordOf(TList.of(
+                        rp("arg", mb.tupleOf()),
+                        rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type")))),
+                        rp(
+                                "impl_body",
+                                mb.stage(mb.matchOf(
+                                        mb.field(mb.scopeUse("inner"), mb.str("base")),
+                                        mb.str("__b"),
+                                        TList.of(
+                                                new TestMb.Branch(
+                                                        mb.str("binding"),
+                                                        mb.call(
+                                                                mb.lower(
+                                                                        mb.field(
+                                                                                mb.scopeUse("code"),
+                                                                                mb.str("scope_use"))),
+                                                                mb.scopeUse("__b"))),
+                                                new TestMb.Branch(mb.str("expr"), mb.scopeUse("__b"))),
+                                        Opt.none())))))));
 
         exprs.add(implInterface(
                 mb,
@@ -817,13 +826,7 @@ public final class T0170NodejsTest {
                                                                         mb.evalCodevalue(),
                                                                         mb.recordOf(
                                                                                 TList.of(
-                                                                                        rp(
-                                                                                                "code",
-                                                                                                mb.as(
-                                                                                                        mb.scopeUse(
-                                                                                                                "call_code"),
-                                                                                                        mb
-                                                                                                                .typesCode())),
+                                                                                        rp("code", codeNone(mb)),
                                                                                         rp(
                                                                                                 "value",
                                                                                                 mb.call(
@@ -849,7 +852,8 @@ public final class T0170NodejsTest {
                                                                                                                                                                                 .scopeUse(
                                                                                                                                                                                         "nvalue_expr")),
                                                                                                                                                         mb
-                                                                                                                                                                .tupleOf())),
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "call_code"))),
                                                                                                                                 rp(
                                                                                                                                         "type",
                                                                                                                                         mb
@@ -919,13 +923,7 @@ public final class T0170NodejsTest {
                                                                         mb.evalCodevalue(),
                                                                         mb.recordOf(
                                                                                 TList.of(
-                                                                                        rp(
-                                                                                                "code",
-                                                                                                mb.as(
-                                                                                                        mb.scopeUse(
-                                                                                                                "field_code"),
-                                                                                                        mb
-                                                                                                                .typesCode())),
+                                                                                        rp("code", codeNone(mb)),
                                                                                         rp(
                                                                                                 "value",
                                                                                                 mb.call(
@@ -951,7 +949,8 @@ public final class T0170NodejsTest {
                                                                                                                                                                                 .scopeUse(
                                                                                                                                                                                         "nvalue_expr")),
                                                                                                                                                         mb
-                                                                                                                                                                .tupleOf())),
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "field_code"))),
                                                                                                                                 rp(
                                                                                                                                         "type",
                                                                                                                                         mb
@@ -991,26 +990,7 @@ public final class T0170NodejsTest {
                                                                 mb.evalCodevalue(),
                                                                 mb.recordOf(
                                                                         TList.of(
-                                                                                rp(
-                                                                                        "code",
-                                                                                        mb.as(
-                                                                                                mb.call(
-                                                                                                        mb.lower(
-                                                                                                                mb
-                                                                                                                        .field(
-                                                                                                                                mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "code"),
-                                                                                                                                mb
-                                                                                                                                        .str(
-                                                                                                                                                "scope_use"))),
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "inner"),
-                                                                                                                mb.str(
-                                                                                                                        "name"))),
-                                                                                                mb.typesCode())),
+                                                                                rp("code", codeNone(mb)),
                                                                                 rp(
                                                                                         "value",
                                                                                         mb.call(
@@ -1401,16 +1381,12 @@ public final class T0170NodejsTest {
                                                                                                                                 "code"),
                                                                                                                 mb.str(
                                                                                                                         "render"))),
-                                                                                                codeToNodejs(
+                                                                                                nvalueToCode(
                                                                                                         mb,
-                                                                                                        mb.field(
+                                                                                                        mb.erValue(
                                                                                                                 mb
-                                                                                                                        .erValue(
-                                                                                                                                mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "res")),
-                                                                                                                mb.str(
-                                                                                                                        "code")))))))),
+                                                                                                                        .scopeUse(
+                                                                                                                                "res")))))))),
                                                         Opt.some(mb.str("")))))))))));
         exprs.add(mb.bind("nodejs", mb.call(mb.field(mb.scopeUse("d"), mb.str("func")), mb.str("nodejs"))));
         exprs.add(mb.call(

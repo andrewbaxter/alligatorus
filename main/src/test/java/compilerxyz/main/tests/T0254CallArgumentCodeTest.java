@@ -176,4 +176,91 @@ public final class T0254CallArgumentCodeTest {
                 logStr(e, mb.field(e.v("t"), mb.num(1))));
         assertIterableEquals(TList.of("eff", "5", "6"), messages);
     }
+
+    private static SourceExpr logDyn(TestMbShorthand e, String message) {
+        return e.call(e.mb.log(), e.dstr(message));
+    }
+
+    private static SourceExpr fxFunc(TestMbShorthand e, String name) {
+        return e.fld(e.v("fx"), name);
+    }
+
+    private static SourceExpr fxCall0(TestMbShorthand e, String name) {
+        return e.call(fxFunc(e, name), e.tup());
+    }
+
+    private static SourceExpr getfn(TestMbShorthand e, SourceExpr function) {
+        return e.mb.labeled("fn", e.seq(logDyn(e, "getfn"), e.mb.return_("fn", function)));
+    }
+
+    private static TList<String> runFx(TestMbShorthand e, SourceExpr... main) {
+        var le = new TestMbShorthand();
+        var lmb = le.mb;
+        var thingType = le.fld(le.v("thing"), "type");
+        var fx = new SourceModule.V1(TList.of(le.ret(le.lower(le.seq(
+                le.let("d", le.define()),
+                le.let("thing", le.defObject(le.v("d"), "thing")),
+                le.objectImpl(le.v("thing"), lmb.typesString()),
+                le.methodImpl(le.v("thing"), "use", lmb.typesLong(), lmb.optNoneType(), le.stage(logDyn(le, "use"))),
+                le.let("make", le.defFunc(le.v("d"), "make")),
+                le.funcImpl(
+                        le.v("make"),
+                        le.tup(),
+                        le.retSome(thingType),
+                        lmb.optNoneType(),
+                        le.stage(le.seq(
+                                logDyn(le, "make"),
+                                le.ret(le.call(le.lower(le.fld(le.v("thing"), "new")), le.dstr("v")))))),
+                le.let("f", le.defFunc(le.v("d"), "f")),
+                le.funcImpl(
+                        le.v("f"),
+                        le.tup(),
+                        le.retSome(lmb.typesLong()),
+                        lmb.optNoneType(),
+                        le.stage(le.seq(logDyn(le, "f"), le.ret(lng(lmb, 1))))),
+                le.let("g", le.defFunc(le.v("d"), "g")),
+                le.funcImpl(
+                        le.v("g"),
+                        le.call(lmb.builtin("types", "tuple"), le.listNew(lmb.evalType(), thingType, lmb.typesLong())),
+                        lmb.optNoneType(),
+                        lmb.optNoneType(),
+                        le.stage(logDyn(le, "g"))),
+                le.let("h", le.defFunc(le.v("d"), "h")),
+                le.funcImpl(
+                        le.v("h"), lmb.typesLong(), lmb.optNoneType(), lmb.optNoneType(), le.stage(logDyn(le, "h"))),
+                le.finish(le.v("d")),
+                le.ret(le.rec(
+                        le.p("make", le.fld(le.v("make"), "func")),
+                        le.p("f", le.fld(le.v("f"), "func")),
+                        le.p("g", le.fld(le.v("g"), "func")),
+                        le.p("h", le.fld(le.v("h"), "func")))))))));
+        var modules = new TMap<String, SourceModule>();
+        modules.put("fx", fx);
+        var mainExprs = new TList<SourceExpr>();
+        mainExprs.add(e.let("fx", e.mb.importExpr(e.s("fx"))));
+        for (var expr : main) mainExprs.add(expr);
+        modules.put("main", new SourceModule.V1(mainExprs));
+        return messages(compileOk(modules));
+    }
+
+    @Test
+    public void test00050MethodCallOperandsRunInSourceOrder() {
+        var e = new TestMbShorthand();
+        var messages = runFx(e, e.callM(fxCall0(e, "make"), "use", fxCall0(e, "f")));
+        assertIterableEquals(TList.of("make", "f", "use"), messages);
+    }
+
+    @Test
+    public void test00060CallFunctionOperandCodeRunsBeforeArgument() {
+        var e = new TestMbShorthand();
+        var messages = runFx(e, e.call(getfn(e, fxFunc(e, "h")), fxCall0(e, "f")));
+        assertIterableEquals(TList.of("getfn", "f", "h"), messages);
+    }
+
+    @Test
+    public void test00070PipeOperandsRunSelfFunctionArgument() {
+        var e = new TestMbShorthand();
+        var messages = runFx(e, e.pipe(fxCall0(e, "make"), getfn(e, fxFunc(e, "g")), fxCall0(e, "f")));
+        assertIterableEquals(TList.of("make", "getfn", "f", "g"), messages);
+    }
 }
