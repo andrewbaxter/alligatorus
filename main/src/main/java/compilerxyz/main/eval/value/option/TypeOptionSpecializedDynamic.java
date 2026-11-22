@@ -226,4 +226,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.OPTION_DYNAMIC);
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

@@ -20,6 +20,7 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.util.stream.Collectors;
 
@@ -129,5 +130,10 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

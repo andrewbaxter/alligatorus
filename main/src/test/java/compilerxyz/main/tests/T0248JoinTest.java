@@ -218,4 +218,92 @@ public final class T0248JoinTest {
                 e.mb.call(e.mb.log(), e.toStr(mb.as(e.v("r"), mb.typesLong()))));
         assertIterableEquals(TList.of("4"), messages);
     }
+
+    private static SourceExpr argField(TestMbShorthand e, String... keys) {
+        return e.fld(e.v("arg"), keys);
+    }
+
+    private static SourceExpr reinterpretAs(TestMbShorthand e, SourceExpr type) {
+        return e.call(
+                e.mb.evalCodevalueDynamic(),
+                e.rec(e.p("loc", argField(e, "loc")), e.p("code", argField(e, "cv", "code")), e.p("type", type)));
+    }
+
+    private static SourceExpr mark(TestMbShorthand e, String suffix) {
+        return e.push(e.fld(e.v("inner"), "trace"), e.cat(e.fld(e.v("inner"), "name"), e.s(suffix)));
+    }
+
+    private static SourceExpr hasStringAspect(TestMbShorthand e, SourceExpr subject) {
+        var mb = e.mb;
+        return e.fld(
+                e.pipe(
+                        subject,
+                        e.fld(mb.evalType(), "aspect"),
+                        e.rec(e.p("xx", argField(e, "xx")), e.p("key", mb.evalAspectStringDynamic()))),
+                "is_some");
+    }
+
+    private static TList<SourceExpr> arrivalType(TestMbShorthand e, String name) {
+        var mb = e.mb;
+        var o = "o_" + name;
+        return TList.of(
+                e.let(o, e.defObject(e.v("d"), name)),
+                e.objectImpl(
+                        e.v(o),
+                        e.rec(
+                                e.p("name", mb.typesString()),
+                                e.p("trace", e.strListType()),
+                                e.p("merge_to", mb.evalType()))),
+                e.implInterface(
+                        e.v(o),
+                        mb.evalType(),
+                        e.p("artifact_exporter", mb.artifactExporterImpl(o)),
+                        e.p("desc", e.s(name)),
+                        e.p("aspect", e.optNone(mb.typesAspect())),
+                        e.p("can_cast_from", hasStringAspect(e, argField(e, "source_type"))),
+                        e.p("cast_from", e.seq(mark(e, " entered"), e.ret(reinterpretAs(e, e.v("outer"))))),
+                        e.p("can_cast_to", hasStringAspect(e, argField(e, "dest_type"))),
+                        e.p("cast_to", e.seq(mark(e, " cast"), e.ret(reinterpretAs(e, argField(e, "dest_type"))))),
+                        e.p(
+                                "merge",
+                                e.seq(
+                                        mark(e, " merged"),
+                                        e.ret(e.eresultOk(mb.evalType(), e.fld(e.v("inner"), "merge_to"))))),
+                        e.p("is_equal", e.b(false))));
+    }
+
+    private static SourceExpr arrivalInstance(TestMbShorthand e, String constructor, String name) {
+        return e.call(
+                e.fld(e.v("ns"), constructor),
+                e.rec(e.p("name", e.s(name)), e.p("trace", e.v("trace")), e.p("merge_to", e.mb.typesString())));
+    }
+
+    private static SourceExpr typed(TestMbShorthand e, String value, String typeKey) {
+        return e.mb.as(e.mb.as(e.s(value), e.mb.typesString()), e.fld(e.v("ts"), typeKey));
+    }
+
+    @Test
+    public void test00600InLanguageMergeDrivesTheLanding() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var parts = new TList<SourceExpr>();
+        parts.add(e.let("d", e.define()));
+        parts.addAll(arrivalType(e, "Left"));
+        parts.addAll(arrivalType(e, "Right"));
+        parts.add(e.finish(e.v("d")));
+        parts.add(e.ret(e.rec(e.p("left", e.fld(e.v("o_Left"), "new")), e.p("right", e.fld(e.v("o_Right"), "new")))));
+        var types = e.lower(e.seq(
+                e.let("trace", e.strList()),
+                e.let("ns", e.lower(e.seq(parts.toArray(SourceExpr[]::new)))),
+                e.ret(e.rec(
+                        e.p("a", arrivalInstance(e, "left", "a")),
+                        e.p("b", arrivalInstance(e, "right", "b")),
+                        e.p("trace", e.v("trace"))))));
+        var messages = run(
+                e.let("ts", types),
+                e.let("r", e.ifElse(dynTrue(mb), typed(e, "x", "a"), typed(e, "y", "b"))),
+                e.call(mb.log(), e.v("r")),
+                e.call(mb.log(), e.join(e.fld(e.v("ts"), "trace"), ",")));
+        assertIterableEquals(TList.of("x", "a entered,b entered,a merged,a cast,b cast"), messages);
+    }
 }

@@ -23,6 +23,7 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6598L)
 public record TypeIterDynamic(TypeCursorDynamic cursorType) implements Aspect, Type {
@@ -89,5 +90,10 @@ public record TypeIterDynamic(TypeCursorDynamic cursorType) implements Aspect, T
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

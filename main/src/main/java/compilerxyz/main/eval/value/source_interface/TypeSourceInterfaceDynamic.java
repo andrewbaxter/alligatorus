@@ -299,4 +299,9 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.SOURCE_INTERFACE_DYNAMIC);
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

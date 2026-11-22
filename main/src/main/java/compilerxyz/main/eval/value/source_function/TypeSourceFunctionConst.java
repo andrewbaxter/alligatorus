@@ -326,4 +326,9 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(AspectArtifactSourceFunctionConst.INSTANCE.aspectArtifactExporter());
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

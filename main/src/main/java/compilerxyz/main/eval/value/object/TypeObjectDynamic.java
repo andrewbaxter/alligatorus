@@ -61,6 +61,7 @@ import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @SuppressWarnings("rawtypes")
@@ -394,5 +395,10 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
             throw new IllegalStateException(typeDesc() + "::getInterfaceCell: not a builtin interface type");
         }
         return InterfaceCell.ofBuiltin(data.optUnwrap());
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

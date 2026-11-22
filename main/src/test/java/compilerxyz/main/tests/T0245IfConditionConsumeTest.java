@@ -41,6 +41,7 @@ public final class T0245IfConditionConsumeTest {
                         e.p("cast_from", castFrom),
                         e.p("can_cast_to", e.b(true)),
                         e.p("cast_to", castTo),
+                        e.p("merge", e.mb.typeMergeDefault()),
                         e.p("is_equal", e.b(false))));
     }
 

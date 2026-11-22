@@ -82,6 +82,7 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6175L)
 @BuiltinPath("types.double")
@@ -242,5 +243,10 @@ public record TypeDoubleDynamic() implements Aspect, Type {
             return Numerics.castTo(xx, loc, cv, kkOpt.optUnwrap(), destType);
         }
         return EResult.err(loc, "TypeDoubleDynamic::typeCastTo: destination is not numeric");
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

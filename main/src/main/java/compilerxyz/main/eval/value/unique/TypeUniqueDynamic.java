@@ -49,6 +49,7 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
 @BuiltinPath("types.unique")
@@ -322,5 +323,10 @@ public record TypeUniqueDynamic() implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.UNIQUE_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

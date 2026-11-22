@@ -2149,27 +2149,25 @@ public final class ConstEval {
             for (var arm : arms) out.add(arm.cv());
             return Opt.some(new Joined(Opt.none(), out, false));
         }
-        var joinOpt = erb.mustEr(xx.target.targetJoin(xx, loc, types));
-        if (joinOpt.optIsNone()) return Opt.none();
-        var join = joinOpt.optUnwrap().join();
-        var anchor = joinOpt.optUnwrap().anchor();
-        if (anchor.optIsSome() && (anchor.optUnwrap() < 0 || anchor.optUnwrap() >= types.size())) {
-            erb.errPush("join: the target named arrival " + anchor.optUnwrap() + " as the anchor but there are only "
-                    + types.size() + " valued arrivals");
-            return Opt.none();
+        Type join;
+        if (types.size() == 1) {
+            join = types.get(0);
+        } else {
+            var rest = new TList<Type>(types.size() - 1);
+            for (int i = 1; i < types.size(); i++) rest.add(types.get(i));
+            var joinOpt = erb.mustEr(types.get(0).typeMerge(xx, loc, rest));
+            if (joinOpt.optIsNone()) return Opt.none();
+            join = joinOpt.optUnwrap();
         }
         boolean failed = false;
         boolean carries = false;
-        long valuedIndex = 0;
         for (var arm : arms) {
             if (arm.cv().value().optIsNone()) {
                 out.add(arm.cv());
                 continue;
             }
-            boolean isAnchor = anchor.optIsSome() && anchor.optUnwrap() == valuedIndex;
-            valuedIndex++;
             CodeValue converted;
-            if (isAnchor) {
+            if (types.size() == 1) {
                 converted = arm.cv();
             } else {
                 var convOpt = erb.mustErCv(Eval.typecheckConvert(arm.xx(), loc, join, arm.cv()));

@@ -217,4 +217,9 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
             };
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

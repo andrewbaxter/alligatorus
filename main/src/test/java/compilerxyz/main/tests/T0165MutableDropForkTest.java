@@ -1282,6 +1282,9 @@ public final class T0165MutableDropForkTest {
                                                                                                 mb.artifactExporterImpl(
                                                                                                         "u")),
                                                                                         new TestMb.RecordPair(
+                                                                                                "merge",
+                                                                                                mb.typeMergeDefault()),
+                                                                                        new TestMb.RecordPair(
                                                                                                 "is_equal",
                                                                                                 mb.panic(
                                                                                                         mb.str(

@@ -311,4 +311,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
                     });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

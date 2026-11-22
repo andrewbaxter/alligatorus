@@ -48,6 +48,7 @@ import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Pair;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinPath("types.string")
 @BuiltinLight(uniqueId = 6145L)
@@ -180,5 +181,10 @@ public record TypeStringDynamic() implements Aspect, Type {
             };
         }
         return EResult.ok(cv);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

@@ -121,11 +121,6 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<JoinResult> targetJoin(ExprContext xx, QExprId loc, TList<Type> arrivals) {
-        return Eval.joinDefault(xx, loc, arrivals);
-    }
-
-    @Override
     public EResult<Code> targetExit(ExprContext xx, QExprId loc, JumpKey dest, Opt<Type> argument, CodeValue value) {
         var b = new JavaBytecodeBuilder(loc);
         if (argument.optIsSome()) {

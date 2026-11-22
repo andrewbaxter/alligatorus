@@ -206,6 +206,7 @@ public final class T0120ImplTypeTest {
                                                                                                 mb.typesAspect()),
                                                                                         mb.str("none")),
                                                                                 mb.tupleOf())),
+                                                                new TestMb.RecordPair("merge", mb.typeMergeDefault()),
                                                                 new TestMb.RecordPair(
                                                                         "is_equal",
                                                                         mb.seqOf(

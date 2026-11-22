@@ -438,6 +438,7 @@ public final class T0130DropThrowTest {
                                                                                                                 .typesAspect()),
                                                                                                 mb.str("none")),
                                                                                         mb.tupleOf())))),
+                                                        new TestMb.RecordPair("merge", mb.typeMergeDefault()),
                                                         new TestMb.RecordPair(
                                                                 "is_equal",
                                                                 mb.seqOf(

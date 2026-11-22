@@ -748,4 +748,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.COMPOSITE_DYNAMIC);
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

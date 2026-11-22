@@ -232,4 +232,9 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                     });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

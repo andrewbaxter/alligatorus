@@ -552,4 +552,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return typeArtifactExporter(xx);
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

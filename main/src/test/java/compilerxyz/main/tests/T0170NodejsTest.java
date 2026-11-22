@@ -503,6 +503,7 @@ public final class T0170NodejsTest {
                         rp("cast_from", eresultOk(mb, mb.typesCve(), mb.field(mb.scopeUse("arg"), mb.str("cv")))),
                         rp("can_cast_to", mb.bool(false)),
                         rp("cast_to", mb.panic(mb.str(desc + ".cast_to not implemented"))),
+                        rp("merge", mb.typeMergeDefault()),
                         rp("is_equal", mb.bool(false)))));
     }
 
@@ -1135,7 +1136,6 @@ public final class T0170NodejsTest {
                                                                         "cv",
                                                                         mb.field(
                                                                                 mb.scopeUse("arg"), mb.str("cv")))))))),
-                        rp("join", targetPanic(mb, "join")),
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),

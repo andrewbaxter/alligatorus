@@ -185,4 +185,9 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(AspectArtifactSourceMacroConst.INSTANCE.aspectArtifactExporter());
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

@@ -503,14 +503,9 @@ public final class BuiltinBodies {
         return new Target.ExitValue(carries, cv);
     }
 
-    @BuiltinPath(value = "eval.join_default", scopeId = 5131L)
-    public static EResult<Target.JoinResult> joinDefault(ExprContext xx, QExprId loc, TList<Type> arrivals) {
-        return Eval.joinDefault(xx, loc, arrivals);
-    }
-
-    @BuiltinPath(value = "eval.join_result", scopeId = 5132L)
-    public static Target.JoinResult joinResult(Type join, Opt<Long> anchor) {
-        return new Target.JoinResult(join, anchor);
+    @BuiltinPath(value = "eval.type_merge_default", scopeId = 5134L)
+    public static EResult<Type> typeMergeDefault(ExprContext xx, QExprId loc, Type self, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, self, others);
     }
 
     @BuiltinPath(value = "eval.reference_kind_ref", scopeId = 5129L)

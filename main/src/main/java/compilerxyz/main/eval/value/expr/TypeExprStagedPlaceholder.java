@@ -30,6 +30,7 @@ import compilerxyz.main.gen.GenTypeExprStagedPlaceholder;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinFull(uniqueId = 6107L)
 public record TypeExprStagedPlaceholder() implements Aspect, Type, Value {
@@ -108,5 +109,10 @@ public record TypeExprStagedPlaceholder() implements Aspect, Type, Value {
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return typeArtifactExporter(xx);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

@@ -354,6 +354,16 @@ public final class TestMb {
         return builtin("eval", "type");
     }
 
+    public SourceExpr typeMergeDefault() {
+        return call(
+                builtin("eval", "type_merge_default"),
+                recordOf(TList.of(
+                        new RecordPair("xx", field(scopeUse("arg"), str("xx"))),
+                        new RecordPair("loc", field(scopeUse("arg"), str("loc"))),
+                        new RecordPair("self", scopeUse("outer")),
+                        new RecordPair("others", field(scopeUse("arg"), str("others"))))));
+    }
+
     public SourceExpr evalBinding() {
         return builtin("eval", "binding");
     }
