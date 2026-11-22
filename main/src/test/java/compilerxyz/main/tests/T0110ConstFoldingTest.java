@@ -100,15 +100,19 @@ public final class T0110ConstFoldingTest {
           public static run()Ljava/lang/Object;
             LDC 3
             ISTORE 0
-            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
             ILOAD 0
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
+            ASTORE 1
+            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
+            ASTORE 2
+            ALOAD 2
+            ALOAD 1
             INVOKESTATIC compilerxyz/main/eval/builtin/BuiltinBodies.log (Lcompilerxyz/main/eval/EvalContext;Ljava/lang/String;)V
             ACONST_NULL
             ARETURN
             MAXSTACK = 2
-            MAXLOCALS = 1
+            MAXLOCALS = 3
         }
         """,
                 Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));

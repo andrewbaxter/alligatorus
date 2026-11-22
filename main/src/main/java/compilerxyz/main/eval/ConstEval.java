@@ -150,7 +150,9 @@ public final class ConstEval {
                 var aopt = erb.mustCv(xx, constEvalOperand(xx, p.arg()));
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (fopt.optIsNone() || aopt.optIsNone()) yield EResult.errs(erb.errors());
-                var callOut = callValues(xx, loc, erb, fopt.optUnwrap(), aopt.optUnwrap(), pendingBlocks);
+                var argumentCodes = new TList<Code>();
+                var arg = codeHoisted(loc, argumentCodes, aopt.optUnwrap());
+                var callOut = callValues(xx, loc, erb, argumentCodes, fopt.optUnwrap(), arg, pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
             }
@@ -162,23 +164,19 @@ public final class ConstEval {
                 var aopt = erb.mustCv(xx, constEvalOperand(xx, p.arg()));
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (sopt.optIsNone() || fopt.optIsNone() || aopt.optIsNone()) yield EResult.errs(erb.errors());
-                var self = sopt.optUnwrap();
-                var arg = aopt.optUnwrap();
+                var argumentCodes = new TList<Code>();
+                var selfElement = codeHoisted(loc, argumentCodes, sopt.optUnwrap());
+                var arg = codeHoisted(loc, argumentCodes, aopt.optUnwrap());
                 var argVal = (Opt.Some<Value>) arg.value();
                 var argType = argVal.value().valueType();
-                var codeOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), arg.code()));
-                if (codeOpt.optIsNone()) yield EResult.errs(erb.errors());
-                var selfElement = new CodeValue(Code.none(loc), self.outcome());
                 CodeValue combinedCv;
                 var recordOpt = GenAspectRecord.getMaybe(xx, argType);
                 if (recordOpt.optIsNone()) {
                     combinedCv = xx.target.targetRecord(
                             xx,
                             loc,
-                            codeOpt.optUnwrap(),
-                            ConstKey.indexed(TList.of(
-                                    EResult.ok(selfElement),
-                                    EResult.ok(new CodeValue(Code.none(loc), arg.outcome())))));
+                            Code.none(loc),
+                            ConstKey.indexed(TList.of(EResult.ok(selfElement), EResult.ok(arg))));
                 } else {
                     var fieldCvs = recordOpt.optUnwrap().aspectRecordTakeFields(xx, loc, argVal.value());
                     for (var fieldRes : fieldCvs.values()) erb.mustDrain(fieldRes);
@@ -198,9 +196,9 @@ public final class ConstEval {
                         fields.put(PIPE_SELF_KEY, EResult.ok(selfElement));
                         for (var entry : fieldCvs.entrySet()) fields.put(entry.getKey(), entry.getValue());
                     }
-                    combinedCv = xx.target.targetRecord(xx, loc, codeOpt.optUnwrap(), fields);
+                    combinedCv = xx.target.targetRecord(xx, loc, Code.none(loc), fields);
                 }
-                var callOut = callValues(xx, loc, erb, fopt.optUnwrap(), combinedCv, pendingBlocks);
+                var callOut = callValues(xx, loc, erb, argumentCodes, fopt.optUnwrap(), combinedCv, pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
             }
@@ -468,7 +466,7 @@ public final class ConstEval {
                                                         + " position"))));
                         continue;
                     }
-                    elements.add(EResult.ok(partSansCode(loc, codes, elOpt.optUnwrap())));
+                    elements.add(EResult.ok(codeHoisted(loc, codes, elOpt.optUnwrap())));
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
@@ -520,7 +518,7 @@ public final class ConstEval {
                                         + " yields no value (a statement, a block falling through without a return, or"
                                         + " one never falling through: throw/panic); not valid in field position"))));
                     } else if (valOpt.optIsSome() && keyOpt.optIsSome()) {
-                        entries.put(keyOpt.optUnwrap(), EResult.ok(partSansCode(loc, codes, valOpt.optUnwrap())));
+                        entries.put(keyOpt.optUnwrap(), EResult.ok(codeHoisted(loc, codes, valOpt.optUnwrap())));
                     }
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
@@ -1565,7 +1563,13 @@ public final class ConstEval {
     }
 
     private static Opt<CodeValue> callValues(
-            ExprContext xx, QExprId loc, Erb erb, CodeValue func, CodeValue arg, TList<Code> pendingBlocks) {
+            ExprContext xx,
+            QExprId loc,
+            Erb erb,
+            TList<Code> argumentCodes,
+            CodeValue func,
+            CodeValue arg,
+            TList<Code> pendingBlocks) {
         var fv = (Opt.Some<Value>) func.value();
         var funcType = fv.value().valueType();
         var aspectFnOpt = erb.mustEr(GenAspectFunction.get(xx, loc, funcType));
@@ -1640,12 +1644,20 @@ public final class ConstEval {
             }
         }
         if (wrapped.optIsNone()) return Opt.none();
-        return withPendingBlocks(xx, loc, erb, wrapped.optUnwrap(), pendingBlocks);
+        var wrappedCv = wrapped.optUnwrap();
+        if (argumentCodes.isEmpty()) return withPendingBlocks(xx, loc, erb, wrappedCv, pendingBlocks);
+        var codes = new TList<Code>();
+        codes.addAll(argumentCodes);
+        codes.add(wrappedCv.code());
+        var codeOpt = seqCode(xx, loc, erb, codes);
+        if (codeOpt.optIsNone()) return Opt.none();
+        var cv = new CodeValue(codeOpt.optUnwrap(), wrappedCv.outcome());
+        return withPendingBlocks(xx, loc, erb, cv, pendingBlocks);
     }
 
-    private static CodeValue partSansCode(QExprId loc, TList<Code> codes, CodeValue part) {
-        if (!part.code().codeIsNone()) codes.add(part.code());
-        return new CodeValue(Code.none(loc), part.outcome());
+    private static CodeValue codeHoisted(QExprId loc, TList<Code> codes, CodeValue cv) {
+        if (!cv.code().codeIsNone()) codes.add(cv.code());
+        return new CodeValue(Code.none(loc), cv.outcome());
     }
 
     private static EResult<CodeValue> elementResult(ExprContext xx, EResult<EvalRes> r) {

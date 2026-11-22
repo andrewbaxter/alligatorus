@@ -115,17 +115,21 @@ public final class T0070ForeachTest {
             INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.position ()I
             INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.get (I)I
             ISTORE 3
-            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
             ILOAD 3
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
+            ASTORE 2
+            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
+            ASTORE 4
+            ALOAD 4
+            ALOAD 2
             INVOKESTATIC compilerxyz/main/eval/builtin/BuiltinBodies.log (Lcompilerxyz/main/eval/EvalContext;Ljava/lang/String;)V
             GOTO L0
            L2
             ACONST_NULL
             ARETURN
             MAXSTACK = 3
-            MAXLOCALS = 4
+            MAXLOCALS = 5
         }
         """,
                 Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
