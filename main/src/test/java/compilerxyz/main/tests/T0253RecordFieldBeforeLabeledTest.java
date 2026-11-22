@@ -184,4 +184,109 @@ public final class T0253RecordFieldBeforeLabeledTest {
         var messages = run(e.let("r", exitAcrossTuple(e, true)), logStr(e, e.v("r")));
         assertIterableEquals(TList.of("9"), messages);
     }
+
+    private static SourceExpr unionType(TestMbShorthand e) {
+        return e.fld(e.v("u"), "type");
+    }
+
+    private static SourceExpr mapTypeOf(TestMbShorthand e, SourceExpr valueType) {
+        return e.mapType(e.mb.typesString(), valueType);
+    }
+
+    private static TList<String> runUnionMapType(TestMbShorthand e, SourceExpr literal, SourceExpr ref) {
+        var mb = e.mb;
+        var lowered = e.lower(e.seq(
+                e.let("d", e.define()),
+                e.let("u", e.callM0(e.v("d"), "union")),
+                e.let("tm", e.mapNew(mb.typesString(), mb.evalType(), e.p("t", unionType(e)))),
+                e.let(
+                        "v_str",
+                        e.callM(e.v("u"), "variant", e.rec(e.p("tag", e.s("str")), e.p("type_ref", mb.typesString())))),
+                e.let(
+                        "v_map",
+                        e.callM(
+                                e.v("u"),
+                                "variant",
+                                e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, unionType(e)))))),
+                e.let("r", literal),
+                e.finish(e.v("d")),
+                e.ret(e.rec(
+                        e.p("type", unionType(e)),
+                        e.p("str", e.v("v_str")),
+                        e.p("map", e.v("v_map")),
+                        e.p("ref", ref)))));
+        return run(
+                e.let("vt", lowered),
+                e.let(
+                        "m",
+                        e.mapNew(
+                                mb.typesString(),
+                                e.fld(e.v("vt"), "type"),
+                                e.p("k", e.call(e.fld(e.v("vt"), "str"), e.dstr("hi"))))),
+                e.let("mv", e.call(e.fld(e.v("vt"), "map"), e.v("m"))),
+                e.let("m2", mb.as(e.v("m"), e.fld(e.v("vt"), "ref"))),
+                e.let("got", e.callM(e.v("m2"), "get", e.dstr("k"))),
+                e.matchOf(
+                        e.v("got"),
+                        "y",
+                        e.p("str", e.call(mb.log(), e.v("y"))),
+                        e.p("map", e.call(mb.log(), e.dstr("map")))));
+    }
+
+    @Test
+    public void test00300MapTypeOfFieldReadInRecordField() {
+        var e = new TestMbShorthand();
+        var literal = e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, unionType(e))));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "type_ref")));
+    }
+
+    @Test
+    public void test00301MapTypeOfMethodResultInRecordField() {
+        var e = new TestMbShorthand();
+        var literal =
+                e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, e.callM(e.v("tm"), "get", e.dstr("t")))));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "type_ref")));
+    }
+
+    @Test
+    public void test00302MapTypeOfFieldReadNestedTwoDeep() {
+        var e = new TestMbShorthand();
+        var literal = e.rec(e.p("outer", e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, unionType(e))))));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "outer", "type_ref")));
+    }
+
+    @Test
+    public void test00303MapTypeOfFieldReadAfterDroppableField() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var literal =
+                e.rec(e.p("xs", e.listNew(mb.typesLong(), lng(mb, 5))), e.p("type_ref", mapTypeOf(e, unionType(e))));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "type_ref")));
+    }
+
+    @Test
+    public void test00304MapTypeOfFieldReadBeforeLabeledExit() {
+        var e = new TestMbShorthand();
+        var literal = e.rec(e.p("type_ref", mapTypeOf(e, unionType(e))), e.p("lvl", earlyReturn(e)));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "type_ref")));
+    }
+
+    @Test
+    public void test00305MapTypeOfFieldReadBetweenDroppableAndLabeledExit() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var literal = e.rec(
+                e.p("xs", e.listNew(mb.typesLong(), lng(mb, 5))),
+                e.p("type_ref", mapTypeOf(e, unionType(e))),
+                e.p("lvl", earlyReturn(e)));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "type_ref")));
+    }
+
+    @Test
+    public void test00310MapTypeOfFieldReadInTupleElement() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var literal = e.tup(e.s("map"), mapTypeOf(e, unionType(e)));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, mb.field(e.v("r"), mb.num(1))));
+    }
 }
