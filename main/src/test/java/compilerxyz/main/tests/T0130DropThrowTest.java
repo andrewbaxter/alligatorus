@@ -26,23 +26,23 @@ public final class T0130DropThrowTest {
     }
 
     static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage) {
-        return makeCanaryInstance(
-                mb,
-                name,
-                dropMessage,
-                mb.call(
-                        mb.builtin("eval", "binding_dynamic"),
-                        mb.recordOf(TList.of(
-                                new TestMb.RecordPair(
-                                        "dynamic_key",
-                                        mb.field(
-                                                mb.call(
-                                                        mb.mustReinterpret(),
-                                                        mb.tupleOf(
-                                                                mb.field(mb.scopeUse("arg"), mb.str("slot")),
-                                                                mb.builtin("eval", "binding_slot_dynamic"))),
-                                                mb.str("id"))),
-                                new TestMb.RecordPair("type", mb.scopeUse("outer"))))));
+        return makeCanaryInstance(mb, name, dropMessage, canaryBindingDynamic(mb));
+    }
+
+    static SourceExpr canaryBindingDynamic(TestMb mb) {
+        return mb.call(
+                mb.builtin("eval", "binding_dynamic"),
+                mb.recordOf(TList.of(
+                        new TestMb.RecordPair(
+                                "dynamic_key",
+                                mb.field(
+                                        mb.call(
+                                                mb.mustReinterpret(),
+                                                mb.tupleOf(
+                                                        mb.field(mb.scopeUse("arg"), mb.str("slot")),
+                                                        mb.builtin("eval", "binding_slot_dynamic"))),
+                                        mb.str("id"))),
+                        new TestMb.RecordPair("type", mb.scopeUse("outer")))));
     }
 
     static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage, SourceExpr initialBinding) {
@@ -56,15 +56,40 @@ public final class T0130DropThrowTest {
             SourceExpr initialBinding,
             TList<SourceExpr> prelude,
             Opt<SourceExpr> bindBody) {
+        return mb.call(
+                mb.lower(makeCanaryConstructor(
+                        mb,
+                        name,
+                        dropMessage,
+                        initialBinding,
+                        prelude,
+                        bindBody,
+                        mb.tupleOf(),
+                        Opt.none(),
+                        Opt.none())),
+                mb.tupleOf());
+    }
+
+    static SourceExpr makeCanaryConstructor(
+            TestMb mb,
+            String name,
+            String dropMessage,
+            SourceExpr initialBinding,
+            TList<SourceExpr> prelude,
+            Opt<SourceExpr> bindBody,
+            SourceExpr inner,
+            Opt<SourceExpr> dropBody,
+            Opt<String> defSet) {
         var body = new TList<SourceExpr>(prelude.size() + 1);
         body.addAll(prelude);
+        body.add(mb.bind(
+                "d", defSet.optIsSome() ? mb.scopeUse(defSet.optUnwrap()) : mb.call(mb.define(), mb.tupleOf())));
         body.addAll(TList.of(
-                mb.bind("d", mb.call(mb.define(), mb.tupleOf())),
                 mb.bind("u", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str(name))),
                 mb.call(
                         mb.field(mb.scopeUse("u"), mb.str("impl")),
                         mb.recordOf(TList.of(
-                                new TestMb.RecordPair("inner", mb.tupleOf()),
+                                new TestMb.RecordPair("inner", inner),
                                 new TestMb.RecordPair("description", mb.optNoneString())))),
                 mb.bind("mk", mb.call(mb.field(mb.scopeUse("d"), mb.str("interface")), mb.tupleOf())),
                 mb.call(
@@ -498,53 +523,55 @@ public final class T0130DropThrowTest {
                                                         TList.of(
                                                                 new TestMb.RecordPair(
                                                                         "drop",
-                                                                        mb.seqOf(
-                                                                                mb.return_(
-                                                                                        mb.constEvalCode(
-                                                                                                mb.call(
-                                                                                                        mb
-                                                                                                                .evalConstEval(),
-                                                                                                        mb.recordOf(
-                                                                                                                TList
-                                                                                                                        .of(
-                                                                                                                                new TestMb
-                                                                                                                                        .RecordPair(
-                                                                                                                                        "xx",
-                                                                                                                                        mb
-                                                                                                                                                .field(
+                                                                        dropBody.optUnwrapOr(
+                                                                                mb.seqOf(
+                                                                                        mb.return_(
+                                                                                                mb.constEvalCode(
+                                                                                                        mb.call(
+                                                                                                                mb
+                                                                                                                        .evalConstEval(),
+                                                                                                                mb
+                                                                                                                        .recordOf(
+                                                                                                                                TList
+                                                                                                                                        .of(
+                                                                                                                                                new TestMb
+                                                                                                                                                        .RecordPair(
+                                                                                                                                                        "xx",
                                                                                                                                                         mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "xx"))),
-                                                                                                                                new TestMb
-                                                                                                                                        .RecordPair(
-                                                                                                                                        "loc",
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "loc"))),
-                                                                                                                                new TestMb
-                                                                                                                                        .RecordPair(
-                                                                                                                                        "staged",
-                                                                                                                                        mb
-                                                                                                                                                .stage(
-                                                                                                                                                        mb
-                                                                                                                                                                .seqOf(
+                                                                                                                                                                .field(
                                                                                                                                                                         mb
-                                                                                                                                                                                .call(
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .log(),
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .str(
-                                                                                                                                                                                                        dropMessage)),
+                                                                                                                                                                                .scopeUse(
+                                                                                                                                                                                        "arg"),
                                                                                                                                                                         mb
-                                                                                                                                                                                .returnEmpty())))))))))))))))),
+                                                                                                                                                                                .str(
+                                                                                                                                                                                        "xx"))),
+                                                                                                                                                new TestMb
+                                                                                                                                                        .RecordPair(
+                                                                                                                                                        "loc",
+                                                                                                                                                        mb
+                                                                                                                                                                .field(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .scopeUse(
+                                                                                                                                                                                        "arg"),
+                                                                                                                                                                        mb
+                                                                                                                                                                                .str(
+                                                                                                                                                                                        "loc"))),
+                                                                                                                                                new TestMb
+                                                                                                                                                        .RecordPair(
+                                                                                                                                                        "staged",
+                                                                                                                                                        mb
+                                                                                                                                                                .stage(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .seqOf(
+                                                                                                                                                                                        mb
+                                                                                                                                                                                                .call(
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .log(),
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .str(
+                                                                                                                                                                                                                        dropMessage)),
+                                                                                                                                                                                        mb
+                                                                                                                                                                                                .returnEmpty()))))))))))))))))),
                 mb.call(
                         mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                         mb.recordOf(TList.of(
@@ -895,10 +922,10 @@ public final class T0130DropThrowTest {
                                                                         mb.field(
                                                                                 mb.evalAspectDynamic(),
                                                                                 mb.str("jvm_class")),
-                                                                        mb.scopeUse("arg"))))))))),
-                mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                mb.return_(mb.field(mb.scopeUse("u"), mb.str("new")))));
-        return mb.call(mb.lower(mb.seq(body)), mb.tupleOf());
+                                                                        mb.scopeUse("arg")))))))))));
+        if (defSet.optIsNone()) body.add(mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()));
+        body.add(mb.return_(mb.field(mb.scopeUse("u"), mb.str("new"))));
+        return mb.seq(body);
     }
 
     static Compile.CompileResult compileOk(TMap<String, SourceModule> modules) {

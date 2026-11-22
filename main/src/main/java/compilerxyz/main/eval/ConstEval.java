@@ -1875,7 +1875,7 @@ public final class ConstEval {
             if (current.scopeLevelEmission().id != entries.get(i).scopeLevelEmission().id) {
                 throw new AssertionError("seq unwind: top level is not the expected entry");
             }
-            var dropOpt = erb.mustEr(Eval.dropBinding(xx, loc, current.binding));
+            var dropOpt = erb.mustEr(Eval.dropBinding(xx, loc, current.binding, xx.scope.levelCount() - 1));
             var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks(), erb);
             xx.scope.pop();
             if (dropOpt.optIsNone() || spliceOpt.optIsNone()) {
@@ -2083,7 +2083,8 @@ public final class ConstEval {
         if (current.scopeLevelEmission().id != entry.scopeLevelEmission().id) {
             throw new AssertionError("entry drop: top level is not the expected entry");
         }
-        var dropResOk = erb.mustEr(Eval.dropBinding(xx, loc, current.binding));
+        var ranXx = new ExprContext(ranScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+        var dropResOk = erb.mustEr(Eval.dropBinding(ranXx, loc, current.binding, ranScope.levelCount() - 1));
         if (dropResOk.optIsNone()) {
             return Opt.none();
         }
