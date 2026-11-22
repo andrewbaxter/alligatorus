@@ -219,7 +219,11 @@ public final class Eval {
     }
 
     public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
-        return xx.target.targetDrop(dropContext(xx), loc, cv);
+        return dropValueAt(xx, loc, cv, xx.scope.levelCount());
+    }
+
+    public static EResult<Code> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
+        return xx.target.targetDrop(dropContext(xx, dropLevel), loc, cv);
     }
 
     public static boolean isEResult(ExprContext xx, Type type) {
@@ -249,13 +253,12 @@ public final class Eval {
         return dropValue(xx, loc, cv);
     }
 
-    public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding) {
-        return binding.bindingDrop(dropContext(xx), loc);
+    public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
+        return binding.bindingDrop(dropContext(xx, dropLevel), loc);
     }
 
-    public static ExprContext dropContext(ExprContext xx) {
-        var scope = new Scope(xx.vx, xx.scope.body);
-        scope.pushAll(bodyBuiltinScope(xx));
+    private static ExprContext dropContext(ExprContext xx, int dropLevel) {
+        var scope = xx.scope.dropView(bodyBuiltinScope(xx), dropLevel);
         return new ExprContext(scope, xx.target, xx.vx, xx.importState, Opt.none(), xx.site);
     }
 

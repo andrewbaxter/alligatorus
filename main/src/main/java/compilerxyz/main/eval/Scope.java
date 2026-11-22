@@ -28,6 +28,28 @@ public final class Scope {
         this.id = vx.ix.scopeIdNext();
     }
 
+    private Scope(EvalContext vx, Unique body, long id) {
+        this.vx = vx;
+        this.body = body;
+        this.id = id;
+    }
+
+    Scope dropView(TOrderedMap<ConstKey, Binding> base, int dropLevel) {
+        var out = new Scope(vx, body, id);
+        out.pushAll(base);
+        for (int i = 0; i < dropLevel; i++) {
+            switch (levels.get(i)) {
+                case ScopeLevel.Entry entry -> out.levels.add(entry);
+                case ScopeLevel.Temp t -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
+        out.indexEntries();
+        return out;
+    }
+
     public long id() {
         return id;
     }
