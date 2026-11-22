@@ -1,6 +1,5 @@
 package compilerxyz.main.eval;
 
-import compilerxyz.main.gen.Binding;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -128,11 +127,12 @@ public final class ScopeChains {
                     case Opt.None<ScopeLevel.LabeledExit> none -> Opt.<Type>none();
                     case Opt.Some<ScopeLevel.LabeledExit> some -> some.value().argument();
                 };
+        var dropXx = exit.optIsNone() ? forkedContext(xx) : xx;
         var drops = new TList<Opt<Code>>(cleanups.size());
         var erb = new Erb(loc);
         for (int i = 0; i < cleanups.size(); i++) {
-            var level = cleanups.get(i);
-            var dropOpt = erb.mustEr(levelDrop(xx, loc, level, cleanupLevels.get(i), levelBinding(level, false)));
+            int dropLevel = cleanupLevels.get(i);
+            var dropOpt = erb.mustEr(levelDrop(dropXx, loc, dropXx.scope.levelAt(dropLevel), dropLevel));
             if (dropOpt.optIsSome()) drops.add(dropOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return erb.failed();
@@ -185,7 +185,7 @@ public final class ScopeChains {
             parent = resolved;
         }
         if (arrivalScopes.optIsSome()) {
-            arrivalScopes.optUnwrap().add(xx.scope.fork());
+            arrivalScopes.optUnwrap().add(exit.optIsNone() ? dropXx.scope : xx.scope.fork());
         }
         if (landing.optIsSome()) {
             var e = exit.optUnwrap();
@@ -196,15 +196,18 @@ public final class ScopeChains {
         return EResult.ok(parent);
     }
 
+    private static ExprContext forkedContext(ExprContext xx) {
+        return new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+    }
+
     @BuiltinPath(value = "eval.drop_scope", scopeId = 5125L)
     public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
-        var count = xx.scope.levelCount();
-        var bindings = new TList<Opt<Binding>>(count);
-        for (int i = count - 1; i >= 0; i--) bindings.add(levelBinding(xx.scope.levelAt(i), fork));
+        var dropXx = fork ? forkedContext(xx) : xx;
+        var count = dropXx.scope.levelCount();
         var codes = new TList<Code>();
         var erb = new Erb(loc);
         for (int i = count - 1; i >= 0; i--) {
-            var codeOpt = erb.mustEr(levelDrop(xx, loc, xx.scope.levelAt(i), i, bindings.get(count - 1 - i)));
+            var codeOpt = erb.mustEr(levelDrop(dropXx, loc, dropXx.scope.levelAt(i), i));
             if (codeOpt.optIsNone()) continue;
             var code = codeOpt.optUnwrap();
             if (code.optIsSome()) codes.add(code.optUnwrap());
@@ -213,20 +216,11 @@ public final class ScopeChains {
         return xx.target.targetSeq(loc, codes);
     }
 
-    private static Opt<Binding> levelBinding(ScopeLevel level, boolean fork) {
-        return switch (level) {
-            case ScopeLevel.Entry entry
-            when !entry.stackOnly -> Opt.some(fork ? entry.binding.bindingFork() : entry.binding);
-            default -> Opt.none();
-        };
-    }
-
-    private static EResult<Opt<Code>> levelDrop(
-            ExprContext xx, QExprId loc, ScopeLevel level, int dropLevel, Opt<Binding> binding) {
+    private static EResult<Opt<Code>> levelDrop(ExprContext xx, QExprId loc, ScopeLevel level, int dropLevel) {
         return switch (level) {
             case ScopeLevel.Entry entry -> {
-                if (binding.optIsNone()) yield EResult.ok(Opt.none());
-                yield switch (Eval.dropBinding(xx, loc, binding.optUnwrap(), dropLevel)) {
+                if (entry.stackOnly) yield EResult.ok(Opt.none());
+                yield switch (Eval.dropBinding(xx, loc, entry.binding, dropLevel)) {
                     case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
                     case EResult.Failed<Code> f -> f.failedReerr();
                 };

@@ -243,6 +243,14 @@ public final class T0251DropLiveScopeTest {
                                                             mb.field(optSetterType(mb), mb.str("none")),
                                                             mb.tupleOf()))))))))));
         }
+        SourceExpr rootFork;
+        {
+            rootFork = mb.seqOf(
+                    mb.bind("copy", strList(mb)),
+                    mb.foreach(
+                            inner(mb, "report"), mb.str("entry"), push(mb, mb.scopeUse("copy"), mb.scopeUse("entry"))),
+                    mb.return_(rbNew(mb, mb.scopeUse("copy"), inner(mb, "uses"), inner(mb, "self_setter"))));
+        }
         SourceExpr bindingMethods;
         {
             bindingMethods = mb.call(
@@ -250,7 +258,7 @@ public final class T0251DropLiveScopeTest {
                     mb.recordOf(TList.of(
                             new TestMb.RecordPair("use", mb.stage(rootUse)),
                             new TestMb.RecordPair("drop", mb.stage(rootDrop)),
-                            new TestMb.RecordPair("fork", mb.stage(mb.seqOf(mb.return_(mb.scopeUse("outer"))))),
+                            new TestMb.RecordPair("fork", mb.stage(rootFork)),
                             new TestMb.RecordPair(
                                     "merge",
                                     mb.stage(mb.seqOf(
@@ -353,7 +361,7 @@ public final class T0251DropLiveScopeTest {
                 "after",
                 "hold 3 resolved",
                 "hold 2 resolved",
-                "root root 0 1 2 3 2 self_none");
+                "root root 0 1 3 2 self_none");
         assertEquals(String.join(" / ", expected), String.join(" / ", messages));
     }
 }

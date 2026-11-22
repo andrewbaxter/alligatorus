@@ -899,7 +899,7 @@ public final class ConstEval {
                             continue;
                         }
                         var payloadSplice = payloadSpliceOpt.optUnwrap();
-                        var payloadDropOpt = entryDrop(xx, loc, erb, caseRanScope, payloadEntry);
+                        var payloadDropOpt = entryDrop(xx, loc, erb, caseRanScope, payloadEntry, bodyCv);
                         if (payloadDropOpt.optIsNone()) {
                             casesFailed = true;
                             continue;
@@ -974,7 +974,7 @@ public final class ConstEval {
                                 break fallbackBody;
                             }
                             var fallbackSplice = fallbackSpliceOpt.optUnwrap();
-                            var fallbackDropOpt = entryDrop(xx, loc, erb, fallbackRanScope, fallbackEntry);
+                            var fallbackDropOpt = entryDrop(xx, loc, erb, fallbackRanScope, fallbackEntry, fbCv);
                             if (fallbackDropOpt.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;
@@ -1353,7 +1353,7 @@ public final class ConstEval {
                             catchXx, loc, payloadEntry.scopeLevelEmission().blocks(), erb);
                     if (payloadSpliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var payloadSplice = payloadSpliceOpt.optUnwrap();
-                    var payloadDropOpt = entryDrop(xx, loc, erb, catchRanScope, payloadEntry);
+                    var payloadDropOpt = entryDrop(xx, loc, erb, catchRanScope, payloadEntry, catchCv);
                     if (payloadDropOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var catchSeq =
                             seqCode(xx, loc, erb, TList.of(catchCv.code(), payloadDropOpt.optUnwrap(), payloadSplice));
@@ -1895,16 +1895,16 @@ public final class ConstEval {
             if (current.scopeLevelEmission().id != entries.get(i).scopeLevelEmission().id) {
                 throw new AssertionError("seq unwind: top level is not the expected entry");
             }
-            var dropOpt = erb.mustEr(Eval.dropBinding(xx, loc, current.binding, xx.scope.levelCount() - 1));
+            var dropOpt = controlEnded
+                    ? Opt.some(Code.none(loc))
+                    : erb.mustEr(Eval.dropBinding(xx, loc, current.binding, xx.scope.levelCount() - 1));
             var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks(), erb);
             xx.scope.pop();
             if (dropOpt.optIsNone() || spliceOpt.optIsNone()) {
                 failed = true;
                 continue;
             }
-            if (!controlEnded) {
-                codes.add(dropOpt.optUnwrap());
-            }
+            codes.add(dropOpt.optUnwrap());
             codes.add(spliceOpt.optUnwrap());
         }
         if (failed) return EResult.errs(erb.errors());
@@ -1942,7 +1942,7 @@ public final class ConstEval {
         for (int i = pushed.size() - 1; i >= 0; i--) {
             var entry = pushed.get(i);
             var spliceOpt = blocksSplice(xx, loc, entry.scopeLevelEmission().blocks(), erb);
-            var dropOpt = entryDrop(xx, loc, erb, ran, entry);
+            var dropOpt = entryDrop(xx, loc, erb, ran, entry, cv);
             if (spliceOpt.optIsNone() || dropOpt.optIsNone()) return erb.failed();
             parts.add(dropOpt.optUnwrap());
             parts.add(spliceOpt.optUnwrap());
@@ -2090,7 +2090,8 @@ public final class ConstEval {
         return res;
     }
 
-    private static Opt<Code> entryDrop(ExprContext xx, QExprId loc, Erb erb, Scope ranScope, ScopeLevel.Entry entry) {
+    private static Opt<Code> entryDrop(
+            ExprContext xx, QExprId loc, Erb erb, Scope ranScope, ScopeLevel.Entry entry, CodeValue bodyCv) {
         var top = ranScope.levelTop();
         ScopeLevel.Entry current;
         switch (top) {
@@ -2103,6 +2104,7 @@ public final class ConstEval {
         if (current.scopeLevelEmission().id != entry.scopeLevelEmission().id) {
             throw new AssertionError("entry drop: top level is not the expected entry");
         }
+        if (bodyCv.controlEnded()) return Opt.some(Code.none(loc));
         var ranXx = new ExprContext(ranScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
         var dropResOk = erb.mustEr(Eval.dropBinding(ranXx, loc, current.binding, ranScope.levelCount() - 1));
         if (dropResOk.optIsNone()) {
