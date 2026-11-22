@@ -1450,11 +1450,16 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     reachable = false;
                 }
                 case Item.Line l -> {
-                    var start = new LabelNode();
-                    var line = new LineNumberNode(0, start);
-                    node.instructions.add(start);
-                    node.instructions.add(line);
-                    lineLocs.put(line, l.loc());
+                    switch (node.instructions.getLast()) {
+                        case LineNumberNode previous -> lineLocs.put(previous, l.loc());
+                        case null, default -> {
+                            var start = new LabelNode();
+                            var line = new LineNumberNode(0, start);
+                            node.instructions.add(start);
+                            node.instructions.add(line);
+                            lineLocs.put(line, l.loc());
+                        }
+                    }
                 }
                 case Item.RangeLabel l -> node.visitLabel(labelCopy(labelCopies, l.label()));
                 case Item.TryRange tr -> tryRanges.add(tr);

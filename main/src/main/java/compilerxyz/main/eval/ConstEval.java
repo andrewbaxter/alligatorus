@@ -449,6 +449,7 @@ public final class ConstEval {
             case Expr.Tuple t -> {
                 var erb = new Erb(loc);
                 var elements = new TList<EResult<CodeValue>>(t.elements().size());
+                var codes = new TList<Code>();
                 int operandBase = xx.scope.levelCount();
                 for (int ei = 0; ei < t.elements().size(); ei++) {
                     var elExpr = t.elements().get(ei);
@@ -467,19 +468,23 @@ public final class ConstEval {
                                                         + " position"))));
                         continue;
                     }
-                    elements.add(EResult.ok(elOpt.optUnwrap()));
+                    elements.add(EResult.ok(partSansCode(loc, codes, elOpt.optUnwrap())));
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
-                var tupleCodeOpt = blocksSplice(xx, loc, pendingBlocks, erb);
-                if (tupleCodeOpt.optIsNone()) yield EResult.errs(erb.errors());
-                var tupleCode = tupleCodeOpt.optUnwrap();
-                yield EResult.ok(
-                        EvalRes.of(xx.target.targetRecord(xx, loc, tupleCode, ConstKey.indexed(elements)), xx.scope));
+                var spliceOpt = blocksSplice(xx, loc, pendingBlocks, erb);
+                if (spliceOpt.optIsNone()) yield EResult.errs(erb.errors());
+                codes.add(spliceOpt.optUnwrap());
+                yield switch (xx.target.targetSeq(loc, codes)) {
+                    case EResult.Ok<Code> ok ->
+                        EResult.ok(EvalRes.of(
+                                xx.target.targetRecord(xx, loc, ok.value(), ConstKey.indexed(elements)), xx.scope));
+                    case EResult.Failed<Code> f -> f.failedReerr();
+                };
             }
             case Expr.Record r -> {
                 var entries = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-                var keyCodes = new TList<Code>();
+                var codes = new TList<Code>();
                 var erb = new Erb(loc);
                 var errors = erb.errors();
                 int operandBase = xx.scope.levelCount();
@@ -489,7 +494,7 @@ public final class ConstEval {
                     Opt<ConstKey> keyOpt = Opt.none();
                     if (kCvOpt.optIsSome()) {
                         var kCv = kCvOpt.optUnwrap();
-                        if (!kCv.code().codeIsNone()) keyCodes.add(kCv.code());
+                        if (!kCv.code().codeIsNone()) codes.add(kCv.code());
                         if (kCv.value().optIsNone()) {
                             errors.add(new ExprErr(
                                     loc, TList.of(new ExprSubErr.Opaque("Record: key has no compile-time value"))));
@@ -515,19 +520,15 @@ public final class ConstEval {
                                         + " yields no value (a statement, a block falling through without a return, or"
                                         + " one never falling through: throw/panic); not valid in field position"))));
                     } else if (valOpt.optIsSome() && keyOpt.optIsSome()) {
-                        entries.put(keyOpt.optUnwrap(), EResult.ok(valOpt.optUnwrap()));
+                        entries.put(keyOpt.optUnwrap(), EResult.ok(partSansCode(loc, codes, valOpt.optUnwrap())));
                     }
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!errors.isEmpty()) yield EResult.errs(errors);
-                if (!pendingBlocks.isEmpty()) {
-                    var spliceErb = new Erb(loc);
-                    var spliceOpt = blocksSplice(xx, loc, pendingBlocks, spliceErb);
-                    if (spliceOpt.optIsNone()) yield EResult.errs(spliceErb.errors());
-                    var splice = spliceOpt.optUnwrap();
-                    keyCodes.add(splice);
-                }
-                yield switch (xx.target.targetSeq(loc, keyCodes)) {
+                var spliceOpt = blocksSplice(xx, loc, pendingBlocks, erb);
+                if (spliceOpt.optIsNone()) yield EResult.errs(erb.errors());
+                codes.add(spliceOpt.optUnwrap());
+                yield switch (xx.target.targetSeq(loc, codes)) {
                     case EResult.Ok<Code> ok ->
                         EResult.ok(EvalRes.of(xx.target.targetRecord(xx, loc, ok.value(), entries), xx.scope));
                     case EResult.Failed<Code> f -> f.failedReerr();
@@ -1640,6 +1641,11 @@ public final class ConstEval {
         }
         if (wrapped.optIsNone()) return Opt.none();
         return withPendingBlocks(xx, loc, erb, wrapped.optUnwrap(), pendingBlocks);
+    }
+
+    private static CodeValue partSansCode(QExprId loc, TList<Code> codes, CodeValue part) {
+        if (!part.code().codeIsNone()) codes.add(part.code());
+        return new CodeValue(Code.none(loc), part.outcome());
     }
 
     private static EResult<CodeValue> elementResult(ExprContext xx, EResult<EvalRes> r) {
