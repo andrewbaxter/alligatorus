@@ -300,7 +300,11 @@ public final class DynUtil {
         if (source.optIsNone()) {
             throw new IllegalStateException("DynUtil::dynamicCastKeepingSource: value has no JVM source");
         }
-        return new CodeValue(cv.code(), EvalOutcome.ofValue(new ValueDynamic(source.optUnwrap(), type)));
+        return dynamicCastWithSource(cv, source.optUnwrap(), type);
+    }
+
+    public static CodeValue dynamicCastWithSource(CodeValue cv, ValueDynamicSource source, Type type) {
+        return new CodeValue(cv.code(), EvalOutcome.ofValue(new ValueDynamic(source, type)));
     }
 
     public static boolean dynamicHasCode(CodeValue cv) {
@@ -389,6 +393,9 @@ public final class DynUtil {
             throw new IllegalStateException("dynamicSet called with absent value in self_");
         }
         var selfDyn = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
+        if (!sourceIsPlace(selfDyn.source())) {
+            return EResult.err(loc, "Cannot modify a temporary value: it has no runtime place on the dynamic target");
+        }
         CodeDynamicReg valueDyn;
         switch (materialize(xx, loc, selfDyn.type(), value)) {
             case EResult.Ok<CodeDynamicReg> ok -> valueDyn = ok.value();
@@ -400,17 +407,12 @@ public final class DynUtil {
         var selfCodeRes = b.addCode(loc, self.code());
         if (selfCodeRes.optIsSome()) return EResult.errs(selfCodeRes.optUnwrap());
         switch (selfDyn.source()) {
-            case ValueDynamicSource.Reg r -> {
-                return EResult.err(loc, "Cannot modify a temporary value");
-            }
+            case ValueDynamicSource.Reg r -> throw new IllegalStateException("dynamicSet: a register is never a place");
             case ValueDynamicSource.Slot slot -> {
                 var newValue = b.reg(valueDyn);
                 b.store(slot.slot(), newValue);
             }
             case ValueDynamicSource.Field field -> {
-                if (!sourceIsPlace(field)) {
-                    return EResult.err(loc, "Cannot modify a temporary value");
-                }
                 var base = sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass()));
                 var newValue = b.reg(valueDyn);
                 CompositeClassEmitter.slotWrite(b, field.klass(), field.field(), field.desc(), base, newValue);
@@ -444,9 +446,6 @@ public final class DynUtil {
         var vdOpt = runtimeValue(cv);
         if (vdOpt.optIsNone()) {
             return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
-        }
-        if (!sourceIsPlace(vdOpt.optUnwrap().source())) {
-            return EResult.err(loc, "the dynamic target cannot replace a place through a kept reference");
         }
         return switch (dynamicSet(xx, loc, cv, value)) {
             case EResult.Ok<CodeValue> ok -> EResult.ok(ok.value().code());

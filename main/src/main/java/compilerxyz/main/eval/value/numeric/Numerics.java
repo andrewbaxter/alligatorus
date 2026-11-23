@@ -21,6 +21,7 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.byte_.TypeByteConst;
@@ -925,8 +926,13 @@ public final class Numerics {
             throw new IllegalStateException("Numerics::castTo: lossy " + src.kind() + " -> " + to
                     + " unreachable (castableTo/castableFrom returned false)");
         }
-        if (src.kind() == to && DynUtil.sourceOf(src.value()).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, dest));
+        if (src.kind() == to) {
+            switch (DynUtil.sourceOf(src.value())) {
+                case Opt.Some<ValueDynamicSource> source -> {
+                    return EResult.ok(DynUtil.dynamicCastWithSource(cv, source.value(), dest));
+                }
+                case Opt.None<ValueDynamicSource> none -> {}
+            }
         }
         CodeDynamicReg consumed;
         switch (DynUtil.materialize(xx, loc, cv)) {
