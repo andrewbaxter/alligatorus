@@ -258,7 +258,7 @@ public final class Eval {
     }
 
     private static ExprContext dropContext(ExprContext xx, int dropLevel) {
-        var scope = xx.scope.dropView(bodyBuiltinScope(xx), dropLevel);
+        var scope = xx.scope.dropView(dropLevel);
         return new ExprContext(scope, xx.target, xx.vx, xx.importState, Opt.none(), xx.site);
     }
 

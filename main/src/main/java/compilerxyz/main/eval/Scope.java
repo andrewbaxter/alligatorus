@@ -34,9 +34,8 @@ public final class Scope {
         this.id = id;
     }
 
-    Scope dropView(TOrderedMap<ConstKey, Binding> base, int dropLevel) {
+    Scope dropView(int dropLevel) {
         var out = new Scope(vx, body, id);
-        out.pushAll(base);
         for (int i = 0; i < dropLevel; i++) {
             switch (levels.get(i)) {
                 case ScopeLevel.Entry entry -> out.levels.add(entry);

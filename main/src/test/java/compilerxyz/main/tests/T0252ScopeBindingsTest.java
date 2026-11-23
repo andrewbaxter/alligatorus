@@ -57,11 +57,37 @@ public final class T0252ScopeBindingsTest {
         return mb.operatorEq(mb.as(mb.num(1.0), mb.typesLong()), mb.as(mb.num(taken ? 1.0 : 2.0), mb.typesLong()));
     }
 
-    private static int[] useReport(String message) {
+    private static int[] report(String tag, String message) {
         var parts = message.trim().split("\\s+");
-        assertEquals(4, parts.length, () -> "use log: " + message);
-        assertEquals("use", parts[0], () -> "use log: " + message);
+        assertEquals(4, parts.length, () -> tag + " log: " + message);
+        assertEquals(tag, parts[0], () -> tag + " log: " + message);
         return new int[] {Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3])};
+    }
+
+    private static TList<String> withPrefix(TList<String> messages, String tag) {
+        var out = new TList<String>();
+        for (var m : messages) if (m.startsWith(tag + " ")) out.add(m);
+        return out;
+    }
+
+    private static SourceExpr scan(TestMb mb, SourceExpr classify, String tag, SourceExpr last) {
+        var report = mb.call(
+                mb.field(
+                        strList(
+                                mb,
+                                mb.str(tag),
+                                toStr(mb, len(mb, mb.scopeUse("bs"))),
+                                toStr(mb, len(mb, mb.scopeUse("sbs"))),
+                                toStr(mb, len(mb, mb.scopeUse("selfs")))),
+                        mb.str("join")),
+                mb.str(" "));
+        return mb.seqOf(
+                mb.bind("bs", mb.call(mb.builtin("eval", "scope_bindings"), arg(mb, "xx"))),
+                mb.bind("sbs", strList(mb)),
+                mb.bind("selfs", strList(mb)),
+                mb.foreach(mb.scopeUse("bs"), mb.str("b"), classify),
+                mb.bind("msg", report),
+                last);
     }
 
     private static void check(int takenArm) {
@@ -85,16 +111,6 @@ public final class T0252ScopeBindingsTest {
                                 TList.of(new TestMb.Branch(sameId, push(mb, mb.scopeUse("selfs"), mb.str("x")))),
                                 Opt.none())),
                 errs -> mb.seqOf());
-        var report = mb.call(
-                mb.field(
-                        strList(
-                                mb,
-                                mb.str("use"),
-                                toStr(mb, len(mb, mb.scopeUse("bs"))),
-                                toStr(mb, len(mb, mb.scopeUse("sbs"))),
-                                toStr(mb, len(mb, mb.scopeUse("selfs")))),
-                        mb.str("join")),
-                mb.str(" "));
         var logCode = mb.field(
                 mb.erValue(mb.call(
                         mb.evalConstEval(),
@@ -104,16 +120,16 @@ public final class T0252ScopeBindingsTest {
                                 new TestMb.RecordPair(
                                         "staged", mb.stage(mb.call(mb.log(), mb.lower(mb.scopeUse("msg"))))))))),
                 mb.str("code"));
-        var use = mb.seqOf(
-                mb.bind("bs", mb.call(mb.builtin("eval", "scope_bindings"), arg(mb, "xx"))),
-                mb.bind("sbs", strList(mb)),
-                mb.bind("selfs", strList(mb)),
-                mb.foreach(mb.scopeUse("bs"), mb.str("b"), classify),
-                mb.bind("msg", report),
+        var use = scan(
+                mb,
+                classify,
+                "use",
                 mb.return_(mb.eresultCveOk(mb.call(mb.builtin("eval", "codevalue_no_value"), logCode))));
-        var drop = mb.seqOf(mb.return_(mb.call(
-                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("ok")),
-                mb.call(mb.builtin("eval", "code_none"), arg(mb, "loc")))));
+        var drop = scan(
+                mb,
+                classify,
+                "drop",
+                mb.return_(mb.call(mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("ok")), logCode)));
         var fork = mb.seqOf(mb.return_(sbNew(mb, mb.field(inner, mb.str("id")))));
         var merge = mb.seqOf(mb.return_(eresultOk(mb, mb.evalBinding(), sbNew(mb, mb.field(inner, mb.str("id"))))));
         var scopeBinding = TList.<SourceExpr>of(
@@ -196,18 +212,28 @@ public final class T0252ScopeBindingsTest {
                                 Opt.none()),
                         mb.scopeUse("a"),
                         mb.call(mb.log(), mb.str("after")))));
-        var messages = T0130DropThrowTest.messages(T0130DropThrowTest.compileOk(modules));
-        assertEquals(7, messages.size(), () -> "logs=" + messages);
-        assertEquals("after", messages.get(6));
-        var top = useReport(messages.get(0));
+        var all = T0130DropThrowTest.messages(T0130DropThrowTest.compileOk(modules));
+        var messages = withPrefix(all, "use");
+        var drops = withPrefix(all, "drop");
+        assertEquals(messages.size() + drops.size() + 1, all.size(), () -> "logs=" + all);
+        assertEquals(true, all.contains("after"), () -> "logs=" + all);
+        assertEquals(6, messages.size(), () -> "logs=" + all);
+        var top = report("use", messages.get(0));
         int base = top[0] - top[1];
         var expectedProbes = new int[] {1, 2, 3, 2, takenArm == 1 ? 2 : 3, 1};
         for (int i = 0; i < expectedProbes.length; i++) {
-            var counts = useReport(messages.get(i));
+            var counts = report("use", messages.get(i));
             int at = i;
-            assertEquals(expectedProbes[i], counts[1], () -> "live probes at use " + at + ": " + messages);
-            assertEquals(base + expectedProbes[i], counts[0], () -> "scope bindings at use " + at + ": " + messages);
-            assertEquals(1, counts[2], () -> "own binding listed once at use " + at + ": " + messages);
+            assertEquals(expectedProbes[i], counts[1], () -> "live probes at use " + at + ": " + all);
+            assertEquals(base + expectedProbes[i], counts[0], () -> "scope bindings at use " + at + ": " + all);
+            assertEquals(1, counts[2], () -> "own binding listed once at use " + at + ": " + all);
+        }
+        assertEquals(takenArm == 1 ? 4 : 5, drops.size(), () -> "logs=" + all);
+        for (int i = 0; i < drops.size(); i++) {
+            var counts = report("drop", drops.get(i));
+            int at = i;
+            assertEquals(base, counts[0] - counts[1], () -> "non-probe bindings at drop " + at + ": " + all);
+            assertEquals(0, counts[2], () -> "dropped binding listed in its own drop " + at + ": " + all);
         }
     }
 

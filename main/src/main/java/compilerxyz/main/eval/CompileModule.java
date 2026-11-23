@@ -30,7 +30,6 @@ import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
-import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.lang.reflect.InvocationTargetException;
 import org.objectweb.asm.Opcodes;
@@ -124,11 +123,7 @@ public final class CompileModule {
                     }
                 }
                 evalXx.vx.ix.builtinScopeRootBinding = Opt.some(binding);
-                var scopeEntries = new TMap<ConstKey, Binding>();
-                scopeEntries.put(new ConstKey.Str(Eval.KEY_BUILTINS), binding);
-                for (var entry : scopeEntries.entrySet()) {
-                    evalRootScope.pushNamed(entry.getKey(), entry.getValue());
-                }
+                evalRootScope.pushAll(Eval.bodyBuiltinScope(evalXx));
                 EvalRes evalRes;
                 switch (ConstEval.constEvalFunctionBody(evalXx, rootExpr)) {
                     case EResult.Ok<EvalRes> ok -> evalRes = ok.value();
