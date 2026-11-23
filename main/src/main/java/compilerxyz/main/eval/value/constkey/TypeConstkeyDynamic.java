@@ -263,4 +263,9 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.CONSTKEY_DYNAMIC);
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

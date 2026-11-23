@@ -94,7 +94,7 @@ public final class ConstHost {
         return EResult.ok(DynUtil.regToValue(b.code(), then.apply(b, loaded), dynamicType));
     }
 
-    public static EResult<CodeDynamicReg> elementRegister(ExprContext xx, QExprId loc, Type dynamicType, Object data) {
+    public static EResult<CodeValue> elementDynamic(ExprContext xx, QExprId loc, Type dynamicType, Object data) {
         var erb = new Erb(loc);
         var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, dynamicType));
         if (liftOpt.optIsNone()) return erb.failed();
@@ -103,6 +103,13 @@ public final class ConstHost {
         var constCv = new CodeValue(Code.none(loc), EvalOutcome.ofValue(constOpt.optUnwrap()));
         var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, dynamicType, constCv));
         if (convertedOpt.optIsNone()) return erb.failed();
-        return DynUtil.materialize(xx, loc, convertedOpt.optUnwrap());
+        return DynUtil.materializeValue(xx, loc, convertedOpt.optUnwrap());
+    }
+
+    public static EResult<CodeDynamicReg> elementRegister(ExprContext xx, QExprId loc, Type dynamicType, Object data) {
+        return switch (elementDynamic(xx, loc, dynamicType, data)) {
+            case EResult.Ok<CodeValue> ok -> DynUtil.valueReg(xx, loc, ok.value());
+            case EResult.Failed<CodeValue> f -> f.failedReerr();
+        };
     }
 }

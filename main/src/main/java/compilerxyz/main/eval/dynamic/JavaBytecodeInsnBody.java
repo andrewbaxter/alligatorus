@@ -7,7 +7,7 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 public sealed interface JavaBytecodeInsnBody {
     record Op(int opcode) implements JavaBytecodeInsnBody {}
 
-    record Node(AbstractInsnNode node) implements JavaBytecodeInsnBody {}
+    record Node(AbstractInsnNode node, boolean pureConstantLoad) implements JavaBytecodeInsnBody {}
 
     record Var(int opcode, BindingId slot) implements JavaBytecodeInsnBody {}
 

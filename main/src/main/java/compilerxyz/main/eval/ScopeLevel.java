@@ -92,10 +92,12 @@ public sealed interface ScopeLevel {
     final class Catch implements ScopeLevel {
         public final JumpKey handler;
         final Emission emission;
+        public final LandingCatch landing;
 
-        public Catch(JumpKey handler, Emission emission) {
+        public Catch(JumpKey handler, Emission emission, LandingCatch landing) {
             this.handler = handler;
             this.emission = emission;
+            this.landing = landing;
         }
 
         @Override
@@ -106,12 +108,12 @@ public sealed interface ScopeLevel {
 
     @BuiltinFull(uniqueId = 6504L)
     final class Finally implements ScopeLevel {
-        public final TList<FinallyPending> pending;
+        public final LandingFinally landing;
 
         final Emission emission;
 
-        public Finally(TList<FinallyPending> pending, Emission emission) {
-            this.pending = pending;
+        public Finally(LandingFinally landing, Emission emission) {
+            this.landing = landing;
             this.emission = emission;
         }
 
@@ -121,18 +123,41 @@ public sealed interface ScopeLevel {
         }
     }
 
+    @BuiltinFull(uniqueId = 6605L)
+    record LabeledExit(Labeled target, JumpKey stub, Opt<Type> argument, Opt<Value> value) {}
+
     @BuiltinFull(uniqueId = 6531L)
-    record FinallyPending(JumpKey self, DestKey key) {}
+    final class FinallyPending {
+        public final JumpKey self;
+        public final Opt<LabeledExit> exit;
+        final TList<Long> dropStates;
+        final TList<Scope> arrivals = new TList<>();
+
+        public FinallyPending(JumpKey self, Opt<LabeledExit> exit, TList<Long> dropStates) {
+            this.self = self;
+            this.exit = exit;
+            this.dropStates = dropStates;
+        }
+    }
 
     @BuiltinFull(uniqueId = 6489L)
-    record Arrival(QExprId loc, Opt<Value> value, Scope scope) {}
+    record Arrival(Opt<Value> value, Opt<Type> argument, JumpKey stub, Scope scope) {}
 
     @BuiltinFull(uniqueId = 6490L)
     final class Landing {
         public final TList<Arrival> arrivals = new TList<>();
-        public Opt<Type> resultType = Opt.none();
+        public int sites = 0;
+        public boolean valued = false;
+    }
 
-        public boolean carries = false;
+    @BuiltinFull(uniqueId = 6603L)
+    final class LandingCatch {
+        public final TList<Scope> arrivals = new TList<>();
+    }
+
+    @BuiltinFull(uniqueId = 6604L)
+    final class LandingFinally {
+        public final TList<FinallyPending> pending = new TList<>();
     }
 
     @BuiltinFull(uniqueId = 6491L)

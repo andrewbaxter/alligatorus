@@ -1,6 +1,5 @@
 package compilerxyz.main.eval;
 
-import compilerxyz.main.gen.Binding;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -10,114 +9,153 @@ public final class ScopeChains {
 
     @BuiltinPath(value = "eval.exc_dest", scopeId = 5061L)
     public static EResult<Opt<JumpKey>> excDest(ExprContext xx, QExprId loc) {
-        var levels = xx.scope.levels;
+        return exitDest(xx, loc, Opt.none());
+    }
+
+    private static boolean exitCleans(Opt<ScopeLevel.Labeled> target, ScopeLevel.Entry entry) {
+        return target.optIsSome() || !entry.stackOnly;
+    }
+
+    private static boolean exitStops(Opt<ScopeLevel.Labeled> target, ScopeLevel level) {
+        return switch (level) {
+            case ScopeLevel.Catch catch_ -> target.optIsNone();
+            case ScopeLevel.Labeled labeled ->
+                target.optIsSome() && target.optUnwrap().scopeLevelEmission().id == labeled.scopeLevelEmission().id;
+            case ScopeLevel.Entry entry -> false;
+            case ScopeLevel.Temp temp -> false;
+            case ScopeLevel.Finally finally_ -> false;
+        };
+    }
+
+    public static EResult<Opt<JumpKey>> exitDest(ExprContext xx, QExprId loc, Opt<ScopeLevel.LabeledExit> exit) {
+        var target = exit.optMap(ScopeLevel.LabeledExit::target);
         var cleanups = new TList<ScopeLevel>();
+        var cleanupLevels = new TList<Integer>();
         Opt<JumpKey> terminal = Opt.none();
-        for (int i = levels.size() - 1; i >= 0; i--) {
-            var level = levels.get(i);
+        boolean reached = target.optIsNone();
+        Opt<TList<Scope>> arrivalScopes = Opt.none();
+        Opt<ScopeLevel.Landing> landing = Opt.none();
+        for (int i = xx.scope.levelCount() - 1; i >= 0; i--) {
+            var level = xx.scope.levelAt(i);
             boolean done = false;
             switch (level) {
-                case ScopeLevel.Catch catch_ -> {
-                    terminal = Opt.some(catch_.handler);
+                case ScopeLevel.Entry entry -> {
+                    if (exitCleans(target, entry)) {
+                        cleanups.add(entry);
+                        cleanupLevels.add(i);
+                    }
+                }
+                case ScopeLevel.Temp temp -> {
+                    cleanups.add(temp);
+                    cleanupLevels.add(i);
+                }
+                case ScopeLevel.Finally finally_ -> {
+                    var dropStates = new TList<Long>();
+                    for (int j = i - 1; j >= 0; j--) {
+                        var below = xx.scope.levelAt(j);
+                        if (exitStops(target, below)) break;
+                        switch (below) {
+                            case ScopeLevel.Entry entry -> {
+                                if (exitCleans(target, entry)) dropStates.add(entry.dropState);
+                            }
+                            case ScopeLevel.Temp temp -> dropStates.add(temp.dropState);
+                            case ScopeLevel.Finally inner -> {}
+                            case ScopeLevel.Labeled labeled -> {}
+                            case ScopeLevel.Catch catch_ -> {}
+                        }
+                    }
+                    Opt<ScopeLevel.FinallyPending> found = Opt.none();
+                    if (exit.optIsNone()) {
+                        for (var pending : finally_.landing.pending) {
+                            if (pending.exit.optIsSome()) continue;
+                            if (pending.dropStates.size() != dropStates.size()) continue;
+                            boolean same = true;
+                            for (int k = 0; k < dropStates.size() && same; k++) {
+                                same = pending.dropStates.get(k).longValue()
+                                        == dropStates.get(k).longValue();
+                            }
+                            if (same) {
+                                found = Opt.some(pending);
+                                break;
+                            }
+                        }
+                    }
+                    ScopeLevel.FinallyPending pending;
+                    if (found.optIsSome()) {
+                        pending = found.optUnwrap();
+                    } else {
+                        pending = new ScopeLevel.FinallyPending(new JumpKey(), exit, dropStates);
+                        finally_.landing.pending.add(pending);
+                    }
+                    arrivalScopes = Opt.some(pending.arrivals);
+                    terminal = Opt.some(pending.self);
                     done = true;
                 }
-                case ScopeLevel.Entry entry -> {
-                    if (!entry.stackOnly) cleanups.add(entry);
+                case ScopeLevel.Catch catch_ -> {
+                    if (exitStops(target, catch_)) {
+                        terminal = Opt.some(catch_.handler);
+                        arrivalScopes = Opt.some(catch_.landing.arrivals);
+                        done = true;
+                    }
                 }
-                case ScopeLevel.Temp temp -> cleanups.add(temp);
-                case ScopeLevel.Finally finally_ -> cleanups.add(finally_);
-                case ScopeLevel.Labeled labeled -> {}
+                case ScopeLevel.Labeled labeled -> {
+                    if (exitStops(target, labeled)) {
+                        terminal = Opt.some(exit.optUnwrap().stub());
+                        landing = Opt.some(labeled.landing);
+                        done = true;
+                    }
+                }
             }
-            if (done) break;
-        }
-        return chain(
-                xx,
-                loc,
-                cleanups,
-                terminal,
-                level -> new ScopeLevel.DestKey(levelDropState(level), Opt.<String>none(), Opt.<JumpKey>none(), -1));
-    }
-
-    @BuiltinPath(value = "eval.drop_scope", scopeId = 5125L)
-    public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
-        var levels = xx.scope.levels;
-        var bindings = new TList<Opt<Binding>>(levels.size());
-        for (int i = levels.size() - 1; i >= 0; i--) bindings.add(levelBinding(levels.get(i), fork));
-        var codes = new TList<Code>();
-        var erb = new Erb(loc);
-        for (int i = levels.size() - 1; i >= 0; i--) {
-            var codeOpt = erb.mustEr(levelDrop(xx, loc, levels.get(i), bindings.get(levels.size() - 1 - i)));
-            if (codeOpt.optIsNone()) continue;
-            var code = codeOpt.optUnwrap();
-            if (code.optIsSome()) codes.add(code.optUnwrap());
-        }
-        if (!erb.errors().isEmpty()) return erb.failed();
-        return xx.target.targetSeq(loc, codes);
-    }
-
-    private static Opt<Binding> levelBinding(ScopeLevel level, boolean fork) {
-        return switch (level) {
-            case ScopeLevel.Entry entry
-            when !entry.stackOnly -> Opt.some(fork ? entry.binding.bindingFork() : entry.binding);
-            default -> Opt.none();
-        };
-    }
-
-    private static EResult<Opt<Code>> levelDrop(ExprContext xx, QExprId loc, ScopeLevel level, Opt<Binding> binding) {
-        return switch (level) {
-            case ScopeLevel.Entry entry -> {
-                if (binding.optIsNone()) yield EResult.ok(Opt.none());
-                yield switch (Eval.dropBinding(xx, loc, binding.optUnwrap())) {
-                    case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
-                    case EResult.Failed<Code> f -> f.failedReerr();
-                };
+            if (done) {
+                reached = true;
+                break;
             }
-            case ScopeLevel.Temp temp ->
-                switch (Eval.dropValue(xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(temp.value)))) {
-                    case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
-                    case EResult.Failed<Code> f -> f.failedReerr();
+        }
+        if (!reached) {
+            return EResult.err(
+                    loc, "return: no enclosing block to return from (drop code and other detached code cannot return)");
+        }
+        Opt<String> label;
+        if (target.optIsNone()) {
+            label = Opt.none();
+        } else {
+            var targetLabel = target.optUnwrap().label;
+            label = Opt.some(targetLabel.optIsSome() ? targetLabel.optUnwrap() : "");
+        }
+        var argument =
+                switch (exit) {
+                    case Opt.None<ScopeLevel.LabeledExit> none -> Opt.<Type>none();
+                    case Opt.Some<ScopeLevel.LabeledExit> some -> some.value().argument();
                 };
-            case ScopeLevel.Labeled labeled -> EResult.ok(Opt.none());
-            case ScopeLevel.Catch catch_ -> EResult.ok(Opt.none());
-            case ScopeLevel.Finally finally_ -> EResult.ok(Opt.none());
-        };
-    }
-
-    public interface KeyFor {
-        ScopeLevel.DestKey keyFor(ScopeLevel level);
-    }
-
-    public static EResult<Opt<JumpKey>> chain(
-            ExprContext xx, QExprId loc, TList<ScopeLevel> cleanups, Opt<JumpKey> terminal, KeyFor keyFor) {
+        var dropXx = exit.optIsNone() ? forkedContext(xx) : xx;
         var drops = new TList<Opt<Code>>(cleanups.size());
         var erb = new Erb(loc);
-        for (var level : cleanups) {
-            var dropOpt = erb.mustEr(levelDrop(xx, loc, level, levelBinding(level, false)));
+        for (int i = 0; i < cleanups.size(); i++) {
+            int dropLevel = cleanupLevels.get(i);
+            var dropOpt = erb.mustEr(levelDrop(dropXx, loc, dropXx.scope.levelAt(dropLevel), dropLevel));
             if (dropOpt.optIsSome()) drops.add(dropOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return erb.failed();
         var parent = terminal;
         for (int i = cleanups.size() - 1; i >= 0; i--) {
             var level = cleanups.get(i);
-            var base = keyFor.keyFor(level);
-            var key = new ScopeLevel.DestKey(base.dropState(), base.label(), parent, base.argumentIdx());
             var emission = level.scopeLevelEmission();
+            long dropState =
+                    switch (level) {
+                        case ScopeLevel.Entry entry -> entry.dropState;
+                        case ScopeLevel.Temp temp -> temp.dropState;
+                        case ScopeLevel.Finally finally_ -> throw new AssertionError();
+                        case ScopeLevel.Labeled labeled -> throw new AssertionError();
+                        case ScopeLevel.Catch catch_ -> throw new AssertionError();
+                    };
+            var key = new ScopeLevel.DestKey(dropState, label, parent, emission.argumentIntern(xx, argument));
             var existingOpt = emission.dests().getOpt(key);
             if (existingOpt.optIsSome()) {
                 parent = existingOpt.optUnwrap();
                 continue;
             }
-            var drop = drops.get(i);
-            if (drop.optIsNone()) {
-                var finally_ = (ScopeLevel.Finally) level;
-                var self = new JumpKey();
-                finally_.pending.add(new ScopeLevel.FinallyPending(self, key));
-                parent = Opt.some(self);
-                emission.dests().put(key, parent);
-                continue;
-            }
             emission.dests().put(key, key.next());
-            var cleanup = drop.optUnwrap();
+            var cleanup = drops.get(i).optUnwrap();
             Opt<JumpKey> resolved;
             if (cleanup.codeIsNone()) {
                 resolved = key.next();
@@ -146,16 +184,56 @@ public final class ScopeChains {
             emission.dests().put(key, resolved);
             parent = resolved;
         }
+        if (arrivalScopes.optIsSome()) {
+            arrivalScopes.optUnwrap().add(exit.optIsNone() ? dropXx.scope : xx.scope.fork());
+        }
+        if (landing.optIsSome()) {
+            var e = exit.optUnwrap();
+            landing.optUnwrap()
+                    .arrivals
+                    .add(new ScopeLevel.Arrival(e.value(), e.argument(), e.stub(), xx.scope.fork()));
+        }
         return EResult.ok(parent);
     }
 
-    static long levelDropState(ScopeLevel level) {
+    private static ExprContext forkedContext(ExprContext xx) {
+        return new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+    }
+
+    @BuiltinPath(value = "eval.drop_scope", scopeId = 5125L)
+    public static EResult<Code> dropScope(ExprContext xx, QExprId loc, boolean fork) {
+        var dropXx = fork ? forkedContext(xx) : xx;
+        var count = dropXx.scope.levelCount();
+        var codes = new TList<Code>();
+        var erb = new Erb(loc);
+        for (int i = count - 1; i >= 0; i--) {
+            var codeOpt = erb.mustEr(levelDrop(dropXx, loc, dropXx.scope.levelAt(i), i));
+            if (codeOpt.optIsNone()) continue;
+            var code = codeOpt.optUnwrap();
+            if (code.optIsSome()) codes.add(code.optUnwrap());
+        }
+        if (!erb.errors().isEmpty()) return erb.failed();
+        return xx.target.targetSeq(loc, codes);
+    }
+
+    private static EResult<Opt<Code>> levelDrop(ExprContext xx, QExprId loc, ScopeLevel level, int dropLevel) {
         return switch (level) {
-            case ScopeLevel.Entry entry -> entry.dropState;
-            case ScopeLevel.Temp temp -> temp.dropState;
-            case ScopeLevel.Finally finally_ -> 0L;
-            case ScopeLevel.Labeled labeled -> throw new AssertionError();
-            case ScopeLevel.Catch catch_ -> throw new AssertionError();
+            case ScopeLevel.Entry entry -> {
+                if (entry.stackOnly) yield EResult.ok(Opt.none());
+                yield switch (Eval.dropBinding(xx, loc, entry.binding, dropLevel)) {
+                    case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
+                    case EResult.Failed<Code> f -> f.failedReerr();
+                };
+            }
+            case ScopeLevel.Temp temp ->
+                switch (Eval.dropValueAt(
+                        xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(temp.value)), dropLevel)) {
+                    case EResult.Ok<Code> ok -> EResult.ok(Opt.some(ok.value()));
+                    case EResult.Failed<Code> f -> f.failedReerr();
+                };
+            case ScopeLevel.Labeled labeled -> EResult.ok(Opt.none());
+            case ScopeLevel.Catch catch_ -> EResult.ok(Opt.none());
+            case ScopeLevel.Finally finally_ -> EResult.ok(Opt.none());
         };
     }
 }

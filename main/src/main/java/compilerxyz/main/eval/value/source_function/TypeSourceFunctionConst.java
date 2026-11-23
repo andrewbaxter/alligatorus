@@ -110,21 +110,19 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
             var compiledClass = data.compiledClass.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var defSetArt =
-                        erb.mustErMaybeUnreachable(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
-                var classArt = erb.mustErMaybeUnreachable(
-                        ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
-                var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, argType));
+                var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                var classArt =
+                        erb.mustEr(ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
+                var argArt = erb.mustEr(Exporters.exportType(xx, loc, argType));
                 Opt<Artifact> retArt = Opt.none();
                 if (retType.optIsSome()) {
-                    retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, retType.optUnwrap()));
+                    retArt = erb.mustEr(Exporters.exportType(xx, loc, retType.optUnwrap()));
                 }
                 Opt<Artifact> excArt = Opt.none();
                 if (exceptionType.optIsSome()) {
-                    excArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
+                    excArt = erb.mustEr(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
                 }
-                var externals =
-                        erb.mustErMaybeUnreachable(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
+                var externals = erb.mustEr(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetFunction(
                         defSetArt.optUnwrap(),
@@ -325,5 +323,10 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(AspectArtifactSourceFunctionConst.INSTANCE.aspectArtifactExporter());
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

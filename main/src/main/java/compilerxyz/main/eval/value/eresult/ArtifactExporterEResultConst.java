@@ -24,19 +24,19 @@ public record ArtifactExporterEResultConst<T extends Type>(TypeEResultConst<T> t
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         EResult<?> host = MustCast.mustCast(EResult.class, self);
         var erb = new Erb(loc);
-        var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType));
+        var elementTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.elementType));
         Opt<Artifact> okArt = Opt.none();
         var errArts = new TList<Artifact>();
         switch (host) {
             case EResult.Failed<?> failed -> {
                 for (var e : failed.failedErrors()) {
-                    var art = erb.mustErMaybeUnreachable(
+                    var art = erb.mustEr(
                             Exporters.exportData(xx, loc, TypeForms.constForm(xx, GenExprErr.dynamicType()), e));
                     if (art.optIsSome()) errArts.add(art.optUnwrap());
                 }
             }
             case EResult.Ok<?> ok -> {
-                var art = erb.mustErMaybeUnreachable(
+                var art = erb.mustEr(
                         Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType), ok.value()));
                 if (art.optIsSome()) okArt = Opt.some(art.optUnwrap());
             }

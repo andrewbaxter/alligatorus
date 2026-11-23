@@ -6,21 +6,24 @@
 #
 # Only the files the maven build reads are staged, so unrelated changes in the
 # repository don't invalidate the build. The lint module is left out of the
-# reactor (its pom is staged only so maven can read the reactor). The wrapper puts clang on PATH (the in-language llvm `build` runs it
-# through the `exec` builtin), wasmtime on PATH (the executor of apps built by
-# the wat target), binaryen on PATH (web-wasm assembles with wasm-as, which
-# writes the source map) and wabt (merman's editor assembles with wat2wasm), git on PATH (git remote sources are fetched with it),
-# postgresql on PATH (the ecosystem's postgres test makes a server with initdb, pg_ctl and psql) and
-# libpipewire, libsqlite3 and libuv on LIBRARY_PATH so apps that declare the pipewire, sqlite or uv
-# library link and run.
+# reactor (its pom is staged only so maven can read the reactor). The wrapper puts on PATH what the
+# ecosystem's in-language builds run through the `exec` builtin: clang (compiles llvm IR and the browser
+# runtime's upstream C), lld (wasm-ld links browser modules), llvm 22's opt and llc (the heap-check test
+# layers and the browser runtime's IR), the wasm32-unknown-wasi clang driver (WASI apps), sed (musl's
+# mkalltypes.sed), git (git remote sources are fetched with it), wasmtime (runs WASI apps) and postgresql
+# (the ecosystem's postgres test makes a server with initdb, pg_ctl and psql). LIBRARY_PATH carries
+# libpipewire, libsqlite3 and libuv (apps that declare those libraries link and run) and LLVM's
+# compiler-rt builtins for wasm32 (the browser runtime's long double arithmetic).
 {
   lib,
   maven,
   jdk21,
   clang,
+  lld,
+  llvm_22,
+  gnused,
+  pkgsCross,
   wasmtime,
-  wabt,
-  binaryen,
   git,
   postgresql_17,
   pipewire,
@@ -74,7 +77,7 @@ maven.buildMavenPackage rec {
     "dependency:copy-dependencies"
     "-DincludeScope=runtime"
   ];
-  mvnHash = "sha256-b4QOR/BIZbBRTe5VKX2Wkw2ROIQCqgBRJA8E6uZihDk=";
+  mvnHash = "sha256-7jRuZUC4Zu72rpj2ch0enriRNX2dDSUvW6qv48Zz/U8=";
   doCheck = false;
 
   installPhase = ''
@@ -82,8 +85,8 @@ maven.buildMavenPackage rec {
     mkdir -p $out/share/alligatorus $out/bin
     cp main/target/allig3-main-*.jar main/target/dependency/*.jar $out/share/alligatorus/
     makeWrapper ${jdk21}/bin/java $out/bin/alligatorus \
-      --prefix PATH : ${lib.makeBinPath [ clang wasmtime wabt binaryen git postgresql_17 ]} \
-      --prefix LIBRARY_PATH : ${lib.makeLibraryPath [ pipewire sqlite libuv ]} \
+      --prefix PATH : ${lib.makeBinPath [ clang lld llvm_22 pkgsCross.wasi32.stdenv.cc gnused git wasmtime postgresql_17 ]} \
+      --prefix LIBRARY_PATH : ${lib.makeLibraryPath [ pipewire sqlite libuv ]}:${pkgsCross.wasi32.llvmPackages_21.compiler-rt}/lib/wasi \
       --add-flag -cp \
       --add-flag "$out/share/alligatorus/*" \
       --add-flag compilerxyz.main.langhelp.Main

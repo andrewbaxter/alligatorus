@@ -306,15 +306,19 @@ public final class T0010DefineFuncTest {
             LDC 2
             INVOKESTATIC compilerxyz/main/eval/gen/Functions$0_0_0._0 (I)I
             ISTORE 0
-            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$1.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
             ILOAD 0
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
+            ASTORE 1
+            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$1.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
+            ASTORE 2
+            ALOAD 2
+            ALOAD 1
             INVOKESTATIC compilerxyz/main/eval/builtin/BuiltinBodies.log (Lcompilerxyz/main/eval/EvalContext;Ljava/lang/String;)V
             ACONST_NULL
             ARETURN
             MAXSTACK = 2
-            MAXLOCALS = 1
+            MAXLOCALS = 3
         }
         """,
                 Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$1"));
@@ -477,15 +481,19 @@ public final class T0010DefineFuncTest {
           // access flags 0x9
           public static _0(I)I
             ILOAD 0
-            ISTORE 2
-            ILOAD 2
             ISTORE 1
+            ILOAD 1
+            ISTORE 2
             GOTO L0
            L0
-            ILOAD 1
+            ILOAD 2
+            ISTORE 3
+            GOTO L1
+           L1
+            ILOAD 3
             IRETURN
             MAXSTACK = 1
-            MAXLOCALS = 3
+            MAXLOCALS = 4
         }
         """,
                 Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));

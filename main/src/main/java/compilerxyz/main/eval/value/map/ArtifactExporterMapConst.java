@@ -28,14 +28,14 @@ public record ArtifactExporterMapConst<K extends Type, V extends Type>(TypeMapCo
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             var host = MustCast.mustCast(TOrderedMap.class, self);
             var erb = new Erb(loc);
-            var keyTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.keyType));
-            var valueTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.valueType));
+            var keyTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.keyType));
+            var valueTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.valueType));
             var entryArts = new TList<ArtifactMapEntry>();
             for (var raw : host.entrySet()) {
                 var entry = MustCast.mustCast(Map.Entry.class, raw);
-                var keyArt = erb.mustErMaybeUnreachable(
+                var keyArt = erb.mustEr(
                         Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.keyType), entry.getKey()));
-                var valueArt = erb.mustErMaybeUnreachable(
+                var valueArt = erb.mustEr(
                         Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.valueType), entry.getValue()));
                 if (keyArt.optIsSome() && valueArt.optIsSome()) {
                     entryArts.add(new ArtifactMapEntry(keyArt.optUnwrap(), valueArt.optUnwrap()));

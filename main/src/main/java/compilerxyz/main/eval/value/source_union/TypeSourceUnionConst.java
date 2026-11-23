@@ -92,8 +92,8 @@ public final class TypeSourceUnionConst implements Aspect, Type {
                         "TypeSourceUnionConst data: failed to parse ArtifactSourceUnionValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
-            var unionAny = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.union()));
-            var payloadOpt = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.payload()));
+            var unionAny = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.union()));
+            var payloadOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.payload()));
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var union = MustCast.mustCast(TypeSourceUnionDynamic.class, unionAny.optUnwrap());
             if (body.variantIndex() < 0 || body.variantIndex() >= union.variants.size()) {
@@ -203,5 +203,10 @@ public final class TypeSourceUnionConst implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.SOURCE_UNION_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

@@ -98,13 +98,12 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                 throw new CacheDamaged("TypeOptionConst data: failed to parse ArtifactOptionValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
-            var elementTypeOpt =
-                    erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
+            var elementTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
             Opt<Object> payload = Opt.none();
             if (body.payload().optIsSome()) {
-                var imported = erb.mustErMaybeUnreachable(
+                var imported = erb.mustEr(
                         ArtifactSupport.importArtifact(xx, loc, body.payload().optUnwrap()));
                 if (imported.optIsSome()) payload = Opt.some(imported.optUnwrap());
             }
@@ -221,5 +220,10 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.OPTION_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

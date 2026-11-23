@@ -185,4 +185,9 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.SOURCE_OBJECT_NEW);
     }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

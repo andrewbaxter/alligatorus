@@ -65,6 +65,8 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, self.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+            var argumentAdd = b.addCode(loc, argument.code());
+            if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());
             var keyReg = b.reg(keyMatOpt.optUnwrap());
             var valueReg = b.reg(valueMatOpt.optUnwrap());
             var xxReg = b.getStatic(

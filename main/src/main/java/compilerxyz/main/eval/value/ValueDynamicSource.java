@@ -14,8 +14,10 @@ public sealed interface ValueDynamicSource permits ValueDynamicSource.Slot, Valu
     @BuiltinFull(uniqueId = 6521L)
     record Slot(BindingId slot, BindingSetter setter) implements ValueDynamicSource {}
 
-    record Reg(JavaBytecodeReg reg) implements ValueDynamicSourceJvm {}
+    record Reg(JavaBytecodeReg reg, ValueDynamicSourceOrigin origin) implements ValueDynamicSourceJvm {}
 
     record Field(ValueDynamicSource base, JavaInternalName klass, String field, JavaDataDescriptor desc)
             implements ValueDynamicSourceJvm {}
+
+    record Constant(Object value) implements ValueDynamicSourceJvm {}
 }

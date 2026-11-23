@@ -21,6 +21,7 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.byte_.TypeByteConst;
@@ -794,11 +795,12 @@ public final class Numerics {
         return IMap.from(fields);
     }
 
-    public static boolean isDynamicNumeric(ExprContext xx, Type type) {
+    private static Opt<NumericKind> dynamicKind(ExprContext xx, Type type) {
         var kind = GenAspectNumericDynamic.getMaybe(xx, type);
-        if (kind.optIsNone()) return false;
+        if (kind.optIsNone()) return Opt.none();
+        var k = kind.optUnwrap().aspectNumericDynamicKind(xx);
         var identity =
-                switch (kind.optUnwrap().aspectNumericDynamicKind(xx)) {
+                switch (k) {
                     case BYTE -> GenTrivialIdentityAspects.TYPE_BYTE_DYNAMIC_IDENTITY;
                     case SHORT -> GenTrivialIdentityAspects.TYPE_SHORT_DYNAMIC_IDENTITY;
                     case INT -> GenTrivialIdentityAspects.TYPE_INT_DYNAMIC_IDENTITY;
@@ -810,11 +812,23 @@ public final class Numerics {
                     case UINT -> GenTrivialIdentityAspects.TYPE_UINT_DYNAMIC_IDENTITY;
                     case ULONG -> GenTrivialIdentityAspects.TYPE_ULONG_DYNAMIC_IDENTITY;
                 };
-        return type.typeAspect(xx, identity).optIsSome();
+        if (type.typeAspect(xx, identity).optIsNone()) return Opt.none();
+        return Opt.some(k);
     }
 
-    public static boolean isNumeric(ExprContext xx, Type type) {
-        return GenAspectNumericConst.getMaybe(xx, type).optIsSome() || isDynamicNumeric(xx, type);
+    public static boolean isDynamicNumeric(ExprContext xx, Type type) {
+        return dynamicKind(xx, type).optIsSome();
+    }
+
+    public static boolean castableTo(ExprContext xx, NumericKind from, Type dest) {
+        var kind = dynamicKind(xx, dest);
+        return kind.optIsSome() && lossless(from, kind.optUnwrap());
+    }
+
+    public static boolean castableFrom(ExprContext xx, NumericKind to, Type source) {
+        if (GenAspectNumericConst.getMaybe(xx, source).optIsSome()) return true;
+        var kind = dynamicKind(xx, source);
+        return kind.optIsSome() && lossless(kind.optUnwrap(), to);
     }
 
     public static Opt<NumericKind> kindOf(ExprContext xx, Type type) {
@@ -885,42 +899,43 @@ public final class Numerics {
         }
         var src = ((Opt.Some<Operand>) classOpt).value();
         var jb = new JavaBytecodeBuilder(loc);
-        JavaBytecodeReg out;
         if (src.isConst()) {
             var n = constNumber(xx, src.value());
-            var carriedRes = jb.addCode(loc, cv.code());
-            if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
             if (to.integral()) {
                 var exact = exactInteger(src.kind(), n, to);
                 if (exact.optIsNone()) {
                     return EResult.err(loc, "constant " + n + " is not representable as " + dest.typeDesc());
                 }
-                out = to.wide()
-                        ? jb.constLong(exact.optUnwrap().longValue())
-                        : jb.constInt(exact.optUnwrap().intValue());
-            } else {
-                var d = constDouble(src.kind(), n);
-                out = to == NumericKind.FLOAT ? jb.constFloat((float) d) : jb.constDouble(d);
+                if (to.wide())
+                    return EResult.ok(DynUtil.constValue(
+                            cv.code(), dest, exact.optUnwrap().longValue()));
+                return EResult.ok(
+                        DynUtil.constValue(cv.code(), dest, exact.optUnwrap().intValue()));
             }
-        } else {
-            if (!lossless(src.kind(), to)) {
-                return EResult.err(
-                        loc,
-                        src.value().valueType().typeDesc()
-                                + " does not convert to "
-                                + dest.typeDesc()
-                                + " without loss; convert it with wrap, to_float or trunc");
-            }
-            CodeDynamicReg consumed;
-            switch (DynUtil.materialize(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();
-                case EResult.Failed<CodeDynamicReg> f -> {
-                    return f.failedReerr();
-                }
-            }
-            out = convert(jb, src.kind(), to, jb.reg(consumed));
+            var d = constDouble(src.kind(), n);
+            if (to == NumericKind.FLOAT) return EResult.ok(DynUtil.constValue(cv.code(), dest, (float) d));
+            return EResult.ok(DynUtil.constValue(cv.code(), dest, d));
         }
-        return EResult.ok(DynUtil.regToValue(jb.code(), out, dest));
+        if (!lossless(src.kind(), to)) {
+            throw new IllegalStateException("Numerics::castTo: lossy " + src.kind() + " -> " + to
+                    + " unreachable (castableTo/castableFrom returned false)");
+        }
+        if (src.kind() == to) {
+            switch (DynUtil.sourceOf(src.value())) {
+                case Opt.Some<ValueDynamicSource> source -> {
+                    return EResult.ok(DynUtil.dynamicCastWithSource(cv, source.value(), dest));
+                }
+                case Opt.None<ValueDynamicSource> none -> {}
+            }
+        }
+        CodeDynamicReg consumed;
+        switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();
+            case EResult.Failed<CodeDynamicReg> f -> {
+                return f.failedReerr();
+            }
+        }
+        return EResult.ok(DynUtil.regToValue(jb.code(), convert(jb, src.kind(), to, jb.reg(consumed)), dest));
     }
 
     private static boolean lossless(NumericKind from, NumericKind to) {

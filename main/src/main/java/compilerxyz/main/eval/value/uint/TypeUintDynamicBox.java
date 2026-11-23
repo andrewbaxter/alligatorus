@@ -44,6 +44,7 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6190L)
 @BuiltinPath("types.uint_box")
@@ -113,14 +114,14 @@ public record TypeUintDynamicBox() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return Numerics.isNumeric(xx, sourceType);
+        return Numerics.castableFrom(xx, NumericKind.UINT, sourceType);
     }
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
         return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_UINT_DYNAMIC_BOX_IDENTITY)
                         .optIsSome()
-                || Numerics.isNumeric(xx, destType);
+                || Numerics.castableTo(xx, NumericKind.UINT, destType);
     }
 
     @Override
@@ -168,5 +169,10 @@ public record TypeUintDynamicBox() implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.UINT_DYNAMIC_BOX);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

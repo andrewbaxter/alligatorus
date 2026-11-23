@@ -354,6 +354,16 @@ public final class TestMb {
         return builtin("eval", "type");
     }
 
+    public SourceExpr typeMergeDefault() {
+        return call(
+                builtin("eval", "type_merge_default"),
+                recordOf(TList.of(
+                        new RecordPair("xx", field(scopeUse("arg"), str("xx"))),
+                        new RecordPair("loc", field(scopeUse("arg"), str("loc"))),
+                        new RecordPair("self", scopeUse("outer")),
+                        new RecordPair("others", field(scopeUse("arg"), str("others"))))));
+    }
+
     public SourceExpr evalBinding() {
         return builtin("eval", "binding");
     }
@@ -438,8 +448,44 @@ public final class TestMb {
         return builtin("eval", "const_eval_function");
     }
 
-    public SourceExpr evalCodevalueDynamic() {
-        return builtin("eval", "codevalue_dynamic");
+    public SourceExpr aspectDelegateDynamic(SourceExpr inner) {
+        var option = call(typesOption(), typesAspect());
+        var innerDynamic = field(
+                call(evalAspectLookup(), tupleOf(inner, evalAspectDynamic(), field(scopeUse("arg"), str("xx")))),
+                str("value"));
+        return ifOf(
+                TList.of(new Branch(
+                        operatorEq(field(scopeUse("arg"), str("key")), evalAspectDynamicId()),
+                        call(
+                                field(option, str("some")),
+                                call(mustReinterpret(), tupleOf(innerDynamic, typesAspect()))))),
+                Opt.some(call(field(option, str("none")), tupleOf())));
+    }
+
+    public SourceExpr evalRetag(SourceExpr loc, SourceExpr cv, SourceExpr type) {
+        var value = field(call(field(scopeUse("__retag_cv"), str("value")), tupleOf()), str("value"));
+        var retagged = call(
+                evalCodevalue(),
+                recordOf(TList.of(
+                        new RecordPair("code", field(scopeUse("__retag_cv"), str("code"))),
+                        new RecordPair(
+                                "value",
+                                call(
+                                        builtin("eval", "value_dynamic"),
+                                        recordOf(TList.of(
+                                                new RecordPair("source", field(scopeUse("__retag_d"), str("source"))),
+                                                new RecordPair("type", type))))))));
+        return labeled(
+                "__retag",
+                seqOf(
+                        bind("__retag_cv", cv),
+                        return_(
+                                "__retag",
+                                matchEr(
+                                        call(reinterpret(), tupleOf(loc, value, builtin("types", "value_dynamic"))),
+                                        "__retag_d",
+                                        retagged,
+                                        errs -> panic(str("retag: value is not a register"))))));
     }
 
     public SourceExpr evalTarget() {

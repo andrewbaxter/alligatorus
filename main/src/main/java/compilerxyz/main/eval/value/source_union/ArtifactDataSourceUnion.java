@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.source_union;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.eval.DefSetId;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
 import compilerxyz.main.safejson.SafeJsonSerializable;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -13,7 +14,7 @@ public record ArtifactDataSourceUnion(
         Unique identity,
         TList<ArtifactDataSourceUnionVariant> variants,
         String baseBinaryName,
-        Opt<byte[]> compiledBaseBytecode,
-        Opt<TList<byte[]>> compiledVariantBytecode,
-        Opt<byte[]> compiledConstructorBytecode)
+        Opt<ArtifactJavaClassCompiled> compiledBase,
+        Opt<TList<ArtifactJavaClassCompiled>> compiledVariants,
+        Opt<ArtifactJavaClassCompiled> compiledConstructor)
         implements SafeJsonSerializable {}

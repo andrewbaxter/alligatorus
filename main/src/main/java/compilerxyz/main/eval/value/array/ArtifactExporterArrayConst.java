@@ -24,10 +24,10 @@ public record ArtifactExporterArrayConst<T extends Type>(TypeArrayConst<T> type)
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             var erb = new Erb(loc);
-            var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType));
+            var elementTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.elementType));
             var elementArts = new TList<Artifact>();
             for (int i = 0; i < Array.getLength(self); i++) {
-                var elementArt = erb.mustErMaybeUnreachable(Exporters.exportData(
+                var elementArt = erb.mustEr(Exporters.exportData(
                         xx, loc, TypeForms.registerForm(xx, type.elementType), Array.get(self, i)));
                 if (elementArt.optIsSome()) elementArts.add(elementArt.optUnwrap());
             }

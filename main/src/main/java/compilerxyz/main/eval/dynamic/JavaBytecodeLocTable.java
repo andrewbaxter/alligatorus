@@ -21,6 +21,18 @@ public final class JavaBytecodeLocTable {
         });
     }
 
+    int size() {
+        return locs.size();
+    }
+
+    int missing(TList<QExprId> distinct) {
+        int out = 0;
+        for (var loc : distinct) {
+            if (lines.getOpt(loc).optIsNone()) out++;
+        }
+        return out;
+    }
+
     public IList<QExprId> locs() {
         return IList.from(locs);
     }

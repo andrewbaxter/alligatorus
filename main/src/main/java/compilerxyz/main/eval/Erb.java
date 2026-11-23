@@ -87,10 +87,6 @@ public final class Erb {
         return cvOpt;
     }
 
-    public <T> Opt<T> mustErMaybeUnreachable(EResult<T> r) {
-        return mustEr(r);
-    }
-
     public Opt<CodeValue> mustCv(ExprContext xx, EResult<EvalRes> r) {
         var resOpt = mustEr(r);
         if (resOpt.optIsNone()) return Opt.none();

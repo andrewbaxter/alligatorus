@@ -45,8 +45,8 @@ public final class SourceObjectExport {
             Object underlying) {
         return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
             var erb = new Erb(loc);
-            var typeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type));
-            var underArt = erb.mustErMaybeUnreachable(Exporters.exportData(
+            var typeArt = erb.mustEr(Exporters.exportType(xx, loc, type));
+            var underArt = erb.mustEr(Exporters.exportData(
                     xx, loc, TypeForms.constForm(xx, type.underlyingType.optUnwrap()), underlying));
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var body = new ValueSourceObjectConst.ArtifactValueSourceObject(typeArt.optUnwrap(), underArt.optUnwrap());

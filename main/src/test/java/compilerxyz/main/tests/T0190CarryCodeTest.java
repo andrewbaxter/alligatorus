@@ -305,7 +305,10 @@ public final class T0190CarryCodeTest {
         assertPushed(run(
                 mb,
                 mb.tryExpr(
-                        mb.seqOf(mb.call(mb.log(), carrying(mb, "b", mb.str("try"))), mb.tupleOf()),
+                        mb.seqOf(
+                                mb.call(mb.log(), carrying(mb, "b", mb.str("try"))),
+                                T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
+                                mb.tupleOf()),
                         Opt.some(new SourceExpr.TryCatch(
                                 mb.str("err"),
                                 mb.typesString(),
@@ -319,7 +322,10 @@ public final class T0190CarryCodeTest {
         assertPushed(run(
                 mb,
                 mb.tryExpr(
-                        mb.seqOf(mb.call(mb.log(), mb.str("body")), mb.tupleOf()),
+                        mb.seqOf(
+                                mb.call(mb.log(), mb.str("body")),
+                                T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
+                                mb.tupleOf()),
                         Opt.some(new SourceExpr.TryCatch(
                                 mb.str("err"),
                                 mb.typesString(),

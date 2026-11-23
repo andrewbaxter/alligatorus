@@ -288,19 +288,19 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                     var key = entry.getKey();
                     switch (entry.getValue()) {
                         case RecordField.Dynamic d -> {
-                            var artOpt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, d.type()));
+                            var artOpt = erb.mustEr(Exporters.exportType(xx, loc, d.type()));
                             if (artOpt.optIsSome())
                                 fieldArts.put(key, new ArtifactRecordField(false, artOpt.optUnwrap()));
                         }
                         case RecordField.EvalRes r -> {
-                            var cvOpt = erb.mustErMaybeUnreachable(r.result());
+                            var cvOpt = erb.mustEr(r.result());
                             if (cvOpt.optIsNone()) continue;
                             var cv = cvOpt.optUnwrap();
                             if (cv.value().optIsNone()) {
                                 erb.errPush("Record field has no value to serialize");
                                 continue;
                             }
-                            var artOpt = erb.mustErMaybeUnreachable(
+                            var artOpt = erb.mustEr(
                                     Exporters.exportValue(xx, loc, cv.value().optUnwrap()));
                             if (artOpt.optIsSome())
                                 fieldArts.put(key, new ArtifactRecordField(true, artOpt.optUnwrap()));
@@ -551,5 +551,10 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return typeArtifactExporter(xx);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

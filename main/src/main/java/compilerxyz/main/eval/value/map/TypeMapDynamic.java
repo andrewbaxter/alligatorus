@@ -23,6 +23,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -46,6 +47,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
@@ -96,6 +98,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldMapDynamic<>(this));
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicMapDynamic<>(this));
@@ -247,8 +252,8 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             var map = MustCast.mustCast(TypeMapDynamic.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, map.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var keyArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, map.keyType));
-                var valueArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, map.valueType));
+                var keyArt = erb.mustEr(Exporters.exportType(xx, loc, map.keyType));
+                var valueArt = erb.mustEr(Exporters.exportType(xx, loc, map.valueType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactMapType(keyArt.optUnwrap(), valueArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactMapTypeCodec.toValue(body)));
@@ -306,4 +311,9 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
                     });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

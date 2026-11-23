@@ -31,7 +31,7 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             var erb = new Erb(loc);
-            var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType()));
+            var elementTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.elementType()));
             Opt<Artifact> exporter = Opt.none();
             var exporterText = "";
             var datas = new TList<JsonValue>();
@@ -39,8 +39,8 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
             var refAt = new TList<Long>();
             long at = 0;
             for (var host : TypeListConst.hostElements(self)) {
-                var elementArt = erb.mustErMaybeUnreachable(
-                        Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
+                var elementArt =
+                        erb.mustEr(Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
                 if (elementArt.optIsNone()) continue;
                 switch (elementArt.optUnwrap()) {
                     case Artifact.Ref r -> {

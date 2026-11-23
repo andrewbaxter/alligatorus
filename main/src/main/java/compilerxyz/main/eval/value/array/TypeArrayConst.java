@@ -104,13 +104,12 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                             "TypeArrayConst data: failed to parse ArtifactArrayValue: " + e.getMessage());
                 }
                 var erb = new Erb(loc);
-                var elementTypeOpt =
-                        erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
+                var elementTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
                 var hosts = new TList<Object>(body.elements().size());
                 for (var elementArt : body.elements()) {
-                    var element = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, elementArt));
+                    var element = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, elementArt));
                     if (element.optIsSome()) hosts.add(element.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
@@ -262,5 +261,10 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.ARRAY_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

@@ -47,6 +47,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
@@ -62,15 +63,19 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import java.util.zip.ZipFile;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 100;
+    private static final int SCHEMA_VERSION = 124;
 
     private final Connection conn;
+    private final Path remoteDir;
+    private final Path partialDir;
+    private final AtomicLong partialCounter = new AtomicLong();
     private final Object dbLock = new Object();
     private final HttpClient http =
             HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
@@ -90,9 +95,48 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         TList<CompileId> deps = new TList<>();
     }
 
+    private static final class Memo<V> {
+        private final ReentrantLock lock = new ReentrantLock();
+        private Opt<V> value = Opt.none();
+        private long version;
+
+        Result<V, String> memoGet(long currentVersion, Supplier<Result<V, String>> compute) {
+            lock.lock();
+            try {
+                if (value.optIsSome() && version == currentVersion) return Result.ok(value.optUnwrap());
+                var computed = compute.get();
+                switch (computed) {
+                    case Result.Ok<V, String> ok -> {
+                        value = Opt.some(ok.value());
+                        version = currentVersion;
+                    }
+                    case Result.Err<V, String> err -> {}
+                }
+                return computed;
+            } finally {
+                lock.unlock();
+            }
+        }
+
+        Opt<V> memoPeek() {
+            lock.lock();
+            try {
+                return value;
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
     private static final class SourceSlot {
-        final ReentrantLock lock = new ReentrantLock();
-        Opt<SourceResolved.Module> value = Opt.none();
+        final Memo<SourceResolved.Module> module = new Memo<>();
+        final Memo<RemoteContent> remote = new Memo<>();
+    }
+
+    private sealed interface RemoteContent {
+        record Blob(byte[] bytes) implements RemoteContent {}
+
+        record Bundle(Path file, ZipFile zip, TSet<String> directories) implements RemoteContent {}
     }
 
     public static Path cacheDirDefault() {
@@ -114,6 +158,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     }
 
     public CacheReal(Path dir) {
+        remoteDir = dir.resolve("remote");
+        partialDir = dir.resolve("partial");
         try {
             Class.forName("org.sqlite.JDBC");
             Files.createDirectories(dir);
@@ -127,8 +173,11 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             if (existing.optIsSome() && existing.optUnwrap() != SCHEMA_VERSION) {
                 System.err.println("cache cleared: schema version " + existing.optUnwrap() + " -> " + SCHEMA_VERSION);
                 dropTablesLocked();
+                deleteTree(remoteDir);
             }
             createTablesLocked();
+            Files.createDirectories(remoteDir);
+            Files.createDirectories(partialDir);
         } catch (ClassNotFoundException | SQLException | IOException e) {
             throw new RuntimeException("CacheReal: failed to open cache database", e);
         }
@@ -168,7 +217,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS import_states ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, parent INTEGER NOT NULL, override_key TEXT NOT NULL,"
                         + " UNIQUE (parent, override_key))");
-                st.executeUpdate("CREATE TABLE IF NOT EXISTS remote_bytes (url TEXT PRIMARY KEY, bytes BLOB NOT NULL)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS artifacts ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, idx INTEGER NOT NULL,"
                         + " body TEXT NOT NULL, PRIMARY KEY (import_state, source, idx))");
@@ -206,6 +254,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         synchronized (this) {
             sourceMapLock.lock();
             try {
+                remoteBundlesClose();
                 sourceMem.clear();
             } finally {
                 sourceMapLock.unlock();
@@ -222,7 +271,9 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 try {
                     dropTablesLocked();
                     createTablesLocked();
-                } catch (SQLException e) {
+                    deleteTree(remoteDir);
+                    Files.createDirectories(remoteDir);
+                } catch (SQLException | IOException e) {
                     throw new RuntimeException("CacheReal.cacheClear", e);
                 }
             }
@@ -291,31 +342,41 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    private Result<SourceResolved.Module, String> sourceShared(
-            String specKey, Opt<Long> mtime, Supplier<Result<SourceResolved.Module, String>> parse) {
-        SourceSlot slot;
+    private SourceSlot sourceSlot(String specKey) {
         sourceMapLock.lock();
         try {
-            slot = sourceMem.computeIfAbsentT(specKey, k -> new SourceSlot());
+            return sourceMem.computeIfAbsentT(specKey, k -> new SourceSlot());
         } finally {
             sourceMapLock.unlock();
         }
-        slot.lock.lock();
-        try {
-            if (slot.value.optIsSome()) {
-                var cached = slot.value.optUnwrap();
-                if (mtime.optIsNone() || cached.local().optUnwrap().timestampMs() == mtime.optUnwrap()) {
-                    return Result.ok(cached);
+    }
+
+    private Result<SourceResolved.Module, String> sourceShared(
+            String specKey, long version, Supplier<Result<SourceResolved.Module, String>> parse) {
+        return sourceSlot(specKey).module.memoGet(version, parse);
+    }
+
+    private void remoteBundlesClose() {
+        for (var entry : sourceMem.entrySet()) {
+            var content = entry.getValue().remote.memoPeek();
+            if (content.optIsNone()) continue;
+            switch (content.optUnwrap()) {
+                case RemoteContent.Blob blob -> {}
+                case RemoteContent.Bundle bundle -> {
+                    try {
+                        bundle.zip().close();
+                    } catch (IOException e) {
+                        throw new RuntimeException("CacheReal.remoteBundlesClose " + bundle.file(), e);
+                    }
                 }
             }
-            var parsed = parse.get();
-            switch (parsed) {
-                case Result.Ok<SourceResolved.Module, String> ok -> slot.value = Opt.some(ok.value());
-                case Result.Err<SourceResolved.Module, String> err -> {}
-            }
-            return parsed;
-        } finally {
-            slot.lock.unlock();
+        }
+    }
+
+    private static void deleteTree(Path dir) throws IOException {
+        if (!Files.exists(dir)) return;
+        try (var walk = Files.walk(dir)) {
+            for (var p : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
         }
     }
 
@@ -353,7 +414,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     return Result.err("failed to read local source " + l.path() + ": " + e.getMessage());
                 }
                 var specKey = l.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(specKey, Opt.some(mtime), () -> {
+                return widen(sourceShared(specKey, mtime, () -> {
                     byte[] raw;
                     try {
                         raw = Files.readAllBytes(file);
@@ -372,67 +433,66 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 }));
             }
             case SourceSpecAbsolute.Remote r -> {
-                byte[] bytes;
-                switch (remoteBytes(r.origin(), request.headers())) {
-                    case Result.Ok<byte[], String> ok -> bytes = ok.value();
-                    case Result.Err<byte[], String> err -> {
+                RemoteContent content;
+                switch (remoteContent(r.origin(), request.headers())) {
+                    case Result.Ok<RemoteContent, String> ok -> content = ok.value();
+                    case Result.Err<RemoteContent, String> err -> {
                         return Result.err(err.error());
                     }
                 }
-                var isZip = isZip(bytes);
                 if (r.subpath().isEmpty()) {
-                    if (isZip) return Result.ok(new SourceResolved.Bundle(r));
-                    if (!isModulePath(r.origin().remoteOriginDesc())) return Result.ok(new SourceResolved.File());
-                    var specKey = r.sourceSpecAbsoluteSpecKey();
-                    return widen(sourceShared(specKey, Opt.none(), () -> {
-                        SourceModule module;
-                        try {
-                            module = SourceModuleCodec.deserialize(moduleText(bytes));
-                        } catch (IOException | RuntimeException e) {
-                            return Result.err("failed to parse remote source "
-                                    + r.origin().remoteOriginDesc() + ": " + e.getMessage());
+                    switch (content) {
+                        case RemoteContent.Bundle b -> {
+                            return Result.ok(new SourceResolved.Bundle(r));
                         }
-                        return Result.ok(new SourceResolved.Module(sourceIdFor(specKey), module, Opt.none()));
-                    }));
-                }
-                if (!isZip) {
-                    return Result.err("remote source is not a bundle but a subpath was requested: " + r.subpath());
-                }
-                boolean hasDir = false;
-                var prefix = r.subpath().endsWith("/") ? r.subpath() : r.subpath() + "/";
-                try (var zin = new ZipInputStream(new ByteArrayInputStream(bytes))) {
-                    ZipEntry entry;
-                    while ((entry = zin.getNextEntry()) != null) {
-                        if (entry.getName().startsWith(prefix)) {
-                            hasDir = true;
-                            break;
+                        case RemoteContent.Blob blob -> {
+                            if (!isModulePath(r.origin().remoteOriginDesc())) {
+                                return Result.ok(new SourceResolved.File());
+                            }
+                            var specKey = r.sourceSpecAbsoluteSpecKey();
+                            return widen(sourceShared(specKey, 0L, () -> {
+                                SourceModule module;
+                                try {
+                                    module = SourceModuleCodec.deserialize(moduleText(blob.bytes()));
+                                } catch (IOException | RuntimeException e) {
+                                    return Result.err("failed to parse remote source "
+                                            + r.origin().remoteOriginDesc() + ": " + e.getMessage());
+                                }
+                                return Result.ok(new SourceResolved.Module(sourceIdFor(specKey), module, Opt.none()));
+                            }));
                         }
                     }
-                } catch (IOException e) {
-                    throw new RuntimeException("CacheReal.zipHasDirectory", e);
                 }
-                if (hasDir) {
-                    return Result.ok(new SourceResolved.Bundle(r));
+                RemoteContent.Bundle bundle;
+                switch (content) {
+                    case RemoteContent.Bundle b -> bundle = b;
+                    case RemoteContent.Blob blob -> {
+                        return Result.err("remote source is not a bundle but a subpath was requested: " + r.subpath());
+                    }
+                }
+                var subpath = r.subpath();
+                ZipEntry entry;
+                switch (bundleEntry(bundle, subpath)) {
+                    case Result.Ok<ZipEntry, String> ok -> entry = ok.value();
+                    case Result.Err<ZipEntry, String> err -> {
+                        if (bundle.directories().contains(subpath.endsWith("/") ? subpath : subpath + "/")) {
+                            return Result.ok(new SourceResolved.Bundle(r));
+                        }
+                        return Result.err(err.error());
+                    }
                 }
                 if (!isModulePath(r.subpath())) {
-                    switch (zipEntryBytes(bytes, r.subpath())) {
-                        case Result.Ok<byte[], String> ok -> {
-                            return Result.ok(new SourceResolved.File());
-                        }
+                    return Result.ok(new SourceResolved.File());
+                }
+                var entryKey = r.sourceSpecAbsoluteSpecKey();
+                return widen(sourceShared(entryKey, 0L, () -> {
+                    byte[] entryBytes;
+                    switch (bundleEntryBytes(bundle, entry)) {
+                        case Result.Ok<byte[], String> ok -> entryBytes = ok.value();
                         case Result.Err<byte[], String> err -> {
                             return Result.err(err.error());
                         }
                     }
-                }
-                byte[] entryBytes;
-                switch (zipEntryBytes(bytes, r.subpath())) {
-                    case Result.Ok<byte[], String> ok -> entryBytes = ok.value();
-                    case Result.Err<byte[], String> err -> {
-                        return Result.err(err.error());
-                    }
-                }
-                var entryKey = r.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(entryKey, Opt.none(), () -> {
                     SourceModule module;
                     try {
                         module = SourceModuleCodec.deserialize(moduleText(entryBytes));
@@ -450,116 +510,171 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         return path.endsWith(".at") || path.endsWith(".atz");
     }
 
-    private Result<byte[], String> remoteBytes(RemoteOrigin origin, TOrderedMap<String, String> headers) {
-        var key = origin.remoteOriginKey();
-        byte[] cached;
-        synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT bytes FROM remote_bytes WHERE url = ?")) {
-                ps.setString(1, key);
-                try (var rs = ps.executeQuery()) {
-                    cached = rs.next() ? rs.getBytes(1) : null;
-                }
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.loadRemoteBytes", e);
-            }
-        }
-        if (cached != null) {
-            return switch (origin) {
-                case RemoteOrigin.Http h -> verifyHash(h.url(), cached, h.hash());
-                case RemoteOrigin.Git g -> Result.ok(cached);
-            };
-        }
-        System.err.println("pull start " + origin.remoteOriginDesc());
-        var pullStartMs = System.currentTimeMillis();
-        Result<byte[], String> fetched =
-                switch (origin) {
-                    case RemoteOrigin.Http h -> {
-                        var url = h.url();
-                        try {
-                            var builder =
-                                    HttpRequest.newBuilder(URI.create(url)).GET();
-                            for (var header : headers.entrySet()) {
-                                builder = builder.header(header.getKey(), header.getValue());
+    private Result<RemoteContent, String> remoteContent(RemoteOrigin origin, TOrderedMap<String, String> headers) {
+        return sourceSlot(new SourceSpecAbsolute.Remote(origin, "").sourceSpecAbsoluteSpecKey())
+                .remote
+                .memoGet(0L, () -> {
+                    var file = remoteDir.resolve(HexFormat.of()
+                            .formatHex(sha256(origin.remoteOriginKey().getBytes(StandardCharsets.UTF_8))));
+                    Result<byte[], String> loaded;
+                    if (Files.isRegularFile(file)) {
+                        var cached = remoteFileBytes(file);
+                        loaded = switch (origin) {
+                            case RemoteOrigin.Http h -> verifyHash(h.url(), cached, h.hash());
+                            case RemoteOrigin.Git g -> Result.ok(cached);
+                        };
+                    } else {
+                        System.err.println("pull start " + origin.remoteOriginDesc());
+                        var pullStartMs = System.currentTimeMillis();
+                        Result<byte[], String> fetched =
+                                switch (origin) {
+                                    case RemoteOrigin.Http h -> {
+                                        var url = h.url();
+                                        try {
+                                            var builder = HttpRequest.newBuilder(URI.create(url))
+                                                    .GET();
+                                            for (var header : headers.entrySet()) {
+                                                builder = builder.header(header.getKey(), header.getValue());
+                                            }
+                                            var response =
+                                                    http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+                                            if (response.statusCode() != 200) {
+                                                yield Result.err(
+                                                        "remote fetch failed (" + response.statusCode() + "): " + url);
+                                            }
+                                            yield verifyHash(url, response.body(), h.hash());
+                                        } catch (IOException e) {
+                                            yield Result.err("remote fetch failed: " + url + ": " + e.getMessage());
+                                        } catch (InterruptedException e) {
+                                            Thread.currentThread().interrupt();
+                                            yield Result.err("remote fetch interrupted: " + url);
+                                        }
+                                    }
+                                    case RemoteOrigin.Git g -> {
+                                        Path dir;
+                                        try {
+                                            dir = Files.createTempDirectory("allig-git");
+                                        } catch (IOException e) {
+                                            yield Result.err(
+                                                    "git fetch: cannot create a work directory: " + e.getMessage());
+                                        }
+                                        try {
+                                            for (var argv : new String[][] {
+                                                {"git", "init", "-q", "."},
+                                                {"git", "fetch", "-q", "--depth", "1", g.url(), g.commit()},
+                                            }) {
+                                                Result<byte[], String> gitRes = gitOutput(dir, argv);
+                                                switch (gitRes) {
+                                                    case Result.Ok<byte[], String> ok -> {}
+                                                    case Result.Err<byte[], String> err -> {
+                                                        yield Result.err(err.error());
+                                                    }
+                                                }
+                                            }
+                                            var head = gitOutput(dir, "git", "rev-parse", "FETCH_HEAD");
+                                            switch (head) {
+                                                case Result.Ok<byte[], String> ok -> {
+                                                    var got = new String(ok.value(), StandardCharsets.UTF_8).trim();
+                                                    if (!got.equals(g.commit())) {
+                                                        yield Result.err("git fetch of " + g.remoteOriginDesc()
+                                                                + " yielded commit " + got);
+                                                    }
+                                                }
+                                                case Result.Err<byte[], String> err -> {
+                                                    yield Result.err(err.error());
+                                                }
+                                            }
+                                            yield gitOutput(dir, "git", "archive", "--format=zip", "FETCH_HEAD");
+                                        } finally {
+                                            try {
+                                                deleteTree(dir);
+                                            } catch (IOException e) {
+                                                throw new RuntimeException("CacheReal.gitArchive cleanup " + dir, e);
+                                            }
+                                        }
+                                    }
+                                };
+                        var pullEndMs = System.currentTimeMillis();
+                        System.err.println("pull end " + origin.remoteOriginDesc() + " " + logTime(pullStartMs) + " -> "
+                                + logTime(pullEndMs) + " (" + (pullEndMs - pullStartMs) + " ms)"
+                                + switch (fetched) {
+                                    case Result.Ok<byte[], String> ok -> "";
+                                    case Result.Err<byte[], String> err -> " failed";
+                                });
+                        switch (fetched) {
+                            case Result.Ok<byte[], String> ok -> {
+                                var partial = partialDir.resolve(ProcessHandle.current()
+                                                .pid() + "-" + partialCounter.getAndIncrement() + ".partial");
+                                try {
+                                    Files.write(partial, ok.value());
+                                    Files.move(
+                                            partial,
+                                            file,
+                                            StandardCopyOption.ATOMIC_MOVE,
+                                            StandardCopyOption.REPLACE_EXISTING);
+                                } catch (IOException e) {
+                                    try {
+                                        Files.deleteIfExists(partial);
+                                    } catch (IOException discard) {
+                                        e.addSuppressed(discard);
+                                    }
+                                    throw new RuntimeException("CacheReal.storeRemote " + file, e);
+                                }
                             }
-                            var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
-                            if (response.statusCode() != 200) {
-                                yield Result.err("remote fetch failed (" + response.statusCode() + "): " + url);
-                            }
-                            yield verifyHash(url, response.body(), h.hash());
-                        } catch (IOException e) {
-                            yield Result.err("remote fetch failed: " + url + ": " + e.getMessage());
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                            yield Result.err("remote fetch interrupted: " + url);
+                            case Result.Err<byte[], String> err -> {}
+                        }
+                        loaded = fetched;
+                    }
+                    byte[] bytes;
+                    switch (loaded) {
+                        case Result.Ok<byte[], String> ok -> bytes = ok.value();
+                        case Result.Err<byte[], String> err -> {
+                            return Result.err(err.error());
                         }
                     }
-                    case RemoteOrigin.Git g -> {
-                        Path dir;
-                        try {
-                            dir = Files.createTempDirectory("allig-git");
-                        } catch (IOException e) {
-                            yield Result.err("git fetch: cannot create a work directory: " + e.getMessage());
-                        }
-                        try {
-                            for (var argv : new String[][] {
-                                {"git", "init", "-q", "."},
-                                {"git", "fetch", "-q", "--depth", "1", g.url(), g.commit()},
-                            }) {
-                                Result<byte[], String> gitRes = gitOutput(dir, argv);
-                                switch (gitRes) {
-                                    case Result.Ok<byte[], String> ok -> {}
-                                    case Result.Err<byte[], String> err -> {
-                                        yield Result.err(err.error());
-                                    }
-                                }
-                            }
-                            var head = gitOutput(dir, "git", "rev-parse", "FETCH_HEAD");
-                            switch (head) {
-                                case Result.Ok<byte[], String> ok -> {
-                                    var got = new String(ok.value(), StandardCharsets.UTF_8).trim();
-                                    if (!got.equals(g.commit())) {
-                                        yield Result.err(
-                                                "git fetch of " + g.remoteOriginDesc() + " yielded commit " + got);
-                                    }
-                                }
-                                case Result.Err<byte[], String> err -> {
-                                    yield Result.err(err.error());
-                                }
-                            }
-                            yield gitOutput(dir, "git", "archive", "--format=zip", "FETCH_HEAD");
-                        } finally {
-                            try (var walk = Files.walk(dir)) {
-                                for (var p :
-                                        walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
-                            } catch (IOException e) {
-                                throw new RuntimeException("CacheReal.gitArchive cleanup " + dir, e);
-                            }
+                    if (!(bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4)) {
+                        return Result.ok(new RemoteContent.Blob(bytes));
+                    }
+                    ZipFile zip;
+                    try {
+                        zip = new ZipFile(file.toFile());
+                    } catch (IOException e) {
+                        return Result.err("failed to open bundle " + file + ": " + e.getMessage());
+                    }
+                    var directories = new TSet<String>();
+                    var entries = zip.entries();
+                    while (entries.hasMoreElements()) {
+                        var name = entries.nextElement().getName();
+                        for (var slash = name.indexOf('/'); slash >= 0; slash = name.indexOf('/', slash + 1)) {
+                            directories.add(name.substring(0, slash + 1));
                         }
                     }
-                };
-        var pullEndMs = System.currentTimeMillis();
-        System.err.println("pull end " + origin.remoteOriginDesc() + " " + logTime(pullStartMs) + " -> "
-                + logTime(pullEndMs) + " (" + (pullEndMs - pullStartMs) + " ms)"
-                + switch (fetched) {
-                    case Result.Ok<byte[], String> ok -> "";
-                    case Result.Err<byte[], String> err -> " failed";
+                    return Result.ok(new RemoteContent.Bundle(file, zip, directories));
                 });
-        switch (fetched) {
-            case Result.Ok<byte[], String> ok -> {
-                synchronized (dbLock) {
-                    try (var ps =
-                            conn.prepareStatement("INSERT OR REPLACE INTO remote_bytes (url, bytes) VALUES (?, ?)")) {
-                        ps.setString(1, key);
-                        ps.setBytes(2, ok.value());
-                        ps.executeUpdate();
-                    } catch (SQLException e) {
-                        throw new RuntimeException("CacheReal.storeRemoteBytes", e);
-                    }
-                }
-            }
-            case Result.Err<byte[], String> err -> {}
+    }
+
+    private static Result<ZipEntry, String> bundleEntry(RemoteContent.Bundle bundle, String name) {
+        if (name.endsWith("/")) return Result.err("bundle entry is a directory: " + name);
+        var entry = bundle.zip().getEntry(name);
+        if (entry == null || !entry.getName().equals(name)) return Result.err("bundle entry not found: " + name);
+        return Result.ok(entry);
+    }
+
+    private static Result<byte[], String> bundleEntryBytes(RemoteContent.Bundle bundle, ZipEntry entry) {
+        try (var in = bundle.zip().getInputStream(entry)) {
+            return Result.ok(in.readAllBytes());
+        } catch (IOException e) {
+            return Result.err(
+                    "failed to read bundle entry " + entry.getName() + " of " + bundle.file() + ": " + e.getMessage());
         }
-        return fetched;
+    }
+
+    private static byte[] remoteFileBytes(Path file) {
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new RuntimeException("CacheReal.remoteFileBytes " + file, e);
+        }
     }
 
     private static Result<byte[], String> gitOutput(Path dir, String... argv) {
@@ -579,20 +694,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    private static Result<byte[], String> zipEntryBytes(byte[] bundle, String subpath) {
-        try (var zin = new ZipInputStream(new ByteArrayInputStream(bundle))) {
-            ZipEntry entry;
-            while ((entry = zin.getNextEntry()) != null) {
-                if (entry.getName().equals(subpath)) {
-                    return Result.ok(zin.readAllBytes());
-                }
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("CacheReal.extractZipEntry", e);
-        }
-        return Result.err("bundle entry not found: " + subpath);
-    }
-
     private static String moduleText(byte[] bytes) throws IOException {
         var zstd = bytes.length >= 4
                 && bytes[0] == (byte) 0x28
@@ -603,10 +704,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         try (var in = new ZstdInputStream(new ByteArrayInputStream(bytes))) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-    }
-
-    private static boolean isZip(byte[] bytes) {
-        return bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
     }
 
     @Override
@@ -632,20 +729,29 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 }
             }
             case SourceSpecAbsolute.Remote r -> {
-                byte[] bytes;
-                switch (remoteBytes(r.origin(), request.headers())) {
-                    case Result.Ok<byte[], String> ok -> bytes = ok.value();
-                    case Result.Err<byte[], String> err -> {
+                RemoteContent content;
+                switch (remoteContent(r.origin(), request.headers())) {
+                    case Result.Ok<RemoteContent, String> ok -> content = ok.value();
+                    case Result.Err<RemoteContent, String> err -> {
                         return Result.err(err.error());
                     }
                 }
-                if (r.subpath().isEmpty()) {
-                    return Result.ok(new SourceData(bytes, Opt.none()));
-                }
-                if (!isZip(bytes)) {
-                    return Result.err("remote source is not a bundle but a subpath was requested: " + r.subpath());
-                }
-                return switch (zipEntryBytes(bytes, r.subpath())) {
+                Result<byte[], String> bytes =
+                        switch (content) {
+                            case RemoteContent.Blob blob ->
+                                r.subpath().isEmpty()
+                                        ? Result.ok(blob.bytes())
+                                        : Result.err("remote source is not a bundle but a subpath was requested: "
+                                                + r.subpath());
+                            case RemoteContent.Bundle bundle ->
+                                r.subpath().isEmpty()
+                                        ? Result.ok(remoteFileBytes(bundle.file()))
+                                        : switch (bundleEntry(bundle, r.subpath())) {
+                                            case Result.Ok<ZipEntry, String> ok -> bundleEntryBytes(bundle, ok.value());
+                                            case Result.Err<ZipEntry, String> err -> Result.err(err.error());
+                                        };
+                        };
+                return switch (bytes) {
                     case Result.Ok<byte[], String> ok -> Result.ok(new SourceData(ok.value(), Opt.none()));
                     case Result.Err<byte[], String> err -> Result.err(err.error());
                 };
@@ -653,13 +759,16 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    private static Result<byte[], String> verifyHash(String url, byte[] bytes, HashValue hash) {
-        byte[] actual;
+    private static byte[] sha256(byte[] bytes) {
         try {
-            actual = MessageDigest.getInstance("SHA-256").digest(bytes);
+            return MessageDigest.getInstance("SHA-256").digest(bytes);
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("SHA-256 unavailable", e);
         }
+    }
+
+    private static Result<byte[], String> verifyHash(String url, byte[] bytes, HashValue hash) {
+        var actual = sha256(bytes);
         switch (hash) {
             case HashValue.Sha256 expected -> {
                 if (!Arrays.equals(actual, expected.digest())) {
@@ -1182,6 +1291,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     @Override
     public void close() {
+        sourceMapLock.lock();
+        try {
+            remoteBundlesClose();
+        } finally {
+            sourceMapLock.unlock();
+        }
         synchronized (dbLock) {
             try {
                 conn.close();

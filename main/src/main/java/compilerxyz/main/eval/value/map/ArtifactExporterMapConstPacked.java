@@ -30,8 +30,8 @@ public record ArtifactExporterMapConstPacked<K extends Type, V extends Type>(
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             var host = MustCast.mustCast(TOrderedMap.class, self);
             var erb = new Erb(loc);
-            var keyTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.keyType));
-            var valueTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.valueType));
+            var keyTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.keyType));
+            var valueTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.valueType));
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var keys = new TList<Object>(host.size());
             var values = new TList<Object>(host.size());

@@ -46,6 +46,7 @@ import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinFull(uniqueId = 6013L)
@@ -213,5 +214,10 @@ public record TypeExpr() implements Aspect, Type, Value {
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return typeArtifactExporter(xx);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

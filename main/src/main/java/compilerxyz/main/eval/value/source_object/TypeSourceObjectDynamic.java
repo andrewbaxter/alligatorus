@@ -25,6 +25,7 @@ import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -50,6 +51,7 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
@@ -185,6 +187,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldSourceObjectDynamic(this));
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicSourceObjectDynamic(this));
@@ -370,9 +375,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             var underlyingFinal = dt.underlyingType.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, dt.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var defSetArt =
-                        erb.mustErMaybeUnreachable(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
-                var underlyingArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, underlyingFinal));
+                var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                var underlyingArt = erb.mustEr(Exporters.exportType(xx, loc, underlyingFinal));
                 var methods = new TList<ArtifactDataDefSetMethod>();
                 for (var m : dt.methods) {
                     var argT = m.argType;
@@ -381,20 +385,20 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         throw new AssertionError(
                                 "object method " + m.key.constKeyToCanonical() + " in a finished set is not compiled");
                     }
-                    var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, argT.optUnwrap()));
+                    var argArt = erb.mustEr(Exporters.exportType(xx, loc, argT.optUnwrap()));
                     Opt<Artifact> retArt = Opt.none();
                     if (retT.optIsSome()) {
-                        retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, retT.optUnwrap()));
+                        retArt = erb.mustEr(Exporters.exportType(xx, loc, retT.optUnwrap()));
                     }
-                    var ext = erb.mustErMaybeUnreachable(ExternalCodec.exportExternals(xx, loc, m.capturedExternals));
+                    var ext = erb.mustEr(ExternalCodec.exportExternals(xx, loc, m.capturedExternals));
                     if (argArt.optIsNone() || ext.optIsNone() || retT.optIsSome() && retArt.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
                             m.key, argArt.optUnwrap(), retArt, m.jvmMethodName, ext.optUnwrap()));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
-                    var ifaceArt = erb.mustErMaybeUnreachable(
-                            Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(impl.interface_)));
+                    var ifaceArt =
+                            erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(impl.interface_)));
                     var methodImpls = new TList<ArtifactDataDefSetInterfaceMethodImpl>();
                     for (var mi : impl.methodImpls) {
                         if (mi.compiledBodyCode.optIsNone()) {
@@ -402,10 +406,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                     "interface method impl " + mi.interfaceMethod.key.constKeyToCanonical()
                                             + " in a finished set is not compiled");
                         }
-                        var methodArt = erb.mustErMaybeUnreachable(Exporters.exportType(
+                        var methodArt = erb.mustEr(Exporters.exportType(
                                 xx, loc, new TypeInterfaceMethodDynamic(impl.interface_, mi.interfaceMethod)));
-                        var ext = erb.mustErMaybeUnreachable(
-                                ExternalCodec.exportExternals(xx, loc, mi.capturedExternals));
+                        var ext = erb.mustEr(ExternalCodec.exportExternals(xx, loc, mi.capturedExternals));
                         if (methodArt.optIsNone() || ext.optIsNone()) continue;
                         methodImpls.add(new ArtifactDataDefSetInterfaceMethodImpl(
                                 methodArt.optUnwrap(), mi.jvmMethodName, ext.optUnwrap()));
@@ -619,4 +622,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

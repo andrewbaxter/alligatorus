@@ -24,6 +24,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -34,6 +35,7 @@ import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
@@ -50,6 +52,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
@@ -133,7 +136,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         return GenAspectDynamic.getMaybe(xx, value.valueType()).optIsSome();
     }
 
-    private static Opt<Value> partValue(EResult<CodeValue> part) {
+    public static Opt<Value> partValue(EResult<CodeValue> part) {
         return switch (part) {
             case EResult.Ok<CodeValue> cvOk -> cvOk.value().value();
             case EResult.Mixed<CodeValue> mixed -> mixed.value().value();
@@ -166,10 +169,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 throw new CacheDamaged("composite data: failed to parse ArtifactCompositeData: " + e.getMessage());
             }
             var erb = new Erb(loc);
-            var declared = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.type()));
+            var declared = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.type()));
             var slots = new TOrderedMap<ConstKey, Object>();
             for (var entry : body.slots().entrySet()) {
-                var slot = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entry.getValue()));
+                var slot = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entry.getValue()));
                 if (slot.optIsSome()) slots.put(entry.getKey(), slot.optUnwrap());
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
@@ -500,7 +503,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     regs[i]);
         }
         return EResult.ok(new CodeValue(
-                Code.target(b.code()), EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(obj), this))));
+                Code.target(b.code()),
+                EvalOutcome.ofValue(new ValueDynamic(
+                        new ValueDynamicSource.Reg(obj, new ValueDynamicSourceOrigin.Temporary()), this))));
     }
 
     @Override
@@ -544,6 +549,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         }
         if (key.equals(GenAspectDropDynamic.AspectId)) {
             return Opt.some(new AspectDropDynamicCompositeDynamic(this));
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicCompositeDynamic(this));
@@ -739,5 +747,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.COMPOSITE_DYNAMIC);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

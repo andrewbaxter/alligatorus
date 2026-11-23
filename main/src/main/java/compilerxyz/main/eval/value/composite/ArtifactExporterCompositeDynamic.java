@@ -29,13 +29,13 @@ public record ArtifactExporterCompositeDynamic(TypeCompositeDynamic type) implem
                             + self.getClass().getName());
         }
         var erb = new Erb(loc);
-        var typeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.description()));
+        var typeArt = erb.mustEr(Exporters.exportType(xx, loc, type.description()));
         var slots = new TOrderedMap<ConstKey, Artifact>();
         for (var entry : type.fields()) {
             switch (entry.getValue()) {
                 case CompositeField.Held held -> {}
                 case CompositeField.Slot slot -> {
-                    var slotArt = erb.mustErMaybeUnreachable(Exporters.exportData(
+                    var slotArt = erb.mustEr(Exporters.exportData(
                             xx,
                             loc,
                             slot.type(),
