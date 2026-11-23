@@ -252,8 +252,8 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             var map = MustCast.mustCast(TypeMapDynamic.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, map.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var keyArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, map.keyType));
-                var valueArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, map.valueType));
+                var keyArt = erb.mustEr(Exporters.exportType(xx, loc, map.keyType));
+                var valueArt = erb.mustEr(Exporters.exportType(xx, loc, map.valueType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactMapType(keyArt.optUnwrap(), valueArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactMapTypeCodec.toValue(body)));

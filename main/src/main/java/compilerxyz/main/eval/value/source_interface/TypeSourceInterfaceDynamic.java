@@ -138,12 +138,10 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
             var frozen = frozenOpt.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var defSetArt =
-                        erb.mustErMaybeUnreachable(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
                 var methodsOut = new TList<Artifact>();
                 for (var m : frozen.methods) {
-                    var mArt = erb.mustErMaybeUnreachable(
-                            Exporters.exportType(xx, loc, new TypeInterfaceMethodDynamic(cell, m)));
+                    var mArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeInterfaceMethodDynamic(cell, m)));
                     if (mArt.optIsSome()) methodsOut.add(mArt.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

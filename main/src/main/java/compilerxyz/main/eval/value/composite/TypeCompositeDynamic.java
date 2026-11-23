@@ -169,10 +169,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 throw new CacheDamaged("composite data: failed to parse ArtifactCompositeData: " + e.getMessage());
             }
             var erb = new Erb(loc);
-            var declared = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.type()));
+            var declared = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.type()));
             var slots = new TOrderedMap<ConstKey, Object>();
             for (var entry : body.slots().entrySet()) {
-                var slot = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entry.getValue()));
+                var slot = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entry.getValue()));
                 if (slot.optIsSome()) slots.put(entry.getKey(), slot.optUnwrap());
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

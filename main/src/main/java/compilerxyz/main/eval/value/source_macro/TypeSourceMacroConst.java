@@ -76,12 +76,10 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
             var data = mc.data;
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var functionArt = erb.mustErMaybeUnreachable(
-                        Exporters.exportType(xx, loc, new TypeSourceFunctionConst(data.function)));
+                var functionArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceFunctionConst(data.function)));
                 Opt<Artifact> exceptionArt = Opt.none();
                 if (data.exceptionType.optIsSome()) {
-                    exceptionArt =
-                            erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, data.exceptionType.optUnwrap()));
+                    exceptionArt = erb.mustEr(Exporters.exportType(xx, loc, data.exceptionType.optUnwrap()));
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetMacro(functionArt.optUnwrap(), exceptionArt, data.description);

@@ -96,14 +96,14 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
             var erb = new Erb(loc);
             EResult<Object> host;
             if (body.ok().optIsSome()) {
-                var imported = erb.mustErMaybeUnreachable(
+                var imported = erb.mustEr(
                         ArtifactSupport.importArtifact(xx, loc, body.ok().optUnwrap()));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 host = EResult.ok(imported.optUnwrap());
             } else {
                 var errs = new TList<ExprErr>(body.errs().size());
                 for (var errArt : body.errs()) {
-                    var imported = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, errArt));
+                    var imported = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, errArt));
                     if (imported.optIsNone()) continue;
                     errs.add(MustCast.mustCast(ExprErr.class, imported.optUnwrap()));
                 }

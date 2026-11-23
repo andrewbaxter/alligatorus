@@ -216,7 +216,7 @@ public final class ConstEval {
                 var baseType = bv.value().valueType();
                 var setOpt = erb.mustEr(GenAspectSet.get(xx, loc, baseType));
                 if (setOpt.optIsNone()) yield EResult.errs(erb.errors());
-                var out = erb.mustErMaybeUnreachable(setOpt.optUnwrap().aspectSetSet(xx, loc, base, value));
+                var out = erb.mustEr(setOpt.optUnwrap().aspectSetSet(xx, loc, base, value));
                 if (out.optIsNone()) yield EResult.errs(erb.errors());
                 var setCv = out.optUnwrap();
                 if (setCv.value().optIsSome()) {
@@ -720,7 +720,7 @@ public final class ConstEval {
                         xx.scope.adopt(bodyRanScope);
                     }
                     if (bodyCv.value().optIsSome()) {
-                        var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, loc, bodyCv));
+                        var dropOpt = erb.mustEr(Eval.discardValue(xx, loc, bodyCv));
                         if (dropOpt.optIsNone()) {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
@@ -732,7 +732,7 @@ public final class ConstEval {
                         }
                         bodyCv = new CodeValue(droppedOpt.optUnwrap(), EvalOutcome.NO_VALUE);
                     }
-                    var out = erb.mustErMaybeUnreachable(xx.target.targetLoop(xx, loc, bodyCv));
+                    var out = erb.mustEr(xx.target.targetLoop(xx, loc, bodyCv));
                     if (out.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break loopCompute;
@@ -1027,7 +1027,7 @@ public final class ConstEval {
                         }
                         xx.scope.adopt(merged);
                     }
-                    var out = erb.mustErMaybeUnreachable(xx.target.targetMatch(xx, loc, base, matchCases, fallbackCv));
+                    var out = erb.mustEr(xx.target.targetMatch(xx, loc, base, matchCases, fallbackCv));
                     if (out.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
@@ -1216,7 +1216,7 @@ public final class ConstEval {
                         }
                         xx.scope.adopt(merged);
                     }
-                    var out = erb.mustErMaybeUnreachable(xx.target.targetIf(xx, loc, branches, elseCv));
+                    var out = erb.mustEr(xx.target.targetIf(xx, loc, branches, elseCv));
                     if (out.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break ifCompute;
@@ -1554,7 +1554,7 @@ public final class ConstEval {
         if (aspectFnOpt.optIsNone()) return Opt.none();
         var aspectFn = aspectFnOpt.optUnwrap();
         var calleeExc = aspectFn.aspectFunctionExceptionType(xx, loc, func);
-        var callOpt = erb.mustErMaybeUnreachable(aspectFn.aspectFunctionCall(xx, loc, func, arg));
+        var callOpt = erb.mustEr(aspectFn.aspectFunctionCall(xx, loc, func, arg));
         if (callOpt.optIsNone()) return Opt.none();
         Opt<CodeValue> wrapped;
         {
@@ -1582,7 +1582,7 @@ public final class ConstEval {
                         } else if (blockRes.optUnwrap().optIsSome()) {
                             var skip = new JumpKey();
                             var opt = erb.mustEr(xx.target.targetJump(loc, skip));
-                            var landOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, skip, Opt.none()));
+                            var landOpt = erb.mustEr(xx.target.targetLand(xx, loc, skip, Opt.none()));
                             if (opt.optIsNone() || landOpt.optIsNone()) {
                                 wrapped = Opt.none();
                             } else {
@@ -1676,7 +1676,7 @@ public final class ConstEval {
                 continue;
             }
             if (pendingDiscard != null) {
-                var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
+                var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
                 if (dropOpt.optIsNone()) {
                     failed = true;
                 } else {
@@ -1851,7 +1851,7 @@ public final class ConstEval {
         }
         if (failed) return EResult.errs(erb.errors());
         if (pendingDiscard != null) {
-            var dropOpt = erb.mustErMaybeUnreachable(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
+            var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
             if (dropOpt.optIsNone()) return EResult.errs(erb.errors());
             codes.add(dropOpt.optUnwrap());
             pendingDiscard = null;
@@ -1884,7 +1884,7 @@ public final class ConstEval {
             codes.add(spliceOpt.optUnwrap());
         }
         if (failed) return EResult.errs(erb.errors());
-        var seqOpt = erb.mustErMaybeUnreachable(xx.target.targetSeq(loc, codes));
+        var seqOpt = erb.mustEr(xx.target.targetSeq(loc, codes));
         if (seqOpt.optIsNone()) return EResult.errs(erb.errors());
         var innerCv = new CodeValue(
                 seqOpt.optUnwrap(),
@@ -1960,7 +1960,7 @@ public final class ConstEval {
             codes.add(spliceOpt.optUnwrap());
         }
         if (!landings) return res;
-        var seqOpt = erb.mustErMaybeUnreachable(sited.target.targetSeq(loc, codes));
+        var seqOpt = erb.mustEr(sited.target.targetSeq(loc, codes));
         if (seqOpt.optIsNone()) return EResult.errs(erb.errors());
         var out = EvalRes.of(new CodeValue(seqOpt.optUnwrap(), ev.cv().outcome()), ev.scope());
         return erb.errors().isEmpty() ? EResult.ok(out) : EResult.mixed(out, erb.errors());
@@ -2139,7 +2139,7 @@ public final class ConstEval {
         if (blocks.isEmpty()) return Opt.some(Code.none(loc));
         var skip = new JumpKey();
         var jumpOpt = erb.mustEr(xx.target.targetJump(loc, skip));
-        var landOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, skip, Opt.none()));
+        var landOpt = erb.mustEr(xx.target.targetLand(xx, loc, skip, Opt.none()));
         if (jumpOpt.optIsNone() || landOpt.optIsNone()) return Opt.none();
         var parts = new TList<Code>();
         parts.add(jumpOpt.optUnwrap());
@@ -2285,7 +2285,7 @@ public final class ConstEval {
                 }
                 parts.addAll(blocks);
                 blocks.clear();
-                var landOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, level.end, Opt.none()));
+                var landOpt = erb.mustEr(xx.target.targetLand(xx, loc, level.end, Opt.none()));
                 if (landOpt.optIsNone()) return EResult.errs(erb.errors());
                 parts.add(landOpt.optUnwrap().code());
                 var seqOpt = seqCode(xx, loc, erb, parts);
@@ -2320,7 +2320,7 @@ public final class ConstEval {
             }
             parts.addAll(blocks);
             blocks.clear();
-            var landOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, level.end, Opt.none()));
+            var landOpt = erb.mustEr(xx.target.targetLand(xx, loc, level.end, Opt.none()));
             if (landOpt.optIsNone()) return EResult.errs(erb.errors());
             parts.add(landOpt.optUnwrap().code());
             var seqOpt = seqCode(xx, loc, erb, parts);
@@ -2343,13 +2343,13 @@ public final class ConstEval {
         var arms = new TList<Arm>(arrivals.size() + 1);
         for (var a : arrivals) {
             var siteXx = armContext(xx, a.scope());
-            var siteLandOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(siteXx, loc, a.stub(), a.argument()));
+            var siteLandOpt = erb.mustEr(xx.target.targetLand(siteXx, loc, a.stub(), a.argument()));
             if (siteLandOpt.optIsNone()) return EResult.errs(erb.errors());
             arms.add(new Arm(siteXx, siteValue(siteLandOpt.optUnwrap(), a.value(), a.argument())));
         }
         var fallStub = new JumpKey();
         if (fallsThrough) {
-            var fallLandOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, fallStub, fallArgument));
+            var fallLandOpt = erb.mustEr(xx.target.targetLand(xx, loc, fallStub, fallArgument));
             if (fallLandOpt.optIsNone()) return EResult.errs(erb.errors());
             arms.add(new Arm(xx, siteValue(fallLandOpt.optUnwrap(), innerCv.value(), fallArgument)));
         }
@@ -2376,7 +2376,7 @@ public final class ConstEval {
         parts.addAll(blocks);
         blocks.clear();
         parts.addAll(stubs);
-        var landOpt = erb.mustErMaybeUnreachable(xx.target.targetLand(xx, loc, level.end, argument));
+        var landOpt = erb.mustEr(xx.target.targetLand(xx, loc, level.end, argument));
         if (landOpt.optIsNone()) return EResult.errs(erb.errors());
         parts.add(landOpt.optUnwrap().code());
         var seqOpt = seqCode(xx, loc, erb, parts);

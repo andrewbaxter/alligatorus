@@ -277,11 +277,10 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             }
             return ArtifactSupport.implExportIndependentArtifact(xx, tu.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var defSetArt =
-                        erb.mustErMaybeUnreachable(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
                 var variantsOut = new TList<ArtifactDataSourceUnionVariant>();
                 for (var v : tu.variants) {
-                    var tArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, v.type));
+                    var tArt = erb.mustEr(Exporters.exportType(xx, loc, v.type));
                     if (tArt.optIsSome()) {
                         variantsOut.add(new ArtifactDataSourceUnionVariant(v.tag, tArt.optUnwrap()));
                     }

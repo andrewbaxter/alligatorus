@@ -1198,29 +1198,27 @@ public final class DefinitionSet {
                 var erb = new Erb(loc);
                 var objects = new TList<Artifact>(set.objects.size());
                 for (var dt : set.objects) {
-                    var art = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, dt));
+                    var art = erb.mustEr(Exporters.exportType(xx, loc, dt));
                     if (art.optIsSome()) objects.add(art.optUnwrap());
                 }
                 var functions = new TList<Artifact>(set.functions.size());
                 for (var f : set.functions) {
-                    var art = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, new TypeSourceFunctionConst(f)));
+                    var art = erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceFunctionConst(f)));
                     if (art.optIsSome()) functions.add(art.optUnwrap());
                 }
                 var interfaces = new TList<Artifact>(set.interfaces.size());
                 for (var i : set.interfaces) {
-                    var art = erb.mustErMaybeUnreachable(
-                            Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(i)));
+                    var art = erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(i)));
                     if (art.optIsSome()) interfaces.add(art.optUnwrap());
                 }
                 var unions = new TList<Artifact>(set.unions.size());
                 for (var u : set.unions) {
-                    var art = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, u));
+                    var art = erb.mustEr(Exporters.exportType(xx, loc, u));
                     if (art.optIsSome()) unions.add(art.optUnwrap());
                 }
                 var dependencies = new TList<Artifact>(set.dependencies.size());
                 for (var entry : set.dependencies.entrySet()) {
-                    var art = erb.mustErMaybeUnreachable(
-                            ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, entry.getValue()));
+                    var art = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, entry.getValue()));
                     if (art.optIsSome()) dependencies.add(art.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

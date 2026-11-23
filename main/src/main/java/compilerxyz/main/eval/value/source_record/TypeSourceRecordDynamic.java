@@ -173,8 +173,8 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                 var erb = new Erb(loc);
                 var fields = new TOrderedMap<ConstKey, Artifact>();
                 for (var entry : record.composite.optUnwrap().fields()) {
-                    var art = erb.mustErMaybeUnreachable(
-                            Exporters.exportType(xx, loc, TypeCompositeDynamic.fieldType(entry.getValue())));
+                    var art =
+                            erb.mustEr(Exporters.exportType(xx, loc, TypeCompositeDynamic.fieldType(entry.getValue())));
                     if (art.optIsSome()) fields.put(entry.getKey(), art.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

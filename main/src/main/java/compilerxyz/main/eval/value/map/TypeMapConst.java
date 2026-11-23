@@ -106,8 +106,8 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
                 var keys = new TList<Object>(body.entries().size());
                 var values = new TList<Object>(body.entries().size());
                 for (var entryArt : body.entries()) {
-                    var key = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entryArt.key()));
-                    var value = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entryArt.value()));
+                    var key = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entryArt.key()));
+                    var value = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entryArt.value()));
                     if (key.optIsNone() || value.optIsNone()) continue;
                     keys.add(key.optUnwrap());
                     values.add(value.optUnwrap());
@@ -137,9 +137,8 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
                             "TypeMapConst data: failed to parse ArtifactMapValuePacked: " + e.getMessage());
                 }
                 var erb = new Erb(loc);
-                var keyTypeOpt = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.keyType()));
-                var valueTypeOpt =
-                        erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.valueType()));
+                var keyTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.keyType()));
+                var valueTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.valueType()));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var keyDynamic = TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, keyTypeOpt.optUnwrap()));
                 var valueDynamic = TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, valueTypeOpt.optUnwrap()));
@@ -168,8 +167,8 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
             var cell = map.artifactIdCell;
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 var erb = new Erb(loc);
-                var keyArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, map.keyType));
-                var valueArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, map.valueType));
+                var keyArt = erb.mustEr(Exporters.exportType(xx, loc, map.keyType));
+                var valueArt = erb.mustEr(Exporters.exportType(xx, loc, map.valueType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactMapType(keyArt.optUnwrap(), valueArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactMapTypeCodec.toValue(body)));

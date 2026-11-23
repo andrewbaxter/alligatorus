@@ -104,13 +104,12 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                             "TypeArrayConst data: failed to parse ArtifactArrayValue: " + e.getMessage());
                 }
                 var erb = new Erb(loc);
-                var elementTypeOpt =
-                        erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
+                var elementTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
                 var hosts = new TList<Object>(body.elements().size());
                 for (var elementArt : body.elements()) {
-                    var element = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, elementArt));
+                    var element = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, elementArt));
                     if (element.optIsSome()) hosts.add(element.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());

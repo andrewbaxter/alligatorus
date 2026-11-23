@@ -166,13 +166,12 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                     throw new CacheDamaged("TypeListConst data: failed to parse ArtifactListValue: " + e.getMessage());
                 }
                 var erb = new Erb(loc);
-                var elementTypeOpt =
-                        erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
+                var elementTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
                 Opt<ArtifactExporter> exporter = Opt.none();
                 if (body.exporter().optIsSome()) {
-                    var exporterOpt = erb.mustErMaybeUnreachable(ArtifactSupport.importExporter(
+                    var exporterOpt = erb.mustEr(ArtifactSupport.importExporter(
                             xx, loc, body.exporter().optUnwrap()));
                     if (exporterOpt.optIsNone()) return EResult.errs(erb.errors());
                     exporter = exporterOpt;
@@ -184,14 +183,14 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                 for (long at = 0; at < count; at++) {
                     Opt<Object> element;
                     if (ri < body.refs().size() && body.refAt().get(ri) == at) {
-                        element = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(
+                        element = erb.mustEr(ArtifactSupport.importArtifact(
                                 xx, loc, new Artifact.Ref(body.refs().get(ri))));
                         ri++;
                     } else {
                         if (exporter.optIsNone()) {
                             throw new CacheDamaged("TypeListConst data: inline elements without an exporter");
                         }
-                        element = erb.mustErMaybeUnreachable(exporter.optUnwrap()
+                        element = erb.mustEr(exporter.optUnwrap()
                                 .artifactExporterImportFromData(
                                         xx, loc, Opt.none(), body.datas().get(di)));
                         di++;

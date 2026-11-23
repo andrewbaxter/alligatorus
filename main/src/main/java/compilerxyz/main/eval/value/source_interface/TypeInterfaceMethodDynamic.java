@@ -108,12 +108,11 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
             }
             return ArtifactSupport.implExportIndependentArtifact(xx, method.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var ifaceArt = erb.mustErMaybeUnreachable(
-                        Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(iface)));
-                var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, method.argType));
+                var ifaceArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(iface)));
+                var argArt = erb.mustEr(Exporters.exportType(xx, loc, method.argType));
                 Opt<Artifact> retArt = Opt.none();
                 if (method.retType.optIsSome()) {
-                    retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, method.retType.optUnwrap()));
+                    retArt = erb.mustEr(Exporters.exportType(xx, loc, method.retType.optUnwrap()));
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
