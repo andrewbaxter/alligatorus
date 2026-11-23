@@ -36,7 +36,7 @@ public record ConvertArrayConst<T extends Type>(TypeArrayConst<T> type) {
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var n = Array.getLength(data);
         var elementDesc = JvmSort.descriptor(xx, elementType);
-        if (n > 0 && JavaConstArray.encodable(elementDesc)) {
+        if (JavaConstArray.encodable(elementDesc)) {
             var values = new TList<Object>(n);
             for (int i = 0; i < n; i++) values.add(Array.get(data, i));
             var made = b.arrayClone(b.constArray(elementDesc, JavaConstArray.encode(elementDesc, values)));
