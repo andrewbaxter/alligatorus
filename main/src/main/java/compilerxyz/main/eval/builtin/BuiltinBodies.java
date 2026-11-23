@@ -209,6 +209,21 @@ public final class BuiltinBodies {
         return out;
     }
 
+    @BuiltinPath(value = "eval.scope_temp_types", scopeId = 5136L)
+    public static TList<Type> scopeTempTypes(ExprContext xx) {
+        var out = new TList<Type>();
+        for (int i = 0; i < xx.scope.levelCount(); i++) {
+            switch (xx.scope.levelAt(i)) {
+                case ScopeLevel.Temp t -> out.add(t.value.valueType());
+                case ScopeLevel.Entry entry -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
+        return out;
+    }
+
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {
