@@ -2,6 +2,7 @@ package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.TList;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 
 final class JavaClassOutputTarget {
@@ -46,6 +47,21 @@ final class JavaClassOutputTarget {
                     + locs.size() + " source locations");
         }
         pool.addAll(demand);
+    }
+
+    int poolModelSize() {
+        return pool.size();
+    }
+
+    byte[] bytes() {
+        writer.visitEnd();
+        var bytes = writer.toByteArray();
+        int actual = new ClassReader(bytes).getItemCount() - 1;
+        if (actual > POOL_LIMIT) {
+            throw new IllegalStateException("constant pool model under-counted " + name.value() + ": " + actual
+                    + " entries written, " + pool.size() + " modelled, limit " + POOL_LIMIT);
+        }
+        return bytes;
     }
 
     void declareField(int access, String fieldName, JavaDataDescriptor desc) {

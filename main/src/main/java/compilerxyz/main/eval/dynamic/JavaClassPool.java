@@ -225,6 +225,7 @@ public final class JavaClassPool {
                     add(new Entry.MethodTypeRef(t.getDescriptor()));
                     utf8(t.getDescriptor());
                     methodTypes(t.getDescriptor());
+                    valueType(Type.getType(java.lang.invoke.MethodType.class));
                 } else {
                     classRef(t.getSort() == Type.OBJECT ? t.getInternalName() : t.getDescriptor());
                     valueType(Type.getType(Class.class));
