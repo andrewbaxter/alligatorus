@@ -166,13 +166,9 @@ public final class TargetDynamic implements Target {
             CodeValue body,
             Opt<TryCatchClause> catch_,
             Opt<JumpKey> catchHandler,
+            Opt<Type> resultType,
             Opt<Code> finallyNormal) {
         var b = new JavaBytecodeBuilder(loc);
-        Opt<Type> resultType = body.value().optIsSome()
-                ? Opt.some(body.value().optUnwrap().valueType())
-                : catch_.optIsSome() && catch_.optUnwrap().body.value().optIsSome()
-                        ? Opt.some(catch_.optUnwrap().body.value().optUnwrap().valueType())
-                        : Opt.<Type>none();
         var joinKey = new JumpKey();
         boolean bodyEnds = body.controlEnded();
         var armRes = emitArm(xx, loc, b, body, resultType, joinKey, "try body");

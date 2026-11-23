@@ -49,6 +49,7 @@ import compilerxyz.main.gen.GenImportRequest;
 import compilerxyz.main.gen.GenSourceSpecAbsolute;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
+import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
@@ -1276,24 +1277,18 @@ public final class ConstEval {
                 if (bodyResultKept.optIsNone()) {
                     if (catchLevel != null) {
                         popByBox(xx.scope, catchLevel);
-                        catchErrors:
-                        {
-                            var catchObj = e.catchClause().optUnwrap();
-                            var ceNameOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
-                            if (ceNameOpt.optIsNone()) break catchErrors;
-                            var ceName = (Opt.Some<Value>) ceNameOpt.optUnwrap().value();
-                            var ceKeyOpt = erb.mustRes(Eval.extractConstKey(xx, ceName.value()));
-                            if (ceKeyOpt.optIsNone()) break catchErrors;
-                            var ceBindingOpt =
-                                    erb.mustEr(xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap()));
-                            if (ceBindingOpt.optIsNone()) break catchErrors;
-                            var ceScope = xx.scope.fork();
-                            ceScope.pushNamed(
-                                    ceKeyOpt.optUnwrap(),
-                                    ceBindingOpt.optUnwrap().binding());
-                            var ceXx = new ExprContext(
-                                    ceScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                            erb.mustErKeep(constEval(ceXx, catchObj.body()));
+                        var catchArrivals = catchLevel.landing.arrivals;
+                        if (!catchArrivals.isEmpty()) {
+                            var entryOpt = catchEntryScope(xx, loc, erb, catchArrivals);
+                            if (entryOpt.optIsSome()) {
+                                catchBodyEval(
+                                        xx,
+                                        loc,
+                                        erb,
+                                        e.catchClause().optUnwrap(),
+                                        bodyExcType.optUnwrap(),
+                                        entryOpt.optUnwrap());
+                            }
                         }
                     }
                     yield EResult.errs(erb.errors());
@@ -1311,54 +1306,27 @@ public final class ConstEval {
                                 + " site was registered through eval.exc_dest)");
                         yield EResult.errs(erb.errors());
                     }
-                    var tryLevelCount = xx.scope.levelCount();
-                    for (var arrival : catchArrivals) arrival.popToLevelCount(tryLevelCount);
-                    var catchFirst = catchArrivals.get(0);
-                    var catchRest = new TList<Scope>(catchArrivals.size() - 1);
-                    for (int ai = 1; ai < catchArrivals.size(); ai++) catchRest.add(catchArrivals.get(ai));
-                    if (!erb.mustMerge(catchFirst.merge(xx, loc, catchRest))) yield EResult.errs(erb.errors());
-                    catchEntry = Opt.some(catchFirst);
+                    var entryOpt = catchEntryScope(xx, loc, erb, catchArrivals);
+                    if (entryOpt.optIsNone()) yield EResult.errs(erb.errors());
+                    catchEntry = entryOpt;
                 }
                 Opt<TryCatchClause> catch_ = Opt.none();
+                Opt<Type> resultType = bodyCv.value().optMap(Value::valueType);
                 if (e.catchClause().optIsSome()) {
-                    var catchObj = e.catchClause().optUnwrap();
-                    var bnCvOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
-                    if (bnCvOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    var bnCv = bnCvOpt.optUnwrap();
-                    var bnv = (Opt.Some<Value>) bnCv.value();
-                    var bnCkOpt = erb.mustRes(Eval.extractConstKey(xx, bnv.value()));
-                    if (bnCkOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var catchScope = ((Opt.Some<Scope>) catchEntry).value();
-                    var catchBindResOk = erb.mustEr(xx.target.targetInitialBind(xx, loc, bodyExcType.optUnwrap()));
-                    if (catchBindResOk.optIsNone()) {
-                        yield EResult.errs(erb.errors());
-                    }
-                    var catchBind = catchBindResOk.optUnwrap();
-                    var payloadEntry = catchScope.pushNamed(bnCkOpt.optUnwrap(), catchBind.binding());
-                    var catchXx = new ExprContext(
-                            catchScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                    var catchResultKept = erb.mustErKeep(constEval(catchXx, catchObj.body()));
-                    if (catchResultKept.optIsNone()) {
-                        yield EResult.errs(erb.errors());
-                    }
-                    var catchEv = catchResultKept.optUnwrap();
-                    var catchRanScope = catchEv.scope();
-                    var catchCv = catchEv.cv();
-                    if (catchCv.value().optIsSome()) {
-                        var exitOpt = erb.mustEr(xx.target.targetExitValue(catchXx, loc, catchCv));
-                        if (exitOpt.optIsNone()) yield EResult.errs(erb.errors());
-                        catchCv = exitOpt.optUnwrap().cv();
-                    }
+                    var catchEvalOpt = catchBodyEval(
+                            xx, loc, erb, e.catchClause().optUnwrap(), bodyExcType.optUnwrap(), catchScope);
+                    if (catchEvalOpt.optIsNone()) yield EResult.errs(erb.errors());
+                    var catchEval = catchEvalOpt.optUnwrap();
+                    var payloadEntry = catchEval.payloadEntry();
+                    var catchRanScope = catchEval.ev().scope();
+                    var catchCv = catchEval.ev().cv();
+                    var catchXx = armContext(xx, catchRanScope);
                     var payloadSpliceOpt = blocksSplice(
                             catchXx, loc, payloadEntry.scopeLevelEmission().blocks(), erb);
                     if (payloadSpliceOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    var payloadSplice = payloadSpliceOpt.optUnwrap();
                     var payloadDropOpt = entryDrop(xx, loc, erb, catchRanScope, payloadEntry, catchCv);
                     if (payloadDropOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    var catchSeq =
-                            seqCode(xx, loc, erb, TList.of(catchCv.code(), payloadDropOpt.optUnwrap(), payloadSplice));
-                    if (catchSeq.optIsNone()) yield EResult.errs(erb.errors());
-                    catchCv = new CodeValue(catchSeq.optUnwrap(), catchCv.outcome());
                     popByBox(catchRanScope, payloadEntry);
                     boolean bodyFalls = !bodyCv.controlEnded();
                     boolean catchFalls = !catchCv.controlEnded();
@@ -1372,12 +1340,19 @@ public final class ConstEval {
                             xx,
                             loc,
                             erb,
-                            TList.of(
-                                    new Arm(armContext(xx, bodyRanScope), bodyCv),
-                                    new Arm(armContext(xx, catchRanScope), catchCv)));
+                            TList.of(new Arm(armContext(xx, bodyRanScope), bodyCv), new Arm(catchXx, catchCv)));
                     if (joinedOpt.optIsNone()) yield EResult.errs(erb.errors());
-                    bodyCv = joinedOpt.optUnwrap().arms().get(0);
-                    catchCv = joinedOpt.optUnwrap().arms().get(1);
+                    var joined = joinedOpt.optUnwrap();
+                    bodyCv = joined.arms().get(0);
+                    var joinedCatch = joined.arms().get(1);
+                    var catchSeq = seqCode(
+                            xx,
+                            loc,
+                            erb,
+                            TList.of(joinedCatch.code(), payloadDropOpt.optUnwrap(), payloadSpliceOpt.optUnwrap()));
+                    if (catchSeq.optIsNone()) yield EResult.errs(erb.errors());
+                    catchCv = new CodeValue(catchSeq.optUnwrap(), joinedCatch.outcome());
+                    resultType = joined.join();
                     if (bodyFalls && catchFalls) {
                         if (!erb.mustMerge(bodyRanScope.merge(xx, loc, TList.of(catchRanScope)))) {
                             yield EResult.errs(erb.errors());
@@ -1385,7 +1360,7 @@ public final class ConstEval {
                     } else if (catchFalls) {
                         bodyRanScope = catchRanScope;
                     }
-                    catch_ = Opt.some(new TryCatchClause(catchBind.slot(), bodyExcType.optUnwrap(), catchCv));
+                    catch_ = Opt.some(new TryCatchClause(catchEval.bind().slot(), bodyExcType.optUnwrap(), catchCv));
                 }
                 xx.scope.adopt(bodyRanScope);
                 Opt<Code> finallyNormal = Opt.none();
@@ -1431,12 +1406,13 @@ public final class ConstEval {
                     finallyLevel.landing.pending.clear();
                     finallyNormal = Opt.some(normalOpt.optUnwrap());
                 }
-                var tryOpt = erb.mustErMaybeUnreachable(xx.target.targetTryCatchFinally(
+                var tryOpt = erb.mustEr(xx.target.targetTryCatchFinally(
                         xx,
                         loc,
                         bodyCv,
                         catch_,
                         handlerKey == null ? Opt.<JumpKey>none() : Opt.some(handlerKey),
+                        resultType,
                         finallyNormal));
                 if (tryOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var tryCv = tryOpt.optUnwrap();
@@ -2088,6 +2064,34 @@ public final class ConstEval {
         }
         if (cv.value().optIsSome()) xx.scope.pushTemp(cv.value().optUnwrap());
         return res;
+    }
+
+    private static Opt<Scope> catchEntryScope(ExprContext xx, QExprId loc, Erb erb, TList<Scope> arrivals) {
+        var tryLevelCount = xx.scope.levelCount();
+        for (var arrival : arrivals) arrival.popToLevelCount(tryLevelCount);
+        var first = arrivals.get(0);
+        var rest = new TList<Scope>(arrivals.size() - 1);
+        for (int ai = 1; ai < arrivals.size(); ai++) rest.add(arrivals.get(ai));
+        if (!erb.mustMerge(first.merge(xx, loc, rest))) return Opt.none();
+        return Opt.some(first);
+    }
+
+    private record CatchBodyEval(ScopeLevel.Entry payloadEntry, Target.InitialBindResult bind, EvalRes ev) {}
+
+    private static Opt<CatchBodyEval> catchBodyEval(
+            ExprContext xx, QExprId loc, Erb erb, Expr.TryCatch catchObj, Type excType, Scope catchScope) {
+        var nameCvOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
+        if (nameCvOpt.optIsNone()) return Opt.none();
+        var nameValue = (Opt.Some<Value>) nameCvOpt.optUnwrap().value();
+        var nameKeyOpt = erb.mustRes(Eval.extractConstKey(xx, nameValue.value()));
+        if (nameKeyOpt.optIsNone()) return Opt.none();
+        var bindOpt = erb.mustEr(xx.target.targetInitialBind(xx, loc, excType));
+        if (bindOpt.optIsNone()) return Opt.none();
+        var bind = bindOpt.optUnwrap();
+        var payloadEntry = catchScope.pushNamed(nameKeyOpt.optUnwrap(), bind.binding());
+        var evOpt = erb.mustErKeep(constEval(armContext(xx, catchScope), catchObj.body()));
+        if (evOpt.optIsNone()) return Opt.none();
+        return Opt.some(new CatchBodyEval(payloadEntry, bind, evOpt.optUnwrap()));
     }
 
     private static Opt<Code> entryDrop(

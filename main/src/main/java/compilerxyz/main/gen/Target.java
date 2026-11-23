@@ -78,6 +78,7 @@ public interface Target {
             CodeValue body,
             Opt<TryCatchClause> catch_,
             Opt<JumpKey> catchHandler,
+            Opt<Type> resultType,
             Opt<Code> finallyNormal);
 
     EResult<CodeValue> targetMatch(
