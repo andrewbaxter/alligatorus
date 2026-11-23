@@ -243,7 +243,11 @@ public final class T0248JoinTest {
                 "is_some");
     }
 
-    private static TList<SourceExpr> arrivalType(TestMbShorthand e, String name) {
+    static SourceExpr mergeToDeclared(TestMbShorthand e) {
+        return e.seq(mark(e, " merged"), e.ret(e.eresultOk(e.mb.evalType(), e.fld(e.v("inner"), "merge_to"))));
+    }
+
+    private static TList<SourceExpr> arrivalType(TestMbShorthand e, String name, SourceExpr mergeBody) {
         var mb = e.mb;
         var o = "o_" + name;
         return TList.of(
@@ -264,11 +268,7 @@ public final class T0248JoinTest {
                         e.p("cast_from", e.seq(mark(e, " entered"), e.ret(reinterpretAs(e, e.v("outer"))))),
                         e.p("can_cast_to", hasStringAspect(e, argField(e, "dest_type"))),
                         e.p("cast_to", e.seq(mark(e, " cast"), e.ret(reinterpretAs(e, argField(e, "dest_type"))))),
-                        e.p(
-                                "merge",
-                                e.seq(
-                                        mark(e, " merged"),
-                                        e.ret(e.eresultOk(mb.evalType(), e.fld(e.v("inner"), "merge_to"))))),
+                        e.p("merge", mergeBody),
                         e.p("is_equal", e.b(false))));
     }
 
@@ -278,32 +278,52 @@ public final class T0248JoinTest {
                 e.rec(e.p("name", e.s(name)), e.p("trace", e.v("trace")), e.p("merge_to", e.mb.typesString())));
     }
 
-    private static SourceExpr typed(TestMbShorthand e, String value, String typeKey) {
+    static SourceExpr typed(TestMbShorthand e, String value, String typeKey) {
         return e.mb.as(e.mb.as(e.s(value), e.mb.typesString()), e.fld(e.v("ts"), typeKey));
     }
 
-    @Test
-    public void test00600InLanguageMergeDrivesTheLanding() {
-        var e = new TestMbShorthand();
-        var mb = e.mb;
+    static SourceExpr arrivalTypes(TestMbShorthand e, SourceExpr mergeBody) {
         var parts = new TList<SourceExpr>();
         parts.add(e.let("d", e.define()));
-        parts.addAll(arrivalType(e, "Left"));
-        parts.addAll(arrivalType(e, "Right"));
+        parts.addAll(arrivalType(e, "Left", mergeBody));
+        parts.addAll(arrivalType(e, "Right", mergeBody));
         parts.add(e.finish(e.v("d")));
         parts.add(e.ret(e.rec(e.p("left", e.fld(e.v("o_Left"), "new")), e.p("right", e.fld(e.v("o_Right"), "new")))));
-        var types = e.lower(e.seq(
+        return e.lower(e.seq(
                 e.let("trace", e.strList()),
                 e.let("ns", e.lower(e.seq(parts.toArray(SourceExpr[]::new)))),
                 e.ret(e.rec(
                         e.p("a", arrivalInstance(e, "left", "a")),
                         e.p("b", arrivalInstance(e, "right", "b")),
                         e.p("trace", e.v("trace"))))));
+    }
+
+    @Test
+    public void test00600InLanguageMergeDrivesTheLanding() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
         var messages = run(
-                e.let("ts", types),
+                e.let("ts", arrivalTypes(e, mergeToDeclared(e))),
                 e.let("r", e.ifElse(dynTrue(mb), typed(e, "x", "a"), typed(e, "y", "b"))),
                 e.call(mb.log(), e.v("r")),
                 e.call(mb.log(), e.join(e.fld(e.v("ts"), "trace"), ",")));
         assertIterableEquals(TList.of("x", "a entered,b entered,a merged,a cast,b cast"), messages);
+    }
+
+    @Test
+    public void test00610InLanguageMergeDefaultWithNoOtherTypesRefused() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var mergeDefaultWithNoOthers = e.ret(e.call(
+                mb.builtin("eval", "type_merge_default"),
+                e.rec(
+                        e.p("xx", argField(e, "xx")),
+                        e.p("loc", argField(e, "loc")),
+                        e.p("self", e.v("outer")),
+                        e.p("others", e.listNew(mb.evalType())))));
+        assertRefused(
+                e.let("ts", arrivalTypes(e, mergeDefaultWithNoOthers)),
+                e.let("r", e.ifElse(dynTrue(mb), typed(e, "x", "a"), typed(e, "y", "b"))),
+                e.call(mb.log(), e.v("r")));
     }
 }

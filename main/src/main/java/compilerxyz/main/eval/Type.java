@@ -29,7 +29,7 @@ public interface Type {
     EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others);
 
     static EResult<Type> typeMergeDefault(ExprContext xx, QExprId loc, Type self, TList<Type> others) {
-        if (others.isEmpty()) throw new IllegalArgumentException("typeMergeDefault: no other types");
+        if (others.isEmpty()) return EResult.err(loc, "type_merge_default: no other types to merge with");
         var all = new TList<Type>(others.size() + 1);
         all.add(self);
         all.addAll(others);
