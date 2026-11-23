@@ -26,7 +26,7 @@ public final class T0160EvenOddTest {
 
     private static SourceExpr unwrapCv(TestMb mb, SourceExpr cv) {
         return mb.call(
-                mb.evalCodevalue(),
+                mb.evalCodeValue(),
                 mb.recordOf(TList.of(
                         new TestMb.RecordPair("code", mb.field(cv, mb.str("code"))),
                         new TestMb.RecordPair(
@@ -70,15 +70,15 @@ public final class T0160EvenOddTest {
 
     private static SourceExpr castFromPassthrough(TestMb mb) {
         return mb.call(
-                mb.field(mb.call(mb.typesEresult(), mb.typesCve()), mb.str("ok")),
+                mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("ok")),
                 mb.field(mb.scopeUse("arg"), mb.str("cv")));
     }
 
     private static SourceExpr evenOddAddWrapped(TestMb mb, SourceExpr parity) {
         return mb.call(
-                mb.field(mb.call(mb.typesEresult(), mb.typesCve()), mb.str("ok")),
+                mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("ok")),
                 mb.call(
-                        mb.evalCodevalue(),
+                        mb.evalCodeValue(),
                         mb.recordOf(TList.of(
                                 new TestMb.RecordPair("code", mb.field(mb.scopeUse("sum_cv_"), mb.str("code"))),
                                 new TestMb.RecordPair(
@@ -1028,7 +1028,7 @@ public final class T0160EvenOddTest {
                                                                                                                                 mb
                                                                                                                                         .call(
                                                                                                                                                 mb
-                                                                                                                                                        .evalCodevalue(),
+                                                                                                                                                        .evalCodeValue(),
                                                                                                                                                 mb
                                                                                                                                                         .recordOf(
                                                                                                                                                                 TList
@@ -1599,14 +1599,14 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                                 .str(
                                                                                                                                                                                                                                                                                                         "ok")),
                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                 .call(
                                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                                .evalCodevalue(),
+                                                                                                                                                                                                                                                                                                .evalCodeValue(),
                                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                                 .recordOf(
                                                                                                                                                                                                                                                                                                         TList
@@ -1766,7 +1766,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                 .str(
                                                                                                                                                                                                                                                                         "err")),
@@ -2425,7 +2425,7 @@ public final class T0160EvenOddTest {
                                                                                                                                         mb
                                                                                                                                                 .call(
                                                                                                                                                         mb
-                                                                                                                                                                .evalCodevalue(),
+                                                                                                                                                                .evalCodeValue(),
                                                                                                                                                         mb
                                                                                                                                                                 .recordOf(
                                                                                                                                                                         TList
@@ -3038,7 +3038,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                                 mb
                                                                                                                                                                                                                                                                                         .typesEresult(),
                                                                                                                                                                                                                                                                                 mb
-                                                                                                                                                                                                                                                                                        .typesCve()),
+                                                                                                                                                                                                                                                                                        .typesCodeValue()),
                                                                                                                                                                                                                                                                 mb
                                                                                                                                                                                                                                                                         .str(
                                                                                                                                                                                                                                                                                 "err")),
@@ -3490,7 +3490,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                 .str(
                                                                                                                                                                                                                                                                         "err")),
@@ -3575,7 +3575,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                         mb
                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                         mb
-                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                         mb
                                                                                                                                                                                 .str(
                                                                                                                                                                                         "err")),
@@ -3612,7 +3612,7 @@ public final class T0160EvenOddTest {
                                                                                                                 mb
                                                                                                                         .builtin(
                                                                                                                                 "eval",
-                                                                                                                                "codevalue_no_value"),
+                                                                                                                                "code_value_no_value"),
                                                                                                                 mb
                                                                                                                         .field(
                                                                                                                                 mb

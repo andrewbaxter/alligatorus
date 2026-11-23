@@ -49,7 +49,7 @@ public final class T0244AspectReferenceTest {
 
     private static SourceExpr bindEr(
             TestMbShorthand e, String key, SourceExpr base, Function<SourceExpr, SourceExpr> k) {
-        return e.mb.matchEr(base, key, k.apply(e.v(key)), errs -> e.eresultErrs(e.mb.typesCve(), errs));
+        return e.mb.matchEr(base, key, k.apply(e.v(key)), errs -> e.eresultErrs(e.mb.typesCodeValue(), errs));
     }
 
     private static SourceExpr constInt(TestMbShorthand e, double value) {
@@ -67,8 +67,8 @@ public final class T0244AspectReferenceTest {
                 "after",
                 aspectCall(e, "read", e.p("cv", ref)),
                 after -> e.eresultOk(
-                        e.mb.typesCve(),
-                        e.call(e.mb.evalCodevalue(), e.rec(e.p("code", code), e.p("value", cveValue(e, after))))));
+                        e.mb.typesCodeValue(),
+                        e.call(e.mb.evalCodeValue(), e.rec(e.p("code", code), e.p("value", cveValue(e, after))))));
     }
 
     private static void constFunc(TList<SourceExpr> out, TestMbShorthand e, String name, SourceExpr body) {
@@ -158,9 +158,9 @@ public final class T0244AspectReferenceTest {
                         le,
                         MUT,
                         le.eresultOk(
-                                le.mb.typesCve(),
+                                le.mb.typesCodeValue(),
                                 le.call(
-                                        le.mb.evalCodevalue(),
+                                        le.mb.evalCodeValue(),
                                         le.rec(
                                                 le.p("code", le.call(le.mb.builtin("eval", "code_none"), loc(le))),
                                                 le.p("value", cveValue(le, le.fld(le.v("arg"), "argument"))))))));

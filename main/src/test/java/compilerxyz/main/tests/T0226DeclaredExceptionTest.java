@@ -48,7 +48,7 @@ public final class T0226DeclaredExceptionTest {
         return e.ifElse(
                 e.fld(e.call(e.fld(e.v("arg"), "argument", "value"), e.tup()), "is_some"),
                 e.mb.throw_(e.s("boom")),
-                e.eresultOk(e.mb.typesCve(), e.fld(e.v("arg"), "argument")));
+                e.eresultOk(e.mb.typesCodeValue(), e.fld(e.v("arg"), "argument")));
     }
 
     @Test

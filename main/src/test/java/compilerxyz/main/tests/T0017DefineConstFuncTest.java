@@ -33,7 +33,9 @@ public final class T0017DefineConstFuncTest {
                         le.let("d", le.define()),
                         le.let("ident", le.callM(le.v("d"), "const_func", le.s("ident"))),
                         constFuncImpl(
-                                le, le.v("ident"), le.eresultOk(le.mb.typesCve(), le.fld(le.v("arg"), "argument"))),
+                                le,
+                                le.v("ident"),
+                                le.eresultOk(le.mb.typesCodeValue(), le.fld(le.v("arg"), "argument"))),
                         le.let("via", le.callM(le.v("d"), "const_func", le.s("via"))),
                         constFuncImpl(
                                 le,

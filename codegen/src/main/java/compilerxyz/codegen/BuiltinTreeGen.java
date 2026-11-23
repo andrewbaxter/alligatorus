@@ -153,14 +153,14 @@ public final class BuiltinTreeGen {
                             "type",
                             "aspect",
                             "codedyn",
-                            "cve")),
+                            "code_value")),
             new Pair<>(
                     "eval",
                     IList.of(
                             "aspect_lookup",
                             "cast_value",
                             "const_eval",
-                            "codevalue",
+                            "code_value",
                             "str_to_json",
                             "constkey_to_str",
                             "gen_binding_name",

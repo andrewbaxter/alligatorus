@@ -227,7 +227,7 @@ public final class T0120ImplTypeTest {
                                                                                 mb.field(
                                                                                         mb.call(
                                                                                                 mb.typesEresult(),
-                                                                                                mb.typesCve()),
+                                                                                                mb.typesCodeValue()),
                                                                                         mb.str("ok")),
                                                                                 mb.field(
                                                                                         mb.scopeUse("arg"),

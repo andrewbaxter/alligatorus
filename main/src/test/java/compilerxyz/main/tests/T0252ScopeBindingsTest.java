@@ -124,7 +124,7 @@ public final class T0252ScopeBindingsTest {
                 mb,
                 classify,
                 "use",
-                mb.return_(mb.eresultCveOk(mb.call(mb.builtin("eval", "codevalue_no_value"), logCode))));
+                mb.return_(mb.eresultCveOk(mb.call(mb.builtin("eval", "code_value_no_value"), logCode))));
         var drop = scan(
                 mb,
                 classify,

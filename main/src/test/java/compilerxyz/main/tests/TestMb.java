@@ -255,7 +255,7 @@ public final class TestMb {
     }
 
     public SourceExpr eresultCveOk(SourceExpr value) {
-        return call(field(call(typesEresult(), typesCve()), str("ok")), value);
+        return call(field(call(typesEresult(), typesCodeValue()), str("ok")), value);
     }
 
     public SourceExpr useValue(SourceExpr useResult) {
@@ -436,8 +436,8 @@ public final class TestMb {
         return builtin("eval", "bind_result");
     }
 
-    public SourceExpr evalCodevalue() {
-        return builtin("eval", "codevalue");
+    public SourceExpr evalCodeValue() {
+        return builtin("eval", "code_value");
     }
 
     public SourceExpr evalConstEval() {
@@ -465,7 +465,7 @@ public final class TestMb {
     public SourceExpr evalRetag(SourceExpr loc, SourceExpr cv, SourceExpr type) {
         var value = field(call(field(scopeUse("__retag_cv"), str("value")), tupleOf()), str("value"));
         var retagged = call(
-                evalCodevalue(),
+                evalCodeValue(),
                 recordOf(TList.of(
                         new RecordPair("code", field(scopeUse("__retag_cv"), str("code"))),
                         new RecordPair(
@@ -508,8 +508,8 @@ public final class TestMb {
         return builtin("types", "constkey");
     }
 
-    public SourceExpr typesCve() {
-        return builtin("types", "cve");
+    public SourceExpr typesCodeValue() {
+        return builtin("types", "code_value");
     }
 
     public SourceExpr typesEresult() {
