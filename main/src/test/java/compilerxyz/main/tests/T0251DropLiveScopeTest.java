@@ -172,14 +172,12 @@ public final class T0251DropLiveScopeTest {
                             new TestMb.RecordPair(
                                     "tag",
                                     (mb.call(mb.field(inner(mb, "uses"), mb.str("to_string")), mb.tupleOf()))))));
-            var emptyCode = mb.field(
-                    mb.erValue(mb.call(
-                            mb.evalConstEval(),
-                            mb.recordOf(TList.of(
-                                    new TestMb.RecordPair("xx", arg(mb, "xx")),
-                                    new TestMb.RecordPair("loc", arg(mb, "loc")),
-                                    new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString()))))))),
-                    mb.str("code"));
+            var emptyValue = mb.erValue(mb.call(
+                    mb.evalConstEval(),
+                    mb.recordOf(TList.of(
+                            new TestMb.RecordPair("xx", arg(mb, "xx")),
+                            new TestMb.RecordPair("loc", arg(mb, "loc")),
+                            new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString())))))));
             rootUse = mb.seqOf(
                     (mb.pipe(
                             arg(mb, "setter"),
@@ -198,12 +196,7 @@ public final class T0251DropLiveScopeTest {
                                                             mb.field(optSetterType(mb), mb.str("some")),
                                                             arg(mb, "setter"))))),
                                     new TestMb.RecordPair("drop_modified", mb.bool(false)))))),
-                    mb.return_(mb.eresultCveOk(mb.erValue(mb.call(
-                            mb.evalCodevalueDynamic(),
-                            mb.recordOf(TList.of(
-                                    new TestMb.RecordPair("loc", arg(mb, "loc")),
-                                    new TestMb.RecordPair("code", emptyCode),
-                                    new TestMb.RecordPair("type", holdType))))))));
+                    mb.return_(mb.eresultCveOk(mb.evalRetag(arg(mb, "loc"), emptyValue, holdType))));
         }
         SourceExpr rootDrop;
         {

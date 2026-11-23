@@ -29,12 +29,8 @@ import compilerxyz.main.eval.ScopeLevel;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
-import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynRuntime;
-import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.dynamic.JavaBytecodeUtils;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.ExprMatchBranch;
 import compilerxyz.main.eval.expr.ExprRecordEntry;
@@ -95,22 +91,6 @@ import java.util.ArrayList;
 
 public final class BuiltinBodies {
     private BuiltinBodies() {}
-
-    @BuiltinPath(value = "eval.codevalue_dynamic", scopeId = 5039L)
-    public static EResult<CodeValue> codevalueDynamic(QExprId loc, Code code, Type type) {
-        Opt<CodeDynamic> dyn;
-        switch (CodeDynamic.castOpt(loc, code)) {
-            case EResult.Ok<Opt<CodeDynamic>> ok -> dyn = ok.value();
-            case EResult.Failed<Opt<CodeDynamic>> f -> {
-                return f.failedReerr();
-            }
-        }
-        var out = dyn.optIsSome() ? JavaBytecodeUtils.lastOut(dyn.optUnwrap()) : Opt.<JavaBytecodeReg>none();
-        if (out.optIsNone()) {
-            return EResult.err(loc, "codevalue_dynamic: code defines no value");
-        }
-        return EResult.ok(DynUtil.regToValue(dyn.optUnwrap(), out.optUnwrap(), type));
-    }
 
     @BuiltinPath(value = "eval.value_dynamic", scopeId = 5040L)
     @BuiltinEvalContext

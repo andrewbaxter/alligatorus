@@ -17,7 +17,6 @@ import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
 import compilerxyz.main.eval.value.TypeForms;
@@ -163,11 +162,7 @@ public record TypeBoolDynamic() implements Aspect, Type {
         if (boolConstOpt.optIsSome()) {
             boolean boolVal =
                     boolConstOpt.optUnwrap().aspectBoolConstGet(cv.value().optUnwrap());
-            var b = new JavaBytecodeBuilder(loc);
-            var carryRes = b.addCode(loc, cv.code());
-            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var raw = b.constBool(boolVal);
-            return EResult.ok(DynUtil.regToValueConst(b.code(), cv.code(), raw, this, boolVal));
+            return EResult.ok(DynUtil.constValue(cv.code(), this, boolVal));
         }
         return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
     }

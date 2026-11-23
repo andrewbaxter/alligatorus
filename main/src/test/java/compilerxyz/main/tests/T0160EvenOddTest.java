@@ -3598,52 +3598,19 @@ public final class T0160EvenOddTest {
                                                                                         new TestMb.RecordPair(
                                                                                                 "use",
                                                                                                 mb.eresultCveOk(
-                                                                                                        mb.matchEr(
-                                                                                                                mb.call(
-                                                                                                                        mb
-                                                                                                                                .evalCodevalueDynamic(),
-                                                                                                                        mb
-                                                                                                                                .recordOf(
-                                                                                                                                        TList
-                                                                                                                                                .of(
-                                                                                                                                                        new TestMb
-                                                                                                                                                                .RecordPair(
-                                                                                                                                                                "loc",
-                                                                                                                                                                mb
-                                                                                                                                                                        .field(
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .scopeUse(
-                                                                                                                                                                                                "arg"),
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .str(
-                                                                                                                                                                                                "loc"))),
-                                                                                                                                                        new TestMb
-                                                                                                                                                                .RecordPair(
-                                                                                                                                                                "code",
-                                                                                                                                                                mb
-                                                                                                                                                                        .field(
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .scopeUse(
-                                                                                                                                                                                                "arg"),
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .str(
-                                                                                                                                                                                                "code"))),
-                                                                                                                                                        new TestMb
-                                                                                                                                                                .RecordPair(
-                                                                                                                                                                "type",
-                                                                                                                                                                mb
-                                                                                                                                                                        .scopeUse(
-                                                                                                                                                                                "outer"))))),
-                                                                                                                "__cvd",
+                                                                                                        mb.call(
                                                                                                                 mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "__cvd"),
-                                                                                                                errs ->
-                                                                                                                        mb
-                                                                                                                                .panic(
-                                                                                                                                        mb
-                                                                                                                                                .str(
-                                                                                                                                                        "codevalue_dynamic failed"))))),
+                                                                                                                        .builtin(
+                                                                                                                                "eval",
+                                                                                                                                "codevalue_no_value"),
+                                                                                                                mb
+                                                                                                                        .field(
+                                                                                                                                mb
+                                                                                                                                        .scopeUse(
+                                                                                                                                                "arg"),
+                                                                                                                                mb
+                                                                                                                                        .str(
+                                                                                                                                                "code"))))),
                                                                                         new TestMb.RecordPair(
                                                                                                 "fork",
                                                                                                 mb.scopeUse("outer")),

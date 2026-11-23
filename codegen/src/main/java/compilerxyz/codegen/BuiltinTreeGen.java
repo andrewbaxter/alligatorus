@@ -161,7 +161,6 @@ public final class BuiltinTreeGen {
                             "cast_value",
                             "const_eval",
                             "codevalue",
-                            "codevalue_dynamic",
                             "str_to_json",
                             "constkey_to_str",
                             "gen_binding_name",

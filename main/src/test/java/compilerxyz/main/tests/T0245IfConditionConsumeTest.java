@@ -15,9 +15,7 @@ public final class T0245IfConditionConsumeTest {
     }
 
     private static SourceExpr codevalueAs(TestMbShorthand e, SourceExpr type) {
-        return e.call(
-                e.mb.evalCodevalueDynamic(),
-                e.rec(e.p("loc", argField(e, "loc")), e.p("code", argField(e, "cv", "code")), e.p("type", type)));
+        return e.eresultOk(e.mb.typesCve(), e.mb.evalRetag(argField(e, "loc"), argField(e, "cv"), type));
     }
 
     private static SourceExpr mark(TestMbShorthand e, String suffix) {
@@ -25,7 +23,7 @@ public final class T0245IfConditionConsumeTest {
     }
 
     private static TList<SourceExpr> tracingType(
-            TestMbShorthand e, String definer, String name, SourceExpr castFrom, SourceExpr castTo) {
+            TestMbShorthand e, String definer, String name, SourceExpr aspect, SourceExpr castFrom, SourceExpr castTo) {
         var mb = e.mb;
         var o = "o_" + name;
         return TList.of(
@@ -36,7 +34,7 @@ public final class T0245IfConditionConsumeTest {
                         mb.evalType(),
                         e.p("artifact_exporter", mb.artifactExporterImpl(o)),
                         e.p("desc", e.s(name)),
-                        e.p("aspect", e.optNone(mb.typesAspect())),
+                        e.p("aspect", aspect),
                         e.p("can_cast_from", e.b(true)),
                         e.p("cast_from", castFrom),
                         e.p("can_cast_to", e.b(true)),
@@ -69,12 +67,14 @@ public final class T0245IfConditionConsumeTest {
                 e,
                 "d",
                 "Cond",
+                mb.aspectDelegateDynamic(mb.typesBool()),
                 codevalueAs(e, e.v("outer")),
                 e.seq(mark(e, " consumed"), e.ret(codevalueAs(e, mb.typesBool())))));
         constructorParts.addAll(tracingType(
                 e,
                 "d",
                 "Mark",
+                e.optNone(mb.typesAspect()),
                 e.seq(mark(e, " evaluated"), e.ret(e.eresultOk(mb.typesCve(), argField(e, "cv")))),
                 mb.panic(e.s("Mark.cast_to unreachable"))));
         constructorParts.add(e.finish(e.v("d")));

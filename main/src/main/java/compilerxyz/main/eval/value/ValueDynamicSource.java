@@ -18,4 +18,6 @@ public sealed interface ValueDynamicSource permits ValueDynamicSource.Slot, Valu
 
     record Field(ValueDynamicSource base, JavaInternalName klass, String field, JavaDataDescriptor desc)
             implements ValueDynamicSourceJvm {}
+
+    record Constant(Object value) implements ValueDynamicSourceJvm {}
 }

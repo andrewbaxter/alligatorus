@@ -67,12 +67,6 @@ public final class JavaConstArray {
                 buf.get(out);
                 return out;
             }
-            case "C" -> {
-                var buf = ByteBuffer.wrap(decoder.decode(payload)).asCharBuffer();
-                var out = new char[buf.remaining()];
-                buf.get(out);
-                return out;
-            }
             case "I" -> {
                 var buf = ByteBuffer.wrap(decoder.decode(payload)).asIntBuffer();
                 var out = new int[buf.remaining()];

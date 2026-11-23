@@ -45,6 +45,7 @@ public record AspectSetSourceUnionDynamic(TypeSourceUnionDynamic type) implement
             }
             case ValueDynamicSource.Field field -> {}
             case ValueDynamicSource.Reg r -> {}
+            case ValueDynamicSource.Constant c -> {}
         }
         return out;
     }

@@ -1,7 +1,6 @@
 package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.main.eval.BindingId;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -23,22 +22,6 @@ public final class JavaBytecodeUtils {
             case Opcodes.ILOAD, Opcodes.LLOAD, Opcodes.FLOAD, Opcodes.DLOAD, Opcodes.ALOAD -> true;
             case Opcodes.ISTORE, Opcodes.LSTORE, Opcodes.FSTORE, Opcodes.DSTORE, Opcodes.ASTORE -> false;
             default -> throw new IllegalArgumentException("not a local variable opcode: " + opcode);
-        };
-    }
-
-    public static Opt<JavaBytecodeReg> lastOut(JavaBytecode bc) {
-        return switch (bc) {
-            case CodeDynamic cd -> lastOut(cd.code());
-            case JavaBytecodeSequence seq -> {
-                for (int i = seq.children.size() - 1; i >= 0; i--) {
-                    var found = lastOut(seq.children.get(i));
-                    if (found.optIsSome()) yield found;
-                }
-                yield Opt.none();
-            }
-            case JavaBytecodeInsn n -> n.out;
-            case JavaBytecodeGuarded g -> lastOut(g.inner);
-            default -> Opt.none();
         };
     }
 

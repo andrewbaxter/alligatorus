@@ -31,6 +31,11 @@ public final class T0253RecordFieldBeforeLabeledTest {
         return mb.labeled("out", e.ifElse(dynTrue(mb), mb.return_("out", lng(mb, 1)), lng(mb, 2)));
     }
 
+    private static SourceExpr logging(TestMbShorthand e, String tag, double value) {
+        var mb = e.mb;
+        return mb.labeled("eff", e.seq(e.call(mb.log(), e.s(tag)), mb.return_("eff", lng(mb, value))));
+    }
+
     @Test
     public void test00000TupleFieldBeforeLabeledField() {
         var e = new TestMbShorthand();
@@ -66,6 +71,61 @@ public final class T0253RecordFieldBeforeLabeledTest {
                 logStr(e, e.fld(e.v("r"), "st")),
                 logStr(e, e.fld(e.v("r"), "lvl")));
         assertIterableEquals(TList.of("5", "1"), messages);
+    }
+
+    @Test
+    public void test00030LoggingFieldBeforeLabeledField() {
+        var e = new TestMbShorthand();
+        var messages = run(
+                e.let("r", e.rec(e.p("st", logging(e, "st", 5)), e.p("lvl", earlyReturn(e)))),
+                logStr(e, e.fld(e.v("r"), "st")),
+                logStr(e, e.fld(e.v("r"), "lvl")));
+        assertIterableEquals(TList.of("st", "5", "1"), messages);
+    }
+
+    @Test
+    public void test00031LoggingElementBeforeLabeledElement() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var messages = run(
+                e.let("r", e.tup(logging(e, "st", 5), earlyReturn(e))),
+                logStr(e, mb.field(e.v("r"), mb.num(0))),
+                logStr(e, mb.field(e.v("r"), mb.num(1))));
+        assertIterableEquals(TList.of("st", "5", "1"), messages);
+    }
+
+    @Test
+    public void test00032ConstantFieldsAroundLoggingFieldBeforeLabeledField() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var messages = run(
+                e.let(
+                        "r",
+                        e.rec(
+                                e.p("c", e.dstr("c")),
+                                e.p("st", logging(e, "st", 6)),
+                                e.p("n", lng(mb, 7)),
+                                e.p("lvl", earlyReturn(e)))),
+                e.call(mb.log(), e.fld(e.v("r"), "c")),
+                logStr(e, e.fld(e.v("r"), "st")),
+                logStr(e, e.fld(e.v("r"), "n")),
+                logStr(e, e.fld(e.v("r"), "lvl")));
+        assertIterableEquals(TList.of("st", "c", "6", "7", "1"), messages);
+    }
+
+    @Test
+    public void test00033LoggingFieldsBeforeLabeledFieldRunInSourceOrder() {
+        var e = new TestMbShorthand();
+        var messages = run(
+                e.let(
+                        "r",
+                        e.rec(
+                                e.p("a", logging(e, "a", 1)),
+                                e.p("b", logging(e, "b", 2)),
+                                e.p("lvl", earlyReturn(e)),
+                                e.p("c", logging(e, "c", 3)))),
+                logStr(e, e.fld(e.v("r"), "c")));
+        assertIterableEquals(TList.of("a", "b", "c", "3"), messages);
     }
 
     private static TList<String> runDeclared(TestMbShorthand e, boolean lvlFirst) {
@@ -132,6 +192,34 @@ public final class T0253RecordFieldBeforeLabeledTest {
                                 "inner",
                                 e.rec(e.p("st", stWithList(e, dynamicElements)), e.p("lvl", lvlExiting(e, exits)))),
                         mb.return_("m", e.fld(e.v("inner"), "lvl"))));
+    }
+
+    private static SourceExpr exitAcrossRecordLogging(TestMbShorthand e, boolean exits) {
+        var mb = e.mb;
+        return mb.labeled(
+                "m",
+                e.seq(
+                        e.let(
+                                "inner",
+                                e.rec(
+                                        e.p("st", stWithList(e, false)),
+                                        e.p("note", logging(e, "note", 5)),
+                                        e.p("lvl", lvlExiting(e, exits)))),
+                        mb.return_("m", e.fld(e.v("inner"), "lvl"))));
+    }
+
+    @Test
+    public void test00207LoggingFieldBeforeExitAcrossRecord() {
+        var e = new TestMbShorthand();
+        var messages = run(e.let("r", exitAcrossRecordLogging(e, false)), logStr(e, e.v("r")));
+        assertIterableEquals(TList.of("note", "1"), messages);
+    }
+
+    @Test
+    public void test00208LoggingFieldDroppedByExitAcrossRecord() {
+        var e = new TestMbShorthand();
+        var messages = run(e.let("r", exitAcrossRecordLogging(e, true)), logStr(e, e.v("r")));
+        assertIterableEquals(TList.of("note", "9"), messages);
     }
 
     private static SourceExpr exitAcrossTuple(TestMbShorthand e, boolean exits) {
