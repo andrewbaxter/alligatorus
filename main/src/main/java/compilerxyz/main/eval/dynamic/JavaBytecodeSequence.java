@@ -24,12 +24,12 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TOrderedMap;
 import compilerxyz.prelude.util.TSet;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 import org.objectweb.asm.Label;
@@ -56,10 +56,32 @@ import org.objectweb.asm.tree.VarInsnNode;
 public final class JavaBytecodeSequence implements JavaBytecode {
     public TList<CodeDynamic> children = new TList<>();
 
-    private static final int CHUNK_BUDGET = 32000;
+    private static final int CHUNK_COST_TARGET = 32000;
     private static final int METHOD_LIMIT = 65535;
-    private static final int FRAME_LOAD_COST = 10;
-    private static final int FRAME_STORE_COST = 14;
+    private static final int CHUNK_FRAME_ALOAD = 2;
+    private static final int INT_CONST_MAX = 3;
+    private static final int ARRAY_ACCESS = 1;
+    private static final int STACK_OP = 1;
+    private static final int CHECKCAST_SIZE = 3;
+    private static final int LONG_BITS_CODEC_MAX = 4;
+    private static final int FRAME_LOAD_REF = CHUNK_FRAME_ALOAD + INT_CONST_MAX + ARRAY_ACCESS + CHECKCAST_SIZE;
+    private static final int FRAME_LOAD_PRIM = CHUNK_FRAME_ALOAD + INT_CONST_MAX + ARRAY_ACCESS + LONG_BITS_CODEC_MAX;
+    private static final int FRAME_LOAD_COST = Math.max(FRAME_LOAD_REF, FRAME_LOAD_PRIM);
+    private static final int FRAME_STORE_REF = CHUNK_FRAME_ALOAD + STACK_OP + INT_CONST_MAX + STACK_OP + ARRAY_ACCESS;
+    private static final int FRAME_STORE_PRIM = LONG_BITS_CODEC_MAX
+            + CHUNK_FRAME_ALOAD
+            + STACK_OP
+            + STACK_OP
+            + INT_CONST_MAX
+            + STACK_OP
+            + STACK_OP
+            + ARRAY_ACCESS;
+    private static final int FRAME_STORE_COST = Math.max(FRAME_STORE_REF, FRAME_STORE_PRIM);
+    private static final int SWITCH_OPCODE = 1;
+    private static final int SWITCH_PAD_MAX = 3;
+    private static final int SWITCH_OPERAND = 4;
+    private static final int TABLESWITCH_FIXED_MAX = SWITCH_OPCODE + SWITCH_PAD_MAX + 3 * SWITCH_OPERAND;
+    private static final int LOOKUPSWITCH_FIXED_MAX = SWITCH_OPCODE + SWITCH_PAD_MAX + 2 * SWITCH_OPERAND;
     private static final JavaDataDescriptor DESC_FRAME_REFS = JvmConstants.DESC_OBJECT.arrayOf();
     private static final JavaDataDescriptor DESC_FRAME_PRIMS = JavaDataDescriptor.DESC_LONG.arrayOf();
     private static final JavaMethodDescriptor CHUNK_DESC = JavaMethodDescriptor.fromParts(
@@ -121,9 +143,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     public static final class Layout {
         private final TList<Item> flat;
-        private final LinkedHashMap<JavaBytecodeReg, RegInfo> infos;
+        private final TOrderedMap<JavaBytecodeReg, RegInfo> infos;
         private final IdentityHashMap<JumpKey, Integer> landIndex;
-        private final LinkedHashMap<JumpKey, TList<JavaBytecodeReg>> landParams;
+        private final TOrderedMap<JumpKey, TList<JavaBytecodeReg>> landParams;
         private final IdentityHashMap<JumpKey, Boolean> handlerKeys;
         private final int[] chainStart;
         private final TMap<Integer, TList<Prefix>> prefixes;
@@ -135,9 +157,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
         private Layout(
                 TList<Item> flat,
-                LinkedHashMap<JavaBytecodeReg, RegInfo> infos,
+                TOrderedMap<JavaBytecodeReg, RegInfo> infos,
                 IdentityHashMap<JumpKey, Integer> landIndex,
-                LinkedHashMap<JumpKey, TList<JavaBytecodeReg>> landParams,
+                TOrderedMap<JumpKey, TList<JavaBytecodeReg>> landParams,
                 IdentityHashMap<JumpKey, Boolean> handlerKeys,
                 int[] chainStart,
                 TMap<Integer, TList<Prefix>> prefixes,
@@ -433,11 +455,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 var nextBarriers = Arrays.copyOf(barriers, Math.max(barriers.length, layout.baseIndex[n] + 1));
                 boolean added = false;
                 int start = 0;
-                while (cost[n] - cost[start] > CHUNK_BUDGET) {
+                while (cost[n] - cost[start] > CHUNK_COST_TARGET) {
                     int clean = -1;
                     int any = -1;
                     for (int c = n - 1; c > start; c--) {
-                        if (forbidden[c] || cost[c] - cost[start] > CHUNK_BUDGET) continue;
+                        if (forbidden[c] || cost[c] - cost[start] > CHUNK_COST_TARGET) continue;
                         if (any < 0) any = c;
                         if (!pending[c]) {
                             clean = c;
@@ -446,8 +468,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     }
                     int cut = clean >= 0 ? clean : any;
                     if (cut < 0) {
-                        throw new IllegalStateException("method body cannot be split: one item exceeds " + CHUNK_BUDGET
-                                + " bytes after item " + start + "\n" + listing(flat, Math.min(n - 1, start + 1)));
+                        throw new IllegalStateException("method body cannot be split: one item exceeds "
+                                + CHUNK_COST_TARGET + " bytes after item " + start + "\n"
+                                + listing(flat, Math.min(n - 1, start + 1)));
                     }
                     if (clean < 0) {
                         nextBarriers[layout.baseIndex[cut]] = true;
@@ -461,11 +484,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     continue;
                 }
                 var plan = new Chunking(layout, starts, indexedSlots);
+                var parts = new TList<Emitted>(starts.size());
                 for (int k = 0; k < starts.size(); k++) {
                     var part = emit(
                             layout,
                             starts.get(k),
-                            chunkEnd(starts, k, n),
+                            k + 1 < starts.size() ? starts.get(k + 1) : n,
                             TList.of(),
                             refs,
                             Opt.some(new Part(plan, k)));
@@ -475,6 +499,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         throw new IllegalStateException(
                                 "chunk " + k + " exceeds the method size limit after splitting: " + size + " bytes");
                     }
+                    parts.add(part);
                 }
                 int entryLocal = paramIndexes.isEmpty()
                         ? 0
@@ -563,13 +588,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             + out.name().value() + " with " + starts.size() + " chunks");
                 }
                 for (int k = 0; k < starts.size(); k++) {
-                    var part = emit(
-                            layout,
-                            starts.get(k),
-                            chunkEnd(starts, k, n),
-                            TList.of(),
-                            refs,
-                            Opt.some(new Part(plan, k)));
+                    var part = parts.get(k);
                     var chunkName = name + "$" + k;
                     var chunkContext = context + "$" + k;
                     var partPool = JavaClassPool.ofMethod(chunkName, CHUNK_DESC, part.node());
@@ -599,10 +618,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
             throw new IllegalStateException("bytecode rendering failed for " + context + ":\n" + dump, e);
         }
-    }
-
-    private static int chunkEnd(TList<Integer> starts, int k, int n) {
-        return k + 1 < starts.size() ? starts.get(k + 1) : n;
     }
 
     private static void frameLoad(
@@ -664,8 +679,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             case JumpInsnNode n -> 3;
             case LdcInsnNode n -> 3;
             case IincInsnNode n -> n.var < 256 && n.incr >= Byte.MIN_VALUE && n.incr <= Byte.MAX_VALUE ? 3 : 6;
-            case TableSwitchInsnNode n -> 19 + 4 * n.labels.size();
-            case LookupSwitchInsnNode n -> 15 + 8 * n.keys.size();
+            case TableSwitchInsnNode n -> TABLESWITCH_FIXED_MAX + 4 * n.labels.size();
+            case LookupSwitchInsnNode n -> LOOKUPSWITCH_FIXED_MAX + 2 * SWITCH_OPERAND * n.keys.size();
             case MultiANewArrayInsnNode n -> 4;
             default ->
                 throw new IllegalStateException(
@@ -839,16 +854,16 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             baseIndex[flat.size()] = b;
         }
 
-        var infos = new LinkedHashMap<JavaBytecodeReg, RegInfo>();
+        var infos = new TOrderedMap<JavaBytecodeReg, RegInfo>();
         var landIndex = new IdentityHashMap<JumpKey, Integer>();
-        var landParams = new LinkedHashMap<JumpKey, TList<JavaBytecodeReg>>();
+        var landParams = new TOrderedMap<JumpKey, TList<JavaBytecodeReg>>();
         var handlerKeys = new IdentityHashMap<JumpKey, Boolean>();
         var barriersBefore = new int[flat.size() + 1];
         for (int i = 0; i < flat.size(); i++) {
             var item = flat.get(i);
             barriersBefore[i + 1] = barriersBefore[i];
             for (var a : argsOf(item)) {
-                var info = infos.computeIfAbsent(a, key -> new RegInfo());
+                var info = regInfoOrNew(infos, a);
                 info.uses += 1;
                 if (i > info.lastUse) info.lastUse = i;
             }
@@ -933,7 +948,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     case Item.Insn ins -> {
                         if (ins.n().out.optIsNone()) break;
                         var o = ins.n().out.optUnwrap();
-                        var info = infos.computeIfAbsent(o, k -> new RegInfo());
+                        var info = regInfoOrNew(infos, o);
                         if (info.def >= 0) {
                             throw new IllegalStateException("register defined twice\n" + listing(flat, i));
                         }
@@ -944,10 +959,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                 && switch (ins.n().body) {
                                     case JavaBytecodeInsnBody.Op op ->
                                         ins.n().args.isEmpty();
-                                    case JavaBytecodeInsnBody.Node nd ->
-                                        ins.n().args.isEmpty()
-                                                && (nd.node() instanceof LdcInsnNode
-                                                        || nd.node() instanceof IntInsnNode);
+                                    case JavaBytecodeInsnBody.Node nd -> nd.pureConstantLoad();
                                     case JavaBytecodeInsnBody.External e -> true;
                                     case JavaBytecodeInsnBody.Var v -> false;
                                     case JavaBytecodeInsnBody.VarIndexed v -> false;
@@ -968,7 +980,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             throw new AssertionError("operand stack not empty at a landing\n" + listing(flat, i));
                         }
                         for (var p : land.n().params) {
-                            var info = infos.computeIfAbsent(p, k -> new RegInfo());
+                            var info = regInfoOrNew(infos, p);
                             if (info.def >= 0) {
                                 throw new IllegalStateException("landing parameter defined twice\n" + listing(flat, i));
                             }
@@ -1328,9 +1340,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                 case JavaBytecodeInsnBody.VarIndexed v -> true;
                                 case JavaBytecodeInsnBody.External e -> true;
                                 case JavaBytecodeInsnBody.Op o -> n.args.isEmpty();
-                                case JavaBytecodeInsnBody.Node nd ->
-                                    n.args.isEmpty()
-                                            && (nd.node() instanceof LdcInsnNode || nd.node() instanceof IntInsnNode);
+                                case JavaBytecodeInsnBody.Node nd -> nd.pureConstantLoad();
                                 case JavaBytecodeInsnBody.New nw -> false;
                                 case JavaBytecodeInsnBody.ArrayNew an -> false;
                                 case JavaBytecodeInsnBody.ArrayAlloc aa -> false;
@@ -1387,8 +1397,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 }
                 case Item.Jump j -> {
                     var key = j.n().jumpKey;
-                    var params = landParams.get(key);
-                    if (params == null) throw new IllegalStateException("jump to a land that was never emitted");
+                    var paramsOpt = landParams.getOpt(key);
+                    if (paramsOpt.optIsNone()) throw new IllegalStateException("jump to a land that was never emitted");
+                    var params = paramsOpt.optUnwrap();
                     if (params.size() != j.n().args.size()) {
                         throw new IllegalStateException(
                                 "jump argument count does not match the landing parameters\n" + listing(flat, i));
@@ -1597,6 +1608,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return found;
     }
 
+    private static <K, V> V mapGet(TOrderedMap<K, V> map, K key, String what) {
+        var found = map.getOpt(key);
+        if (found.optIsNone()) throw new IllegalStateException(what + " is not in this layout");
+        return found.optUnwrap();
+    }
+
     private static void pushLine(TList<Item> flat, QExprId loc) {
         if (!flat.isEmpty()) {
             switch (flat.get(flat.size() - 1)) {
@@ -1716,7 +1733,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     private static JavaBytecodeInsnBody intConstBody(int value) {
         if (value >= -1 && value <= 5) return new JavaBytecodeInsnBody.Op(Opcodes.ICONST_0 + value);
-        return new JavaBytecodeInsnBody.Node(intConst(value));
+        return new JavaBytecodeInsnBody.Node(intConst(value), true);
     }
 
     private static AbstractInsnNode intConst(int value) {
@@ -1789,10 +1806,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                                 case JavaBytecodeInsnBody.Op o -> "op " + o.opcode();
                                                 case JavaBytecodeInsnBody.Node nd ->
                                                     nd.node().getClass().getSimpleName()
-                                                            + (nd.node() instanceof MethodInsnNode m
-                                                                    ? " " + m.owner + "." + m.name + m.desc
-                                                                    : "")
-                                                            + (nd.node() instanceof LdcInsnNode l ? " " + l.cst : "");
+                                                            + switch (nd.node()) {
+                                                                case MethodInsnNode m ->
+                                                                    " " + m.owner + "." + m.name + m.desc;
+                                                                case LdcInsnNode l -> " " + l.cst;
+                                                                default -> "";
+                                                            };
                                                 case JavaBytecodeInsnBody.Var v ->
                                                     "var " + v.opcode() + " " + System.identityHashCode(v.slot());
                                                 case JavaBytecodeInsnBody.VarIndexed v ->
@@ -1852,9 +1871,17 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return "r" + Integer.toHexString(System.identityHashCode(r)) + ":" + r.desc.value();
     }
 
-    private static RegInfo regInfo(Map<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
-        var info = infos.get(reg);
-        if (info == null) throw new IllegalStateException("register has no allocation info");
+    private static RegInfo regInfo(TOrderedMap<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
+        var info = infos.getOpt(reg);
+        if (info.optIsNone()) throw new IllegalStateException("register has no allocation info");
+        return info.optUnwrap();
+    }
+
+    private static RegInfo regInfoOrNew(TOrderedMap<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
+        var existing = infos.getOpt(reg);
+        if (existing.optIsSome()) return existing.optUnwrap();
+        var info = new RegInfo();
+        infos.put(reg, info);
         return info;
     }
 }

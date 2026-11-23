@@ -99,11 +99,15 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg node(AbstractInsnNode node, JavaDataDescriptor out, JavaBytecodeReg... args) {
-        return insn(new JavaBytecodeInsnBody.Node(node), out, args);
+        return insn(new JavaBytecodeInsnBody.Node(node, false), out, args);
+    }
+
+    public JavaBytecodeReg ldc(LdcInsnNode node, JavaDataDescriptor out) {
+        return insn(new JavaBytecodeInsnBody.Node(node, true), out);
     }
 
     public void nodeVoid(AbstractInsnNode node, JavaBytecodeReg... args) {
-        insnVoid(new JavaBytecodeInsnBody.Node(node), args);
+        insnVoid(new JavaBytecodeInsnBody.Node(node, false), args);
     }
 
     public JavaBytecodeReg constDefault(JavaDataDescriptor desc) {
@@ -125,29 +129,29 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg constInt(int value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_INT);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_INT);
     }
 
     public JavaBytecodeReg constLong(long value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_LONG);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_LONG);
     }
 
     public JavaBytecodeReg constFloat(float value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_FLOAT);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_FLOAT);
     }
 
     public JavaBytecodeReg constDouble(double value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_DOUBLE);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_DOUBLE);
     }
 
     public JavaBytecodeReg constString(String value) {
-        return node(new LdcInsnNode(stringConstant(value)), JvmConstants.DESC_STRING);
+        return ldc(new LdcInsnNode(stringConstant(value)), JvmConstants.DESC_STRING);
     }
 
     public JavaBytecodeReg constArray(JavaDataDescriptor element, String payload) {
         var decode = GenCodegenDescriptors.JAVA_CONST_ARRAY_DECODE;
         var arrayDesc = element.arrayOf();
-        return node(
+        return ldc(
                 new LdcInsnNode(new ConstantDynamic("constArray", arrayDesc.value(), invokeBootstrap(), new Object[] {
                     new Handle(
                             H_INVOKESTATIC,
@@ -288,10 +292,10 @@ public final class JavaBytecodeBuilder {
         var node = new MethodInsnNode(opcode, klass.value(), method, desc.value(), ownerIsInterface);
         var ret = desc.returnDescriptor();
         if (ret.value().equals(JavaDataDescriptor.DESC_VOID.value())) {
-            addNode(new JavaBytecodeInsn(TList.from(args), Opt.none(), new JavaBytecodeInsnBody.Node(node)));
+            addNode(new JavaBytecodeInsn(TList.from(args), Opt.none(), new JavaBytecodeInsnBody.Node(node, false)));
             return Opt.none();
         }
-        return Opt.some(insn(new JavaBytecodeInsnBody.Node(node), ret, args));
+        return Opt.some(insn(new JavaBytecodeInsnBody.Node(node, false), ret, args));
     }
 
     private JavaBytecodeReg invokeValue(

@@ -171,7 +171,7 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
     private record BindingSetterCompositeField(ConstKey key, BindingSetter parent) implements BindingSetter {
         private Opt<BindingCompositeDynamic> composite(ExprContext xx, QExprId loc) {
             return switch (parent.bindingSetterGet(xx, loc)) {
-                case Opt.Some<Binding> some -> Opt.some((BindingCompositeDynamic) some.value());
+                case Opt.Some<Binding> some -> Opt.some(MustCast.mustCast(BindingCompositeDynamic.class, some.value()));
                 case Opt.None<Binding> none -> Opt.none();
             };
         }

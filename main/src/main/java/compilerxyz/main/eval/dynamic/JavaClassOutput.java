@@ -77,16 +77,20 @@ public final class JavaClassOutput {
         return companion;
     }
 
+    public TList<Integer> poolModelSizes() {
+        var out = new TList<Integer>(companions.size() + 1);
+        out.add(main.poolModelSize());
+        for (var companion : companions) out.add(companion.poolModelSize());
+        return out;
+    }
+
     public JavaClassCompiled compiled() {
-        main.writer.visitEnd();
+        var mainBytes = main.bytes();
         var out = new TList<JavaClassCompanion>(companions.size());
         for (var companion : companions) {
-            companion.writer.visitEnd();
             out.add(new JavaClassCompanion(
-                    companion.name.value().replace('/', '.'),
-                    companion.writer.toByteArray(),
-                    companion.locTable.locs()));
+                    companion.name.value().replace('/', '.'), companion.bytes(), companion.locTable.locs()));
         }
-        return new JavaClassCompiled(main.writer.toByteArray(), main.locTable.locs(), IList.from(out));
+        return new JavaClassCompiled(mainBytes, main.locTable.locs(), IList.from(out));
     }
 }

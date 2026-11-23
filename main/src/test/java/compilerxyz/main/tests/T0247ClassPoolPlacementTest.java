@@ -27,6 +27,7 @@ import compilerxyz.prelude.util.TMap;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.LdcInsnNode;
 
@@ -69,13 +70,13 @@ public final class T0247ClassPoolPlacementTest {
     private static long sumMethod(JavaClassOutput out, String name, long base, int count, Opt<Long> firstExpr) {
         var body = new JavaBytecodeSequence();
         var acc = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
-        body.add(code(
-                new JavaBytecodeInsn(TList.of(), Opt.some(acc), new JavaBytecodeInsnBody.Node(new LdcInsnNode(0L)))));
+        body.add(code(new JavaBytecodeInsn(
+                TList.of(), Opt.some(acc), new JavaBytecodeInsnBody.Node(new LdcInsnNode(0L), true))));
         long expected = 0;
         for (int i = 0; i < count; i++) {
             var value = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
             var insn = new JavaBytecodeInsn(
-                    TList.of(), Opt.some(value), new JavaBytecodeInsnBody.Node(new LdcInsnNode(base + i)));
+                    TList.of(), Opt.some(value), new JavaBytecodeInsnBody.Node(new LdcInsnNode(base + i), true));
             body.add(firstExpr.optIsSome() ? new CodeDynamic(loc(firstExpr.optUnwrap() + i), insn) : code(insn));
             var sum = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
             body.add(code(new JavaBytecodeInsn(
@@ -128,6 +129,26 @@ public final class T0247ClassPoolPlacementTest {
         }
     }
 
+    private static int poolItems(byte[] bytecode) {
+        return new ClassReader(bytecode).getItemCount() - 1;
+    }
+
+    private static JavaClassCompiled compiledWithinModel(JavaClassOutput out) {
+        var compiled = out.compiled();
+        var models = out.poolModelSizes();
+        assertEquals(compiled.companions().size() + 1, models.size());
+        int mainItems = poolItems(compiled.bytecode());
+        assertTrue(mainItems > 0);
+        assertTrue(mainItems <= models.get(0), "main pool " + mainItems + " modelled " + models.get(0));
+        for (int i = 0; i < compiled.companions().size(); i++) {
+            int items = poolItems(compiled.companions().get(i).bytecode());
+            assertTrue(items > 0);
+            assertTrue(
+                    items <= models.get(i + 1), "companion " + i + " pool " + items + " modelled " + models.get(i + 1));
+        }
+        return compiled;
+    }
+
     private static Loaded load(JavaClassCompiled compiled) throws IllegalAccessException {
         var lookup = MethodHandles.lookup();
         var companions = new TList<Class<?>>(compiled.companions().size());
@@ -165,7 +186,7 @@ public final class T0247ClassPoolPlacementTest {
             var name = "m" + j;
             expected.put(name, sumMethod(out, name, BIG + (long) j * FILL_CONSTANTS, FILL_CONSTANTS));
         }
-        var compiled = out.compiled();
+        var compiled = compiledWithinModel(out);
         assertEquals(1, compiled.companions().size());
         var loaded = load(compiled);
         var mainNames = methodNames(loaded.main());
@@ -186,7 +207,7 @@ public final class T0247ClassPoolPlacementTest {
         var expected = fill(out);
         fillLocations(out);
         expected.put("big", sumMethod(out, "big", BIG * 3, 24000, Opt.some(1_000_000L)));
-        var compiled = out.compiled();
+        var compiled = compiledWithinModel(out);
         assertEquals(LOC_LIMIT, compiled.locs().size());
         assertEquals(1, compiled.companions().size());
         var loaded = load(compiled);
@@ -213,7 +234,7 @@ public final class T0247ClassPoolPlacementTest {
         locatedMethod(out, "big", 1_000_000, LOC_LIMIT);
         locatedMethod(out, "big2", 2_000_000, 1000);
         expected.put("tiny", sumMethod(out, "tiny", BIG * 3, 1200));
-        var compiled = out.compiled();
+        var compiled = compiledWithinModel(out);
         assertEquals(LOC_LIMIT, compiled.locs().size());
         assertEquals(2, compiled.companions().size());
         assertEquals(LOC_LIMIT, compiled.companions().get(0).locs().size());
@@ -252,7 +273,7 @@ public final class T0247ClassPoolPlacementTest {
         var e = assertThrows(IllegalStateException.class, () -> sumMethod(out, "big", BIG * 3, 24000));
         var cause = String.valueOf(e.getCause());
         assertTrue(cause.contains("chunk driver of big does not fit the class limits"), cause);
-        assertEquals(0, out.compiled().companions().size());
+        assertEquals(0, compiledWithinModel(out).companions().size());
     }
 
     @Test

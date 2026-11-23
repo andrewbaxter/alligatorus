@@ -37,7 +37,7 @@ public final class T0242SplitStackDemotionTest {
     private static JavaBytecodeReg ldc(JavaBytecodeSequence seq, JavaDataDescriptor desc, Object value) {
         var out = new JavaBytecodeReg(desc);
         seq.add(code(new JavaBytecodeInsn(
-                TList.of(), Opt.some(out), new JavaBytecodeInsnBody.Node(new LdcInsnNode(value)))));
+                TList.of(), Opt.some(out), new JavaBytecodeInsnBody.Node(new LdcInsnNode(value), true))));
         return out;
     }
 
