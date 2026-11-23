@@ -243,10 +243,6 @@ public final class T0248JoinTest {
                 "is_some");
     }
 
-    static SourceExpr mergeToDeclared(TestMbShorthand e) {
-        return e.seq(mark(e, " merged"), e.ret(e.eresultOk(e.mb.evalType(), e.fld(e.v("inner"), "merge_to"))));
-    }
-
     private static TList<SourceExpr> arrivalType(TestMbShorthand e, String name, SourceExpr mergeBody) {
         var mb = e.mb;
         var o = "o_" + name;
@@ -278,11 +274,11 @@ public final class T0248JoinTest {
                 e.rec(e.p("name", e.s(name)), e.p("trace", e.v("trace")), e.p("merge_to", e.mb.typesString())));
     }
 
-    static SourceExpr typed(TestMbShorthand e, String value, String typeKey) {
+    private static SourceExpr typed(TestMbShorthand e, String value, String typeKey) {
         return e.mb.as(e.mb.as(e.s(value), e.mb.typesString()), e.fld(e.v("ts"), typeKey));
     }
 
-    static SourceExpr arrivalTypes(TestMbShorthand e, SourceExpr mergeBody) {
+    private static SourceExpr arrivalTypes(TestMbShorthand e, SourceExpr mergeBody) {
         var parts = new TList<SourceExpr>();
         parts.add(e.let("d", e.define()));
         parts.addAll(arrivalType(e, "Left", mergeBody));
@@ -303,7 +299,13 @@ public final class T0248JoinTest {
         var e = new TestMbShorthand();
         var mb = e.mb;
         var messages = run(
-                e.let("ts", arrivalTypes(e, mergeToDeclared(e))),
+                e.let(
+                        "ts",
+                        arrivalTypes(
+                                e,
+                                e.seq(
+                                        mark(e, " merged"),
+                                        e.ret(e.eresultOk(mb.evalType(), e.fld(e.v("inner"), "merge_to")))))),
                 e.let("r", e.ifElse(dynTrue(mb), typed(e, "x", "a"), typed(e, "y", "b"))),
                 e.call(mb.log(), e.v("r")),
                 e.call(mb.log(), e.join(e.fld(e.v("ts"), "trace"), ",")));
