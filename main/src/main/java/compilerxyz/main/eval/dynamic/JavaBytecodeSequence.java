@@ -489,7 +489,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     var part = emit(
                             layout,
                             starts.get(k),
-                            chunkEnd(starts, k, n),
+                            k + 1 < starts.size() ? starts.get(k + 1) : n,
                             TList.of(),
                             refs,
                             Opt.some(new Part(plan, k)));
@@ -618,10 +618,6 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
             throw new IllegalStateException("bytecode rendering failed for " + context + ":\n" + dump, e);
         }
-    }
-
-    private static int chunkEnd(TList<Integer> starts, int k, int n) {
-        return k + 1 < starts.size() ? starts.get(k + 1) : n;
     }
 
     private static void frameLoad(
