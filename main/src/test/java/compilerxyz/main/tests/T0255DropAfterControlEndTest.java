@@ -44,14 +44,12 @@ public final class T0255DropAfterControlEndTest {
     private static SourceExpr flaggedType(TestMb mb) {
         SourceExpr use;
         {
-            var emptyCode = mb.field(
-                    mb.erValue(mb.call(
-                            mb.evalConstEval(),
-                            mb.recordOf(TList.of(
-                                    new TestMb.RecordPair("xx", arg(mb, "xx")),
-                                    new TestMb.RecordPair("loc", arg(mb, "loc")),
-                                    new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString()))))))),
-                    mb.str("code"));
+            var emptyValue = mb.erValue(mb.call(
+                    mb.evalConstEval(),
+                    mb.recordOf(TList.of(
+                            new TestMb.RecordPair("xx", arg(mb, "xx")),
+                            new TestMb.RecordPair("loc", arg(mb, "loc")),
+                            new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString())))))));
             var toggled = mb.operatorSub(one(mb), inner(mb, "flag"));
             use = mb.seqOf(
                     mb.pipe(
@@ -62,12 +60,7 @@ public final class T0255DropAfterControlEndTest {
                                     new TestMb.RecordPair("loc", arg(mb, "loc")),
                                     new TestMb.RecordPair("new_binding", fbNew(mb, inner(mb, "name"), toggled)),
                                     new TestMb.RecordPair("drop_modified", mb.bool(false))))),
-                    mb.return_(mb.eresultCveOk(mb.erValue(mb.call(
-                            mb.evalCodevalueDynamic(),
-                            mb.recordOf(TList.of(
-                                    new TestMb.RecordPair("loc", arg(mb, "loc")),
-                                    new TestMb.RecordPair("code", emptyCode),
-                                    new TestMb.RecordPair("type", mb.typesString()))))))));
+                    mb.return_(mb.eresultCveOk(mb.evalRetag(arg(mb, "loc"), emptyValue, mb.typesString()))));
         }
         SourceExpr drop;
         {

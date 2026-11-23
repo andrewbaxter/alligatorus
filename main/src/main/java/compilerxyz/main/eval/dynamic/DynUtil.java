@@ -173,6 +173,20 @@ public final class DynUtil {
                         field.field(),
                         field.desc(),
                         sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass())));
+            case ValueDynamicSource.Constant c -> {
+                if (desc.isReference()) yield b.constString(MustCast.mustCast(String.class, c.value()));
+                yield switch (desc.value()) {
+                    case "Z" -> b.constBool(MustCast.mustCast(Boolean.class, c.value()));
+                    case "J" ->
+                        b.constLong(MustCast.mustCast(Number.class, c.value()).longValue());
+                    case "F" ->
+                        b.constFloat(MustCast.mustCast(Number.class, c.value()).floatValue());
+                    case "D" ->
+                        b.constDouble(MustCast.mustCast(Number.class, c.value()).doubleValue());
+                    default ->
+                        b.constInt(MustCast.mustCast(Number.class, c.value()).intValue());
+                };
+            }
         };
     }
 
@@ -185,6 +199,7 @@ public final class DynUtil {
             case ValueDynamicSource.Reg r -> false;
             case ValueDynamicSource.Slot slot -> true;
             case ValueDynamicSource.Field field -> sourceHoldsPlace(field.base());
+            case ValueDynamicSource.Constant c -> false;
         };
     }
 
@@ -194,10 +209,10 @@ public final class DynUtil {
                 switch (r.origin()) {
                     case ValueDynamicSourceOrigin.Reference ref -> true;
                     case ValueDynamicSourceOrigin.Temporary t -> false;
-                    case ValueDynamicSourceOrigin.Constant c -> false;
                 };
             case ValueDynamicSource.Slot slot -> true;
             case ValueDynamicSource.Field field -> sourceHoldsPlace(field.base());
+            case ValueDynamicSource.Constant c -> false;
         };
     }
 
@@ -348,15 +363,9 @@ public final class DynUtil {
         return regToValue(code, reg, type, new ValueDynamicSourceOrigin.Temporary());
     }
 
-    public static CodeValue regToValueConst(
-            CodeDynamic code, Code carried, JavaBytecodeReg reg, Type type, Object constant) {
-        return regToValue(
-                code,
-                reg,
-                type,
-                carried.codeIsNone()
-                        ? new ValueDynamicSourceOrigin.Constant(constant)
-                        : new ValueDynamicSourceOrigin.Temporary());
+    public static CodeValue constValue(Code carried, Type type, Object constant) {
+        return new CodeValue(
+                carried, EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Constant(constant), type)));
     }
 
     private static CodeValue regToValue(
@@ -401,6 +410,9 @@ public final class DynUtil {
         if (selfCodeRes.optIsSome()) return EResult.errs(selfCodeRes.optUnwrap());
         switch (selfDyn.source()) {
             case ValueDynamicSource.Reg r -> {
+                return EResult.err(loc, "Cannot modify a temporary value");
+            }
+            case ValueDynamicSource.Constant c -> {
                 return EResult.err(loc, "Cannot modify a temporary value");
             }
             case ValueDynamicSource.Slot slot -> {

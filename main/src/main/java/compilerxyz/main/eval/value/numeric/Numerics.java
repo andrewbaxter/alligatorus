@@ -900,26 +900,20 @@ public final class Numerics {
         var jb = new JavaBytecodeBuilder(loc);
         if (src.isConst()) {
             var n = constNumber(xx, src.value());
-            var carriedRes = jb.addCode(loc, cv.code());
-            if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
             if (to.integral()) {
                 var exact = exactInteger(src.kind(), n, to);
                 if (exact.optIsNone()) {
                     return EResult.err(loc, "constant " + n + " is not representable as " + dest.typeDesc());
                 }
-                if (to.wide()) {
-                    long value = exact.optUnwrap().longValue();
-                    return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constLong(value), dest, value));
-                }
-                int value = exact.optUnwrap().intValue();
-                return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constInt(value), dest, value));
+                if (to.wide())
+                    return EResult.ok(DynUtil.constValue(
+                            cv.code(), dest, exact.optUnwrap().longValue()));
+                return EResult.ok(
+                        DynUtil.constValue(cv.code(), dest, exact.optUnwrap().intValue()));
             }
             var d = constDouble(src.kind(), n);
-            if (to == NumericKind.FLOAT) {
-                return EResult.ok(
-                        DynUtil.regToValueConst(jb.code(), cv.code(), jb.constFloat((float) d), dest, (float) d));
-            }
-            return EResult.ok(DynUtil.regToValueConst(jb.code(), cv.code(), jb.constDouble(d), dest, d));
+            if (to == NumericKind.FLOAT) return EResult.ok(DynUtil.constValue(cv.code(), dest, (float) d));
+            return EResult.ok(DynUtil.constValue(cv.code(), dest, d));
         }
         if (!lossless(src.kind(), to)) {
             throw new IllegalStateException("Numerics::castTo: lossy " + src.kind() + " -> " + to

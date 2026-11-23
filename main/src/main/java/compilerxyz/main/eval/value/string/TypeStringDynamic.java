@@ -19,7 +19,6 @@ import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
@@ -158,11 +157,7 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (stringConstOpt.optIsSome()) {
             String strVal =
                     stringConstOpt.optUnwrap().aspectStringConstGet(cv.value().optUnwrap());
-            var b = new JavaBytecodeBuilder(loc);
-            var carryRes = b.addCode(loc, cv.code());
-            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var raw = b.constString(strVal);
-            return EResult.ok(DynUtil.regToValueConst(b.code(), cv.code(), raw, this, strVal));
+            return EResult.ok(DynUtil.constValue(cv.code(), this, strVal));
         }
         return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
     }

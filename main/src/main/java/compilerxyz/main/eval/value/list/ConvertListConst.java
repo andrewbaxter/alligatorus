@@ -45,9 +45,6 @@ public record ConvertListConst<T extends Type>(TypeListConst<T> type) {
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        if (!hostElements.isEmpty() && dynamic.elementsEncodable(xx)) {
-            return EResult.ok(DynUtil.regToValue(b.code(), dynamic.emitNewConst(xx, b, hostElements), dynamic));
-        }
         var elementType = TypeForms.registerForm(xx, dynamic.elementType);
         var elements = new TList<CodeValue>();
         var erb = new Erb(loc);

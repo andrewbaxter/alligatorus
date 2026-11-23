@@ -224,9 +224,7 @@ public final class T0248JoinTest {
     }
 
     private static SourceExpr reinterpretAs(TestMbShorthand e, SourceExpr type) {
-        return e.call(
-                e.mb.evalCodevalueDynamic(),
-                e.rec(e.p("loc", argField(e, "loc")), e.p("code", argField(e, "cv", "code")), e.p("type", type)));
+        return e.eresultOk(e.mb.typesCve(), e.mb.evalRetag(argField(e, "loc"), argField(e, "cv"), type));
     }
 
     private static SourceExpr mark(TestMbShorthand e, String suffix) {
@@ -259,7 +257,7 @@ public final class T0248JoinTest {
                         mb.evalType(),
                         e.p("artifact_exporter", mb.artifactExporterImpl(o)),
                         e.p("desc", e.s(name)),
-                        e.p("aspect", e.optNone(mb.typesAspect())),
+                        e.p("aspect", mb.aspectDelegateDynamic(mb.typesString())),
                         e.p("can_cast_from", hasStringAspect(e, argField(e, "source_type"))),
                         e.p("cast_from", e.seq(mark(e, " entered"), e.ret(reinterpretAs(e, e.v("outer"))))),
                         e.p("can_cast_to", hasStringAspect(e, argField(e, "dest_type"))),

@@ -37,7 +37,6 @@ import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamicSource;
-import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
 import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
@@ -156,7 +155,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     public EResult<CodeDynamicReg> emitNew(ExprContext xx, QExprId loc, TList<CodeValue> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
-        boolean allConstant = !elements.isEmpty();
+        boolean allConstant = true;
         var constants = new TList<Object>(elements.size());
         for (var element : elements) {
             var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
@@ -165,12 +164,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         case Opt.None<ValueDynamicSource> none -> Opt.none();
                         case Opt.Some<ValueDynamicSource> some ->
                             switch (some.value()) {
-                                case ValueDynamicSource.Reg r ->
-                                    switch (r.origin()) {
-                                        case ValueDynamicSourceOrigin.Constant c -> Opt.some(c.value());
-                                        case ValueDynamicSourceOrigin.Temporary t -> Opt.none();
-                                        case ValueDynamicSourceOrigin.Reference ref -> Opt.none();
-                                    };
+                                case ValueDynamicSource.Constant c -> Opt.some(c.value());
+                                case ValueDynamicSource.Reg r -> Opt.none();
                                 case ValueDynamicSource.Slot slot -> Opt.none();
                                 case ValueDynamicSource.Field field -> Opt.none();
                             };
@@ -182,6 +177,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             constants.add(constant.optUnwrap());
         }
         if (allConstant && elementsEncodable(xx)) {
+            for (var element : elements) {
+                var carryRes = b.addCode(loc, element.code());
+                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+            }
             return EResult.ok(b.code(emitNewConst(xx, b, constants)));
         }
         var regs = new TList<JavaBytecodeReg>(elements.size());
