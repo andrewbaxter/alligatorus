@@ -216,7 +216,9 @@ public final class T0020DefineObjectTest {
                                                                                         mb.field(
                                                                                                 mb.scopeUse("inner"),
                                                                                                 mb.str("toUpperCase")),
-                                                                                        mb.tupleOf())))))),
+                                                                                        mb.tupleOf()))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.field(mb.scopeUse("ndr"), mb.str("new")))))),
                         mb.bind("val", mb.call(mb.scopeUse("make_upper"), mb.str("hello"))),

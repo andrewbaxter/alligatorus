@@ -91,8 +91,8 @@ public final class T0251DropLiveScopeTest {
                         mb.recordOf(TList.of(
                                 new TestMb.RecordPair("arg", mb.tupleOf()),
                                 new TestMb.RecordPair("ret", mb.optSomeType(ret)),
-                                new TestMb.RecordPair(
-                                        "impl_body", mb.stage(mb.seqOf(mb.return_(inner(mb, field)))))))));
+                                new TestMb.RecordPair("impl_body", mb.stage(mb.seqOf(mb.return_(inner(mb, field))))),
+                                new TestMb.RecordPair("exception_type", mb.optNoneType())))));
     }
 
     @Test

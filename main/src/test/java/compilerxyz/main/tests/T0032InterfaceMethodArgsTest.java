@@ -28,14 +28,16 @@ public final class T0032InterfaceMethodArgsTest {
                         e.rec(
                                 e.p("name", e.s("scale")),
                                 e.p("arg", e.rec(e.p("by", e.mb.typesInt()), e.p("label", e.mb.typesString()))),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.callM(
                         e.v("iface"),
                         "func",
                         e.rec(
                                 e.p("name", e.s("pair")),
                                 e.p("arg", e.tup(e.mb.typesInt(), e.mb.typesInt())),
-                                e.p("ret", e.retSome(e.mb.typesInt())))),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("counter", e.defObject(e.v("d"), "counter")),
                 e.objectImpl(e.v("counter"), e.mb.typesInt()),
                 e.implInterface(
@@ -144,7 +146,8 @@ public final class T0032InterfaceMethodArgsTest {
                                 e.rec(
                                         e.p("name", e.s("scale")),
                                         e.p("arg", e.rec(e.p("self", e.mb.typesInt()))),
-                                        e.p("ret", e.retSome(e.mb.typesString())))),
+                                        e.p("ret", e.retSome(e.mb.typesString())),
+                                        e.p("exception_type", e.mb.optNoneType()))),
                         e.finish(e.v("d")))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
@@ -180,7 +183,8 @@ public final class T0032InterfaceMethodArgsTest {
                                                 e.rec(
                                                         e.p("name", e.s("pick")),
                                                         e.p("arg", e.mb.typesBool()),
-                                                        e.p("ret", e.retSome(e.mb.typesInt())))),
+                                                        e.p("ret", e.retSome(e.mb.typesInt())),
+                                                        e.p("exception_type", e.mb.optNoneType()))),
                                         e.let("o", e.defObject(e.v("d"), "o")),
                                         e.objectImpl(e.v("o"), e.mb.typesInt()),
                                         e.implInterface(e.v("o"), e.fld(e.v("iface"), "type"), e.p("pick", body)),

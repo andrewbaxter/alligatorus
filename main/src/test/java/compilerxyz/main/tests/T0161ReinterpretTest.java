@@ -21,8 +21,20 @@ public final class T0161ReinterpretTest {
                 e.objectImpl(e.v("oa"), e.mb.typesString()),
                 e.let("ob", e.defObject(e.v("d"), "b")),
                 e.objectImpl(e.v("ob"), e.mb.typesString()),
-                e.methodImpl(e.v("oa"), "get", e.tup(), e.retSome(e.mb.typesString()), e.stage(e.v("inner"))),
-                e.methodImpl(e.v("ob"), "get", e.tup(), e.retSome(e.mb.typesString()), e.stage(e.v("inner"))),
+                e.methodImpl(
+                        e.v("oa"),
+                        "get",
+                        e.tup(),
+                        e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
+                        e.stage(e.v("inner"))),
+                e.methodImpl(
+                        e.v("ob"),
+                        "get",
+                        e.tup(),
+                        e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
+                        e.stage(e.v("inner"))),
                 e.let("mk", e.defFunc(e.v("d"), "mk_a")),
                 e.funcImpl(
                         e.v("mk"),

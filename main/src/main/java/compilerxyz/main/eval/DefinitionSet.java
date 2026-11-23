@@ -303,6 +303,7 @@ public final class DefinitionSet {
                         sieMethod.key,
                         sieMethod.argType,
                         sieMethod.retType,
+                        sieMethod.exceptionType,
                         iface.binaryName.replace('.', '_').replace('$', '_') + "_m" + sieMethods.size(),
                         sieMethod.jvmDescriptor));
             }

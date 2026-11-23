@@ -27,6 +27,7 @@ public final class T0015DefineFuncBodyTest {
                                 "poke",
                                 le.mb.tupleOf(),
                                 le.mb.optNoneType(),
+                                le.mb.optNoneType(),
                                 le.stage(le.seq(
                                         le.let("a", le.s("x")), le.push(le.fld(le.v("inner"), "out"), le.s("poked"))))),
                         le.methodImpl(
@@ -34,11 +35,13 @@ public final class T0015DefineFuncBodyTest {
                                 "poke2",
                                 le.mb.tupleOf(),
                                 le.mb.optNoneType(),
+                                le.mb.optNoneType(),
                                 le.stage(le.push(le.fld(le.v("inner"), "out"), le.s("poked2")))),
                         le.methodImpl(
                                 le.v("obj"),
                                 "poke4",
                                 le.mb.tupleOf(),
+                                le.mb.optNoneType(),
                                 le.mb.optNoneType(),
                                 le.stage(le.seq(
                                         le.let("a", le.s("x")),
@@ -48,6 +51,7 @@ public final class T0015DefineFuncBodyTest {
                                 "poke5",
                                 le.mb.tupleOf(),
                                 le.mb.optNoneType(),
+                                le.mb.optNoneType(),
                                 le.stage(le.seq(
                                         le.push(le.fld(le.v("inner"), "out"), le.s("poked5a")),
                                         le.push(le.fld(le.v("inner"), "out"), le.s("poked5b"))))),
@@ -56,6 +60,7 @@ public final class T0015DefineFuncBodyTest {
                                 "poke_ret_str",
                                 le.mb.tupleOf(),
                                 le.retSome(le.mb.typesString()),
+                                le.mb.optNoneType(),
                                 le.stage(le.seq(
                                         le.push(le.fld(le.v("inner"), "out"), le.s("poked_rs")), le.ret(le.s("x"))))),
                         le.methodImpl(
@@ -63,12 +68,14 @@ public final class T0015DefineFuncBodyTest {
                                 "poke_arg_str",
                                 le.mb.typesString(),
                                 le.mb.optNoneType(),
+                                le.mb.optNoneType(),
                                 le.stage(le.push(le.fld(le.v("inner"), "out"), le.v("arg")))),
                         le.methodImpl(
                                 le.v("obj"),
                                 "show",
                                 le.mb.tupleOf(),
                                 le.retSome(le.mb.typesString()),
+                                le.mb.optNoneType(),
                                 le.stage(le.join(le.fld(le.v("inner"), "out"), ","))),
                         le.let("mk", le.defFunc(le.v("d"), "mk")),
                         le.funcImpl(

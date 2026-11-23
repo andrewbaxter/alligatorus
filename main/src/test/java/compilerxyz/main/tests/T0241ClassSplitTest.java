@@ -205,7 +205,13 @@ public final class T0241ClassSplitTest {
                 e.let("d", e.define()),
                 e.let("o", e.defObject(e.v("d"), "o")),
                 e.objectImpl(e.v("o"), e.mb.typesLong()),
-                e.methodImpl(e.v("o"), "get", e.mb.typesLong(), e.retSome(e.mb.typesString()), e.stage(methodBody)),
+                e.methodImpl(
+                        e.v("o"),
+                        "get",
+                        e.mb.typesLong(),
+                        e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
+                        e.stage(methodBody)),
                 e.finish(e.v("d")),
                 e.ret(e.fld(e.v("o"), "new"))));
         var body = TList.of(

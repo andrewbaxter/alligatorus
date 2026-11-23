@@ -27,7 +27,8 @@ public final class T0031InterfaceCrossSetTest {
                         e.rec(
                                 e.p("name", e.s("to_string")),
                                 e.p("arg", e.mb.tupleOf()),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.finish(e.v("da")),
                 e.let("db", e.define()),
                 e.let("upper", e.defObject(e.v("db"), "upper")),

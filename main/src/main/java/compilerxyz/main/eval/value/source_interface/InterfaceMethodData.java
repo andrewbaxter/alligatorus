@@ -20,15 +20,22 @@ public final class InterfaceMethodData {
     public final ConstKey key;
     public final Type argType;
     public final Opt<Type> retType;
+    public final Opt<Type> exceptionType;
     public final String jvmName;
     public final JavaMethodDescriptor jvmDescriptor;
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
 
     public InterfaceMethodData(
-            ConstKey key, Type argType, Opt<Type> retType, String jvmName, JavaMethodDescriptor jvmDescriptor) {
+            ConstKey key,
+            Type argType,
+            Opt<Type> retType,
+            Opt<Type> exceptionType,
+            String jvmName,
+            JavaMethodDescriptor jvmDescriptor) {
         this.key = key;
         this.argType = argType;
         this.retType = retType;
+        this.exceptionType = exceptionType;
         this.jvmName = jvmName;
         this.jvmDescriptor = jvmDescriptor;
     }

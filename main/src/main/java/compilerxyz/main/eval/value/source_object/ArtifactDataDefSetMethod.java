@@ -10,5 +10,6 @@ public record ArtifactDataDefSetMethod(
         ConstKey key,
         Artifact argType,
         Opt<Artifact> retType,
+        Opt<Artifact> exceptionType,
         String jvmMethodName,
         TList<ArtifactExternal> capturedExternals) {}

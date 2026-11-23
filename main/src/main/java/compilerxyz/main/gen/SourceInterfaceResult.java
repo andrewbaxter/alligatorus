@@ -36,7 +36,7 @@ public final class SourceInterfaceResult {
     }
 
     @BuiltinEvalContext
-    public void func(EvalContext vx, ConstKey name, Type arg, Opt<Type> ret) {
+    public void func(EvalContext vx, ConstKey name, Type arg, Opt<Type> ret, Opt<Type> exceptionType) {
         var building = this.type.cell().building();
         if (building.implemented) {
             throw new IllegalStateException("Cannot add method " + name.constKeyToCanonical()
@@ -55,8 +55,8 @@ public final class SourceInterfaceResult {
             throw new IllegalStateException(
                     what + ": arg record field 'self' is reserved for the receiver of a method ref call");
         }
-        building.methods.add(
-                new InterfaceMethodBuilding(name, arg, ret, InterfaceMethodData.deriveDescriptor(builderXx, arg, ret)));
+        building.methods.add(new InterfaceMethodBuilding(
+                name, arg, ret, exceptionType, InterfaceMethodData.deriveDescriptor(builderXx, arg, ret)));
     }
 
     public Unique aspectId() {

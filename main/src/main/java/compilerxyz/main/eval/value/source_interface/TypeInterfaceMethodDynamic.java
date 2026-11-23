@@ -114,9 +114,13 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 if (method.retType.optIsSome()) {
                     retArt = erb.mustEr(Exporters.exportType(xx, loc, method.retType.optUnwrap()));
                 }
+                Opt<Artifact> excArt = Opt.none();
+                if (method.exceptionType.optIsSome()) {
+                    excArt = erb.mustEr(Exporters.exportType(xx, loc, method.exceptionType.optUnwrap()));
+                }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
-                        ifaceArt.optUnwrap(), method.key, method.jvmName, argArt.optUnwrap(), retArt);
+                        ifaceArt.optUnwrap(), method.key, method.jvmName, argArt.optUnwrap(), retArt, excArt);
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -164,6 +168,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                 deps.add(user.argType());
                                 if (user.retType().optIsSome())
                                     deps.add(user.retType().optUnwrap());
+                                if (user.exceptionType().optIsSome())
+                                    deps.add(user.exceptionType().optUnwrap());
                                 ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                                     var ifaceAny =
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.iface());
@@ -200,10 +206,24 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                                                         + f.failedErrors());
                                                 });
                                     }
+                                    Opt<Type> excVal = Opt.none();
+                                    if (user.exceptionType().optIsSome()) {
+                                        var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                                xx2, loc2, user.exceptionType().optUnwrap());
+                                        excVal = Opt.some(
+                                                switch (excRes) {
+                                                    case EResult.Ok<Type> ok -> ok.value();
+                                                    case EResult.Failed<Type> f ->
+                                                        throw new IllegalStateException(
+                                                                "TypeInterfaceMethodDynamic::finalizer exception type: "
+                                                                        + f.failedErrors());
+                                                });
+                                    }
                                     var method = new InterfaceMethodData(
                                             user.key(),
                                             argVal,
                                             retVal,
+                                            excVal,
                                             user.jvmName(),
                                             InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal));
                                     method.artifactIdCell.set(idValue);

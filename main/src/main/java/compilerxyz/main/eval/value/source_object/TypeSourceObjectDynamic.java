@@ -390,10 +390,18 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     if (retT.optIsSome()) {
                         retArt = erb.mustEr(Exporters.exportType(xx, loc, retT.optUnwrap()));
                     }
+                    var excT = m.exceptionType;
+                    Opt<Artifact> excArt = Opt.none();
+                    if (excT.optIsSome()) {
+                        excArt = erb.mustEr(Exporters.exportType(xx, loc, excT.optUnwrap()));
+                    }
                     var ext = erb.mustEr(ExternalCodec.exportExternals(xx, loc, m.capturedExternals));
-                    if (argArt.optIsNone() || ext.optIsNone() || retT.optIsSome() && retArt.optIsNone()) continue;
+                    if (argArt.optIsNone()
+                            || ext.optIsNone()
+                            || retT.optIsSome() && retArt.optIsNone()
+                            || excT.optIsSome() && excArt.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
-                            m.key, argArt.optUnwrap(), retArt, m.jvmMethodName, ext.optUnwrap()));
+                            m.key, argArt.optUnwrap(), retArt, excArt, m.jvmMethodName, ext.optUnwrap()));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
@@ -473,6 +481,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         for (var m : body.methods()) {
                             deps.add(m.argType());
                             if (m.retType().optIsSome()) deps.add(m.retType().optUnwrap());
+                            if (m.exceptionType().optIsSome())
+                                deps.add(m.exceptionType().optUnwrap());
                             for (var ce : m.capturedExternals()) {
                                 switch (ce) {
                                     case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
@@ -560,6 +570,19 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                                                     + f.failedErrors());
                                             };
                                     md.retType = Opt.some(retVal);
+                                }
+                                if (sm.exceptionType().optIsSome()) {
+                                    var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, sm.exceptionType().optUnwrap());
+                                    var excVal =
+                                            switch (excRes) {
+                                                case EResult.Ok<Type> ok -> ok.value();
+                                                case EResult.Failed<Type> f ->
+                                                    throw new IllegalStateException(
+                                                            "TypeTypeSourceObjectConst::finalizer method exception type: "
+                                                                    + f.failedErrors());
+                                            };
+                                    md.exceptionType = Opt.some(excVal);
                                 }
                                 var extRes = ExternalCodec.importExternals(xx2, loc2, sm.capturedExternals());
                                 var extVal =

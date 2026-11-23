@@ -78,6 +78,6 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
 
     @Override
     public Opt<Type> aspectFunctionExceptionType(ExprContext xx, QExprId loc, CodeValue self) {
-        return Opt.none();
+        return type.method().exceptionType;
     }
 }

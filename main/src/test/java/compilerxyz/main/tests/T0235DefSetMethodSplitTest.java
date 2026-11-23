@@ -183,7 +183,13 @@ public final class T0235DefSetMethodSplitTest {
                 e.let("d", e.define()),
                 e.let("obj", e.defObject(e.v("d"), "holder")),
                 e.objectImpl(e.v("obj"), e.rec(e.p("out", e.strListType()))),
-                e.methodImpl(e.v("obj"), "big", mb.typesString(), e.retSome(mb.typesString()), e.stage(methodBody)),
+                e.methodImpl(
+                        e.v("obj"),
+                        "big",
+                        mb.typesString(),
+                        e.retSome(mb.typesString()),
+                        e.mb.optNoneType(),
+                        e.stage(methodBody)),
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
                         e.v("mk"),
@@ -227,7 +233,8 @@ public final class T0235DefSetMethodSplitTest {
                         e.rec(
                                 e.p("name", e.s("scale")),
                                 e.p("arg", e.rec(e.p("by", mb.typesInt()), e.p("label", mb.typesString()))),
-                                e.p("ret", e.retSome(mb.typesString())))),
+                                e.p("ret", e.retSome(mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("counter", e.defObject(e.v("d"), "counter")),
                 e.objectImpl(e.v("counter"), mb.typesInt()),
                 e.implInterface(e.v("counter"), e.fld(e.v("iface"), "type"), e.p("scale", implBody)),

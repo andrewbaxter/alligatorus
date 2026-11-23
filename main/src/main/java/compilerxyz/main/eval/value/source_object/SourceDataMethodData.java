@@ -41,6 +41,7 @@ public final class SourceDataMethodData {
 
     public Opt<Type> argType = Opt.none();
     public Opt<Type> retType = Opt.none();
+    public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
@@ -132,7 +133,7 @@ public final class SourceDataMethodData {
                 bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
             }
         }
-        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, Opt.none(), Opt.none());
+        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, exceptionType, Opt.none());
 
         var implEvOpt = erb.mustEr(ConstEval.constEval(methodXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());

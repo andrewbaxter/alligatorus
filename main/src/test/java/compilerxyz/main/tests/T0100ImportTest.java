@@ -247,7 +247,9 @@ public final class T0100ImportTest {
                                                                                         mb.field(
                                                                                                 mb.scopeUse("inner"),
                                                                                                 mb.str("toUpperCase")),
-                                                                                        mb.tupleOf())))))),
+                                                                                        mb.tupleOf()))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.field(mb.scopeUse("ndr"), mb.str("new")))))),
                         mb.return_(mb.call(mb.scopeUse("ctor"), mb.str("hello"))))));
@@ -303,6 +305,7 @@ public final class T0100ImportTest {
                                         jsonField("arg_type", artifactRef(2)),
                                         jsonField(
                                                 "ret_type", jsonObj(jsonField("some", typeArtifact("string_dynamic")))),
+                                        jsonField("exception_type", jsonObj(jsonField("none", new JsonValueNull()))),
                                         jsonField("jvm_method_name", jsonStr("_0")),
                                         jsonField("captured_externals", jsonArr())))),
                         jsonField(

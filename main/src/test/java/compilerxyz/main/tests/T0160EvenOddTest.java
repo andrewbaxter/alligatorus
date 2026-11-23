@@ -211,7 +211,9 @@ public final class T0160EvenOddTest {
                                                                                                         mb.scopeUse(
                                                                                                                 "inner"),
                                                                                                         mb.str(
-                                                                                                                "parity"))))))))),
+                                                                                                                "parity")))))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -289,7 +291,9 @@ public final class T0160EvenOddTest {
                                                                                                         mb.scopeUse(
                                                                                                                 "inner"),
                                                                                                         mb.str(
-                                                                                                                "wrapped"))))))))),
+                                                                                                                "wrapped")))))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.bind(
                                                 "vb_gs_method",
                                                 mb.call(
@@ -315,7 +319,9 @@ public final class T0160EvenOddTest {
                                                                                                         mb.scopeUse(
                                                                                                                 "inner"),
                                                                                                         mb.str(
-                                                                                                                "source"))))))))),
+                                                                                                                "source")))))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -462,7 +468,9 @@ public final class T0160EvenOddTest {
                                                                                                                 mb.str(
                                                                                                                         "state")),
                                                                                                         mb.str(
-                                                                                                                "parity"))))))))),
+                                                                                                                "parity")))))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -853,7 +861,9 @@ public final class T0160EvenOddTest {
                                                                                                         mb.scopeUse(
                                                                                                                 "inner"),
                                                                                                         mb.str(
-                                                                                                                "int"))))))))),
+                                                                                                                "int")))))),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.bind("int_setter_new", mb.field(mb.scopeUse("iset"), mb.str("new"))),
                                         mb.bind("bb_type", mb.field(mb.scopeUse("bb"), mb.str("type"))),
                                         mb.bind("even_value_new", mb.field(mb.scopeUse("vb"), mb.str("new"))),

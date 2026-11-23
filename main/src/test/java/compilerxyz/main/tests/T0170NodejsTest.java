@@ -102,7 +102,8 @@ public final class T0170NodejsTest {
                         mb.recordOf(TList.of(
                                 rp("arg", mb.tupleOf()),
                                 rp("ret", mb.optSomeType(mb.scopeUse("code_tu"))),
-                                rp("impl_body", mb.stage(mb.scopeUse("inner")))))),
+                                rp("impl_body", mb.stage(mb.scopeUse("inner"))),
+                                rp("exception_type", mb.optNoneType())))),
                 mb.bind("code_call_builder", mb.call(mb.field(mb.scopeUse("d"), mb.str("func")), mb.str("code.call"))),
                 mb.bind("code_call", mb.field(mb.scopeUse("code_call_builder"), mb.str("func"))),
                 mb.call(
@@ -646,7 +647,8 @@ public final class T0170NodejsTest {
                                                                                 mb.str("scope_use"))),
                                                                 mb.scopeUse("__b"))),
                                                 new TestMb.Branch(mb.str("expr"), mb.scopeUse("__b"))),
-                                        Opt.none())))))));
+                                        Opt.none()))),
+                        rp("exception_type", mb.optNoneType())))));
 
         exprs.add(implInterface(
                 mb,
@@ -667,7 +669,8 @@ public final class T0170NodejsTest {
                 mb.recordOf(TList.of(
                         rp("name", mb.str("to_code")),
                         rp("arg", mb.typesCve()),
-                        rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type"))))))));
+                        rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type")))),
+                        rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("ntype_str", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs string"))));
         exprs.add(mb.call(
                 mb.field(mb.scopeUse("ntype_str"), mb.str("impl")),
@@ -1147,7 +1150,8 @@ public final class T0170NodejsTest {
                                         mb.field(mb.scopeUse("inner"), mb.str("root")),
                                         mb.call(
                                                 mb.field(mb.lower(mb.scopeUse("root_t")), mb.str("some")),
-                                                mb.scopeUse("arg")))))))));
+                                                mb.scopeUse("arg"))))),
+                        rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("napp_build", mb.call(mb.field(mb.scopeUse("napp"), mb.str("func")), mb.str("build"))));
         exprs.add(mb.call(
                 mb.field(mb.scopeUse("napp_build"), mb.str("impl")),
@@ -1387,7 +1391,8 @@ public final class T0170NodejsTest {
                                                                                                                 mb
                                                                                                                         .scopeUse(
                                                                                                                                 "res")))))))),
-                                                        Opt.some(mb.str("")))))))))));
+                                                        Opt.some(mb.str(""))))))),
+                        rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("nodejs", mb.call(mb.field(mb.scopeUse("d"), mb.str("func")), mb.str("nodejs"))));
         exprs.add(mb.call(
                 mb.field(mb.scopeUse("nodejs"), mb.str("impl")),

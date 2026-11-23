@@ -14,12 +14,19 @@ public final class InterfaceMethodBuilding {
     public final ConstKey key;
     public final Type argType;
     public final Opt<Type> retType;
+    public final Opt<Type> exceptionType;
     public final JavaMethodDescriptor jvmDescriptor;
 
-    public InterfaceMethodBuilding(ConstKey key, Type argType, Opt<Type> retType, JavaMethodDescriptor jvmDescriptor) {
+    public InterfaceMethodBuilding(
+            ConstKey key,
+            Type argType,
+            Opt<Type> retType,
+            Opt<Type> exceptionType,
+            JavaMethodDescriptor jvmDescriptor) {
         this.key = key;
         this.argType = argType;
         this.retType = retType;
+        this.exceptionType = exceptionType;
         this.jvmDescriptor = jvmDescriptor;
     }
 }

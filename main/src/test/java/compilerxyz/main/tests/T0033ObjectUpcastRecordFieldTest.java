@@ -19,7 +19,12 @@ public final class T0033ObjectUpcastRecordFieldTest {
                 e.let("holder", e.defObject(e.v("d"), "holder")),
                 e.objectImpl(e.v("holder"), e.rec(e.p("v", e.mb.evalValue()))),
                 e.methodImpl(
-                        e.v("holder"), "get", e.tup(), e.retSome(e.mb.evalValue()), e.stage(e.fld(e.v("inner"), "v"))),
+                        e.v("holder"),
+                        "get",
+                        e.tup(),
+                        e.retSome(e.mb.evalValue()),
+                        e.mb.optNoneType(),
+                        e.stage(e.fld(e.v("inner"), "v"))),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("make", e.fld(e.v("holder"), "new"))))));
         var main = TList.of(

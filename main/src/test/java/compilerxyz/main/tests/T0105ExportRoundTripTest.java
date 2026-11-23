@@ -90,6 +90,7 @@ public final class T0105ExportRoundTripTest {
                         "name",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.fld(e.v("inner"), "name"))),
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
@@ -214,7 +215,8 @@ public final class T0105ExportRoundTripTest {
                         e.rec(
                                 e.p("name", e.s("m")),
                                 e.p("arg", e.mb.tupleOf()),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("iface_t", e.fld(e.v("iface"), "type"))))));
         var main = e.seq(
@@ -234,6 +236,7 @@ public final class T0105ExportRoundTripTest {
                         "name",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.fld(e.v("inner"), "name"))),
                 e.let("uni", e.callM0(e.v("d"), "union")),
                 e.let(
@@ -250,7 +253,8 @@ public final class T0105ExportRoundTripTest {
                         e.rec(
                                 e.p("name", e.s("m")),
                                 e.p("arg", e.mb.tupleOf()),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
                         e.v("mk"),
@@ -314,6 +318,7 @@ public final class T0105ExportRoundTripTest {
                         "name",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.fld(e.v("inner"), "name"))),
                 e.let("fb", e.defFunc(e.v("d"), "greet")),
                 e.funcImpl(
@@ -400,6 +405,7 @@ public final class T0105ExportRoundTripTest {
                         "reset",
                         e.mb.tupleOf(),
                         e.mb.optNoneType(),
+                        e.mb.optNoneType(),
                         e.stage(e.seq(
                                 e.mb.set(e.fld(e.v("inner"), "flag"), e.mb.as(e.b(true), e.mb.typesBool())),
                                 e.mb.set(e.fld(e.v("inner"), "items"), e.strList(e.s("reset"))),
@@ -411,6 +417,7 @@ public final class T0105ExportRoundTripTest {
                         "describe",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.cat(
                                 e.ifElse(e.fld(e.v("inner"), "flag"), e.dstr("on"), e.dstr("off")),
                                 e.s(":"),
@@ -609,18 +616,21 @@ public final class T0105ExportRoundTripTest {
                                         "l",
                                         e.mb.tupleOf(),
                                         e.retSome(e.listType(strT)),
+                                        e.mb.optNoneType(),
                                         e.stage(e.fld(e.v("inner"), "l"))),
                                 e.methodImpl(
                                         e.v("obj"),
                                         "m",
                                         e.mb.tupleOf(),
                                         e.retSome(e.mapType(strT, strT)),
+                                        e.mb.optNoneType(),
                                         e.stage(e.fld(e.v("inner"), "m"))),
                                 e.methodImpl(
                                         e.v("obj"),
                                         "o",
                                         e.mb.tupleOf(),
                                         e.retSome(e.call(e.mb.typesOption(), strT)),
+                                        e.mb.optNoneType(),
                                         e.stage(e.fld(e.v("inner"), "o"))),
                                 e.finish(e.v("d")),
                                 e.ret(e.rec(e.p("obj_new", e.fld(e.v("obj"), "new"))))))),

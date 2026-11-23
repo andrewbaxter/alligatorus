@@ -40,7 +40,9 @@ public final class T0030DefineInterfaceTest {
                                                                 new TestMb.RecordPair("name", mb.str("to_string")),
                                                                 new TestMb.RecordPair("arg", mb.tupleOf()),
                                                                 new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesString()))))),
+                                                                        "ret", mb.optSomeType(mb.typesString())),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.bind(
                                                 "ndr",
                                                 mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("upper"))),
@@ -306,7 +308,9 @@ public final class T0030DefineInterfaceTest {
                                                                 new TestMb.RecordPair("name", mb.str("to_string")),
                                                                 new TestMb.RecordPair("arg", mb.tupleOf()),
                                                                 new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesString()))))),
+                                                                        "ret", mb.optSomeType(mb.typesString())),
+                                                                new TestMb.RecordPair(
+                                                                        "exception_type", mb.optNoneType())))),
                                         mb.bind(
                                                 "ndr",
                                                 mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("upper"))),
@@ -607,8 +611,8 @@ public final class T0030DefineInterfaceTest {
                                                 TList.of(
                                                         new TestMb.RecordPair("name", mb.str("to_string")),
                                                         new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                        new TestMb.RecordPair(
-                                                                "ret", mb.optSomeType(mb.typesString()))))),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                 mb.bind("ndr", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("upper"))),
                                 mb.call(
                                         mb.field(mb.scopeUse("ndr"), mb.str("impl")),

@@ -179,11 +179,16 @@ public final class TestMbShorthand {
     }
 
     public SourceExpr methodImpl(
-            SourceExpr objectBuilder, String name, SourceExpr arg, SourceExpr ret, SourceExpr stagedBody) {
+            SourceExpr objectBuilder,
+            String name,
+            SourceExpr arg,
+            SourceExpr ret,
+            SourceExpr exceptionType,
+            SourceExpr stagedBody) {
         return callM(
                 callM(objectBuilder, "func", mb.str(name)),
                 "impl",
-                rec(p("arg", arg), p("ret", ret), p("impl_body", stagedBody)));
+                rec(p("arg", arg), p("ret", ret), p("impl_body", stagedBody), p("exception_type", exceptionType)));
     }
 
     public SourceExpr objectImpl(SourceExpr objectBuilder, SourceExpr inner) {

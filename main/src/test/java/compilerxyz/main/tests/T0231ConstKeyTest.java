@@ -207,14 +207,19 @@ public final class T0231ConstKeyTest {
                 e.callM(
                         e.v("iface"),
                         "func",
-                        e.rec(e.p("name", e.n(3)), e.p("arg", e.tup()), e.p("ret", e.retSome(e.mb.typesInt())))),
+                        e.rec(
+                                e.p("name", e.n(3)),
+                                e.p("arg", e.tup()),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.callM(
                         e.v("iface"),
                         "func",
                         e.rec(
                                 e.p("name", recordKey(e)),
                                 e.p("arg", e.mb.typesInt()),
-                                e.p("ret", e.retSome(e.mb.typesInt())))),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("counter", e.defObject(e.v("d"), "counter")),
                 e.objectImpl(e.v("counter"), e.mb.typesInt()),
                 e.callM(
@@ -223,7 +228,8 @@ public final class T0231ConstKeyTest {
                         e.rec(
                                 e.p("arg", e.mb.typesInt()),
                                 e.p("ret", e.retSome(e.mb.typesInt())),
-                                e.p("impl_body", e.mb.stage(e.mb.operatorSub(e.v("inner"), e.v("arg")))))),
+                                e.p("impl_body", e.mb.stage(e.mb.operatorSub(e.v("inner"), e.v("arg")))),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.callM(
                         e.v("counter"),
                         "impl_interface",

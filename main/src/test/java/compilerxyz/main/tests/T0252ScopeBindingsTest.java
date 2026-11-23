@@ -150,7 +150,8 @@ public final class T0252ScopeBindingsTest {
                                 new TestMb.RecordPair("arg", mb.tupleOf()),
                                 new TestMb.RecordPair("ret", mb.optSomeType(mb.builtin("types", "unique"))),
                                 new TestMb.RecordPair(
-                                        "impl_body", mb.stage(mb.seqOf(mb.return_(mb.field(inner, mb.str("id"))))))))),
+                                        "impl_body", mb.stage(mb.seqOf(mb.return_(mb.field(inner, mb.str("id")))))),
+                                new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                 mb.call(
                         mb.field(mb.scopeUse("sb"), mb.str("impl_interface")),
                         mb.recordOf(TList.of(

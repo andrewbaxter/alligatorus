@@ -43,6 +43,6 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
 
     @Override
     public Opt<Type> aspectFunctionExceptionType(ExprContext xx, QExprId loc, CodeValue self) {
-        return Opt.none();
+        return type.exception();
     }
 }

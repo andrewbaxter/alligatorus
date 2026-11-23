@@ -9,6 +9,12 @@ import compilerxyz.prelude.util.Opt;
 public sealed interface ArtifactDataDefSetInterfaceMethod extends SafeJsonSerializable {
     record Builtin(Unique iface, ConstKey key) implements ArtifactDataDefSetInterfaceMethod {}
 
-    record User(Artifact iface, ConstKey key, String jvmName, Artifact argType, Opt<Artifact> retType)
+    record User(
+            Artifact iface,
+            ConstKey key,
+            String jvmName,
+            Artifact argType,
+            Opt<Artifact> retType,
+            Opt<Artifact> exceptionType)
             implements ArtifactDataDefSetInterfaceMethod {}
 }

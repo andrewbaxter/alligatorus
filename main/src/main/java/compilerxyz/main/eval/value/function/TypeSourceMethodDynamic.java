@@ -34,6 +34,7 @@ public record TypeSourceMethodDynamic(
         Type receiver,
         TList<FunctionParam> params,
         Opt<Type> ret,
+        Opt<Type> exception,
         JavaInternalName klass,
         String methodName,
         JavaMethodDescriptor descriptor,
@@ -102,6 +103,7 @@ public record TypeSourceMethodDynamic(
                 && receiver.typeIsEqual(xx, oOpt.optUnwrap().receiver)
                 && TypeFunctionConst.paramsEqual(xx, params, oOpt.optUnwrap().params)
                 && TypeFunctionConst.retEqual(xx, ret, oOpt.optUnwrap().ret)
+                && TypeFunctionConst.retEqual(xx, exception, oOpt.optUnwrap().exception)
                 && klass.equals(oOpt.optUnwrap().klass)
                 && methodName.equals(oOpt.optUnwrap().methodName)
                 && isInterface == oOpt.optUnwrap().isInterface

@@ -24,7 +24,11 @@ public final class T0232InterfaceMethodNamesTest {
                 stmts.add(e.callM(
                         e.v(n),
                         "func",
-                        e.rec(e.p("name", e.s(n + m)), e.p("arg", e.tup()), e.p("ret", e.retSome(e.mb.typesInt())))));
+                        e.rec(
+                                e.p("name", e.s(n + m)),
+                                e.p("arg", e.tup()),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))));
             }
         }
         stmts.add(e.let("o", e.defObject(e.v("d"), "o")));

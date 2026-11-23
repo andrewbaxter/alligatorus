@@ -75,6 +75,7 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
                 type,
                 TList.of(new FunctionParam("arg", argType)),
                 retType,
+                found.exceptionType,
                 objectInternalName,
                 fieldName,
                 descObjObj,

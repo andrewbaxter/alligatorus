@@ -201,7 +201,13 @@ public final class T0254CallArgumentCodeTest {
                 le.let("d", le.define()),
                 le.let("thing", le.defObject(le.v("d"), "thing")),
                 le.objectImpl(le.v("thing"), lmb.typesString()),
-                le.methodImpl(le.v("thing"), "use", lmb.typesLong(), lmb.optNoneType(), le.stage(logDyn(le, "use"))),
+                le.methodImpl(
+                        le.v("thing"),
+                        "use",
+                        lmb.typesLong(),
+                        lmb.optNoneType(),
+                        le.mb.optNoneType(),
+                        le.stage(logDyn(le, "use"))),
                 le.let("make", le.defFunc(le.v("d"), "make")),
                 le.funcImpl(
                         le.v("make"),
