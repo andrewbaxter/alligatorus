@@ -74,7 +74,7 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var argRes = b.addCode(loc, argument.code());
         if (argRes.optIsSome()) return EResult.errs(argRes.optUnwrap());
         var locReg = b.external(locEntry);
-        var classReg = b.node(
+        var classReg = b.ldc(
                 new LdcInsnNode(org.objectweb.asm.Type.getType(destDesc.value())),
                 JavaDataDescriptor.fromClass(Class.class));
         var out = b.invokeStatic(GenCodegenDescriptors.CODE_CAST_TARGET_CODE, selfReg, locReg, classReg);

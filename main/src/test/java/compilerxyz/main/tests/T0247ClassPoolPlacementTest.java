@@ -70,13 +70,13 @@ public final class T0247ClassPoolPlacementTest {
     private static long sumMethod(JavaClassOutput out, String name, long base, int count, Opt<Long> firstExpr) {
         var body = new JavaBytecodeSequence();
         var acc = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
-        body.add(code(
-                new JavaBytecodeInsn(TList.of(), Opt.some(acc), new JavaBytecodeInsnBody.Node(new LdcInsnNode(0L)))));
+        body.add(code(new JavaBytecodeInsn(
+                TList.of(), Opt.some(acc), new JavaBytecodeInsnBody.Node(new LdcInsnNode(0L), true))));
         long expected = 0;
         for (int i = 0; i < count; i++) {
             var value = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
             var insn = new JavaBytecodeInsn(
-                    TList.of(), Opt.some(value), new JavaBytecodeInsnBody.Node(new LdcInsnNode(base + i)));
+                    TList.of(), Opt.some(value), new JavaBytecodeInsnBody.Node(new LdcInsnNode(base + i), true));
             body.add(firstExpr.optIsSome() ? new CodeDynamic(loc(firstExpr.optUnwrap() + i), insn) : code(insn));
             var sum = new JavaBytecodeReg(JavaDataDescriptor.DESC_LONG);
             body.add(code(new JavaBytecodeInsn(
