@@ -417,7 +417,8 @@ public final class DynUtil {
         if (selfCodeRes.optIsSome()) return EResult.errs(selfCodeRes.optUnwrap());
         switch (selfDyn.source()) {
             case ValueDynamicSource.Reg r -> throw new IllegalStateException("dynamicSet: a register is never a place");
-            case ValueDynamicSource.Constant c -> throw new IllegalStateException("dynamicSet: a constant is never a place");
+            case ValueDynamicSource.Constant c ->
+                throw new IllegalStateException("dynamicSet: a constant is never a place");
             case ValueDynamicSource.Slot slot -> {
                 var newValue = b.reg(valueDyn);
                 b.store(slot.slot(), newValue);
