@@ -2,12 +2,12 @@ package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.prelude.util.TList;
-import java.util.IdentityHashMap;
+import compilerxyz.prelude.util.TMapIdentity;
 
 public final class JavaBytecodePendingStack {
     private final TList<JavaBytecodeReg> regs = new TList<>();
     private final TList<Integer> below = new TList<>();
-    private final IdentityHashMap<BindingId, Integer> at = new IdentityHashMap<>();
+    private final TMapIdentity<BindingId, Integer> at = new TMapIdentity<>();
 
     public boolean pendingIsEmpty() {
         return at.isEmpty();
@@ -52,8 +52,10 @@ public final class JavaBytecodePendingStack {
     }
 
     public void pendingRemove(BindingId key) {
-        var index = at.remove(key);
-        if (index == null) throw new AssertionError("stack register is not pending");
+        var indexOpt = at.getOpt(key);
+        if (indexOpt.optIsNone()) throw new AssertionError("stack register is not pending");
+        at.remove(key);
+        int index = indexOpt.optUnwrap();
         below.set(index, index - 1);
         while (!regs.isEmpty() && below.get(regs.size() - 1) != regs.size() - 1) {
             regs.removeLast();

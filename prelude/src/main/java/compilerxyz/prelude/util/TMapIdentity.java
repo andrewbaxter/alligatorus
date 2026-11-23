@@ -10,6 +10,14 @@ public final class TMapIdentity<K, V> {
         return v == null ? Opt.none() : Opt.some(v);
     }
 
+    public int size() {
+        return backing.size();
+    }
+
+    public boolean isEmpty() {
+        return backing.isEmpty();
+    }
+
     public void put(K key, V value) {
         backing.put(key, value);
     }

@@ -24,12 +24,12 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TOrderedMap;
 import compilerxyz.prelude.util.TSet;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 import org.objectweb.asm.Label;
@@ -121,9 +121,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     public static final class Layout {
         private final TList<Item> flat;
-        private final LinkedHashMap<JavaBytecodeReg, RegInfo> infos;
+        private final TOrderedMap<JavaBytecodeReg, RegInfo> infos;
         private final IdentityHashMap<JumpKey, Integer> landIndex;
-        private final LinkedHashMap<JumpKey, TList<JavaBytecodeReg>> landParams;
+        private final TOrderedMap<JumpKey, TList<JavaBytecodeReg>> landParams;
         private final IdentityHashMap<JumpKey, Boolean> handlerKeys;
         private final int[] chainStart;
         private final TMap<Integer, TList<Prefix>> prefixes;
@@ -135,9 +135,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
         private Layout(
                 TList<Item> flat,
-                LinkedHashMap<JavaBytecodeReg, RegInfo> infos,
+                TOrderedMap<JavaBytecodeReg, RegInfo> infos,
                 IdentityHashMap<JumpKey, Integer> landIndex,
-                LinkedHashMap<JumpKey, TList<JavaBytecodeReg>> landParams,
+                TOrderedMap<JumpKey, TList<JavaBytecodeReg>> landParams,
                 IdentityHashMap<JumpKey, Boolean> handlerKeys,
                 int[] chainStart,
                 TMap<Integer, TList<Prefix>> prefixes,
@@ -839,16 +839,16 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             baseIndex[flat.size()] = b;
         }
 
-        var infos = new LinkedHashMap<JavaBytecodeReg, RegInfo>();
+        var infos = new TOrderedMap<JavaBytecodeReg, RegInfo>();
         var landIndex = new IdentityHashMap<JumpKey, Integer>();
-        var landParams = new LinkedHashMap<JumpKey, TList<JavaBytecodeReg>>();
+        var landParams = new TOrderedMap<JumpKey, TList<JavaBytecodeReg>>();
         var handlerKeys = new IdentityHashMap<JumpKey, Boolean>();
         var barriersBefore = new int[flat.size() + 1];
         for (int i = 0; i < flat.size(); i++) {
             var item = flat.get(i);
             barriersBefore[i + 1] = barriersBefore[i];
             for (var a : argsOf(item)) {
-                var info = infos.computeIfAbsent(a, key -> new RegInfo());
+                var info = regInfoOrNew(infos, a);
                 info.uses += 1;
                 if (i > info.lastUse) info.lastUse = i;
             }
@@ -933,7 +933,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     case Item.Insn ins -> {
                         if (ins.n().out.optIsNone()) break;
                         var o = ins.n().out.optUnwrap();
-                        var info = infos.computeIfAbsent(o, k -> new RegInfo());
+                        var info = regInfoOrNew(infos, o);
                         if (info.def >= 0) {
                             throw new IllegalStateException("register defined twice\n" + listing(flat, i));
                         }
@@ -968,7 +968,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             throw new AssertionError("operand stack not empty at a landing\n" + listing(flat, i));
                         }
                         for (var p : land.n().params) {
-                            var info = infos.computeIfAbsent(p, k -> new RegInfo());
+                            var info = regInfoOrNew(infos, p);
                             if (info.def >= 0) {
                                 throw new IllegalStateException("landing parameter defined twice\n" + listing(flat, i));
                             }
@@ -1387,8 +1387,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 }
                 case Item.Jump j -> {
                     var key = j.n().jumpKey;
-                    var params = landParams.get(key);
-                    if (params == null) throw new IllegalStateException("jump to a land that was never emitted");
+                    var paramsOpt = landParams.getOpt(key);
+                    if (paramsOpt.optIsNone()) throw new IllegalStateException("jump to a land that was never emitted");
+                    var params = paramsOpt.optUnwrap();
                     if (params.size() != j.n().args.size()) {
                         throw new IllegalStateException(
                                 "jump argument count does not match the landing parameters\n" + listing(flat, i));
@@ -1600,6 +1601,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var found = map.get(key);
         if (found == null) throw new IllegalStateException(what + " is not in this layout");
         return found;
+    }
+
+    private static <K, V> V mapGet(TOrderedMap<K, V> map, K key, String what) {
+        var found = map.getOpt(key);
+        if (found.optIsNone()) throw new IllegalStateException(what + " is not in this layout");
+        return found.optUnwrap();
     }
 
     private static void pushLine(TList<Item> flat, QExprId loc) {
@@ -1857,9 +1864,17 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         return "r" + Integer.toHexString(System.identityHashCode(r)) + ":" + r.desc.value();
     }
 
-    private static RegInfo regInfo(Map<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
-        var info = infos.get(reg);
-        if (info == null) throw new IllegalStateException("register has no allocation info");
+    private static RegInfo regInfo(TOrderedMap<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
+        var info = infos.getOpt(reg);
+        if (info.optIsNone()) throw new IllegalStateException("register has no allocation info");
+        return info.optUnwrap();
+    }
+
+    private static RegInfo regInfoOrNew(TOrderedMap<JavaBytecodeReg, RegInfo> infos, JavaBytecodeReg reg) {
+        var existing = infos.getOpt(reg);
+        if (existing.optIsSome()) return existing.optUnwrap();
+        var info = new RegInfo();
+        infos.put(reg, info);
         return info;
     }
 }
