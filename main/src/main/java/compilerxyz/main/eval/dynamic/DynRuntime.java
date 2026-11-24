@@ -12,13 +12,13 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
-import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.Value;
@@ -84,24 +84,16 @@ public final class DynRuntime {
                         liftCell.currentExceptionType(),
                         liftCell.loc().site());
                 AspectLift liftAspect;
-                switch (GenAspectLift.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
+                switch (AspectLiftLookup.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
                     case EResult.Ok<AspectLift> ok -> liftAspect = ok.value();
-                    case EResult.Failed<AspectLift> f ->
-                        throw new IllegalStateException("__stage: AspectLift lookup failed for source type "
-                                + liftCell.sourceType().typeDesc()
-                                + ": "
-                                + f.failedErrors());
+                    case EResult.Failed<AspectLift> f -> throw new DynException(f.failedErrors());
                 }
                 Value lifted;
                 switch (liftAspect.aspectLiftLift(liftXx, liftCell.loc(), valArg)) {
                     case EResult.Ok<Value> ok -> lifted = ok.value();
-                    case EResult.Failed<Value> f ->
-                        throw new IllegalStateException("__stage: AspectLift.lift failed for source type "
-                                + liftCell.sourceType().typeDesc()
-                                + ": "
-                                + f.failedErrors());
+                    case EResult.Failed<Value> f -> throw new DynException(f.failedErrors());
                 }
-                values.add(new StageLowerValue.Val(lifted));
+                values.add(stageLowerValue(lifted));
             }
         }
         var grafts = new TList<CodeValue>(rest.length - i);
