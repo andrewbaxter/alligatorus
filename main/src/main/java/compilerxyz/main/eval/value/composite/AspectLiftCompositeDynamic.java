@@ -4,20 +4,45 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.Value;
-import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements AspectLift {
     @Override
     public EResult<Value> aspectLiftLift(ExprContext xx, QExprId loc, Object externalHostValue) {
+        var slotsRes = liftSlots(xx, loc, type, externalHostValue);
+        TOrderedMap<ConstKey, Value> slots;
+        switch (slotsRes) {
+            case EResult.Ok<TOrderedMap<ConstKey, Value>> ok -> slots = ok.value();
+            case EResult.Failed<TOrderedMap<ConstKey, Value>> f -> {
+                return f.failedReerr();
+            }
+        }
+        var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
+        for (var entry : type.fields()) {
+            switch (entry.getValue()) {
+                case CompositeField.Held held -> parts.put(entry.getKey(), held.result());
+                case CompositeField.Slot slot ->
+                    parts.put(
+                            entry.getKey(),
+                            EResult.ok(new CodeValue(
+                                    Code.none(loc),
+                                    EvalOutcome.ofValue(
+                                            slots.getOpt(entry.getKey()).optUnwrap()))));
+            }
+        }
+        return EResult.ok(TypeCompositeDynamic.hostValue(parts));
+    }
+
+    public static EResult<TOrderedMap<ConstKey, Value>> liftSlots(
+            ExprContext xx, QExprId loc, TypeCompositeDynamic type, Object externalHostValue) {
         var sort = type.slotSort(xx);
         var expected = CompositeClassEmitter.getOrEmit(xx, sort.sortedTypes());
         if (!expected.isInstance(externalHostValue)) {
@@ -26,25 +51,27 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
                     "lift " + type.typeDesc() + ": expected " + expected.getName() + ", got "
                             + externalHostValue.getClass().getName());
         }
-        var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-        var errors = new TList<ExprErr>();
+        var out = new TOrderedMap<ConstKey, Value>();
+        var erb = new Erb(loc);
         for (var entry : type.fields()) {
             switch (entry.getValue()) {
-                case CompositeField.Held held -> parts.put(entry.getKey(), held.result());
+                case CompositeField.Held held -> {}
                 case CompositeField.Slot slot -> {
                     var raw = CompositeClassEmitter.slotGet(
                             expected, sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(), externalHostValue);
                     switch (GenAspectLift.getMaybe(xx, slot.type()).optUnwrap().aspectLiftLift(xx, loc, raw)) {
-                        case EResult.Ok<Value> liftedOk ->
-                            parts.put(
-                                    entry.getKey(),
-                                    EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(liftedOk.value()))));
-                        case EResult.Failed<Value> f -> errors.addAll(f.failedErrors());
+                        case EResult.Ok<Value> liftedOk -> out.put(entry.getKey(), liftedOk.value());
+                        case EResult.Failed<Value> f -> {
+                            erb.errPush("lift " + type.typeDesc() + ": field '"
+                                    + entry.getKey().constKeyToCanonical() + "' of type "
+                                    + slot.type().typeDesc() + " did not lift");
+                            erb.errors().addAll(f.failedErrors());
+                        }
                     }
                 }
             }
         }
-        if (!errors.isEmpty()) return EResult.errs(errors);
-        return EResult.ok(TypeCompositeDynamic.hostValue(parts));
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        return EResult.ok(out);
     }
 }

@@ -75,7 +75,9 @@ import compilerxyz.main.eval.value.source_object.TypeSourceObjectConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_object.TypeTypeSourceObjectConst;
 import compilerxyz.main.eval.value.source_object_new.TypeSourceObjectNewDynamic;
+import compilerxyz.main.eval.value.source_record.TypeSourceRecordConst;
 import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
+import compilerxyz.main.eval.value.source_record.ValueSourceRecordConst;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionConst;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.source_union.TypeTypeSourceUnionConst;
@@ -451,6 +453,18 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return TypeSourceRecordDynamic.DELEGATE;
+        }
+    },
+    SOURCE_RECORD_CONST_TYPE("source_record_const_type") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeSourceRecordConst.TYPE_DELEGATE;
+        }
+    },
+    SOURCE_RECORD_VALUE_CONST("source_record_value_const") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return ValueSourceRecordConst.DELEGATE;
         }
     },
     SOURCE_UNION_DYNAMIC("source_union_dynamic") {

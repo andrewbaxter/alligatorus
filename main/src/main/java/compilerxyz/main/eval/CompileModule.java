@@ -4,6 +4,7 @@ import static compilerxyz.prelude.util.MustCast.mustCast;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.CodeLoc;
@@ -21,7 +22,6 @@ import compilerxyz.main.eval.value.list.TypeListDynamic;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectDynamic;
-import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenBuiltinTree;
 import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.Value;
@@ -249,7 +249,7 @@ public final class CompileModule {
                     finalValue = rootValue;
                 } else {
                     var liftErb = new Erb(evalRootLoc);
-                    var liftAspect = liftErb.mustEr(GenAspectLift.get(
+                    var liftAspect = liftErb.mustEr(AspectLiftLookup.get(
                             evalXx, evalRootLoc, rootValue.optUnwrap().valueType()));
                     if (liftAspect.optIsNone()) {
                         evalResult = new EvalOutcome.Err(liftErb.errors());
