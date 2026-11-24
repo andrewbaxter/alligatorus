@@ -93,7 +93,7 @@ public final class DynRuntime {
                     case EResult.Ok<Value> ok -> lifted = ok.value();
                     case EResult.Failed<Value> f -> throw new DynException(f.failedErrors());
                 }
-                values.add(stageLowerValue(lifted));
+                values.add(new StageLowerValue.Val(lifted));
             }
         }
         var grafts = new TList<CodeValue>(rest.length - i);

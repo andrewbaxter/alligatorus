@@ -15,19 +15,21 @@ public final class T0257StageLowerExprTest {
         return e.mb.as(e.n(0.), e.mb.typesInt());
     }
 
-    private static TMap<String, SourceModule> modules(TestMbShorthand e, SourceExpr result) {
+    private static TMap<String, SourceModule> modules(TestMbShorthand e, TList<SourceExpr> extra) {
         var mb = e.mb;
-        var body = TList.of(
-                e.let("xs", e.listNew(mb.typesExpr(), mb.as(e.stage(e.call(mb.log(), e.dstr("hit"))), mb.typesExpr()))),
-                e.let(
-                        "x",
-                        e.call(
-                                e.evalBuiltin("expr_seq"),
-                                e.rec(
-                                        e.p("loc", e.call(e.evalBuiltin("expr_loc"), e.stage(e.tup()))),
-                                        e.p("exprs", e.v("xs")),
-                                        e.p("return_stop", e.b(true))))),
-                e.ret(result));
+        var body = new TList<SourceExpr>();
+        body.add(e.let(
+                "xs", e.listNew(mb.typesExpr(), mb.as(e.stage(e.call(mb.log(), e.dstr("hit"))), mb.typesExpr()))));
+        body.add(e.let(
+                "x",
+                e.call(
+                        e.evalBuiltin("expr_seq"),
+                        e.rec(
+                                e.p("loc", e.call(e.evalBuiltin("expr_loc"), e.stage(e.tup()))),
+                                e.p("exprs", e.v("xs")),
+                                e.p("return_stop", e.b(true))))));
+        body.addAll(extra);
+        body.add(e.ret(e.v("x")));
         var defineF = e.lower(e.seq(
                 e.let("d", e.define()),
                 e.let("fb", e.defFunc(e.v("d"), "f")),
@@ -50,16 +52,18 @@ public final class T0257StageLowerExprTest {
     }
 
     @Test
-    public void test00000RuntimeExprLoweredInsideStageIsSpliced() {
+    public void test00000RuntimeExprLoweredInsideStageIsAValueNotSpliced() {
         var e = new TestMbShorthand();
-        var messages = messages(compileOk(modules(e, e.stage(e.seq(e.lower(e.v("x")))))));
+        var mb = e.mb;
+        var messages = messages(
+                compileOk(modules(e, TList.of(e.let("y", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))))));
         assertIterableEquals(TList.of("hit"), messages);
     }
 
     @Test
     public void test00100RuntimeExprAsStagedBodyDirectly() {
         var e = new TestMbShorthand();
-        var messages = messages(compileOk(modules(e, e.v("x"))));
+        var messages = messages(compileOk(modules(e, TList.of())));
         assertIterableEquals(TList.of("hit"), messages);
     }
 }

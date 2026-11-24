@@ -16,7 +16,7 @@ import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import org.junit.jupiter.api.Test;
 
-public final class T0256SourceRecordLiftTest {
+public final class T0258SourceRecordLiftTest {
     private static TMap<String, SourceModule> modules(
             TestMbShorthand e, TList<SourceExpr> defs, SourceExpr libResult, TList<SourceExpr> main) {
         var modules = new TMap<String, SourceModule>();
@@ -164,7 +164,11 @@ public final class T0256SourceRecordLiftTest {
                 e.callM(
                         e.v("iface"),
                         "func",
-                        e.rec(e.p("name", e.s("ping")), e.p("arg", e.tup()), e.p("ret", e.retSome(mb.typesString())))),
+                        e.rec(
+                                e.p("name", e.s("ping")),
+                                e.p("arg", e.tup()),
+                                e.p("ret", e.retSome(mb.typesString())),
+                                e.p("exception_type", mb.optNoneType()))),
                 e.let("obj", e.defObject(e.v("d"), "obj")),
                 e.objectImpl(e.v("obj"), mb.typesInt()),
                 e.implInterface(e.v("obj"), e.fld(e.v("iface"), "type"), e.p("ping", e.dstr("pong"))),
