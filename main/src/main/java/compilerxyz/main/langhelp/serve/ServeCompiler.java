@@ -32,6 +32,7 @@ import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
+import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseExportRead;
@@ -39,6 +40,7 @@ import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
+import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
 import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
@@ -73,6 +75,7 @@ public final class ServeCompiler {
     private final ServeProtocol protocol;
     private final LinkedBlockingQueue<Job> jobs = new LinkedBlockingQueue<>();
     private boolean paused = false;
+    private TreeSet<Path> roots = new TreeSet<>();
     private final TreeSet<Path> queued = new TreeSet<>();
     private final TreeSet<Path> dirty = new TreeSet<>();
 
@@ -94,8 +97,6 @@ public final class ServeCompiler {
     }
 
     public void compilerRun() {
-        for (var module : watcher.watcherModules()) markDirty(module);
-        runWave();
         while (true) {
             Job job;
             try {
@@ -123,6 +124,24 @@ public final class ServeCompiler {
                                 case RequestFlush f -> {
                                     applyChanges(watcher.watcherDrain(false));
                                     yield new ResponseFlush(runWave());
+                                }
+                                case RequestRoots r -> {
+                                    var next = new TreeSet<Path>();
+                                    for (var root : r.roots())
+                                        next.add(dir.resolve(root).normalize());
+                                    for (var root : roots) {
+                                        if (next.contains(root)) continue;
+                                        dirty.remove(root);
+                                        queued.remove(root);
+                                        protocol.protocolWrite(
+                                                new ServerMessageEv(new AnnounceRemoved(root.toString())));
+                                    }
+                                    for (var root : next) {
+                                        if (!roots.contains(root)) markDirty(root);
+                                    }
+                                    roots = next;
+                                    if (!paused) runWave();
+                                    yield new ResponseRoots();
                                 }
                                 case RequestFileState s -> {
                                     var compiles = new TList<Compiled>();
@@ -187,6 +206,9 @@ public final class ServeCompiler {
             switch (change) {
                 case ServeWatcher.Change.Changed c -> invalidate(c.path(), false);
                 case ServeWatcher.Change.Deleted d -> invalidate(d.path(), true);
+                case ServeWatcher.Change.Overflow o -> {
+                    for (var root : roots) markDirty(root);
+                }
             }
         }
     }
@@ -204,7 +226,7 @@ public final class ServeCompiler {
             }
         }
         for (var p : paths) {
-            if (!p.startsWith(dir)) continue;
+            if (!roots.contains(p)) continue;
             if (p.equals(path) && deleted) {
                 dirty.remove(p);
                 queued.remove(p);
