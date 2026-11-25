@@ -26,18 +26,23 @@ import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.value.AspectDynamicConstOf;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.composite.AspectDynamicCompositeDynamic;
 import compilerxyz.main.eval.value.composite.AspectFieldCompositeDynamic;
 import compilerxyz.main.eval.value.composite.CompositeField;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
+import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
@@ -122,6 +127,18 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         if (key.equals(GenAspectRecord.AspectId)) {
             if (composite.optIsNone()) return Opt.none();
             return composite.optUnwrap().typeAspect(xx, key);
+        }
+        if (key.equals(GenAspectDynamicConst.AspectId)) {
+            return Opt.some(new AspectDynamicConstOf(new TypeSourceRecordConst(this)));
+        }
+        if (key.equals(GenAspectArtifact.AspectId)) {
+            return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
+        }
+        if (key.equals(GenAspectLift.AspectId)) {
+            if (composite.optIsNone()) return Opt.none();
+            var fields = composite.optUnwrap();
+            if (GenAspectLift.getMaybe(xx, fields).optIsNone()) return Opt.none();
+            return Opt.some(new AspectLiftSourceRecordDynamic(this, fields));
         }
         return Opt.none();
     }
