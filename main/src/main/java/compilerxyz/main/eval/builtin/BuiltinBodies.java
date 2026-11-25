@@ -209,6 +209,21 @@ public final class BuiltinBodies {
         return out;
     }
 
+    @BuiltinPath(value = "eval.scope_temp_types", scopeId = 5136L)
+    public static TList<Type> scopeTempTypes(ExprContext xx) {
+        var out = new TList<Type>();
+        for (int i = 0; i < xx.scope.levelCount(); i++) {
+            switch (xx.scope.levelAt(i)) {
+                case ScopeLevel.Temp t -> out.add(t.value.valueType());
+                case ScopeLevel.Entry entry -> {}
+                case ScopeLevel.Labeled l -> {}
+                case ScopeLevel.Catch c -> {}
+                case ScopeLevel.Finally f -> {}
+            }
+        }
+        return out;
+    }
+
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {
@@ -329,6 +344,20 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.str_utf8", scopeId = 5044L)
     public static byte[] strUtf8(String s) {
         return s.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @BuiltinPath(value = "eval.bytes_from_list", scopeId = 5137L)
+    public static byte[] bytesFromList(ListStoreByte bytes) {
+        var out = new byte[bytes.size()];
+        for (int i = 0; i < out.length; i++) out[i] = bytes.get(i);
+        return out;
+    }
+
+    @BuiltinPath(value = "eval.bytes_to_list", scopeId = 5138L)
+    public static ListStoreByte bytesToList(byte[] bytes) {
+        var out = new ListStoreByte();
+        for (var b : bytes) out.add(b);
+        return out;
     }
 
     @BuiltinPath(value = "eval.str_to_long", scopeId = 5090L)

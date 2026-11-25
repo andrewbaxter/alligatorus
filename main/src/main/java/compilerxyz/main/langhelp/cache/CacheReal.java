@@ -70,7 +70,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 126;
+    private static final int SCHEMA_VERSION = 128;
 
     private final Connection conn;
     private final Path remoteDir;
@@ -405,7 +405,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     return Result.err("local source not found: " + l.path());
                 }
                 if (!isModulePath(l.path())) {
-                    return Result.ok(new SourceResolved.File());
+                    return Result.err(neitherModuleNorBundle(l.path()));
                 }
                 long mtime;
                 try {
@@ -447,7 +447,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         }
                         case RemoteContent.Blob blob -> {
                             if (!isModulePath(r.origin().remoteOriginDesc())) {
-                                return Result.ok(new SourceResolved.File());
+                                return Result.err(
+                                        neitherModuleNorBundle(r.origin().remoteOriginDesc()));
                             }
                             var specKey = r.sourceSpecAbsoluteSpecKey();
                             return widen(sourceShared(specKey, 0L, () -> {
@@ -482,7 +483,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     }
                 }
                 if (!isModulePath(r.subpath())) {
-                    return Result.ok(new SourceResolved.File());
+                    return Result.err(neitherModuleNorBundle(r.origin().remoteOriginDesc() + " " + r.subpath()));
                 }
                 var entryKey = r.sourceSpecAbsoluteSpecKey();
                 return widen(sourceShared(entryKey, 0L, () -> {
@@ -508,6 +509,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     public static boolean isModulePath(String path) {
         return path.endsWith(".at") || path.endsWith(".atz");
+    }
+
+    private static String neitherModuleNorBundle(String desc) {
+        return desc + " is neither a module nor a bundle; use open for file bytes";
     }
 
     private Result<RemoteContent, String> remoteContent(RemoteOrigin origin, TOrderedMap<String, String> headers) {
@@ -717,6 +722,9 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             }
             case SourceSpecAbsolute.Local l -> {
                 var file = Path.of(l.path());
+                if (Files.isDirectory(file)) {
+                    return Result.err("local file is a directory: " + l.path());
+                }
                 if (!Files.isRegularFile(file)) {
                     return Result.err("local file not found: " + l.path());
                 }

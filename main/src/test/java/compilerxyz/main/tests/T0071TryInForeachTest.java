@@ -106,8 +106,6 @@ public final class T0071TryInForeachTest {
                             switch (resolved.value()) {
                                 case Sources.SourceResolved.Module m -> m.id().value();
                                 case Sources.SourceResolved.Bundle b -> throw new AssertionError("main.at is a bundle");
-                                case Sources.SourceResolved.File f ->
-                                    throw new AssertionError("main.at is not a module");
                             };
                         case Result.Err<Sources.SourceResolved, String> err ->
                             throw new AssertionError("main.at does not resolve: " + err.error());

@@ -2,12 +2,9 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactSupport;
-import compilerxyz.main.eval.builtin.FileHandle;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source.TypeBundle;
-import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
-import compilerxyz.main.gen.GenFileHandle;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.SourceModuleToModule;
@@ -28,8 +25,6 @@ public final class ImportRun {
 
         record ModuleOut(CompileId compileId, SourceSpecAbsolute abs, CompileRes res) implements SpecOutcome {}
 
-        record FileOut(FileHandle handle) implements SpecOutcome {}
-
         record Missing(SourceSpecAbsolute abs, String reason) implements SpecOutcome {}
     }
 
@@ -42,22 +37,7 @@ public final class ImportRun {
         switch (resolvedRes) {
             case Result.Ok<Sources.SourceResolved, String> ok -> resolvedResOk = ok;
             case Result.Err<Sources.SourceResolved, String> err -> {
-                switch (abs) {
-                    case SourceSpecAbsolute.Local l -> {
-                        var file = Path.of(l.path());
-                        long mtime;
-                        try {
-                            mtime = Files.exists(file)
-                                    ? Files.getLastModifiedTime(file).toMillis()
-                                    : Compiles.LocalMeta.ABSENT;
-                        } catch (IOException e) {
-                            mtime = 0;
-                        }
-                        ix.localDataAdd(new Compiles.LocalMeta(l.path(), mtime));
-                    }
-                    case SourceSpecAbsolute.Remote r -> {}
-                    case SourceSpecAbsolute.Virtual v -> {}
-                }
+                localUnresolvedNote(ix, abs);
                 return EResult.ok(new SpecOutcome.Missing(abs, err.error()));
             }
         }
@@ -65,19 +45,6 @@ public final class ImportRun {
         var importState = xx.importState;
         return switch (resolved) {
             case Sources.SourceResolved.Bundle b -> EResult.ok(new SpecOutcome.BundleOut(b.base()));
-            case Sources.SourceResolved.File f -> {
-                switch (gx.sources.sourcesGetData(request)) {
-                    case Result.Ok<Sources.SourceData, String> ok -> {
-                        var data = ok.value();
-                        if (data.local().optIsSome())
-                            ix.localDataAdd(data.local().optUnwrap());
-                        yield EResult.ok(new SpecOutcome.FileOut(new FileHandle(data.bytes())));
-                    }
-                    case Result.Err<Sources.SourceData, String> err -> {
-                        yield EResult.errs(TList.of(ExprErr.importFailed(loc, abs, err.error())));
-                    }
-                }
-            }
             case Sources.SourceResolved.Module m -> {
                 var compileId = new CompileId(importState, m.id());
                 if (ix.compilePath.contains(compileId)) {
@@ -94,6 +61,23 @@ public final class ImportRun {
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }
         };
+    }
+
+    public static void localUnresolvedNote(CompileImportContext ix, SourceSpecAbsolute abs) {
+        switch (abs) {
+            case SourceSpecAbsolute.Local l -> {
+                var file = Path.of(l.path());
+                long mtime;
+                try {
+                    mtime = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : Compiles.LocalMeta.ABSENT;
+                } catch (IOException e) {
+                    mtime = 0;
+                }
+                ix.localDataAdd(new Compiles.LocalMeta(l.path(), mtime));
+            }
+            case SourceSpecAbsolute.Remote r -> {}
+            case SourceSpecAbsolute.Virtual v -> {}
+        }
     }
 
     public static EResult<CodeValue> outcomeValue(ExprContext xx, QExprId loc, SpecOutcome outcome) {
@@ -131,15 +115,6 @@ public final class ImportRun {
                 var finalRes = erb.mustErCv(pdRes.optUnwrap().aspectPostDeserializePostDeserialize(xx, loc, cv));
                 if (finalRes.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(finalRes.optUnwrap());
-            }
-            case SpecOutcome.FileOut f -> {
-                var erb = new Erb(loc);
-                var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, GenFileHandle.dynamicType()));
-                if (liftOpt.optIsNone()) yield erb.failed();
-                var valueOpt = erb.mustEr(liftOpt.optUnwrap().aspectLiftLift(xx, loc, f.handle()));
-                if (valueOpt.optIsNone()) yield erb.failed();
-                var constant = new CodeValue(Code.none(loc), EvalOutcome.ofValue(valueOpt.optUnwrap()));
-                yield Eval.typecheckConvert(xx, loc, GenFileHandle.dynamicType(), constant);
             }
         };
     }

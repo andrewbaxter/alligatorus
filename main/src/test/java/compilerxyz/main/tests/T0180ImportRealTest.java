@@ -448,14 +448,7 @@ public final class T0180ImportRealTest {
         var modBytes = moduleBytes(TList.of(mb.return_(mb.str("from-bundle-mod"))));
         var dataModBytes = moduleBytes(TList.of(mb.return_(mb.call(
                 mb.field(
-                        mb.field(
-                                mb.field(
-                                        mb.importRecord(
-                                                TList.of(
-                                                        new SourceExpr.RecordEntry(
-                                                                mb.str("f"), mb.sourceLocal(mb.str("data/blob.bin"))))),
-                                        mb.str("f")),
-                                mb.str("len")),
+                        mb.field(mb.call(mb.builtin("open"), mb.sourceLocal(mb.str("data/blob.bin"))), mb.str("len")),
                         mb.str("to_string")),
                 mb.tupleOf()))));
         var zipOut = new ByteArrayOutputStream();
@@ -580,27 +573,25 @@ public final class T0180ImportRealTest {
         Files.createDirectories(repo.resolve("lib"));
         Files.write(repo.resolve("lib/mod.at"), moduleBytes(TList.of(mb.return_(mb.str("from-git-module")))));
         Files.write(repo.resolve("lib/blob.bin"), new byte[] {9, 8, 7, 6});
+        Files.write(
+                repo.resolve("lib/blob_len.at"),
+                moduleBytes(TList.of(mb.return_(mb.call(
+                        mb.field(
+                                mb.field(
+                                        mb.call(mb.builtin("open"), mb.sourceLocal(mb.str("blob.bin"))), mb.str("len")),
+                                mb.str("to_string")),
+                        mb.tupleOf())))));
         git(repo, "init", "-q", "-b", "main", ".");
         git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".");
         git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "spec");
         var commit = git(repo, "rev-parse", "HEAD");
         var url = repo.toUri().toString();
 
-        var b = mb.field(
-                mb.importRecord(
-                        TList.of(new SourceExpr.RecordEntry(mb.str("b"), mb.sourceGit(mb.str(url), mb.str(commit))))),
-                mb.str("b"));
+        var spec = mb.sourceGit(mb.str(url), mb.str(commit));
+        var b = mb.field(mb.importRecord(TList.of(new SourceExpr.RecordEntry(mb.str("b"), spec))), mb.str("b"));
         var mainExpr = mb.seqOf(
                 mb.call(mb.log(), mb.field(mb.field(b, mb.str("lib")), mb.str("mod"))),
-                mb.call(
-                        mb.log(),
-                        mb.call(
-                                mb.field(
-                                        mb.field(
-                                                mb.field(mb.field(b, mb.str("lib")), mb.str("blob.bin")),
-                                                mb.str("len")),
-                                        mb.str("to_string")),
-                                mb.tupleOf())));
+                mb.call(mb.log(), mb.field(mb.field(b, mb.str("lib")), mb.str("blob_len"))));
         var src = tmp.resolve("src");
         Files.createDirectories(src);
         var mainFile = src.resolve("main.at");

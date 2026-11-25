@@ -831,9 +831,6 @@ public final class Main {
                     case Sources.SourceResolved.Bundle b -> {
                         return mainError("entry point must be a source file, not a bundle: " + path);
                     }
-                    case Sources.SourceResolved.File f -> {
-                        return mainError("entry point must be a module (.at or .atz): " + path);
-                    }
                 }
             }
         }

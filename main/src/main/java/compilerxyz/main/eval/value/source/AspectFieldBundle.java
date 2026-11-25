@@ -10,6 +10,7 @@ import compilerxyz.main.eval.ImportRun;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.TList;
 import java.nio.file.Path;
 
 public record AspectFieldBundle(TypeBundle type) implements AspectField {
@@ -23,6 +24,7 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                 return EResult.err(loc, "bundle: field key must be a string");
             }
         }
+        var reasons = new TList<String>();
         for (var name : new String[] {s.value(), s.value() + ".at", s.value() + ".atz"}) {
             var entry =
                     switch (type.base()) {
@@ -51,14 +53,14 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
             }
             switch (outcome) {
                 case ImportRun.SpecOutcome.Missing missing -> {
+                    reasons.add(missing.reason());
                     continue;
                 }
                 case ImportRun.SpecOutcome.BundleOut b -> {}
                 case ImportRun.SpecOutcome.ModuleOut m -> {}
-                case ImportRun.SpecOutcome.FileOut f -> {}
             }
             return ImportRun.outcomeValue(xx, loc, outcome);
         }
-        return EResult.err(loc, "bundle: no entry " + s.value());
+        return EResult.err(loc, "bundle: no entry " + s.value() + ": " + String.join("; ", reasons));
     }
 }
