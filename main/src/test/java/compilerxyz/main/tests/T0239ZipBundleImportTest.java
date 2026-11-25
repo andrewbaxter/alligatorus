@@ -125,6 +125,14 @@ public final class T0239ZipBundleImportTest {
         var zipOut = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(zipOut)) {
             putDeflated(zip, "mod.at", moduleBytes(TList.of(mb.return_(mb.str("from-mod")))));
+            putDeflated(
+                    zip,
+                    "lens.at",
+                    moduleBytes(TList.of(mb.return_(mb.tuple(TList.of(
+                            len(mb, openRel(mb, "data/big.bin")),
+                            len(mb, openRel(mb, "data/stored.bin")),
+                            len(mb, openRel(mb, "data/empty.bin")),
+                            len(mb, openRel(mb, "deep/x/y.txt"))))))));
             putDeflated(zip, "data/big.bin", big);
             putDeflated(zip, "data/text.txt", text);
             putDeflated(zip, "data/empty.bin", new byte[0]);
@@ -180,7 +188,6 @@ public final class T0239ZipBundleImportTest {
     private static String kind(Sources.SourceResolved resolved) {
         return switch (resolved) {
             case Sources.SourceResolved.Bundle b -> "bundle";
-            case Sources.SourceResolved.File f -> "file";
             case Sources.SourceResolved.Module m -> "module";
         };
     }
@@ -199,7 +206,7 @@ public final class T0239ZipBundleImportTest {
                 assertEquals("bundle", kind(resolved(cache, origin, dir)), dir);
                 assertTrue(dataFails(cache, origin, dir), dir);
             }
-            assertEquals("file", kind(resolved(cache, origin, "dup")));
+            assertTrue(resolveFails(cache, origin, "dup"));
             assertEquals("bundle", kind(resolved(cache, origin, "dup/")));
             for (var file : TList.of(
                     "data/big.bin",
@@ -210,7 +217,7 @@ public final class T0239ZipBundleImportTest {
                     "top.txt",
                     "dup",
                     "dup/inner.txt")) {
-                assertEquals("file", kind(resolved(cache, origin, file)), file);
+                assertTrue(resolveFails(cache, origin, file), file);
                 assertArrayEquals(expected.getOpt(file).optUnwrap(), data(cache, origin, file), file);
             }
             for (var missing : TList.of(
@@ -260,7 +267,7 @@ public final class T0239ZipBundleImportTest {
         try (var served = serve(zip)) {
             try (var cache = new CacheReal(cacheDir)) {
                 for (var e : expected.entrySet()) {
-                    assertEquals("file", kind(resolved(cache, served.origin(), e.getKey())));
+                    assertTrue(resolveFails(cache, served.origin(), e.getKey()));
                     assertArrayEquals(e.getValue(), data(cache, served.origin(), e.getKey()), e.getKey());
                 }
                 assertEquals("bundle", kind(resolved(cache, served.origin(), "ed/events/3")));
@@ -289,11 +296,11 @@ public final class T0239ZipBundleImportTest {
                 var cache = new CacheReal(tmp.resolve("cache"))) {
             for (var i = 0; i < count; i += 997) {
                 var name = "d" + (i % 100) + "/e" + i;
-                assertEquals("file", kind(resolved(cache, served.origin(), name)));
+                assertTrue(resolveFails(cache, served.origin(), name));
                 assertArrayEquals(
                         ("entry " + i).getBytes(StandardCharsets.UTF_8), data(cache, served.origin(), name), name);
             }
-            assertEquals("file", kind(resolved(cache, served.origin(), "d99/e" + (count - 1))));
+            assertTrue(resolveFails(cache, served.origin(), "d99/e" + (count - 1)));
             assertEquals("bundle", kind(resolved(cache, served.origin(), "d42")));
             assertTrue(resolveFails(cache, served.origin(), "d0/e" + count));
         }
@@ -314,6 +321,10 @@ public final class T0239ZipBundleImportTest {
         }
     }
 
+    private static SourceExpr openRel(TestMb mb, String path) {
+        return mb.call(mb.builtin("open"), mb.sourceLocal(mb.str(path)));
+    }
+
     private static SourceExpr len(TestMb mb, SourceExpr file) {
         return mb.call(mb.field(mb.field(file, mb.str("len")), mb.str("to_string")), mb.tupleOf());
     }
@@ -324,18 +335,15 @@ public final class T0239ZipBundleImportTest {
         var zip = mixedZip();
         try (var served = serve(zip)) {
             var digest = MessageDigest.getInstance("SHA-256").digest(zip);
-            var bundle = mb.field(
-                    mb.importRecord(TList.of(new SourceExpr.RecordEntry(
-                            mb.str("b"),
-                            mb.sourceRemote(
-                                    mb.str(served.origin().url()),
-                                    mb.call(
-                                            mb.builtin("source", "sha256"),
-                                            mb.call(
-                                                    mb.builtin("zbase32", "decode"),
-                                                    mb.str(Zbase32.encode(digest)))))))),
-                    mb.str("b"));
+            var spec = mb.sourceRemote(
+                    mb.str(served.origin().url()),
+                    mb.call(
+                            mb.builtin("source", "sha256"),
+                            mb.call(mb.builtin("zbase32", "decode"), mb.str(Zbase32.encode(digest)))));
+            var bundle =
+                    mb.field(mb.importRecord(TList.of(new SourceExpr.RecordEntry(mb.str("b"), spec))), mb.str("b"));
             var data = mb.field(bundle, mb.str("data"));
+            var lens = mb.field(bundle, mb.str("lens"));
             var src = tmp.resolve("src");
             Files.createDirectories(src);
             var mainFile = src.resolve("main.at");
@@ -343,18 +351,15 @@ public final class T0239ZipBundleImportTest {
                     mainFile,
                     moduleBytes(TList.of(mb.seqOf(
                             mb.call(mb.log(), mb.field(bundle, mb.str("mod"))),
-                            mb.call(mb.log(), len(mb, mb.field(data, mb.str("big.bin")))),
-                            mb.call(mb.log(), len(mb, mb.field(data, mb.str("stored.bin")))),
-                            mb.call(mb.log(), len(mb, mb.field(data, mb.str("empty.bin")))),
-                            mb.call(
-                                    mb.log(),
-                                    len(
-                                            mb,
-                                            mb.field(
-                                                    mb.field(mb.field(bundle, mb.str("deep")), mb.str("x")),
-                                                    mb.str("y.txt"))))))));
+                            mb.call(mb.log(), mb.field(lens, mb.num(0))),
+                            mb.call(mb.log(), mb.field(lens, mb.num(1))),
+                            mb.call(mb.log(), mb.field(lens, mb.num(2))),
+                            mb.call(mb.log(), mb.field(lens, mb.num(3)))))));
             var badFile = src.resolve("bad.at");
             Files.write(badFile, moduleBytes(TList.of(mb.call(mb.log(), len(mb, mb.field(data, mb.str("nope.bin")))))));
+            var fileImport = src.resolve("file_import.at");
+            Files.write(
+                    fileImport, moduleBytes(TList.of(mb.call(mb.log(), len(mb, mb.field(data, mb.str("big.bin")))))));
             try (var cache = new CacheReal(tmp.resolve("cache"))) {
                 Compile.CompileResult ok;
                 switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(mainFile.toString()))) {
@@ -371,6 +376,14 @@ public final class T0239ZipBundleImportTest {
                             case Result.Ok<?, ?> o -> false;
                             case Result.Err<?, ?> e -> true;
                         });
+                var fileImportRes =
+                        Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(fileImport.toString()));
+                assertTrue(
+                        switch (fileImportRes) {
+                            case Result.Ok<?, ?> o -> false;
+                            case Result.Err<?, ?> e -> e.error().toString().contains("neither a module nor a bundle");
+                        },
+                        () -> "" + fileImportRes);
             }
             assertEquals(1, served.requests().get());
         }

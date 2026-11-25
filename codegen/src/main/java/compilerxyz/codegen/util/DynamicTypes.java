@@ -101,6 +101,8 @@ public final class DynamicTypes {
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceRemoteGit");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceSha256");
         nullary(nullary, "compilerxyz.main.eval.value.source", "TypeImportCredentials");
+        nullary(nullary, "compilerxyz.main.eval.value.source", "TypeOpen");
+        nullary(nullary, "compilerxyz.main.eval.value.source", "TypeSourceEntry");
         composites.put(
                 ClassName.get("compilerxyz.main.eval.value.list", "TypeListDynamic"),
                 new CompositeEntry(1, ClassName.get("compilerxyz.prelude.util", "TList"), "$T.ofObject($L)"));

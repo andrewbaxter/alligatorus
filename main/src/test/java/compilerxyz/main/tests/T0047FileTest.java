@@ -55,7 +55,7 @@ public final class T0047FileTest {
     }
 
     private static SourceExpr open(TestMb mb, String path) {
-        return mb.field(importOf(mb, path), mb.str("f"));
+        return mb.call(mb.builtin("open"), mb.sourceLocal(mb.str(path)));
     }
 
     private static SourceExpr importOf(TestMb mb, String path) {
@@ -111,13 +111,52 @@ public final class T0047FileTest {
     public void test00100MissingFile(@TempDir Path tmp) throws IOException {
         var mb = new TestMb();
         var main = tmp.resolve("main.at");
-        var importCall = importOf(mb, "nope.bin");
+        var openCall = open(mb, "nope.bin");
+        writeModule(main, TList.of(logStr(mb, mb.field(openCall, mb.str("len")))));
+        var errs = expectErr(compile(tmp.resolve("cache"), main));
+        assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
+        assertEquals(openCall.id().value(), errs.get(0).loc().expr().optUnwrap());
+        assertTrue(
+                errs.get(0).message().contains("local file not found"),
+                () -> "unexpected message: " + errs.get(0).message());
+    }
+
+    @Test
+    public void test00120MissingFileAppearingInvalidatesCache(@TempDir Path tmp) throws IOException {
+        var mb = new TestMb();
+        var main = tmp.resolve("main.at");
+        writeModule(main, TList.of(logStr(mb, mb.field(open(mb, "late.bin"), mb.str("len")))));
+        var cacheDir = tmp.resolve("cache");
+        expectErr(compile(cacheDir, main));
+        Files.write(tmp.resolve("late.bin"), new byte[] {1, 2});
+        assertEquals("2", expectOk(compile(cacheDir, main)).logs().get(0).message());
+    }
+
+    @Test
+    public void test00130ImportOfAFileIsAnError(@TempDir Path tmp) throws IOException {
+        var mb = new TestMb();
+        Files.write(tmp.resolve("data.bin"), new byte[] {1, 2, 3});
+        var main = tmp.resolve("main.at");
+        var importCall = importOf(mb, "data.bin");
         writeModule(main, TList.of(logStr(mb, mb.field(mb.field(importCall, mb.str("f")), mb.str("len")))));
         var errs = expectErr(compile(tmp.resolve("cache"), main));
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
         assertEquals(importCall.id().value(), errs.get(0).loc().expr().optUnwrap());
         assertTrue(
-                errs.get(0).message().contains("local source not found"),
+                errs.get(0).message().contains("neither a module nor a bundle"),
+                () -> "unexpected message: " + errs.get(0).message());
+    }
+
+    @Test
+    public void test00140OpenOfADirectoryIsAnError(@TempDir Path tmp) throws IOException {
+        var mb = new TestMb();
+        Files.createDirectories(tmp.resolve("data"));
+        var main = tmp.resolve("main.at");
+        writeModule(main, TList.of(logStr(mb, mb.field(open(mb, "data"), mb.str("len")))));
+        var errs = expectErr(compile(tmp.resolve("cache"), main));
+        assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
+        assertTrue(
+                errs.get(0).message().contains("local file is a directory"),
                 () -> "unexpected message: " + errs.get(0).message());
     }
 
@@ -130,20 +169,33 @@ public final class T0047FileTest {
         Files.write(src.resolve("data/sub/b.bin"), new byte[] {1, 2});
         writeModule(src.resolve("data/mod.at"), TList.of(mb.return_(mb.str("from-dir-module"))));
         var main = src.resolve("main.at");
+        var dir = mb.field(importOf(mb, "data"), mb.str("f"));
         writeModule(
                 main,
                 TList.of(
-                        logStr(mb, mb.field(mb.field(open(mb, "data"), mb.str("a.bin")), mb.str("len"))),
-                        logStr(
-                                mb,
-                                mb.field(
-                                        mb.field(mb.field(open(mb, "data"), mb.str("sub")), mb.str("b.bin")),
-                                        mb.str("len"))),
-                        mb.call(mb.log(), mb.field(open(mb, "data"), mb.str("mod")))));
+                        logStr(mb, mb.field(open(mb, "data/a.bin"), mb.str("len"))),
+                        logStr(mb, mb.field(open(mb, "data/sub/b.bin"), mb.str("len"))),
+                        mb.call(mb.log(), mb.field(dir, mb.str("mod")))));
         var logs = expectOk(compile(tmp.resolve("cache"), main)).logs();
         assertEquals("3", logs.get(0).message());
         assertEquals("2", logs.get(1).message());
         assertEquals("from-dir-module", logs.get(2).message());
+    }
+
+    @Test
+    public void test00160DirectoryFileEntryIsAnError(@TempDir Path tmp) throws IOException {
+        var mb = new TestMb();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src.resolve("data"));
+        Files.write(src.resolve("data/a.bin"), new byte[] {3, 4, 5});
+        var main = src.resolve("main.at");
+        var dir = mb.field(importOf(mb, "data"), mb.str("f"));
+        writeModule(main, TList.of(logStr(mb, mb.field(mb.field(dir, mb.str("a.bin")), mb.str("len")))));
+        var errs = expectErr(compile(tmp.resolve("cache"), main));
+        assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
+        assertTrue(
+                errs.get(0).message().contains("neither a module nor a bundle"),
+                () -> "unexpected message: " + errs.get(0).message());
     }
 
     @Test

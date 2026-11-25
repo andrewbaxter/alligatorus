@@ -249,8 +249,6 @@ public final class ServeCompiler {
                         case Sources.SourceResolved.Module m -> module = m;
                         case Sources.SourceResolved.Bundle b ->
                             throw new IllegalStateException("module path resolved to a bundle: " + root);
-                        case Sources.SourceResolved.File f ->
-                            throw new IllegalStateException("module path resolved to a plain file: " + root);
                     }
                 }
             }

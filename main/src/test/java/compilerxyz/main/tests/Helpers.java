@@ -169,7 +169,6 @@ public final class Helpers {
         return switch (resolved) {
             case Sources.SourceResolved.Module m -> Compile.compile(gx, entry, m);
             case Sources.SourceResolved.Bundle b -> throw new AssertionError("test entry is a bundle: " + entry);
-            case Sources.SourceResolved.File f -> throw new AssertionError("test entry is not a module: " + entry);
         };
     }
 
