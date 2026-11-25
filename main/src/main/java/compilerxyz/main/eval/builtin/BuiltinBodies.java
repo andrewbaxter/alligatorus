@@ -346,6 +346,20 @@ public final class BuiltinBodies {
         return s.getBytes(StandardCharsets.UTF_8);
     }
 
+    @BuiltinPath(value = "eval.bytes_from_list", scopeId = 5137L)
+    public static byte[] bytesFromList(ListStoreByte bytes) {
+        var out = new byte[bytes.size()];
+        for (int i = 0; i < out.length; i++) out[i] = bytes.get(i);
+        return out;
+    }
+
+    @BuiltinPath(value = "eval.bytes_to_list", scopeId = 5138L)
+    public static ListStoreByte bytesToList(byte[] bytes) {
+        var out = new ListStoreByte();
+        for (var b : bytes) out.add(b);
+        return out;
+    }
+
     @BuiltinPath(value = "eval.str_to_long", scopeId = 5090L)
     public static OptionStoreLong strToLong(String s) {
         try {
