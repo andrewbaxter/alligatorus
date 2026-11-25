@@ -18,7 +18,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinPath(value = "open", function = true)
-@BuiltinLight(uniqueId = 6606L)
+@BuiltinLight(uniqueId = 6608L)
 public record TypeOpen() implements Aspect, Type {
 
     @Override
