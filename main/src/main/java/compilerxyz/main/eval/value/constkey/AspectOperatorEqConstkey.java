@@ -30,8 +30,8 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
     private static Opt<ConstKey> constOf(ExprContext xx, CodeValue cv) {
         if (cv.value().optIsNone() || DynUtil.runtimeValue(cv).optIsSome()) return Opt.none();
         return switch (Eval.extractConstKey(xx, cv.value().optUnwrap())) {
-            case Result.Ok<ConstKey, String> ok -> Opt.some(ok.value());
-            case Result.Err<ConstKey, String> err -> Opt.none();
+            case Result.Ok<ConstKey, String> result -> Opt.some(result.value());
+            case Result.Err<ConstKey, String> result -> Opt.none();
         };
     }
 
@@ -42,9 +42,9 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
         if (bk.optIsSome() && rk.optIsSome()) {
             Code concat;
             switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
-                case EResult.Ok<Code> ok -> concat = ok.value();
-                case EResult.Failed<Code> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<Code> result -> concat = result.value();
+                case EResult.Failed<Code> result -> {
+                    return result.failedReerr();
                 }
             }
             return EResult.ok(new CodeValue(

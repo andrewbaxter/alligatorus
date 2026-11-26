@@ -224,7 +224,7 @@ public final class T0248JoinTest {
     }
 
     private static SourceExpr reinterpretAs(TestMbShorthand e, SourceExpr type) {
-        return e.eresultOk(e.mb.typesCve(), e.mb.evalRetag(argField(e, "loc"), argField(e, "cv"), type));
+        return e.eresultOk(e.mb.typesCodeValue(), e.mb.evalRetag(argField(e, "loc"), argField(e, "cv"), type));
     }
 
     private static SourceExpr mark(TestMbShorthand e, String suffix) {

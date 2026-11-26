@@ -124,13 +124,14 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
                 .optIsSome()) {
             var sourceRes = DynUtil.materialize(xx, loc, cv);
             return switch (sourceRes) {
-                case EResult.Ok<CodeDynamicReg> ok -> {
+                case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
                     var out = b.invokeVirtual(
-                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL, b.reg(ok.value()));
+                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
+                            b.reg(result.value()));
                     yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
                 }
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.err(loc, "Cannot cast interface to " + destType.typeDesc());
@@ -196,9 +197,9 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
             if (tt.type.optIsSome()) {
                 var iRes = Exporters.exportType(xx, loc, tt.type.optUnwrap());
                 switch (iRes) {
-                    case EResult.Ok<Artifact> ok -> ifaceArt = Opt.some(ok.value());
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> ifaceArt = Opt.some(result.value());
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
             }
@@ -220,10 +221,10 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
             if (body.interface_().optIsNone()) return EResult.ok(GENERIC);
             var iRes = ArtifactSupport.importArtifact(xx, loc, body.interface_().optUnwrap());
             return switch (iRes) {
-                case EResult.Ok<Object> ok ->
+                case EResult.Ok<Object> result ->
                     EResult.ok(new TypeTypeSourceInterfaceDynamic(
-                            Opt.some(MustCast.mustCast(TypeSourceInterfaceDynamic.class, ok.value()))));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                            Opt.some(MustCast.mustCast(TypeSourceInterfaceDynamic.class, result.value()))));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

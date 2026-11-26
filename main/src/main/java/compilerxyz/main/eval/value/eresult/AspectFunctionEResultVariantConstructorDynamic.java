@@ -34,9 +34,9 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
             if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
             CodeDynamicReg inner;
             switch (DynUtil.materialize(xx, loc, convertedOpt.optUnwrap())) {
-                case EResult.Ok<CodeDynamicReg> ok -> inner = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> inner = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var b = new JavaBytecodeBuilder(loc);
@@ -49,9 +49,9 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
             if (convertedErrsOpt.optIsNone()) return EResult.errs(erb.errors());
             CodeDynamicReg list;
             switch (DynUtil.materialize(xx, loc, convertedErrsOpt.optUnwrap())) {
-                case EResult.Ok<CodeDynamicReg> ok -> list = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> list = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var b = new JavaBytecodeBuilder(loc);
@@ -64,9 +64,9 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
         if (convertedOpt.optIsNone()) return EResult.errs(erb.errors());
         DynUtil.Positional positional;
         switch (DynUtil.destructurePositional(xx, loc, argTupleType, convertedOpt.optUnwrap())) {
-            case EResult.Ok<DynUtil.Positional> ok -> positional = ok.value();
-            case EResult.Failed<DynUtil.Positional> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<DynUtil.Positional> result -> positional = result.value();
+            case EResult.Failed<DynUtil.Positional> result -> {
+                return result.failedReerr();
             }
         }
         var slots = positional.args();

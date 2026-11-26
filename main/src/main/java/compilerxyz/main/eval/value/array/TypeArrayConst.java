@@ -143,12 +143,12 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                             "TypeArrayConst data: failed to parse ArtifactArrayValuePacked: " + e.getMessage());
                 }
                 return switch (ArtifactSupport.importArtifact(xx, loc, body.elementType())) {
-                    case EResult.Ok<Object> ok -> {
-                        var elementType = MustCast.mustCast(Type.class, ok.value());
+                    case EResult.Ok<Object> result -> {
+                        var elementType = MustCast.mustCast(Type.class, result.value());
                         yield EResult.ok(JavaDataPack.unpackArray(
                                 JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)), body.data()));
                     }
-                    case EResult.Failed<Object> f -> f.failedReerr();
+                    case EResult.Failed<Object> result -> result.failedReerr();
                 };
             });
         }
@@ -162,10 +162,9 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
             Function<JsonValue, ArtifactBody> makeBody) {
         return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
             return switch (Exporters.exportType(xx, loc, elementType)) {
-                case EResult.Ok<Artifact> elementArtOk ->
-                    EResult.ok(makeBody.apply(
-                            ArtifactArrayTypeCodec.toValue(new ArtifactArrayType(elementArtOk.value()))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Ok<Artifact> result ->
+                    EResult.ok(makeBody.apply(ArtifactArrayTypeCodec.toValue(new ArtifactArrayType(result.value()))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         });
     }
@@ -200,10 +199,10 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
                     ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> make.apply(
                             switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                     xx2, loc2, body.elementType())) {
-                                case EResult.Ok<Type> tOk -> tOk.value();
-                                case EResult.Failed<Type> f ->
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
                                     throw new IllegalStateException(
-                                            "array type::finalizer element type: " + f.failedErrors());
+                                            "array type::finalizer element type: " + result.failedErrors());
                             },
                             idValue);
                     return new Result.Ok<>(new ArtifactSupport.ImportIndependentResult(Opt.none(), deps, fin));

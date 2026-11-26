@@ -29,9 +29,9 @@ public final class AspectOperatorEqStringConst implements AspectOperatorEq {
         if (baseConst.optIsSome() && refConst.optIsSome()) {
             Code concat;
             switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
-                case EResult.Ok<Code> ok -> concat = ok.value();
-                case EResult.Failed<Code> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Code> result -> concat = result.value();
+                case EResult.Failed<Code> result -> {
+                    return result.failedReerr();
                 }
             }
             var equal = baseConst

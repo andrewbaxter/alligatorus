@@ -199,10 +199,8 @@ public final class T0236FinallyExceptionScopeTest {
                                 mb.tryCatchFinally(
                                         mb.seqOf(
                                                 mb.ifOf(
-                                                        TList.of(
-                                                                new TestMb.Branch(
-                                                                        T0130DropThrowTest.dynTrue(mb),
-                                                                        mb.returnLabel("out"))),
+                                                        TList.of(new TestMb.Branch(
+                                                                T0130DropThrowTest.dynTrue(mb), mb.returnLabel("out"))),
                                                         Opt.none()),
                                                 setA(mb, 3)),
                                         Opt.none(),

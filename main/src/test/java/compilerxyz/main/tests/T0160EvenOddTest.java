@@ -26,7 +26,7 @@ public final class T0160EvenOddTest {
 
     private static SourceExpr unwrapCv(TestMb mb, SourceExpr cv) {
         return mb.call(
-                mb.evalCodevalue(),
+                mb.evalCodeValue(),
                 mb.recordOf(TList.of(
                         new TestMb.RecordPair("code", mb.field(cv, mb.str("code"))),
                         new TestMb.RecordPair(
@@ -70,40 +70,35 @@ public final class T0160EvenOddTest {
 
     private static SourceExpr castFromPassthrough(TestMb mb) {
         return mb.call(
-                mb.field(mb.call(mb.typesEresult(), mb.typesCve()), mb.str("ok")),
+                mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("ok")),
                 mb.field(mb.scopeUse("arg"), mb.str("cv")));
     }
 
     private static SourceExpr evenOddAddWrapped(TestMb mb, SourceExpr parity) {
         return mb.call(
-                mb.field(mb.call(mb.typesEresult(), mb.typesCve()), mb.str("ok")),
+                mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("ok")),
                 mb.call(
-                        mb.evalCodevalue(),
+                        mb.evalCodeValue(),
                         mb.recordOf(TList.of(
                                 new TestMb.RecordPair("code", mb.field(mb.scopeUse("sum_cv_"), mb.str("code"))),
                                 new TestMb.RecordPair(
                                         "value",
                                         mb.call(
                                                 mb.lower(mb.scopeUse("even_value_new")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "type",
-                                                                        mb.call(
-                                                                                mb.lower(mb.scopeUse("even_type_new")),
-                                                                                mb.recordOf(
-                                                                                        TList.of(
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "parity",
-                                                                                                        parity))))),
-                                                                new TestMb.RecordPair(
-                                                                        "source",
-                                                                        mb.call(
-                                                                                mb.lower(mb.scopeUse("vs_expr")),
-                                                                                mb.tupleOf())),
-                                                                new TestMb.RecordPair(
-                                                                        "wrapped",
-                                                                        cvValue(mb, mb.scopeUse("sum_cv_")))))))))));
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "type",
+                                                                mb.call(
+                                                                        mb.lower(mb.scopeUse("even_type_new")),
+                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
+                                                                                "parity", parity))))),
+                                                        new TestMb.RecordPair(
+                                                                "source",
+                                                                mb.call(
+                                                                        mb.lower(mb.scopeUse("vs_expr")),
+                                                                        mb.tupleOf())),
+                                                        new TestMb.RecordPair(
+                                                                "wrapped", cvValue(mb, mb.scopeUse("sum_cv_")))))))))));
     }
 
     private static TList<SourceExpr> bindEvenOddType(TestMb mb, String name) {
@@ -133,11 +128,9 @@ public final class T0160EvenOddTest {
                                                 "vs_expr",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("vs"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("expr")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.tupleOf()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("expr")),
+                                                                new TestMb.RecordPair("type_ref", mb.tupleOf()))))),
                                         mb.bind(
                                                 "vs_binding",
                                                 mb.call(
@@ -179,17 +172,12 @@ public final class T0160EvenOddTest {
                                                 mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str(name))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "inner",
-                                                                        mb.recordOf(
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "parity",
-                                                                                                mb.typesLong())))),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "inner",
+                                                                mb.recordOf(TList.of(new TestMb.RecordPair(
+                                                                        "parity", mb.typesLong())))),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.bind(
                                                 "u_gp_method",
                                                 mb.call(
@@ -197,47 +185,33 @@ public final class T0160EvenOddTest {
                                                         mb.str("get_parity"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u_gp_method"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesLong())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.return_(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "inner"),
-                                                                                                        mb.str(
-                                                                                                                "parity")))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesLong())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(mb.return_(mb.field(
+                                                                        mb.scopeUse("inner"), mb.str("parity")))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectInitialBind()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "initial_bind",
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectInitialBind()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "initial_bind",
+                                                                                mb.call(
+                                                                                        mb.field(
                                                                                                 mb.call(
-                                                                                                        mb.field(
-                                                                                                                mb.call(
-                                                                                                                        mb
-                                                                                                                                .typesEresult(),
-                                                                                                                        mb
-                                                                                                                                .evalBinding()),
-                                                                                                                mb.str(
-                                                                                                                        "ok")),
-                                                                                                        mb.scopeUse(
-                                                                                                                "outer"))))))))),
+                                                                                                        mb
+                                                                                                                .typesEresult(),
+                                                                                                        mb
+                                                                                                                .evalBinding()),
+                                                                                                mb.str("ok")),
+                                                                                        mb.scopeUse("outer"))))))))),
                                         mb.bind(
                                                 "vb",
                                                 mb.call(
@@ -245,31 +219,23 @@ public final class T0160EvenOddTest {
                                                         mb.str("EvenOddValue"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "inner",
-                                                                        mb.recordOf(
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "type",
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "u"),
-                                                                                                        mb.str(
-                                                                                                                "type"))),
-                                                                                        new TestMb.RecordPair(
-                                                                                                "source",
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "vs"),
-                                                                                                        mb.str(
-                                                                                                                "type"))),
-                                                                                        new TestMb.RecordPair(
-                                                                                                "wrapped",
-                                                                                                mb.evalValue())))),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "inner",
+                                                                mb.recordOf(TList.of(
+                                                                        new TestMb.RecordPair(
+                                                                                "type",
+                                                                                mb.field(
+                                                                                        mb.scopeUse("u"),
+                                                                                        mb.str("type"))),
+                                                                        new TestMb.RecordPair(
+                                                                                "source",
+                                                                                mb.field(
+                                                                                        mb.scopeUse("vs"),
+                                                                                        mb.str("type"))),
+                                                                        new TestMb.RecordPair(
+                                                                                "wrapped", mb.evalValue())))),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.bind(
                                                 "vb_gw_method",
                                                 mb.call(
@@ -277,23 +243,14 @@ public final class T0160EvenOddTest {
                                                         mb.str("get_wrapped"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb_gw_method"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.evalValue())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.return_(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "inner"),
-                                                                                                        mb.str(
-                                                                                                                "wrapped")))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.evalValue())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(mb.return_(mb.field(
+                                                                        mb.scopeUse("inner"), mb.str("wrapped")))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                         mb.bind(
                                                 "vb_gs_method",
                                                 mb.call(
@@ -301,27 +258,17 @@ public final class T0160EvenOddTest {
                                                         mb.str("get_source"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb_gs_method"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret",
-                                                                        mb.optSomeType(
-                                                                                mb.field(
-                                                                                        mb.scopeUse("vs"),
-                                                                                        mb.str("type")))),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.return_(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "inner"),
-                                                                                                        mb.str(
-                                                                                                                "source")))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair(
+                                                                "ret",
+                                                                mb.optSomeType(
+                                                                        mb.field(mb.scopeUse("vs"), mb.str("type")))),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(mb.return_(mb.field(
+                                                                        mb.scopeUse("inner"), mb.str("source")))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -350,61 +297,51 @@ public final class T0160EvenOddTest {
                                                                                                                                                 "type"))))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectConsumeDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "to_dynamic",
-                                                                                                delegateNull(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectConsumeDynamic(),
-                                                                                                        "to_dynamic")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "iface_ref", mb.evalAspectConsumeDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "to_dynamic",
+                                                                                delegateNull(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectConsumeDynamic(),
+                                                                                        "to_dynamic")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "jvm_class",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectDynamic(),
-                                                                                                        "jvm_class")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "jvm_class",
+                                                                                delegateNullXxOnly(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectDynamic(),
+                                                                                        "jvm_class")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectNumericDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "kind",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectNumericDynamic(),
-                                                                                                        "kind")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "iface_ref", mb.evalAspectNumericDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "kind",
+                                                                                delegateNullXxOnly(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectNumericDynamic(),
+                                                                                        "kind")))))))),
                                         mb.bind(
                                                 "bb",
                                                 mb.call(
@@ -412,37 +349,33 @@ public final class T0160EvenOddTest {
                                                         mb.str("EvenOddBinding"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("bb"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "inner",
-                                                                        mb.recordOf(
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "int",
-                                                                                                mb.evalBinding()),
-                                                                                        new TestMb.RecordPair(
-                                                                                                "state",
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                new TestMb
-                                                                                                                        .RecordPair(
-                                                                                                                        "parity",
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "inner",
+                                                                mb.recordOf(
+                                                                        TList.of(
+                                                                                new TestMb.RecordPair(
+                                                                                        "int", mb.evalBinding()),
+                                                                                new TestMb.RecordPair(
+                                                                                        "state",
+                                                                                        mb.recordOf(
+                                                                                                TList.of(
+                                                                                                        new TestMb
+                                                                                                                .RecordPair(
+                                                                                                                "parity",
+                                                                                                                mb
+                                                                                                                        .typesLong()),
+                                                                                                        new TestMb
+                                                                                                                .RecordPair(
+                                                                                                                "setter",
+                                                                                                                mb.call(
                                                                                                                         mb
-                                                                                                                                .typesLong()),
-                                                                                                                new TestMb
-                                                                                                                        .RecordPair(
-                                                                                                                        "setter",
+                                                                                                                                .typesOption(),
                                                                                                                         mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .typesOption(),
-                                                                                                                                        mb
-                                                                                                                                                .builtin(
-                                                                                                                                                        "eval",
-                                                                                                                                                        "binding_setter"))))))))),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                                                                                                .builtin(
+                                                                                                                                        "eval",
+                                                                                                                                        "binding_setter"))))))))),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.bind(
                                                 "gp_method",
                                                 mb.call(
@@ -450,108 +383,81 @@ public final class T0160EvenOddTest {
                                                         mb.str("get_parity"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("gp_method"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesLong())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.return_(
-                                                                                                mb.field(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "inner"),
-                                                                                                                mb.str(
-                                                                                                                        "state")),
-                                                                                                        mb.str(
-                                                                                                                "parity")))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesLong())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(mb.return_(mb.field(
+                                                                        mb.field(mb.scopeUse("inner"), mb.str("state")),
+                                                                        mb.str("parity")))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectInitialBind()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "initial_bind",
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectInitialBind()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "initial_bind",
+                                                                                mb.call(
+                                                                                        mb.field(
                                                                                                 mb.call(
-                                                                                                        mb.field(
-                                                                                                                mb.call(
-                                                                                                                        mb
-                                                                                                                                .typesEresult(),
-                                                                                                                        mb
-                                                                                                                                .evalBinding()),
-                                                                                                                mb.str(
-                                                                                                                        "ok")),
-                                                                                                        mb.scopeUse(
-                                                                                                                "outer"))))))))),
+                                                                                                        mb
+                                                                                                                .typesEresult(),
+                                                                                                        mb
+                                                                                                                .evalBinding()),
+                                                                                                mb.str("ok")),
+                                                                                        mb.scopeUse("outer"))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectConsumeDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "to_dynamic",
-                                                                                                delegateNull(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectConsumeDynamic(),
-                                                                                                        "to_dynamic")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "iface_ref", mb.evalAspectConsumeDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "to_dynamic",
+                                                                                delegateNull(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectConsumeDynamic(),
+                                                                                        "to_dynamic")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "jvm_class",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectDynamic(),
-                                                                                                        "jvm_class")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "jvm_class",
+                                                                                delegateNullXxOnly(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectDynamic(),
+                                                                                        "jvm_class")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectNumericDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "kind",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectNumericDynamic(),
-                                                                                                        "kind")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "iface_ref", mb.evalAspectNumericDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "kind",
+                                                                                delegateNullXxOnly(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectNumericDynamic(),
+                                                                                        "kind")))))))),
                                         mb.bind("even_binding_new", mb.field(mb.scopeUse("bb"), mb.str("new"))),
                                         mb.bind(
                                                 "iset",
@@ -560,22 +466,16 @@ public final class T0160EvenOddTest {
                                                         mb.str("EvenOddIntSetter"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("iset"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "inner",
-                                                                        mb.recordOf(
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "outer",
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "binding_setter")),
-                                                                                        new TestMb.RecordPair(
-                                                                                                "parity",
-                                                                                                mb.typesLong())))),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "inner",
+                                                                mb.recordOf(TList.of(
+                                                                        new TestMb.RecordPair(
+                                                                                "outer",
+                                                                                mb.builtin("eval", "binding_setter")),
+                                                                        new TestMb.RecordPair(
+                                                                                "parity", mb.typesLong())))),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("iset"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -847,23 +747,14 @@ public final class T0160EvenOddTest {
                                                         mb.str("get_int"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("gi_method"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.evalBinding())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.return_(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "inner"),
-                                                                                                        mb.str(
-                                                                                                                "int")))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.evalBinding())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(mb.return_(mb.field(
+                                                                        mb.scopeUse("inner"), mb.str("int")))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                         mb.bind("int_setter_new", mb.field(mb.scopeUse("iset"), mb.str("new"))),
                                         mb.bind("bb_type", mb.field(mb.scopeUse("bb"), mb.str("type"))),
                                         mb.bind("even_value_new", mb.field(mb.scopeUse("vb"), mb.str("new"))),
@@ -1028,7 +919,7 @@ public final class T0160EvenOddTest {
                                                                                                                                 mb
                                                                                                                                         .call(
                                                                                                                                                 mb
-                                                                                                                                                        .evalCodevalue(),
+                                                                                                                                                        .evalCodeValue(),
                                                                                                                                                 mb
                                                                                                                                                         .recordOf(
                                                                                                                                                                 TList
@@ -1599,14 +1490,14 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                                 .str(
                                                                                                                                                                                                                                                                                                         "ok")),
                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                 .call(
                                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                                .evalCodevalue(),
+                                                                                                                                                                                                                                                                                                .evalCodeValue(),
                                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                                 .recordOf(
                                                                                                                                                                                                                                                                                                         TList
@@ -1766,7 +1657,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                 .str(
                                                                                                                                                                                                                                                                         "err")),
@@ -2344,17 +2235,14 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                 "cv")))))))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectDropDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "drop", dropBody))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDropDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "drop", dropBody))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -2425,7 +2313,7 @@ public final class T0160EvenOddTest {
                                                                                                                                         mb
                                                                                                                                                 .call(
                                                                                                                                                         mb
-                                                                                                                                                                .evalCodevalue(),
+                                                                                                                                                                .evalCodeValue(),
                                                                                                                                                         mb
                                                                                                                                                                 .recordOf(
                                                                                                                                                                         TList
@@ -2481,42 +2369,35 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                         .tupleOf())))))))))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "jvm_class",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectDynamic(),
-                                                                                                        "jvm_class")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "jvm_class",
+                                                                                delegateNullXxOnly(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectDynamic(),
+                                                                                        "jvm_class")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "iface_ref", mb.evalAspectNumericDynamic()),
-                                                                new TestMb.RecordPair(
-                                                                        "record",
-                                                                        ifaceMethods(
-                                                                                mb,
-                                                                                TList.of(
-                                                                                        new TestMb.RecordPair(
-                                                                                                "kind",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectNumericDynamic(),
-                                                                                                        "kind")))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "iface_ref", mb.evalAspectNumericDynamic()),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "kind",
+                                                                                delegateNullXxOnly(
+                                                                                        mb,
+                                                                                        mb.typesLong(),
+                                                                                        mb.evalAspectNumericDynamic(),
+                                                                                        "kind")))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                                 mb.recordOf(
@@ -3038,7 +2919,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                                 mb
                                                                                                                                                                                                                                                                                         .typesEresult(),
                                                                                                                                                                                                                                                                                 mb
-                                                                                                                                                                                                                                                                                        .typesCve()),
+                                                                                                                                                                                                                                                                                        .typesCodeValue()),
                                                                                                                                                                                                                                                                 mb
                                                                                                                                                                                                                                                                         .str(
                                                                                                                                                                                                                                                                                 "err")),
@@ -3490,7 +3371,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                                                                                                         mb
-                                                                                                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                                                                                                         mb
                                                                                                                                                                                                                                                                 .str(
                                                                                                                                                                                                                                                                         "err")),
@@ -3575,7 +3456,7 @@ public final class T0160EvenOddTest {
                                                                                                                                                                                         mb
                                                                                                                                                                                                 .typesEresult(),
                                                                                                                                                                                         mb
-                                                                                                                                                                                                .typesCve()),
+                                                                                                                                                                                                .typesCodeValue()),
                                                                                                                                                                         mb
                                                                                                                                                                                 .str(
                                                                                                                                                                                         "err")),
@@ -3612,7 +3493,7 @@ public final class T0160EvenOddTest {
                                                                                                                 mb
                                                                                                                         .builtin(
                                                                                                                                 "eval",
-                                                                                                                                "codevalue_no_value"),
+                                                                                                                                "code_value_no_value"),
                                                                                                                 mb
                                                                                                                         .field(
                                                                                                                                 mb
@@ -3656,8 +3537,8 @@ public final class T0160EvenOddTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 throw new AssertionError("compile failed: " + res);
             }
         }
@@ -3698,15 +3579,12 @@ public final class T0160EvenOddTest {
                                 "EvenOdd",
                                 mb.seqOf(mb.return_(mb.constEvalCode(mb.call(
                                         mb.evalConstEval(),
-                                        mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
-                                                        new TestMb.RecordPair(
-                                                                "loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
-                                                        new TestMb.RecordPair(
-                                                                "staged",
-                                                                mb.stage(mb.throw_(mb.str("drop boom"))))))))))),
+                                        mb.recordOf(TList.of(
+                                                new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
+                                                new TestMb.RecordPair(
+                                                        "loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
+                                                new TestMb.RecordPair(
+                                                        "staged", mb.stage(mb.throw_(mb.str("drop boom"))))))))))),
                         mb.bind("a", mb.as(mb.num(2.0), mb.scopeUse("even_type"))),
                         mb.call(mb.log(), mb.str("bound")))));
         var gx = Helpers.newGx(modules);
@@ -4299,9 +4177,8 @@ public final class T0160EvenOddTest {
                                 TList.of(new TestMb.Branch(
                                         dynTrue(mb),
                                         mb.ifOf(
-                                                TList.of(
-                                                        new TestMb.Branch(
-                                                                dynTrue(mb), mb.set(mb.scopeUse("a"), mb.num(4.0)))),
+                                                TList.of(new TestMb.Branch(
+                                                        dynTrue(mb), mb.set(mb.scopeUse("a"), mb.num(4.0)))),
                                                 Opt.some(mb.set(mb.scopeUse("a"), mb.num(6.0)))))),
                                 Opt.some(mb.set(mb.scopeUse("a"), mb.num(3.0)))),
                         mb.call(mb.log(), mb.str("done")))));
@@ -4321,9 +4198,8 @@ public final class T0160EvenOddTest {
                                 TList.of(new TestMb.Branch(
                                         dynTrue(mb),
                                         mb.ifOf(
-                                                TList.of(
-                                                        new TestMb.Branch(
-                                                                dynTrue(mb), mb.set(mb.scopeUse("a"), mb.num(4.0)))),
+                                                TList.of(new TestMb.Branch(
+                                                        dynTrue(mb), mb.set(mb.scopeUse("a"), mb.num(4.0)))),
                                                 Opt.some(mb.set(mb.scopeUse("a"), mb.num(6.0)))))),
                                 Opt.some(mb.set(mb.scopeUse("a"), mb.num(8.0)))),
                         mb.call(mb.log(), mb.str("done")))));

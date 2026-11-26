@@ -32,10 +32,10 @@ public record ValueEmpty(Type type) implements Value {
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var value = MustCast.mustCast(ValueEmpty.class, self);
             return switch (Exporters.exportType(xx, loc, value.type)) {
-                case EResult.Ok<Artifact> typeArt ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(
-                            makeBody.apply(ArtifactValueEmptyCodec.toValue(new ArtifactValueEmpty(typeArt.value())))));
-                case EResult.Failed<Artifact> failed -> failed.failedReerr();
+                            makeBody.apply(ArtifactValueEmptyCodec.toValue(new ArtifactValueEmpty(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -49,9 +49,9 @@ public record ValueEmpty(Type type) implements Value {
                 throw new CacheDamaged("ValueEmpty data: failed to parse ArtifactValueEmpty: " + e.getMessage());
             }
             return switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> imported ->
-                    EResult.ok(new ValueEmpty(MustCast.mustCast(Type.class, imported.value())));
-                case EResult.Failed<Object> failed -> failed.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new ValueEmpty(MustCast.mustCast(Type.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

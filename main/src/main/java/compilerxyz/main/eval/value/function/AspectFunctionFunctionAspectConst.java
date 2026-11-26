@@ -37,9 +37,9 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
         var argVal = argument.value().optUnwrap();
         TList<CodeValue> parts;
         switch (Eval.recordParts(xx, loc, argVal, 3, "aspect_lookup (subject, aspect_type, xx)")) {
-            case EResult.Ok<TList<CodeValue>> ok -> parts = ok.value();
-            case EResult.Failed<TList<CodeValue>> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<TList<CodeValue>> result -> parts = result.value();
+            case EResult.Failed<TList<CodeValue>> result -> {
+                return result.failedReerr();
             }
         }
         var subjectCv = parts.get(0);

@@ -19,9 +19,9 @@ public final class AspectFieldUshortConst implements AspectField {
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var dyn = new TypeUshortDynamic();
         return switch (Numerics.castTo(xx, loc, self, NumericKind.USHORT, dyn)) {
-            case EResult.Ok<CodeValue> ok ->
-                GenAspectField.getMaybe(xx, dyn).optUnwrap().aspectFieldField(xx, loc, ok.value(), key);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result ->
+                GenAspectField.getMaybe(xx, dyn).optUnwrap().aspectFieldField(xx, loc, result.value(), key);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 }

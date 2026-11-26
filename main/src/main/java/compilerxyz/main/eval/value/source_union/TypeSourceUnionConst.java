@@ -115,10 +115,10 @@ public final class TypeSourceUnionConst implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, t.artifactIdCell, () -> {
                 var unionArtRes = Exporters.exportType(xx, loc, t.union);
                 return switch (unionArtRes) {
-                    case EResult.Ok<Artifact> ok ->
+                    case EResult.Ok<Artifact> result ->
                         EResult.ok(makeBody.apply(ArtifactSourceUnionConstTypeCodec.toValue(
-                                new ArtifactSourceUnionConstType(ok.value()))));
-                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                                new ArtifactSourceUnionConstType(result.value()))));
+                    case EResult.Failed<Artifact> result -> result.failedReerr();
                 };
             });
         }
@@ -154,10 +154,10 @@ public final class TypeSourceUnionConst implements Aspect, Type {
                             var out = new TypeSourceUnionConst(MustCast.mustCast(
                                     TypeSourceUnionDynamic.class,
                                     switch (unionRes) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
                                             throw new IllegalStateException(
-                                                    "TypeSourceUnionConst::finalizer union: " + f.failedErrors());
+                                                    "TypeSourceUnionConst::finalizer union: " + result.failedErrors());
                                     }));
                             out.artifactIdCell.set(idValue);
                             return out;
@@ -195,8 +195,8 @@ public final class TypeSourceUnionConst implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var dynamicRes = new ConvertSourceUnionConst(this).convertToDynamic(xx, loc, cv);
         return switch (dynamicRes) {
-            case EResult.Ok<CodeValue> ok -> union.typeCastTo(xx, loc, ok.value(), destType);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> union.typeCastTo(xx, loc, result.value(), destType);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 

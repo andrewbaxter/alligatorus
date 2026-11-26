@@ -71,9 +71,9 @@ public final class T0055NumericMatrixTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> okRes = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                assertTrue(false, () -> "compile failed: " + e);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + result);
                 return;
             }
         }

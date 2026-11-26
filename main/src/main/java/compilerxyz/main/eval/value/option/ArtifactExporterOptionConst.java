@@ -24,15 +24,14 @@ public record ArtifactExporterOptionConst<T extends Type>(TypeOptionConst<T> typ
         var erb = new Erb(loc);
         var elementTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.elementType));
         Opt<Artifact> payloadArt = Opt.none();
-        Opt<Object> payload =
-                switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType))) {
-                    case TypeOptionSpecializedDynamic<?> spec ->
-                        MustCast.mustCast(OptionStore.class, self).optionStoreBoxed();
-                    case TypeOptionDynamic<?> boxed -> {
-                        var opt = MustCast.mustCast(Opt.class, self);
-                        yield opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
-                    }
-                };
+        Opt<Object> payload = switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType))) {
+            case TypeOptionSpecializedDynamic<?> optionDynamic ->
+                MustCast.mustCast(OptionStore.class, self).optionStoreBoxed();
+            case TypeOptionDynamic<?> optionDynamic -> {
+                var opt = MustCast.mustCast(Opt.class, self);
+                yield opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
+            }
+        };
         if (payload.optIsSome()) {
             var art = erb.mustEr(Exporters.exportData(xx, loc, type.elementType, payload.optUnwrap()));
             if (art.optIsSome()) payloadArt = Opt.some(art.optUnwrap());

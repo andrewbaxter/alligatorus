@@ -60,9 +60,9 @@ public record TypeExpr() implements Aspect, Type, Value {
             var expr = MustCast.mustCast(Expr.class, self);
             var artRes = ExprArtifacts.exprToArtifact(xx, expr);
             return switch (artRes) {
-                case EResult.Ok<ArtifactExpr> ok ->
-                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactExprCodec.toValue(ok.value()))));
-                case EResult.Failed<ArtifactExpr> f -> f.failedReerr();
+                case EResult.Ok<ArtifactExpr> result ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactExprCodec.toValue(result.value()))));
+                case EResult.Failed<ArtifactExpr> result -> result.failedReerr();
             };
         }
 
@@ -77,8 +77,8 @@ public record TypeExpr() implements Aspect, Type, Value {
             }
             var exprRes = ExprArtifacts.exprFromArtifact(xx, body);
             return switch (exprRes) {
-                case EResult.Ok<Expr> ok -> EResult.ok(ok.value());
-                case EResult.Failed<Expr> f -> f.failedReerr();
+                case EResult.Ok<Expr> result -> EResult.ok(result.value());
+                case EResult.Failed<Expr> result -> result.failedReerr();
             };
         }
     };
@@ -96,8 +96,9 @@ public record TypeExpr() implements Aspect, Type, Value {
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             var exprRes = DELEGATE.exporterRootDelegateSelfFromArtifactData(xx, loc, id, data);
             return switch (exprRes) {
-                case EResult.Ok<Object> ok -> EResult.ok(new StagedExprCell(MustCast.mustCast(Expr.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new StagedExprCell(MustCast.mustCast(Expr.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

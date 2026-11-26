@@ -37,7 +37,7 @@ let
   # the schema merman owns (merman/langserver/schema.json, the merman submodule).
   schemask = rustPlatform.buildRustPackage {
     pname = "schemask";
-    version = "0.1.5";
+    version = "0.2.1";
     src = ./schemask/source;
     cargoLock.lockFile = ./schemask/source/Cargo.lock;
     doCheck = false;
@@ -77,7 +77,7 @@ maven.buildMavenPackage rec {
     "dependency:copy-dependencies"
     "-DincludeScope=runtime"
   ];
-  mvnHash = "sha256-7jRuZUC4Zu72rpj2ch0enriRNX2dDSUvW6qv48Zz/U8=";
+  mvnHash = "sha256-opS22PNssKv+QF226/5SGK6qn6iI9ChtNtiVqSAtcEg=";
   doCheck = false;
 
   installPhase = ''

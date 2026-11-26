@@ -81,10 +81,10 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var tt = MustCast.mustCast(TypeTypeEResult.class, self);
             return switch (Exporters.exportType(xx, loc, tt.type)) {
-                case EResult.Ok<Artifact> heldArt ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(
-                            makeBody.apply(ArtifactTypeOfTypeCodec.toValue(new ArtifactTypeOfType(heldArt.value())))));
-                case EResult.Failed<Artifact> failed -> failed.failedReerr();
+                            makeBody.apply(ArtifactTypeOfTypeCodec.toValue(new ArtifactTypeOfType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -99,9 +99,9 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
             }
             Object heldObject;
             switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> ok -> heldObject = ok.value();
-                case EResult.Failed<Object> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<Object> result -> heldObject = result.value();
+                case EResult.Failed<Object> result -> {
+                    return result.failedReerr();
                 }
             }
             TypeEResultDynamic<Type> held = MustCast.mustCast(TypeEResultDynamic.class, heldObject);

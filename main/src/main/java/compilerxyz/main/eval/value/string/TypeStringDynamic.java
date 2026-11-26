@@ -170,9 +170,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok ->
-                    EResult.ok(DynUtil.regToValue(ok.value(), new TypeJvmObjectDynamic()));
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result ->
+                    EResult.ok(DynUtil.regToValue(result.value(), new TypeJvmObjectDynamic()));
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.ok(cv);

@@ -120,10 +120,9 @@ public final class T0255DropAfterControlEndTest {
                                 mb.recordOf(TList.of(
                                         new TestMb.RecordPair(
                                                 "inner",
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("name", mb.typesString()),
-                                                                new TestMb.RecordPair("flag", mb.typesLong())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("name", mb.typesString()),
+                                                        new TestMb.RecordPair("flag", mb.typesLong())))),
                                         new TestMb.RecordPair("description", mb.optNoneString())))),
                         mb.call(
                                 mb.field(mb.scopeUse("fb"), mb.str("impl_interface")),
@@ -228,9 +227,10 @@ public final class T0255DropAfterControlEndTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         boolean flagged = false;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compile must fail");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                for (var error : err.error()) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile must fail");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                for (var error : result.error()) {
                     if (error.toString().contains("dropped while flagged")) flagged = true;
                 }
             }

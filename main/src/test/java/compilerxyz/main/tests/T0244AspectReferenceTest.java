@@ -49,7 +49,7 @@ public final class T0244AspectReferenceTest {
 
     private static SourceExpr bindEr(
             TestMbShorthand e, String key, SourceExpr base, Function<SourceExpr, SourceExpr> k) {
-        return e.mb.matchEr(base, key, k.apply(e.v(key)), errs -> e.eresultErrs(e.mb.typesCve(), errs));
+        return e.mb.matchEr(base, key, k.apply(e.v(key)), errs -> e.eresultErrs(e.mb.typesCodeValue(), errs));
     }
 
     private static SourceExpr constInt(TestMbShorthand e, double value) {
@@ -67,8 +67,8 @@ public final class T0244AspectReferenceTest {
                 "after",
                 aspectCall(e, "read", e.p("cv", ref)),
                 after -> e.eresultOk(
-                        e.mb.typesCve(),
-                        e.call(e.mb.evalCodevalue(), e.rec(e.p("code", code), e.p("value", cveValue(e, after))))));
+                        e.mb.typesCodeValue(),
+                        e.call(e.mb.evalCodeValue(), e.rec(e.p("code", code), e.p("value", cveValue(e, after))))));
     }
 
     private static void constFunc(TList<SourceExpr> out, TestMbShorthand e, String name, SourceExpr body) {
@@ -158,9 +158,9 @@ public final class T0244AspectReferenceTest {
                         le,
                         MUT,
                         le.eresultOk(
-                                le.mb.typesCve(),
+                                le.mb.typesCodeValue(),
                                 le.call(
-                                        le.mb.evalCodevalue(),
+                                        le.mb.evalCodeValue(),
                                         le.rec(
                                                 le.p("code", le.call(le.mb.builtin("eval", "code_none"), loc(le))),
                                                 le.p("value", cveValue(le, le.fld(le.v("arg"), "argument"))))))));
@@ -209,10 +209,10 @@ public final class T0244AspectReferenceTest {
     private static void assertCompileFails(TMap<String, SourceModule> modules) {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                assertFalse(err.error().isEmpty());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                assertFalse(result.error().isEmpty());
         }
     }
 
@@ -294,18 +294,18 @@ public final class T0244AspectReferenceTest {
 
     @Test
     public void test00030MutMaterializeOfSlotValueIsAnError() {
-        assertCompileFails(
-                modules(e -> TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "keep_mut", e.v("x"))))));
-        assertCompileFails(modules(
-                e -> TList.of(e.let("xs", e.dstr("s")), e.call(e.mb.log(), libCall(e, "keep_mut", e.v("xs"))))));
+        assertCompileFails(modules(e ->
+                TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "keep_mut", e.v("x"))))));
+        assertCompileFails(modules(e ->
+                TList.of(e.let("xs", e.dstr("s")), e.call(e.mb.log(), libCall(e, "keep_mut", e.v("xs"))))));
         assertCompileFails(modules(e -> TList.of(
                 e.let("r", e.rec(e.p("a", dynInt(e, 5)))), logStr(e, libCall(e, "keep_mut", e.fld(e.v("r"), "a"))))));
     }
 
     @Test
     public void test00040WriteThroughMaterializedReferenceIsAnError() {
-        assertCompileFails(
-                modules(e -> TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "write_kept_shared", e.v("x"))))));
+        assertCompileFails(modules(e ->
+                TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "write_kept_shared", e.v("x"))))));
         assertCompileFails(modules(e -> TList.of(
                 e.let("l", e.listNew(e.mb.typesInt(), dynInt(e, 1))),
                 e.let("l2", libCall(e, "write_kept_mut", e.v("l"))))));

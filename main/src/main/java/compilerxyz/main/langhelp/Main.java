@@ -52,8 +52,7 @@ import java.util.concurrent.TimeUnit;
 public final class Main {
     private Main() {}
 
-    private static final String USAGE =
-            """
+    private static final String USAGE = """
             usage: alligatorus [--import-credentials <file.json>] build <path.at>
                    alligatorus [--import-credentials <file.json>] build <path.at> --dir <out>
                    alligatorus [--import-credentials <file.json>] run <path.at> [args...]
@@ -84,69 +83,71 @@ public final class Main {
                     + " must be a JSON object {scope: \"local\" | [paths...], values: {name: string...}}";
             try {
                 switch (JsonValues.parse(Files.readString(file))) {
-                    case JsonValueObject object -> {
-                        for (var key : object.keys()) {
-                            var entry = object.get(key).optUnwrap();
+                    case JsonValueObject json -> {
+                        for (var key : json.keys()) {
+                            var entry = json.get(key).optUnwrap();
                             switch (key) {
                                 case "scope" -> {
                                     switch (entry) {
-                                        case JsonValueString str -> {
-                                            if (str.value().equals("local")) {
+                                        case JsonValueString jsonVariant -> {
+                                            if (jsonVariant.value().equals("local")) {
                                                 scope = Opt.some(new ImportCredentials.Scope.AllLocal());
                                             } else {
                                                 problems.add(shape);
                                             }
                                         }
-                                        case JsonValueArray array -> {
+                                        case JsonValueArray jsonVariant -> {
                                             var paths = new TList<String>();
-                                            for (var element : array.elements()) {
+                                            for (var element : jsonVariant.elements()) {
                                                 switch (element) {
-                                                    case JsonValueString str -> paths.add(str.value());
-                                                    case JsonValueObject v -> problems.add(shape);
-                                                    case JsonValueArray v -> problems.add(shape);
-                                                    case JsonValueNumber v -> problems.add(shape);
-                                                    case JsonValueBoolean v -> problems.add(shape);
-                                                    case JsonValueNull v -> problems.add(shape);
+                                                    case JsonValueString elementVariant ->
+                                                        paths.add(elementVariant.value());
+                                                    case JsonValueObject elementVariant -> problems.add(shape);
+                                                    case JsonValueArray elementVariant -> problems.add(shape);
+                                                    case JsonValueNumber elementVariant -> problems.add(shape);
+                                                    case JsonValueBoolean elementVariant -> problems.add(shape);
+                                                    case JsonValueNull elementVariant -> problems.add(shape);
                                                 }
                                             }
                                             scope = Opt.some(new ImportCredentials.Scope.Paths(IList.from(paths)));
                                         }
-                                        case JsonValueObject v -> problems.add(shape);
-                                        case JsonValueNumber v -> problems.add(shape);
-                                        case JsonValueBoolean v -> problems.add(shape);
-                                        case JsonValueNull v -> problems.add(shape);
+                                        case JsonValueObject jsonVariant -> problems.add(shape);
+                                        case JsonValueNumber jsonVariant -> problems.add(shape);
+                                        case JsonValueBoolean jsonVariant -> problems.add(shape);
+                                        case JsonValueNull jsonVariant -> problems.add(shape);
                                     }
                                 }
                                 case "values" -> {
                                     switch (entry) {
-                                        case JsonValueObject valuesObject -> {
-                                            for (var name : valuesObject.keys()) {
-                                                switch (valuesObject.get(name).optUnwrap()) {
-                                                    case JsonValueString str -> values.put(name, str.value());
-                                                    case JsonValueObject v -> problems.add(shape);
-                                                    case JsonValueArray v -> problems.add(shape);
-                                                    case JsonValueNumber v -> problems.add(shape);
-                                                    case JsonValueBoolean v -> problems.add(shape);
-                                                    case JsonValueNull v -> problems.add(shape);
+                                        case JsonValueObject jsonVariant -> {
+                                            for (var name : jsonVariant.keys()) {
+                                                switch (jsonVariant.get(name).optUnwrap()) {
+                                                    case JsonValueString valueJson ->
+                                                        values.put(name, valueJson.value());
+                                                    case JsonValueObject valueJson -> problems.add(shape);
+                                                    case JsonValueArray valueJson -> problems.add(shape);
+                                                    case JsonValueNumber valueJson -> problems.add(shape);
+                                                    case JsonValueBoolean valueJson -> problems.add(shape);
+                                                    case JsonValueNull valueJson -> problems.add(shape);
                                                 }
                                             }
                                         }
-                                        case JsonValueString v -> problems.add(shape);
-                                        case JsonValueArray v -> problems.add(shape);
-                                        case JsonValueNumber v -> problems.add(shape);
-                                        case JsonValueBoolean v -> problems.add(shape);
-                                        case JsonValueNull v -> problems.add(shape);
+                                        case JsonValueString jsonVariant -> problems.add(shape);
+                                        case JsonValueArray jsonVariant -> problems.add(shape);
+                                        case JsonValueNumber jsonVariant -> problems.add(shape);
+                                        case JsonValueBoolean jsonVariant -> problems.add(shape);
+                                        case JsonValueNull jsonVariant -> problems.add(shape);
                                     }
                                 }
                                 default -> problems.add(shape);
                             }
                         }
                     }
-                    case JsonValueArray v -> problems.add(shape);
-                    case JsonValueString v -> problems.add(shape);
-                    case JsonValueNumber v -> problems.add(shape);
-                    case JsonValueBoolean v -> problems.add(shape);
-                    case JsonValueNull v -> problems.add(shape);
+                    case JsonValueArray json -> problems.add(shape);
+                    case JsonValueString json -> problems.add(shape);
+                    case JsonValueNumber json -> problems.add(shape);
+                    case JsonValueBoolean json -> problems.add(shape);
+                    case JsonValueNull json -> problems.add(shape);
                 }
             } catch (IOException e) {
                 problems.add("cannot read import credentials " + file + ": " + e.getMessage());
@@ -394,11 +395,11 @@ public final class Main {
                             }
                         }
                         switch (parsedSpec) {
-                            case Result.Ok<SuiteSpec, String> ok -> specs.add(ok.value());
-                            case Result.Err<SuiteSpec, String> err -> {
+                            case Result.Ok<SuiteSpec, String> result -> specs.add(result.value());
+                            case Result.Err<SuiteSpec, String> result -> {
                                 var outcome =
-                                        new SuiteOutcome(cwd.relativize(file).toString(), Opt.some(err.error()), 0);
-                                System.out.println("FAIL " + outcome.name() + ": " + err.error());
+                                        new SuiteOutcome(cwd.relativize(file).toString(), Opt.some(result.error()), 0);
+                                System.out.println("FAIL " + outcome.name() + ": " + result.error());
                                 outcomes.add(outcome);
                             }
                         }
@@ -421,173 +422,177 @@ public final class Main {
                                     throw new RuntimeException("test: cannot create a work directory", e);
                                 }
                                 var compiled = compileRoot(cache, spec.module().toString(), importCredentials);
-                                Opt<String> failure =
-                                        switch (spec.mode()) {
-                                            case SuiteSpec.SuiteMode.BuildFail ignored ->
-                                                switch (compiled) {
-                                                    case Result.Ok<Compile.CompileResult, TList<MainError>> ok ->
-                                                        Opt.some("the build succeeded; it must fail");
-                                                    case Result.Err<Compile.CompileResult, TList<MainError>> err ->
-                                                        Opt.none();
-                                                };
-                                            case SuiteSpec.SuiteMode.Build build ->
-                                                switch (compiled) {
-                                                    case Result.Err<Compile.CompileResult, TList<MainError>> err ->
-                                                        Opt.some("the build failed:\n"
-                                                                + String.join("\n", mainErrorLines(err.error())));
-                                                    case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
-                                                        if (build.files().size() == 0
-                                                                && build.log().optIsNone()
-                                                                && build.check().isEmpty()) {
-                                                            yield Opt.none();
+                                Opt<String> failure = switch (spec.mode()) {
+                                    case SuiteSpec.SuiteMode.BuildFail suiteMode ->
+                                        switch (compiled) {
+                                            case Result.Ok<Compile.CompileResult, TList<MainError>> result ->
+                                                Opt.some("the build succeeded; it must fail");
+                                            case Result.Err<Compile.CompileResult, TList<MainError>> result ->
+                                                Opt.none();
+                                        };
+                                    case SuiteSpec.SuiteMode.Build suiteMode ->
+                                        switch (compiled) {
+                                            case Result.Err<Compile.CompileResult, TList<MainError>> result ->
+                                                Opt.some("the build failed:\n"
+                                                        + String.join("\n", mainErrorLines(result.error())));
+                                            case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
+                                                if (suiteMode.files().size() == 0
+                                                        && suiteMode.log().optIsNone()
+                                                        && suiteMode.check().isEmpty()) {
+                                                    yield Opt.none();
+                                                }
+                                                if (suiteMode.files().size() > 0
+                                                        && result.value()
+                                                                .artifact()
+                                                                .optIsNone()) {
+                                                    yield Opt.some("the module exports nothing; files cannot be read");
+                                                }
+                                                var out = work.resolve("out");
+                                                Opt<String> filesFailure = Opt.none();
+                                                try {
+                                                    Files.createDirectories(out);
+                                                    if (suiteMode.log().optIsSome()) {
+                                                        var log = new StringBuilder();
+                                                        for (var entry :
+                                                                result.value().logs()) {
+                                                            log.append(entry.message())
+                                                                    .append('\n');
                                                         }
-                                                        if (build.files().size() > 0
-                                                                && ok.value()
+                                                        var target = out.resolve(
+                                                                suiteMode.log().optUnwrap());
+                                                        Files.createDirectories(target.resolveSibling(""));
+                                                        Files.writeString(target, log);
+                                                    }
+                                                    for (var entry :
+                                                            suiteMode.files().entrySet()) {
+                                                        switch (ServeExport.exportRead(
+                                                                cache,
+                                                                result.value()
                                                                         .artifact()
-                                                                        .optIsNone()) {
-                                                            yield Opt.some(
-                                                                    "the module exports nothing; files cannot be read");
-                                                        }
-                                                        var out = work.resolve("out");
-                                                        Opt<String> filesFailure = Opt.none();
-                                                        try {
-                                                            Files.createDirectories(out);
-                                                            if (build.log().optIsSome()) {
-                                                                var log = new StringBuilder();
-                                                                for (var entry : ok.value()
-                                                                        .logs()) {
-                                                                    log.append(entry.message())
-                                                                            .append('\n');
-                                                                }
-                                                                var target = out.resolve(build.log()
-                                                                        .optUnwrap());
+                                                                        .optUnwrap(),
+                                                                entry.getValue())) {
+                                                            case Result.Ok<byte[], String> resultVariant -> {
+                                                                var target = out.resolve(entry.getKey());
                                                                 Files.createDirectories(target.resolveSibling(""));
-                                                                Files.writeString(target, log);
+                                                                Files.write(target, resultVariant.value());
                                                             }
-                                                            for (var entry : build.files()
-                                                                    .entrySet()) {
-                                                                switch (ServeExport.exportRead(
-                                                                        cache,
-                                                                        ok.value()
-                                                                                .artifact()
-                                                                                .optUnwrap(),
-                                                                        entry.getValue())) {
-                                                                    case Result.Ok<byte[], String> bytes -> {
-                                                                        var target = out.resolve(entry.getKey());
-                                                                        Files.createDirectories(
-                                                                                target.resolveSibling(""));
-                                                                        Files.write(target, bytes.value());
-                                                                    }
-                                                                    case Result.Err<byte[], String> err ->
-                                                                        filesFailure = Opt.some(
-                                                                                "cannot read export " + entry.getValue()
-                                                                                        + ": " + err.error());
-                                                                }
-                                                                if (filesFailure.optIsSome()) break;
-                                                            }
+                                                            case Result.Err<byte[], String> resultVariant ->
+                                                                filesFailure = Opt.some(
+                                                                        "cannot read export " + entry.getValue() + ": "
+                                                                                + resultVariant.error());
+                                                        }
+                                                        if (filesFailure.optIsSome()) break;
+                                                    }
+                                                } catch (IOException e) {
+                                                    throw new RuntimeException("test: cannot write " + out, e);
+                                                }
+                                                if (filesFailure.optIsSome()
+                                                        || suiteMode.check().isEmpty()) {
+                                                    yield filesFailure;
+                                                }
+                                                var argv = new ArrayList<String>();
+                                                for (var arg : suiteMode.check()) argv.add(arg);
+                                                yield switch (mainSuiteProcess(
+                                                        spec,
+                                                        locks,
+                                                        argv,
+                                                        spec.file()
+                                                                .toAbsolutePath()
+                                                                .resolveSibling(""),
+                                                        Opt.some(out),
+                                                        new byte[0],
+                                                        work)) {
+                                                    case Result.Err<SuiteProcessOut, String> resultVariant ->
+                                                        Opt.some(resultVariant.error());
+                                                    case Result.Ok<SuiteProcessOut, String> resultVariant ->
+                                                        resultVariant.value().status() == 0
+                                                                ? Opt.none()
+                                                                : Opt.some("check exited with "
+                                                                        + resultVariant
+                                                                                .value()
+                                                                                .status()
+                                                                        + "\n"
+                                                                        + mainShown(resultVariant
+                                                                                .value()
+                                                                                .stdout())
+                                                                        + mainShown(resultVariant
+                                                                                .value()
+                                                                                .stderr()));
+                                                };
+                                            }
+                                        };
+                                    case SuiteSpec.SuiteMode.Run suiteMode ->
+                                        switch (compiled) {
+                                            case Result.Err<Compile.CompileResult, TList<MainError>> result ->
+                                                Opt.some("the build failed:\n"
+                                                        + String.join("\n", mainErrorLines(result.error())));
+                                            case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
+                                                if (result.value().artifact().optIsNone()) {
+                                                    yield Opt.some("the module exports nothing; run expects an app");
+                                                }
+                                                yield switch (ArtifactResolve.artifactResolveApp(
+                                                        cache,
+                                                        result.value()
+                                                                .artifact()
+                                                                .optUnwrap())) {
+                                                    case Result.Err<App, String> resultVariant ->
+                                                        Opt.some(resultVariant.error());
+                                                    case Result.Ok<App, String> resultVariant -> {
+                                                        var app = resultVariant.value();
+                                                        List<String> argv;
+                                                        try {
+                                                            argv = appInstall(app, work.resolve("app"));
                                                         } catch (IOException e) {
-                                                            throw new RuntimeException("test: cannot write " + out, e);
+                                                            throw new RuntimeException("test: cannot write the app", e);
                                                         }
-                                                        if (filesFailure.optIsSome()
-                                                                || build.check().isEmpty()) {
-                                                            yield filesFailure;
-                                                        }
-                                                        var argv = new ArrayList<String>();
-                                                        for (var arg : build.check()) argv.add(arg);
                                                         yield switch (mainSuiteProcess(
                                                                 spec,
                                                                 locks,
                                                                 argv,
-                                                                spec.file()
-                                                                        .toAbsolutePath()
-                                                                        .resolveSibling(""),
-                                                                Opt.some(out),
-                                                                new byte[0],
+                                                                work,
+                                                                Opt.none(),
+                                                                suiteMode
+                                                                        .stdin()
+                                                                        .getBytes(StandardCharsets.UTF_8),
                                                                 work)) {
-                                                            case Result.Err<SuiteProcessOut, String> err ->
-                                                                Opt.some(err.error());
-                                                            case Result.Ok<SuiteProcessOut, String> done ->
-                                                                done.value().status() == 0
-                                                                        ? Opt.none()
-                                                                        : Opt.some("check exited with "
-                                                                                + done.value()
+                                                            case Result.Err<SuiteProcessOut, String> processResult ->
+                                                                Opt.some(processResult.error());
+                                                            case Result.Ok<SuiteProcessOut, String> processResult -> {
+                                                                var want = suiteMode
+                                                                        .stdout()
+                                                                        .getBytes(StandardCharsets.UTF_8);
+                                                                if (processResult
+                                                                                        .value()
                                                                                         .status()
-                                                                                + "\n"
-                                                                                + mainShown(done.value()
-                                                                                        .stdout())
-                                                                                + mainShown(done.value()
-                                                                                        .stderr()));
-                                                        };
-                                                    }
-                                                };
-                                            case SuiteSpec.SuiteMode.Run run ->
-                                                switch (compiled) {
-                                                    case Result.Err<Compile.CompileResult, TList<MainError>> err ->
-                                                        Opt.some("the build failed:\n"
-                                                                + String.join("\n", mainErrorLines(err.error())));
-                                                    case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
-                                                        if (ok.value()
-                                                                .artifact()
-                                                                .optIsNone()) {
-                                                            yield Opt.some(
-                                                                    "the module exports nothing; run expects an app");
-                                                        }
-                                                        yield switch (ArtifactResolve.artifactResolveApp(
-                                                                cache,
-                                                                ok.value()
-                                                                        .artifact()
-                                                                        .optUnwrap())) {
-                                                            case Result.Err<App, String> appErr ->
-                                                                Opt.some(appErr.error());
-                                                            case Result.Ok<App, String> appOk -> {
-                                                                var app = appOk.value();
-                                                                List<String> argv;
-                                                                try {
-                                                                    argv = appInstall(app, work.resolve("app"));
-                                                                } catch (IOException e) {
-                                                                    throw new RuntimeException(
-                                                                            "test: cannot write the app", e);
+                                                                                == suiteMode.status()
+                                                                        && Arrays.equals(
+                                                                                processResult
+                                                                                        .value()
+                                                                                        .stdout(),
+                                                                                want)) {
+                                                                    yield Opt.none();
                                                                 }
-                                                                yield switch (mainSuiteProcess(
-                                                                        spec,
-                                                                        locks,
-                                                                        argv,
-                                                                        work,
-                                                                        Opt.none(),
-                                                                        run.stdin()
-                                                                                .getBytes(StandardCharsets.UTF_8),
-                                                                        work)) {
-                                                                    case Result.Err<SuiteProcessOut, String> err ->
-                                                                        Opt.some(err.error());
-                                                                    case Result.Ok<SuiteProcessOut, String> done -> {
-                                                                        var want = run.stdout()
-                                                                                .getBytes(StandardCharsets.UTF_8);
-                                                                        if (done.value()
-                                                                                                .status()
-                                                                                        == run.status()
-                                                                                && Arrays.equals(
-                                                                                        done.value()
-                                                                                                .stdout(),
-                                                                                        want)) {
-                                                                            yield Opt.none();
-                                                                        }
-                                                                        yield Opt.some("status "
-                                                                                + done.value()
-                                                                                        .status() + " (want "
-                                                                                + run.status() + ")\nstdout:\n"
-                                                                                + mainShown(done.value()
-                                                                                        .stdout()) + "want:\n"
-                                                                                + mainShown(want)
-                                                                                + "stderr:\n"
-                                                                                + mainShown(done.value()
-                                                                                        .stderr()));
-                                                                    }
-                                                                };
+                                                                yield Opt.some("status "
+                                                                        + processResult
+                                                                                .value()
+                                                                                .status() + " (want "
+                                                                        + suiteMode.status() + ")\nstdout:\n"
+                                                                        + mainShown(processResult
+                                                                                .value()
+                                                                                .stdout())
+                                                                        + "want:\n"
+                                                                        + mainShown(want)
+                                                                        + "stderr:\n"
+                                                                        + mainShown(processResult
+                                                                                .value()
+                                                                                .stderr()));
                                                             }
                                                         };
                                                     }
                                                 };
+                                            }
                                         };
+                                };
                                 if (failure.optIsSome()) {
                                     failure = Opt.some(failure.optUnwrap() + "\n(work directory kept: " + work + ")");
                                 } else {
@@ -678,24 +683,24 @@ public final class Main {
                 Result<Opt<Artifact>, TList<MainError>> built;
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
                     built = switch (compileRoot(cache, path, importCredentials)) {
-                        case Result.Err<Compile.CompileResult, TList<MainError>> err -> Result.err(err.error());
-                        case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
-                            var artifact = ok.value().artifact();
+                        case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
+                        case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
+                            var artifact = result.value().artifact();
                             if (dirOut.optIsNone()) yield Result.ok(artifact);
-                            if (ok.value().artifact().optIsNone()) {
+                            if (result.value().artifact().optIsNone()) {
                                 yield mainError("root module exports nothing; --dir expects a dir");
                             }
                             yield switch (ArtifactResolve.artifactResolveDir(
-                                    cache, ok.value().artifact().optUnwrap())) {
-                                case Result.Ok<Dir, String> dirOk -> {
+                                    cache, result.value().artifact().optUnwrap())) {
+                                case Result.Ok<Dir, String> resultVariant -> {
                                     try {
-                                        writeDir(dirOk.value(), dirOut.optUnwrap());
+                                        writeDir(resultVariant.value(), dirOut.optUnwrap());
                                         yield Result.ok(artifact);
                                     } catch (IOException e) {
                                         yield mainError("cannot write " + dirOut.optUnwrap() + ": " + e.getMessage());
                                     }
                                 }
-                                case Result.Err<Dir, String> dirErr -> mainError(dirErr.error());
+                                case Result.Err<Dir, String> resultVariant -> mainError(resultVariant.error());
                             };
                         }
                     };
@@ -704,17 +709,18 @@ public final class Main {
                 try (var w = new JsonWriter(out)) {
                     w.beginObject();
                     switch (built) {
-                        case Result.Ok<Opt<Artifact>, TList<MainError>> ok -> {
-                            if (ok.value().optIsSome()) {
+                        case Result.Ok<Opt<Artifact>, TList<MainError>> result -> {
+                            if (result.value().optIsSome()) {
                                 w.name("artifact");
                                 JsonValues.encode(
                                         w,
-                                        ArtifactJson.encodeArtifact(ok.value().optUnwrap()));
+                                        ArtifactJson.encodeArtifact(
+                                                result.value().optUnwrap()));
                             }
                         }
-                        case Result.Err<Opt<Artifact>, TList<MainError>> err -> {
+                        case Result.Err<Opt<Artifact>, TList<MainError>> result -> {
                             w.name("errors").beginArray();
-                            for (var e : err.error()) {
+                            for (var e : result.error()) {
                                 w.beginObject();
                                 if (e.loc().optIsSome()) writeLoc(w, e.loc().optUnwrap());
                                 w.name("messages").beginArray();
@@ -731,31 +737,31 @@ public final class Main {
                 }
                 System.out.println(out);
                 switch (built) {
-                    case Result.Ok<Opt<Artifact>, TList<MainError>> ok -> {}
-                    case Result.Err<Opt<Artifact>, TList<MainError>> err -> System.exit(1);
+                    case Result.Ok<Opt<Artifact>, TList<MainError>> result -> {}
+                    case Result.Err<Opt<Artifact>, TList<MainError>> result -> System.exit(1);
                 }
             }
             case "run" -> {
                 Result<App, TList<MainError>> app;
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
                     app = switch (compileRoot(cache, path, importCredentials)) {
-                        case Result.Err<Compile.CompileResult, TList<MainError>> err -> Result.err(err.error());
-                        case Result.Ok<Compile.CompileResult, TList<MainError>> ok -> {
-                            if (ok.value().artifact().optIsNone()) {
+                        case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
+                        case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
+                            if (result.value().artifact().optIsNone()) {
                                 yield mainError("root module exports nothing; run expects an app");
                             }
                             yield switch (ArtifactResolve.artifactResolveApp(
-                                    cache, ok.value().artifact().optUnwrap())) {
-                                case Result.Ok<App, String> appOk -> Result.ok(appOk.value());
-                                case Result.Err<App, String> appErr -> mainError(appErr.error());
+                                    cache, result.value().artifact().optUnwrap())) {
+                                case Result.Ok<App, String> resultVariant -> Result.ok(resultVariant.value());
+                                case Result.Err<App, String> resultVariant -> mainError(resultVariant.error());
                             };
                         }
                     };
                 }
                 switch (app) {
-                    case Result.Ok<App, TList<MainError>> ok -> System.exit(runApp(ok.value(), rest));
-                    case Result.Err<App, TList<MainError>> err -> {
-                        for (var line : mainErrorLines(err.error())) System.err.println(line);
+                    case Result.Ok<App, TList<MainError>> result -> System.exit(runApp(result.value(), rest));
+                    case Result.Err<App, TList<MainError>> result -> {
+                        for (var line : mainErrorLines(result.error())) System.err.println(line);
                         System.exit(1);
                     }
                 }
@@ -822,26 +828,23 @@ public final class Main {
         var entry = new SourceSpecAbsolute.Local(path);
         Sources.SourceResolved.Module module;
         switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
-            case Result.Err<Sources.SourceResolved, String> err -> {
-                return mainError(err.error());
+            case Result.Err<Sources.SourceResolved, String> result -> {
+                return mainError(result.error());
             }
-            case Result.Ok<Sources.SourceResolved, String> ok -> {
-                switch (ok.value()) {
-                    case Sources.SourceResolved.Module m -> module = m;
-                    case Sources.SourceResolved.Bundle b -> {
+            case Result.Ok<Sources.SourceResolved, String> result -> {
+                switch (result.value()) {
+                    case Sources.SourceResolved.Module sourceResolved -> module = sourceResolved;
+                    case Sources.SourceResolved.Bundle sourceResolved -> {
                         return mainError("entry point must be a source file, not a bundle: " + path);
-                    }
-                    case Sources.SourceResolved.File f -> {
-                        return mainError("entry point must be a module (.at or .atz): " + path);
                     }
                 }
             }
         }
         return switch (Compile.compile(gx, entry, module)) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> Result.ok(ok.value());
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> Result.ok(result.value());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 var out = new TList<MainError>();
-                for (var e : err.error()) {
+                for (var e : result.error()) {
                     var msgs = new TList<String>();
                     for (var sub : e.errors()) msgs.add(sub.exprSubErrMessage());
                     out.add(new MainError(Opt.some(e.loc()), msgs));

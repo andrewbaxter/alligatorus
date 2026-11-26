@@ -23,9 +23,9 @@ public record AspectFieldEResultMixedDynamic(TypeEResultMixedDynamic type) imple
         }
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

@@ -66,8 +66,8 @@ public final class T0031InterfaceCrossSetTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Compile.CompileResult ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o.value();
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result.value();
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         assertEquals(1, ok.logs().size());
         assertEquals("HELLO", ok.logs().get(0).message());

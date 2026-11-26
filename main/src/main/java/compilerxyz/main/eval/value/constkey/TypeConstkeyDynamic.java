@@ -134,9 +134,9 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
         if (GenAspectStringDynamic.getMaybe(xx, sourceType).optIsSome()) {
             CodeDynamicReg dynValue;
             switch (DynUtil.materialize(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> dynValue = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> dynValue = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var str = b.reg(dynValue);
@@ -146,9 +146,9 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
         if (isUniqueDynamic(xx, sourceType)) {
             CodeDynamicReg dynValue;
             switch (DynUtil.materialize(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> dynValue = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> dynValue = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var unique = b.reg(dynValue);
@@ -182,16 +182,16 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             }
         }
         switch (Eval.extractConstKey(xx, sourceValue)) {
-            case Result.Err<ConstKey, String> err -> {
-                return EResult.err(loc, "Cannot convert to constkey: " + err.error());
+            case Result.Err<ConstKey, String> result -> {
+                return EResult.err(loc, "Cannot convert to constkey: " + result.error());
             }
-            case Result.Ok<ConstKey, String> ok -> {
+            case Result.Ok<ConstKey, String> result -> {
                 var carryRes = b.addCode(loc, cv.code());
                 if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-                return switch (emitKey(xx, loc, b, ok.value())) {
-                    case EResult.Ok<JavaBytecodeReg> keyReg ->
-                        EResult.ok(DynUtil.regToValue(b.code(), keyReg.value(), new TypeConstkeyDynamic()));
-                    case EResult.Failed<JavaBytecodeReg> failed -> failed.failedReerr();
+                return switch (emitKey(xx, loc, b, result.value())) {
+                    case EResult.Ok<JavaBytecodeReg> resultVariant ->
+                        EResult.ok(DynUtil.regToValue(b.code(), resultVariant.value(), new TypeConstkeyDynamic()));
+                    case EResult.Failed<JavaBytecodeReg> resultVariant -> resultVariant.failedReerr();
                 };
             }
         }
@@ -199,32 +199,36 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
 
     public static EResult<JavaBytecodeReg> emitKey(ExprContext xx, QExprId loc, JavaBytecodeBuilder b, ConstKey key) {
         return switch (key) {
-            case ConstKey.Str s ->
-                EResult.ok(b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_STR, b.constString(s.value())));
-            case ConstKey.Int i ->
+            case ConstKey.Str constKey ->
+                EResult.ok(b.invokeStatic(
+                        GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_STR, b.constString(constKey.value())));
+            case ConstKey.Int constKey ->
                 EResult.ok(b.invokeStatic(
                         GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_INT,
-                        b.constString(i.value().toString())));
-            case ConstKey.Bool x ->
-                EResult.ok(b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_BOOL, b.constBool(x.value())));
-            case ConstKey.Uniq u -> {
+                        b.constString(constKey.value().toString())));
+            case ConstKey.Bool constKey ->
+                EResult.ok(b.invokeStatic(
+                        GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_BOOL, b.constBool(constKey.value())));
+            case ConstKey.Uniq constKey -> {
                 var constCv = new CodeValue(
-                        Code.none(loc), EvalOutcome.ofValue(new ValueObjectConst(new TypeUniqueConst(), u.value())));
+                        Code.none(loc),
+                        EvalOutcome.ofValue(new ValueObjectConst(new TypeUniqueConst(), constKey.value())));
                 yield switch (Eval.typecheckConvert(xx, loc, new TypeUniqueDynamic(), constCv)) {
-                    case EResult.Ok<CodeValue> converted ->
-                        switch (DynUtil.materialize(xx, loc, converted.value())) {
-                            case EResult.Ok<CodeDynamicReg> reg ->
+                    case EResult.Ok<CodeValue> result ->
+                        switch (DynUtil.materialize(xx, loc, result.value())) {
+                            case EResult.Ok<CodeDynamicReg> resultVariant ->
                                 EResult.ok(b.invokeStatic(
-                                        GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_UNIQ, b.reg(reg.value())));
-                            case EResult.Failed<CodeDynamicReg> failed -> failed.failedReerr();
+                                        GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_UNIQ,
+                                        b.reg(resultVariant.value())));
+                            case EResult.Failed<CodeDynamicReg> resultVariant -> resultVariant.failedReerr();
                         };
-                    case EResult.Failed<CodeValue> failed -> failed.failedReerr();
+                    case EResult.Failed<CodeValue> result -> result.failedReerr();
                 };
             }
-            case ConstKey.Record r -> {
-                var elems = new TList<JavaBytecodeReg>(r.entries().size() * 2);
+            case ConstKey.Record constKey -> {
+                var elems = new TList<JavaBytecodeReg>(constKey.entries().size() * 2);
                 var erb = new Erb(loc);
-                for (var e : r.entries()) {
+                for (var e : constKey.entries()) {
                     var k = erb.mustEr(emitKey(xx, loc, b, e.key()));
                     var v = erb.mustEr(emitKey(xx, loc, b, e.value()));
                     if (k.optIsNone() || v.optIsNone()) continue;

@@ -66,13 +66,12 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                             CompositeClassEmitter.slotFieldName(
                                     sort.slotOfKey().getOpt(entry.getKey()).optUnwrap()),
                             CompositeClassEmitter.slotDescriptor(xx, s.type()));
-                    var fieldUse =
-                            switch (GenAspectFieldUseDynamic.get(xx, loc, s.type())) {
-                                case EResult.Ok<AspectFieldUseDynamic> ok -> ok.value();
-                                case EResult.Failed<AspectFieldUseDynamic> f ->
-                                    throw new IllegalStateException(
-                                            "BindingCompositeDynamic slot field use: " + f.failedErrors());
-                            };
+                    var fieldUse = switch (GenAspectFieldUseDynamic.get(xx, loc, s.type())) {
+                        case EResult.Ok<AspectFieldUseDynamic> result -> result.value();
+                        case EResult.Failed<AspectFieldUseDynamic> result ->
+                            throw new IllegalStateException(
+                                    "BindingCompositeDynamic slot field use: " + result.failedErrors());
+                    };
                     parts.put(entry.getKey(), fieldUse.aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource));
                 }
                 case CompositeScopeField.Scope s ->
@@ -125,13 +124,14 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                         continue;
                     }
                     switch (s.binding().bindingMerge(xx, loc, otherBindings)) {
-                        case EResult.Ok<Binding> mOk -> merged.put(key, new CompositeScopeField.Scope(mOk.value()));
-                        case EResult.Mixed<Binding> mixed -> {
-                            errors.addAll(mixed.errors());
-                            merged.put(key, new CompositeScopeField.Scope(mixed.value()));
+                        case EResult.Ok<Binding> result ->
+                            merged.put(key, new CompositeScopeField.Scope(result.value()));
+                        case EResult.Mixed<Binding> result -> {
+                            errors.addAll(result.errors());
+                            merged.put(key, new CompositeScopeField.Scope(result.value()));
                         }
-                        case EResult.Errs<Binding> errs -> {
-                            errors.addAll(errs.errors());
+                        case EResult.Errs<Binding> result -> {
+                            errors.addAll(result.errors());
                             merged.put(key, s);
                         }
                     }
@@ -142,11 +142,10 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                                 .fields
                                 .getOpt(key)
                                 .optUnwrap();
-                        var otherIsSlot =
-                                switch (otherField) {
-                                    case CompositeScopeField.Slot os -> true;
-                                    case CompositeScopeField.Scope os -> false;
-                                };
+                        var otherIsSlot = switch (otherField) {
+                            case CompositeScopeField.Slot os -> true;
+                            case CompositeScopeField.Scope os -> false;
+                        };
                         if (!otherIsSlot) {
                             errors.add(new ExprErr(
                                     loc,
@@ -171,20 +170,20 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
     private record BindingSetterCompositeField(ConstKey key, BindingSetter parent) implements BindingSetter {
         private Opt<BindingCompositeDynamic> composite(ExprContext xx, QExprId loc) {
             return switch (parent.bindingSetterGet(xx, loc)) {
-                case Opt.Some<Binding> some -> Opt.some(MustCast.mustCast(BindingCompositeDynamic.class, some.value()));
-                case Opt.None<Binding> none -> Opt.none();
+                case Opt.Some<Binding> opt -> Opt.some(MustCast.mustCast(BindingCompositeDynamic.class, opt.value()));
+                case Opt.None<Binding> opt -> Opt.none();
             };
         }
 
         @Override
         public Opt<Binding> bindingSetterGet(ExprContext xx, QExprId loc) {
             return switch (composite(xx, loc)) {
-                case Opt.Some<BindingCompositeDynamic> some ->
-                    switch (some.value().fields().getOpt(key).optUnwrap()) {
-                        case CompositeScopeField.Scope scope -> Opt.some(scope.binding());
-                        case CompositeScopeField.Slot slot -> Opt.none();
+                case Opt.Some<BindingCompositeDynamic> opt ->
+                    switch (opt.value().fields().getOpt(key).optUnwrap()) {
+                        case CompositeScopeField.Scope compositeScopeField -> Opt.some(compositeScopeField.binding());
+                        case CompositeScopeField.Slot compositeScopeField -> Opt.none();
                     };
-                case Opt.None<BindingCompositeDynamic> none -> Opt.none();
+                case Opt.None<BindingCompositeDynamic> opt -> Opt.none();
             };
         }
 

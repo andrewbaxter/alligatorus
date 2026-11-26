@@ -18,16 +18,16 @@ public record AspectFunctionFunctionMustReinterpretConst(TypeFunctionMustReinter
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         TList<CodeValue> elements;
         switch (ReinterpretArgs.elements(xx, loc, "must_reinterpret", "(value, type)", argument)) {
-            case EResult.Ok<TList<CodeValue>> ok -> elements = ok.value();
-            case EResult.Failed<TList<CodeValue>> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<TList<CodeValue>> result -> elements = result.value();
+            case EResult.Failed<TList<CodeValue>> result -> {
+                return result.failedReerr();
             }
         }
         ReinterpretArgs args;
         switch (ReinterpretArgs.parse(xx, loc, "must_reinterpret", elements.get(0), elements.get(1))) {
-            case EResult.Ok<ReinterpretArgs> ok -> args = ok.value();
-            case EResult.Failed<ReinterpretArgs> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<ReinterpretArgs> result -> args = result.value();
+            case EResult.Failed<ReinterpretArgs> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

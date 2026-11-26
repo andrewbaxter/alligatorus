@@ -11,17 +11,17 @@ import compilerxyz.prelude.util.TOrderedMap;
 record BindingSetterArgumentField(ConstKey key, BindingSetter parent) implements BindingSetter {
     private Opt<ArgumentRecordBinding> record(ExprContext xx, QExprId loc) {
         return switch (parent.bindingSetterGet(xx, loc)) {
-            case Opt.Some<Binding> some -> Opt.some((ArgumentRecordBinding) some.value());
-            case Opt.None<Binding> none -> Opt.none();
+            case Opt.Some<Binding> opt -> Opt.some((ArgumentRecordBinding) opt.value());
+            case Opt.None<Binding> opt -> Opt.none();
         };
     }
 
     @Override
     public Opt<Binding> bindingSetterGet(ExprContext xx, QExprId loc) {
         return switch (record(xx, loc)) {
-            case Opt.Some<ArgumentRecordBinding> some ->
-                Opt.some(some.value().fields().getOpt(key).optUnwrap().binding());
-            case Opt.None<ArgumentRecordBinding> none -> Opt.none();
+            case Opt.Some<ArgumentRecordBinding> opt ->
+                Opt.some(opt.value().fields().getOpt(key).optUnwrap().binding());
+            case Opt.None<ArgumentRecordBinding> opt -> Opt.none();
         };
     }
 

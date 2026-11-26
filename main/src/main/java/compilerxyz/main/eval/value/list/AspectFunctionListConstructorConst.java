@@ -35,10 +35,11 @@ public final class AspectFunctionListConstructorConst implements AspectFunction 
         var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
         var listType = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, elementType));
         return switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
-            case EResult.Ok<Code> ok ->
+            case EResult.Ok<Code> result ->
                 EResult.ok(new CodeValue(
-                        ok.value(), EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeList(listType), listType))));
-            case EResult.Failed<Code> f -> f.failedReerr();
+                        result.value(),
+                        EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeList(listType), listType))));
+            case EResult.Failed<Code> result -> result.failedReerr();
         };
     }
 

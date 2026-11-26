@@ -71,10 +71,10 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
             var oc = MustCast.mustCast(TypeTypeSourceObjectConst.class, self);
             var objRes = Exporters.exportType(xx, loc, oc.type);
             return switch (objRes) {
-                case EResult.Ok<Artifact> ok ->
-                    EResult.ok(new Artifact.Inline(makeBody.apply(
-                            ArtifactDataSourceObjectTypeCodec.toValue(new ArtifactDataSourceObjectType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Ok<Artifact> result ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceObjectTypeCodec.toValue(
+                            new ArtifactDataSourceObjectType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -90,10 +90,10 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
             }
             var objRes = ArtifactSupport.importArtifact(xx, loc, body.object());
             return switch (objRes) {
-                case EResult.Ok<Object> ok ->
+                case EResult.Ok<Object> result ->
                     EResult.ok(new TypeTypeSourceObjectConst(
-                            MustCast.mustCast(TypeSourceObjectDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                            MustCast.mustCast(TypeSourceObjectDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

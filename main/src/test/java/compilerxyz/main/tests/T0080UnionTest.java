@@ -32,28 +32,22 @@ public final class T0080UnionTest {
                                                 "new_str",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("strtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("strtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesString()))))),
                                         mb.bind(
                                                 "new_num",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("numtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesInt()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("numtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                                        mb.return_(mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "type",
-                                                                mb.field(mb.scopeUse("builder"), mb.str("type"))),
-                                                        new TestMb.RecordPair("str", mb.scopeUse("new_str")),
-                                                        new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
+                                        mb.return_(mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "type", mb.field(mb.scopeUse("builder"), mb.str("type"))),
+                                                new TestMb.RecordPair("str", mb.scopeUse("new_str")),
+                                                new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
                         mb.bind(
                                 "x",
                                 mb.as(
@@ -103,28 +97,22 @@ public final class T0080UnionTest {
                                                 "new_str",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("strtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("strtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesString()))))),
                                         mb.bind(
                                                 "new_num",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("numtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesInt()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("numtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                                        mb.return_(mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "type",
-                                                                mb.field(mb.scopeUse("builder"), mb.str("type"))),
-                                                        new TestMb.RecordPair("str", mb.scopeUse("new_str")),
-                                                        new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
+                                        mb.return_(mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "type", mb.field(mb.scopeUse("builder"), mb.str("type"))),
+                                                new TestMb.RecordPair("str", mb.scopeUse("new_str")),
+                                                new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
                         mb.bind(
                                 "x",
                                 mb.as(
@@ -162,28 +150,22 @@ public final class T0080UnionTest {
                                                 "new_str",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("strtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("strtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesString()))))),
                                         mb.bind(
                                                 "new_num",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("numtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesInt()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("numtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                                        mb.return_(mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "type",
-                                                                mb.field(mb.scopeUse("builder"), mb.str("type"))),
-                                                        new TestMb.RecordPair("str", mb.scopeUse("new_str")),
-                                                        new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
+                                        mb.return_(mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "type", mb.field(mb.scopeUse("builder"), mb.str("type"))),
+                                                new TestMb.RecordPair("str", mb.scopeUse("new_str")),
+                                                new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
                         mb.bind(
                                 "x",
                                 mb.as(
@@ -223,28 +205,22 @@ public final class T0080UnionTest {
                                                 "new_str",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("strtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("strtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesString()))))),
                                         mb.bind(
                                                 "new_num",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("numtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesInt()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("numtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                                        mb.return_(mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "type",
-                                                                mb.field(mb.scopeUse("builder"), mb.str("type"))),
-                                                        new TestMb.RecordPair("str", mb.scopeUse("new_str")),
-                                                        new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
+                                        mb.return_(mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "type", mb.field(mb.scopeUse("builder"), mb.str("type"))),
+                                                new TestMb.RecordPair("str", mb.scopeUse("new_str")),
+                                                new TestMb.RecordPair("num", mb.scopeUse("new_num")))))))),
                         mb.bind(
                                 "x",
                                 mb.as(

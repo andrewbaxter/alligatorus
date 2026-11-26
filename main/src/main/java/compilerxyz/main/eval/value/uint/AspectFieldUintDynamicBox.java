@@ -23,9 +23,9 @@ public final class AspectFieldUintDynamicBox implements AspectField {
         var unboxed = new TypeUintDynamic();
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

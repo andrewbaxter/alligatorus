@@ -124,8 +124,8 @@ public final class T0230ImportOverrideTest {
     private static Compile.CompileResult expectOk(Result<Compile.CompileResult, TList<ExprErr>> res) {
         Result.Ok<Compile.CompileResult, TList<ExprErr>> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> ok = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> ok = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile failed: " + res);
         }
         return ok.value();
@@ -134,8 +134,9 @@ public final class T0230ImportOverrideTest {
     private static TList<ExprErr> expectErr(Result<Compile.CompileResult, TList<ExprErr>> res) {
         Result.Err<Compile.CompileResult, TList<ExprErr>> err;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> throw new AssertionError("compile succeeded");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> err = e;
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile succeeded");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> err = result;
         }
         return err.error();
     }
@@ -211,11 +212,8 @@ public final class T0230ImportOverrideTest {
                                                 "virtual",
                                                 le.ifElse(
                                                         le.mb.operatorEq(le.fld(le.v("s"), "name"), le.s("dep")),
-                                                        le.ret(
-                                                                request(
-                                                                        le,
-                                                                        dynamic(le, virtual(le, "dep2")),
-                                                                        noHeaders(le))),
+                                                        le.ret(request(
+                                                                le, dynamic(le, virtual(le, "dep2")), noHeaders(le))),
                                                         le.ret(current(le)))),
                                         le.p("local", le.ret(current(le))),
                                         le.p("remote", le.ret(current(le)))))),
@@ -437,15 +435,14 @@ public final class T0230ImportOverrideTest {
                                         "s",
                                         le.p(
                                                 "remote",
-                                                le.ret(
-                                                        request(
-                                                                le,
-                                                                le.call(
-                                                                        le.mb.builtin("source", "subpath"),
-                                                                        le.rec(
-                                                                                le.p("spec", currentSpec(le)),
-                                                                                le.p("subpath", le.s("patched/x.at")))),
-                                                                noHeaders(le)))),
+                                                le.ret(request(
+                                                        le,
+                                                        le.call(
+                                                                le.mb.builtin("source", "subpath"),
+                                                                le.rec(
+                                                                        le.p("spec", currentSpec(le)),
+                                                                        le.p("subpath", le.s("patched/x.at")))),
+                                                        noHeaders(le)))),
                                         le.p("local", le.ret(current(le))),
                                         le.p("virtual", le.ret(current(le)))))),
                         log(le, le.mb.importExpr(le.s("dep"))),

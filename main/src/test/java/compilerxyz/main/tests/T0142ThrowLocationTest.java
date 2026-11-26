@@ -16,12 +16,11 @@ public final class T0142ThrowLocationTest {
     private static ExprErr singleErr(TMap<String, SourceModule> modules) {
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
-        var errs =
-                switch (res) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
-                        throw new AssertionError("expected evaluation to fail; got: " + res);
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> e.error();
-                };
+        var errs = switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("expected evaluation to fail; got: " + res);
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
+        };
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
         return errs.get(0);
     }
@@ -66,15 +65,12 @@ public final class T0142ThrowLocationTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair("ret", mb.optNoneType()),
-                                                                new TestMb.RecordPair("impl_body", mb.stage(panic)),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optNoneType()),
+                                                        new TestMb.RecordPair("impl_body", mb.stage(panic)),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         callF)));

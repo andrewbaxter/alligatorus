@@ -27,8 +27,8 @@ public final class T0060ScopeTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> ok2 -> true;
-                    case Result.Err<?, ?> err -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -49,8 +49,8 @@ public final class T0060ScopeTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> ok -> false;
-                    case Result.Err<?, ?> err -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "expected compile error but got: " + res);
     }

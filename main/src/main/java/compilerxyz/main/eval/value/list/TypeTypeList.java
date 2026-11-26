@@ -82,9 +82,9 @@ public record TypeTypeList(TypeListDynamic<?> type) implements Aspect, Type {
             var tt = MustCast.mustCast(TypeTypeList.class, self);
             Artifact held;
             switch (Exporters.exportType(xx, loc, tt.type)) {
-                case EResult.Ok<Artifact> ok -> held = ok.value();
-                case EResult.Failed<Artifact> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Artifact> result -> held = result.value();
+                case EResult.Failed<Artifact> result -> {
+                    return result.failedReerr();
                 }
             }
             var body = new ArtifactTypeOfType(held);
@@ -102,9 +102,9 @@ public record TypeTypeList(TypeListDynamic<?> type) implements Aspect, Type {
             }
             Object held;
             switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> ok -> held = ok.value();
-                case EResult.Failed<Object> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Object> result -> held = result.value();
+                case EResult.Failed<Object> result -> {
+                    return result.failedReerr();
                 }
             }
             return EResult.ok(new TypeTypeList(MustCast.mustCast(TypeListDynamic.class, held)));

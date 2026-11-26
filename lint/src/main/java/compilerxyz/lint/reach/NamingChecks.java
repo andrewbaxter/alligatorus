@@ -4,12 +4,18 @@ import compilerxyz.lint.convention.JavaNames;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import spoon.reflect.code.CtAbstractSwitch;
+import spoon.reflect.code.CtCase;
+import spoon.reflect.code.CtCasePattern;
 import spoon.reflect.code.CtCatchVariable;
+import spoon.reflect.code.CtExpression;
 import spoon.reflect.code.CtLambda;
 import spoon.reflect.code.CtLocalVariable;
+import spoon.reflect.code.CtTypePattern;
 import spoon.reflect.declaration.CtConstructor;
 import spoon.reflect.declaration.CtElement;
 import spoon.reflect.declaration.CtEnumValue;
@@ -75,6 +81,23 @@ public final class NamingChecks {
                                         + t.getSimpleName() + ".java' (found in '" + fileName + "').");
                     }
                 }
+            }
+        }
+        for (CtAbstractSwitch<?> sw : index.switches) {
+            Set<String> bindings = new LinkedHashSet<>();
+            for (CtCase<?> c : sw.getCases()) {
+                for (CtExpression<?> label : c.getCaseExpressions()) {
+                    if (label instanceof CtCasePattern cp && cp.getPattern() instanceof CtTypePattern tp) {
+                        bindings.add(tp.getVariable().getSimpleName());
+                    }
+                }
+            }
+            if (bindings.size() > 1) {
+                report(
+                        "NamingSwitchBinding",
+                        sw,
+                        "type-pattern cases of one switch must all bind the same name (found "
+                                + String.join(", ", bindings) + "); name each binding after the discriminated value.");
             }
         }
         for (CtMethod<?> m : index.methods) {

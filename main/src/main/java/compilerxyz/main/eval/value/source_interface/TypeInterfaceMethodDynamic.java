@@ -137,32 +137,41 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                 + e.getMessage());
             }
             return switch (body) {
-                case ArtifactDataDefSetInterfaceMethod.Builtin b -> {
+                case ArtifactDataDefSetInterfaceMethod.Builtin artifactDataDefSetInterfaceMethod -> {
                     if (id.optIsSome()) {
                         yield EResult.err(
                                 loc, "TypeInterfaceMethodDynamic: builtin interface method carries an artifact id");
                     }
-                    var builtinData = GenBuiltinInterfaces.byIdentity(b.iface());
+                    var builtinData = GenBuiltinInterfaces.byIdentity(artifactDataDefSetInterfaceMethod.iface());
                     if (builtinData.optIsNone()) {
-                        yield EResult.err(loc, "TypeInterfaceMethodDynamic: unknown builtin interface " + b.iface());
+                        yield EResult.err(
+                                loc,
+                                "TypeInterfaceMethodDynamic: unknown builtin interface "
+                                        + artifactDataDefSetInterfaceMethod.iface());
                     }
                     var cell = InterfaceCell.ofBuiltin(builtinData.optUnwrap());
                     for (var m : cell.frozen().methods) {
-                        if (m.key.equals(b.key())) {
+                        if (m.key.equals(artifactDataDefSetInterfaceMethod.key())) {
                             yield EResult.ok(new TypeInterfaceMethodDynamic(cell, m));
                         }
                     }
-                    throw new IllegalStateException("TypeInterfaceMethodDynamic: builtin interface " + b.iface()
-                            + " has no method " + b.key().constKeyToCanonical());
+                    throw new IllegalStateException("TypeInterfaceMethodDynamic: builtin interface "
+                            + artifactDataDefSetInterfaceMethod.iface() + " has no method "
+                            + artifactDataDefSetInterfaceMethod.key().constKeyToCanonical());
                 }
-                case ArtifactDataDefSetInterfaceMethod.User u -> {
+                case ArtifactDataDefSetInterfaceMethod.User artifactDataDefSetInterfaceMethod -> {
                     if (id.optIsNone()) {
                         yield EResult.err(
                                 loc, "TypeInterfaceMethodDynamic: source interface method requires an artifact id");
                     }
                     var idValue = id.optUnwrap();
                     yield ArtifactSupport.implImportIndependentArtifact(
-                            xx, loc, idValue, data, (raw) -> new Result.Ok<>(u), (user) -> {
+                            xx,
+                            loc,
+                            idValue,
+                            data,
+                            (raw) -> new Result.Ok<>(artifactDataDefSetInterfaceMethod),
+                            (user) -> {
                                 var deps = new TList<Artifact>();
                                 deps.add(user.iface());
                                 deps.add(user.argType());
@@ -173,37 +182,35 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                 ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                                     var ifaceAny =
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.iface());
-                                    var ifaceVal =
-                                            switch (ifaceAny) {
-                                                case EResult.Ok<Object> ok -> ok.value();
-                                                case EResult.Failed<Object> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeInterfaceMethodDynamic::finalizer iface: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var ifaceVal = switch (ifaceAny) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeInterfaceMethodDynamic::finalizer iface: "
+                                                            + result.failedErrors());
+                                    };
                                     var cell = MustCast.mustCast(TypeSourceInterfaceDynamic.class, ifaceVal)
                                             .cell();
                                     var argRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, user.argType());
-                                    var argVal =
-                                            switch (argRes) {
-                                                case EResult.Ok<Type> ok -> ok.value();
-                                                case EResult.Failed<Type> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeInterfaceMethodDynamic::finalizer arg: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var argVal = switch (argRes) {
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeInterfaceMethodDynamic::finalizer arg: "
+                                                            + result.failedErrors());
+                                    };
                                     Opt<Type> retVal = Opt.none();
                                     if (user.retType().optIsSome()) {
                                         var retRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                                 xx2, loc2, user.retType().optUnwrap());
                                         retVal = Opt.some(
                                                 switch (retRes) {
-                                                    case EResult.Ok<Type> ok -> ok.value();
-                                                    case EResult.Failed<Type> f ->
+                                                    case EResult.Ok<Type> result -> result.value();
+                                                    case EResult.Failed<Type> result ->
                                                         throw new IllegalStateException(
                                                                 "TypeInterfaceMethodDynamic::finalizer ret: "
-                                                                        + f.failedErrors());
+                                                                        + result.failedErrors());
                                                 });
                                     }
                                     Opt<Type> excVal = Opt.none();
@@ -212,11 +219,11 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                                 xx2, loc2, user.exceptionType().optUnwrap());
                                         excVal = Opt.some(
                                                 switch (excRes) {
-                                                    case EResult.Ok<Type> ok -> ok.value();
-                                                    case EResult.Failed<Type> f ->
+                                                    case EResult.Ok<Type> result -> result.value();
+                                                    case EResult.Failed<Type> result ->
                                                         throw new IllegalStateException(
                                                                 "TypeInterfaceMethodDynamic::finalizer exception type: "
-                                                                        + f.failedErrors());
+                                                                        + result.failedErrors());
                                                 });
                                     }
                                     var method = new InterfaceMethodData(

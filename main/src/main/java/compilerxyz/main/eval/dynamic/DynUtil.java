@@ -50,9 +50,9 @@ public final class DynUtil {
 
     public static EResult<Binding> initialBind(ExprContext xx, QExprId loc, Type type, BindingId id) {
         return switch (GenAspectInitialBind.get(xx, loc, type)) {
-            case EResult.Ok<AspectInitialBind> ok ->
-                ok.value().aspectInitialBindInitialBind(xx, loc, new BindingSlotDynamic(id));
-            case EResult.Failed<AspectInitialBind> f -> f.failedReerr();
+            case EResult.Ok<AspectInitialBind> result ->
+                result.value().aspectInitialBindInitialBind(xx, loc, new BindingSlotDynamic(id));
+            case EResult.Failed<AspectInitialBind> result -> result.failedReerr();
         };
     }
 
@@ -141,8 +141,8 @@ public final class DynUtil {
         }
         var vtype = cv.value().optUnwrap().valueType();
         return switch (valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(Opt.some(new BindSubDynamic(ok.value(), vtype)));
-            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> EResult.ok(Opt.some(new BindSubDynamic(result.value(), vtype)));
+            case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };
     }
 
@@ -164,27 +164,35 @@ public final class DynUtil {
 
     public static JavaBytecodeReg sourceReg(JavaBytecodeBuilder b, ValueDynamicSource source, JavaDataDescriptor desc) {
         return switch (source) {
-            case ValueDynamicSource.Reg r -> r.reg();
-            case ValueDynamicSource.Slot slot -> b.load(slot.slot(), desc);
-            case ValueDynamicSource.Field field ->
+            case ValueDynamicSource.Reg valueDynamicSource -> valueDynamicSource.reg();
+            case ValueDynamicSource.Slot valueDynamicSource -> b.load(valueDynamicSource.slot(), desc);
+            case ValueDynamicSource.Field valueDynamicSource ->
                 CompositeClassEmitter.slotRead(
                         b,
-                        field.klass(),
-                        field.field(),
-                        field.desc(),
-                        sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass())));
-            case ValueDynamicSource.Constant c -> {
-                if (desc.isReference()) yield b.constString(MustCast.mustCast(String.class, c.value()));
+                        valueDynamicSource.klass(),
+                        valueDynamicSource.field(),
+                        valueDynamicSource.desc(),
+                        sourceReg(
+                                b,
+                                valueDynamicSource.base(),
+                                JavaDataDescriptor.fromInternalName(valueDynamicSource.klass())));
+            case ValueDynamicSource.Constant valueDynamicSource -> {
+                if (desc.isReference())
+                    yield b.constString(MustCast.mustCast(String.class, valueDynamicSource.value()));
                 yield switch (desc.value()) {
-                    case "Z" -> b.constBool(MustCast.mustCast(Boolean.class, c.value()));
+                    case "Z" -> b.constBool(MustCast.mustCast(Boolean.class, valueDynamicSource.value()));
                     case "J" ->
-                        b.constLong(MustCast.mustCast(Number.class, c.value()).longValue());
+                        b.constLong(MustCast.mustCast(Number.class, valueDynamicSource.value())
+                                .longValue());
                     case "F" ->
-                        b.constFloat(MustCast.mustCast(Number.class, c.value()).floatValue());
+                        b.constFloat(MustCast.mustCast(Number.class, valueDynamicSource.value())
+                                .floatValue());
                     case "D" ->
-                        b.constDouble(MustCast.mustCast(Number.class, c.value()).doubleValue());
+                        b.constDouble(MustCast.mustCast(Number.class, valueDynamicSource.value())
+                                .doubleValue());
                     default ->
-                        b.constInt(MustCast.mustCast(Number.class, c.value()).intValue());
+                        b.constInt(MustCast.mustCast(Number.class, valueDynamicSource.value())
+                                .intValue());
                 };
             }
         };
@@ -196,23 +204,23 @@ public final class DynUtil {
 
     public static boolean sourceIsPlace(ValueDynamicSource source) {
         return switch (source) {
-            case ValueDynamicSource.Reg r -> false;
-            case ValueDynamicSource.Slot slot -> true;
-            case ValueDynamicSource.Field field -> sourceHoldsPlace(field.base());
-            case ValueDynamicSource.Constant c -> false;
+            case ValueDynamicSource.Reg valueDynamicSource -> false;
+            case ValueDynamicSource.Slot valueDynamicSource -> true;
+            case ValueDynamicSource.Field valueDynamicSource -> sourceHoldsPlace(valueDynamicSource.base());
+            case ValueDynamicSource.Constant valueDynamicSource -> false;
         };
     }
 
     private static boolean sourceHoldsPlace(ValueDynamicSource base) {
         return switch (base) {
-            case ValueDynamicSource.Reg r ->
-                switch (r.origin()) {
-                    case ValueDynamicSourceOrigin.Reference ref -> true;
-                    case ValueDynamicSourceOrigin.Temporary t -> false;
+            case ValueDynamicSource.Reg valueDynamicSource ->
+                switch (valueDynamicSource.origin()) {
+                    case ValueDynamicSourceOrigin.Reference valueDynamicSourceOrigin -> true;
+                    case ValueDynamicSourceOrigin.Temporary valueDynamicSourceOrigin -> false;
                 };
-            case ValueDynamicSource.Slot slot -> true;
-            case ValueDynamicSource.Field field -> sourceHoldsPlace(field.base());
-            case ValueDynamicSource.Constant c -> false;
+            case ValueDynamicSource.Slot valueDynamicSource -> true;
+            case ValueDynamicSource.Field valueDynamicSource -> sourceHoldsPlace(valueDynamicSource.base());
+            case ValueDynamicSource.Constant valueDynamicSource -> false;
         };
     }
 
@@ -249,22 +257,22 @@ public final class DynUtil {
 
     public static EResult<CodeValue> materializeValue(ExprContext xx, QExprId loc, Type as, CodeValue cv) {
         return switch (Eval.typecheckConvert(xx, loc, TypeForms.registerForm(xx, as), cv)) {
-            case EResult.Ok<CodeValue> ok -> materializeValue(xx, loc, ok.value());
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> materializeValue(xx, loc, result.value());
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
     public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, CodeValue cv) {
         return switch (materializeValue(xx, loc, cv)) {
-            case EResult.Ok<CodeValue> ok -> valueReg(xx, loc, ok.value());
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> valueReg(xx, loc, result.value());
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
     public static EResult<CodeDynamicReg> materialize(ExprContext xx, QExprId loc, Type as, CodeValue cv) {
         return switch (materializeValue(xx, loc, as, cv)) {
-            case EResult.Ok<CodeValue> ok -> valueReg(xx, loc, ok.value());
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> valueReg(xx, loc, result.value());
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
@@ -305,8 +313,8 @@ public final class DynUtil {
     public static EResult<CodeValue> registerValue(
             ExprContext xx, QExprId loc, CodeDynamic code, JavaBytecodeReg reg, Type declared) {
         return switch (registerType(xx, loc, declared)) {
-            case EResult.Ok<Type> ok -> EResult.ok(regToValue(code, reg, ok.value()));
-            case EResult.Failed<Type> f -> f.failedReerr();
+            case EResult.Ok<Type> result -> EResult.ok(regToValue(code, reg, result.value()));
+            case EResult.Failed<Type> result -> result.failedReerr();
         };
     }
 
@@ -331,9 +339,9 @@ public final class DynUtil {
             ExprContext xx, QExprId loc, CodeValue self, CodeValue argument, JavaStaticMethodRef construct) {
         CodeDynamicReg arg;
         switch (materialize(xx, loc, GenType.dynamicType(), argument)) {
-            case EResult.Ok<CodeDynamicReg> ok -> arg = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> arg = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -358,8 +366,8 @@ public final class DynUtil {
 
     public static Type substituteBoxed(ExprContext xx, Type type) {
         return switch (GenAspectDynamicBoxed.getMaybe(xx, type)) {
-            case Opt.Some<AspectDynamicBoxed> boxedSome -> boxedSome.value().aspectDynamicBoxedBoxedForm();
-            case Opt.None<AspectDynamicBoxed> n -> type;
+            case Opt.Some<AspectDynamicBoxed> opt -> opt.value().aspectDynamicBoxedBoxedForm();
+            case Opt.None<AspectDynamicBoxed> opt -> type;
         };
     }
 
@@ -386,14 +394,14 @@ public final class DynUtil {
     public static EResult<CodeValue> elementUse(
             ExprContext xx, QExprId loc, Type elementType, JavaBytecodeReg element, JavaBytecodeBuilder b) {
         return switch (GenAspectElementUseDynamic.get(xx, loc, elementType)) {
-            case EResult.Ok<AspectElementUseDynamic> ok ->
-                ok.value()
+            case EResult.Ok<AspectElementUseDynamic> result ->
+                result.value()
                         .aspectElementUseDynamicElementUseDynamic(
                                 xx,
                                 loc,
                                 new ValueDynamicSource.Reg(element, new ValueDynamicSourceOrigin.Temporary()),
                                 Code.target(b.code()));
-            case EResult.Failed<AspectElementUseDynamic> f -> f.failedReerr();
+            case EResult.Failed<AspectElementUseDynamic> result -> result.failedReerr();
         };
     }
 
@@ -407,26 +415,34 @@ public final class DynUtil {
         }
         CodeDynamicReg valueDyn;
         switch (materialize(xx, loc, selfDyn.type(), value)) {
-            case EResult.Ok<CodeDynamicReg> ok -> valueDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> valueDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
         var selfCodeRes = b.addCode(loc, self.code());
         if (selfCodeRes.optIsSome()) return EResult.errs(selfCodeRes.optUnwrap());
         switch (selfDyn.source()) {
-            case ValueDynamicSource.Reg r -> throw new IllegalStateException("dynamicSet: a register is never a place");
-            case ValueDynamicSource.Constant c ->
+            case ValueDynamicSource.Reg valueDynamicSource ->
+                throw new IllegalStateException("dynamicSet: a register is never a place");
+            case ValueDynamicSource.Constant valueDynamicSource ->
                 throw new IllegalStateException("dynamicSet: a constant is never a place");
-            case ValueDynamicSource.Slot slot -> {
+            case ValueDynamicSource.Slot valueDynamicSource -> {
                 var newValue = b.reg(valueDyn);
-                b.store(slot.slot(), newValue);
+                b.store(valueDynamicSource.slot(), newValue);
             }
-            case ValueDynamicSource.Field field -> {
-                var base = sourceReg(b, field.base(), JavaDataDescriptor.fromInternalName(field.klass()));
+            case ValueDynamicSource.Field valueDynamicSource -> {
+                var base = sourceReg(
+                        b, valueDynamicSource.base(), JavaDataDescriptor.fromInternalName(valueDynamicSource.klass()));
                 var newValue = b.reg(valueDyn);
-                CompositeClassEmitter.slotWrite(b, field.klass(), field.field(), field.desc(), base, newValue);
+                CompositeClassEmitter.slotWrite(
+                        b,
+                        valueDynamicSource.klass(),
+                        valueDynamicSource.field(),
+                        valueDynamicSource.desc(),
+                        base,
+                        newValue);
             }
         }
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
@@ -459,8 +475,8 @@ public final class DynUtil {
             return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
         }
         return switch (dynamicSet(xx, loc, cv, value)) {
-            case EResult.Ok<CodeValue> ok -> EResult.ok(ok.value().code());
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> EResult.ok(result.value().code());
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
@@ -470,13 +486,13 @@ public final class DynUtil {
             return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
         }
         return switch (valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok ->
+            case EResult.Ok<CodeDynamicReg> result ->
                 EResult.ok(regToValue(
-                        ok.value().code(),
-                        ok.value().reg(),
+                        result.value().code(),
+                        result.value().reg(),
                         vdOpt.optUnwrap().type(),
                         new ValueDynamicSourceOrigin.Reference()));
-            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };
     }
 
@@ -495,13 +511,12 @@ public final class DynUtil {
             }
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
             var convertedValue = converted.value().optUnwrap();
-            var fieldCvs =
-                    switch (GenAspectRecord.get(xx, loc, convertedValue.valueType())) {
-                        case EResult.Ok<AspectRecord> ok -> ok.value().aspectRecordTakeFields(xx, loc, convertedValue);
-                        case EResult.Failed<AspectRecord> f ->
-                            throw new IllegalStateException(
-                                    "DynUtil::destructurePositional record value: " + f.failedErrors());
-                    };
+            var fieldCvs = switch (GenAspectRecord.get(xx, loc, convertedValue.valueType())) {
+                case EResult.Ok<AspectRecord> result -> result.value().aspectRecordTakeFields(xx, loc, convertedValue);
+                case EResult.Failed<AspectRecord> result ->
+                    throw new IllegalStateException(
+                            "DynUtil::destructurePositional record value: " + result.failedErrors());
+            };
             if (fieldTypes.size() != fieldCvs.size()) {
                 throw new IllegalStateException(
                         "DynUtil::destructurePositional: record fieldTypes/takeFields size mismatch");
@@ -524,8 +539,9 @@ public final class DynUtil {
             return EResult.ok(new Positional(converted.code(), args));
         }
         return switch (materialize(xx, loc, converted)) {
-            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(new Positional(Code.none(loc), TList.of(ok.value())));
-            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result ->
+                EResult.ok(new Positional(Code.none(loc), TList.of(result.value())));
+            case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };
     }
 
@@ -601,9 +617,9 @@ public final class DynUtil {
         } else {
             TList<CodeValue> parts;
             switch (Eval.recordParts(xx, loc, argVal, 2, desc + " (receiver, argument)")) {
-                case EResult.Ok<TList<CodeValue>> ok -> parts = ok.value();
-                case EResult.Failed<TList<CodeValue>> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<TList<CodeValue>> result -> parts = result.value();
+                case EResult.Failed<TList<CodeValue>> result -> {
+                    return result.failedReerr();
                 }
             }
             receiverRes = EResult.ok(parts.get(0));

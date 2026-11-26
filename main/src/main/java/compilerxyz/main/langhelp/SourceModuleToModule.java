@@ -29,134 +29,154 @@ public final class SourceModuleToModule {
 
     private static Expr sourceExprToExpr(SourceId sourceId, SourceExpr e) {
         var loc = QExprId.root(sourceId, Opt.some(e.id().value()));
-        var variant =
-                switch (e.variant()) {
-                    case SourceExpr.Literal lit ->
-                        new Expr.Lowered(
-                                switch (lit.value()) {
-                                    case SourceLiteral.Str s ->
-                                        new Expr.LoweredValue(new ValueObjectConst(new TypeStringConst(), s.value()));
-                                    case SourceLiteral.Number n ->
-                                        new Expr.LoweredValue(new ValueObjectConst(new TypeDoubleConst(), n.value()));
-                                    case SourceLiteral.Bool b ->
-                                        new Expr.LoweredValue(new ValueObjectConst(new TypeBoolConst(), b.value()));
-                                });
-                    case SourceExpr.ScopeUse u -> new Expr.ScopeUse(sourceExprToExpr(sourceId, u.key()));
-                    case SourceExpr.Call c ->
-                        new Expr.Call(sourceExprToExpr(sourceId, c.func()), sourceExprToExpr(sourceId, c.arg()));
-                    case SourceExpr.Pipe p ->
-                        new Expr.Pipe(
-                                sourceExprToExpr(sourceId, p.self()),
-                                sourceExprToExpr(sourceId, p.func()),
-                                sourceExprToExpr(sourceId, p.arg()));
-                    case SourceExpr.Set s ->
-                        new Expr.Set(sourceExprToExpr(sourceId, s.base()), sourceExprToExpr(sourceId, s.value()));
-                    case SourceExpr.Field f ->
-                        new Expr.Field(sourceExprToExpr(sourceId, f.base()), sourceExprToExpr(sourceId, f.key()));
-                    case SourceExpr.Seq s -> {
-                        var exprs = new TList<Expr>(s.exprs().size());
-                        for (var sub : s.exprs()) exprs.add(sourceExprToExpr(sourceId, sub));
-                        yield new Expr.Seq(exprs, true);
-                    }
-                    case SourceExpr.Bind b ->
-                        new Expr.Bind(sourceExprToExpr(sourceId, b.name()), sourceExprToExpr(sourceId, b.value()));
-                    case SourceExpr.Stage s -> new Expr.Stage(sourceExprToExpr(sourceId, s.expr()));
-                    case SourceExpr.Import i -> new Expr.Import(sourceExprToExpr(sourceId, i.arg()));
-                    case SourceExpr.ImportOverride o -> new Expr.ImportOverride(sourceExprToExpr(sourceId, o.body()));
-                    case SourceExpr.Lower l -> new Expr.Lower(sourceExprToExpr(sourceId, l.expr()));
-                    case SourceExpr.Graft g -> new Expr.Graft.Pending(sourceExprToExpr(sourceId, g.expr()));
-                    case SourceExpr.Tuple t -> {
-                        var elements = new TList<Expr>(t.exprs().size());
-                        for (var sub : t.exprs()) elements.add(sourceExprToExpr(sourceId, sub));
-                        yield new Expr.Tuple(elements);
-                    }
-                    case SourceExpr.Record r -> {
-                        var entries = new TList<Expr.RecordEntry>(r.entries().size());
-                        for (var entry : r.entries()) {
-                            entries.add(new Expr.RecordEntry(
-                                    sourceExprToExpr(sourceId, entry.key()),
-                                    sourceExprToExpr(sourceId, entry.value())));
-                        }
-                        yield new Expr.Record(entries);
-                    }
-                    case SourceExpr.If i -> {
-                        var branches =
-                                new TList<Expr.ConditionBranch>(i.conditions().size());
-                        for (var branch : i.conditions()) {
-                            branches.add(new Expr.ConditionBranch(
-                                    sourceExprToExpr(sourceId, branch.condition()),
-                                    sourceExprToExpr(sourceId, branch.body())));
-                        }
-                        yield new Expr.If(branches, mapOpt(sourceId, i.fallback()));
-                    }
-                    case SourceExpr.OperatorBinary op ->
-                        new Expr.OperatorBinary(
-                                op.op(),
-                                sourceExprToExpr(sourceId, op.base()),
-                                sourceExprToExpr(sourceId, op.reference()));
-                    case SourceExpr.OperatorUnary op ->
-                        new Expr.OperatorUnary(op.op(), sourceExprToExpr(sourceId, op.base()));
-                    case SourceExpr.Loop lp -> new Expr.Loop(sourceExprToExpr(sourceId, lp.body()));
-                    case SourceExpr.Foreach f -> {
-                        var base = sourceExprToExpr(sourceId, f.base());
-                        var elementKey = sourceExprToExpr(sourceId, f.elementKey());
-                        var label = "foreach." + e.id().value();
-                        var iteratorKey = strLit(base.loc(), "foreach.it." + e.id().value());
-                        var iterator = new Expr(base.loc(), new Expr.ScopeUse(iteratorKey));
-                        var leave = new Expr(loc, new Expr.Return(Opt.some(label), Opt.<Expr>none()));
-                        var guard = new Expr(
+        var variant = switch (e.variant()) {
+            case SourceExpr.Literal sourceExprVariant ->
+                new Expr.Lowered(
+                        switch (sourceExprVariant.value()) {
+                            case SourceLiteral.Str sourceLiteral ->
+                                new Expr.LoweredValue(
+                                        new ValueObjectConst(new TypeStringConst(), sourceLiteral.value()));
+                            case SourceLiteral.Number sourceLiteral ->
+                                new Expr.LoweredValue(
+                                        new ValueObjectConst(new TypeDoubleConst(), sourceLiteral.value()));
+                            case SourceLiteral.Bool sourceLiteral ->
+                                new Expr.LoweredValue(new ValueObjectConst(new TypeBoolConst(), sourceLiteral.value()));
+                        });
+            case SourceExpr.ScopeUse sourceExprVariant ->
+                new Expr.ScopeUse(sourceExprToExpr(sourceId, sourceExprVariant.key()));
+            case SourceExpr.Call sourceExprVariant ->
+                new Expr.Call(
+                        sourceExprToExpr(sourceId, sourceExprVariant.func()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.arg()));
+            case SourceExpr.Pipe sourceExprVariant ->
+                new Expr.Pipe(
+                        sourceExprToExpr(sourceId, sourceExprVariant.self()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.func()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.arg()));
+            case SourceExpr.Set sourceExprVariant ->
+                new Expr.Set(
+                        sourceExprToExpr(sourceId, sourceExprVariant.base()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.value()));
+            case SourceExpr.Field sourceExprVariant ->
+                new Expr.Field(
+                        sourceExprToExpr(sourceId, sourceExprVariant.base()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.key()));
+            case SourceExpr.Seq sourceExprVariant -> {
+                var exprs = new TList<Expr>(sourceExprVariant.exprs().size());
+                for (var sub : sourceExprVariant.exprs()) exprs.add(sourceExprToExpr(sourceId, sub));
+                yield new Expr.Seq(exprs, true);
+            }
+            case SourceExpr.Bind sourceExprVariant ->
+                new Expr.Bind(
+                        sourceExprToExpr(sourceId, sourceExprVariant.name()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.value()));
+            case SourceExpr.Stage sourceExprVariant ->
+                new Expr.Stage(sourceExprToExpr(sourceId, sourceExprVariant.expr()));
+            case SourceExpr.Import sourceExprVariant ->
+                new Expr.Import(sourceExprToExpr(sourceId, sourceExprVariant.arg()));
+            case SourceExpr.ImportOverride sourceExprVariant ->
+                new Expr.ImportOverride(sourceExprToExpr(sourceId, sourceExprVariant.body()));
+            case SourceExpr.Lower sourceExprVariant ->
+                new Expr.Lower(sourceExprToExpr(sourceId, sourceExprVariant.expr()));
+            case SourceExpr.Graft sourceExprVariant ->
+                new Expr.Graft.Pending(sourceExprToExpr(sourceId, sourceExprVariant.expr()));
+            case SourceExpr.Tuple sourceExprVariant -> {
+                var elements = new TList<Expr>(sourceExprVariant.exprs().size());
+                for (var sub : sourceExprVariant.exprs()) elements.add(sourceExprToExpr(sourceId, sub));
+                yield new Expr.Tuple(elements);
+            }
+            case SourceExpr.Record sourceExprVariant -> {
+                var entries =
+                        new TList<Expr.RecordEntry>(sourceExprVariant.entries().size());
+                for (var entry : sourceExprVariant.entries()) {
+                    entries.add(new Expr.RecordEntry(
+                            sourceExprToExpr(sourceId, entry.key()), sourceExprToExpr(sourceId, entry.value())));
+                }
+                yield new Expr.Record(entries);
+            }
+            case SourceExpr.If sourceExprVariant -> {
+                var branches = new TList<Expr.ConditionBranch>(
+                        sourceExprVariant.conditions().size());
+                for (var branch : sourceExprVariant.conditions()) {
+                    branches.add(new Expr.ConditionBranch(
+                            sourceExprToExpr(sourceId, branch.condition()), sourceExprToExpr(sourceId, branch.body())));
+                }
+                yield new Expr.If(branches, mapOpt(sourceId, sourceExprVariant.fallback()));
+            }
+            case SourceExpr.OperatorBinary sourceExprVariant ->
+                new Expr.OperatorBinary(
+                        sourceExprVariant.op(),
+                        sourceExprToExpr(sourceId, sourceExprVariant.base()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.reference()));
+            case SourceExpr.OperatorUnary sourceExprVariant ->
+                new Expr.OperatorUnary(sourceExprVariant.op(), sourceExprToExpr(sourceId, sourceExprVariant.base()));
+            case SourceExpr.Loop sourceExprVariant ->
+                new Expr.Loop(sourceExprToExpr(sourceId, sourceExprVariant.body()));
+            case SourceExpr.Foreach sourceExprVariant -> {
+                var base = sourceExprToExpr(sourceId, sourceExprVariant.base());
+                var elementKey = sourceExprToExpr(sourceId, sourceExprVariant.elementKey());
+                var label = "foreach." + e.id().value();
+                var iteratorKey = strLit(base.loc(), "foreach.it." + e.id().value());
+                var iterator = new Expr(base.loc(), new Expr.ScopeUse(iteratorKey));
+                var leave = new Expr(loc, new Expr.Return(Opt.some(label), Opt.<Expr>none()));
+                var guard = new Expr(
+                        loc,
+                        new Expr.If(
+                                TList.of(new Expr.ConditionBranch(
+                                        new Expr(
+                                                loc,
+                                                new Expr.OperatorUnary(
+                                                        UnaryOperator.BITNOT, methodCall(loc, iterator, "step"))),
+                                        leave)),
+                                Opt.<Expr>none()));
+                var element = new Expr(
+                        elementKey.loc(), new Expr.Bind(elementKey, methodCall(elementKey.loc(), iterator, "get")));
+                var loop = new Expr(
+                        loc,
+                        new Expr.Loop(new Expr(
                                 loc,
-                                new Expr.If(
-                                        TList.of(new Expr.ConditionBranch(
-                                                new Expr(
-                                                        loc,
-                                                        new Expr.OperatorUnary(
-                                                                UnaryOperator.BITNOT,
-                                                                methodCall(loc, iterator, "step"))),
-                                                leave)),
-                                        Opt.<Expr>none()));
-                        var element = new Expr(
-                                elementKey.loc(),
-                                new Expr.Bind(elementKey, methodCall(elementKey.loc(), iterator, "get")));
-                        var loop = new Expr(
-                                loc,
-                                new Expr.Loop(new Expr(
-                                        loc,
-                                        new Expr.Seq(
-                                                TList.of(guard, element, sourceExprToExpr(sourceId, f.body())),
-                                                false))));
-                        var iteratorBind =
-                                new Expr(base.loc(), new Expr.Bind(iteratorKey, methodCall(base.loc(), base, "iter")));
-                        yield new Expr.Labeled(
-                                label, new Expr(loc, new Expr.Seq(TList.of(iteratorBind, loop), false)), false);
-                    }
-                    case SourceExpr.Match m -> {
-                        var cases = new TList<Expr.MatchBranch>(m.cases().size());
-                        for (var c : m.cases()) {
-                            cases.add(new Expr.MatchBranch(
-                                    sourceExprToExpr(sourceId, c.condition()), sourceExprToExpr(sourceId, c.body())));
-                        }
-                        yield new Expr.Match(
-                                sourceExprToExpr(sourceId, m.base()),
-                                cases,
-                                sourceExprToExpr(sourceId, m.elementKey()),
-                                mapOpt(sourceId, m.fallback()));
-                    }
-                    case SourceExpr.As a ->
-                        new Expr.As(sourceExprToExpr(sourceId, a.base()), sourceExprToExpr(sourceId, a.target()));
-                    case SourceExpr.Labeled lb ->
-                        new Expr.Labeled(lb.label(), sourceExprToExpr(sourceId, lb.inner()), true);
-                    case SourceExpr.Return r -> new Expr.Return(r.label(), mapOpt(sourceId, r.value()));
-                    case SourceExpr.Try t -> {
-                        var catchPort = t.catchClause()
-                                .optMap(c -> new Expr.TryCatch(
-                                        sourceExprToExpr(sourceId, c.bindingName()),
-                                        sourceExprToExpr(sourceId, c.exceptionType()),
-                                        sourceExprToExpr(sourceId, c.body())));
-                        yield new Expr.Try(
-                                sourceExprToExpr(sourceId, t.body()), catchPort, mapOpt(sourceId, t.finallyBlock()));
-                    }
-                };
+                                new Expr.Seq(
+                                        TList.of(guard, element, sourceExprToExpr(sourceId, sourceExprVariant.body())),
+                                        false))));
+                var iteratorBind =
+                        new Expr(base.loc(), new Expr.Bind(iteratorKey, methodCall(base.loc(), base, "iter")));
+                yield new Expr.Labeled(label, new Expr(loc, new Expr.Seq(TList.of(iteratorBind, loop), false)), false);
+            }
+            case SourceExpr.Match sourceExprVariant -> {
+                var cases =
+                        new TList<Expr.MatchBranch>(sourceExprVariant.cases().size());
+                for (var c : sourceExprVariant.cases()) {
+                    cases.add(new Expr.MatchBranch(
+                            sourceExprToExpr(sourceId, c.condition()), sourceExprToExpr(sourceId, c.body())));
+                }
+                yield new Expr.Match(
+                        sourceExprToExpr(sourceId, sourceExprVariant.base()),
+                        cases,
+                        sourceExprToExpr(sourceId, sourceExprVariant.elementKey()),
+                        mapOpt(sourceId, sourceExprVariant.fallback()));
+            }
+            case SourceExpr.As sourceExprVariant ->
+                new Expr.As(
+                        sourceExprToExpr(sourceId, sourceExprVariant.base()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.target()));
+            case SourceExpr.Labeled sourceExprVariant ->
+                new Expr.Labeled(
+                        sourceExprVariant.label(), sourceExprToExpr(sourceId, sourceExprVariant.inner()), true);
+            case SourceExpr.Return sourceExprVariant ->
+                new Expr.Return(sourceExprVariant.label(), mapOpt(sourceId, sourceExprVariant.value()));
+            case SourceExpr.Try sourceExprVariant -> {
+                var catchPort = sourceExprVariant
+                        .catchClause()
+                        .optMap(c -> new Expr.TryCatch(
+                                sourceExprToExpr(sourceId, c.bindingName()),
+                                sourceExprToExpr(sourceId, c.exceptionType()),
+                                sourceExprToExpr(sourceId, c.body())));
+                yield new Expr.Try(
+                        sourceExprToExpr(sourceId, sourceExprVariant.body()),
+                        catchPort,
+                        mapOpt(sourceId, sourceExprVariant.finallyBlock()));
+            }
+        };
         return new Expr(loc, variant);
     }
 

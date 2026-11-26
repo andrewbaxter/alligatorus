@@ -22,8 +22,8 @@ public final class T0243RecordValueHostTest {
         var mb = e.mb;
         var fields = e.mapNew(
                 mb.typesConstkey(),
-                mb.call(mb.typesEresult(), mb.typesCve()),
-                e.p("a", e.eresultOk(mb.typesCve(), e.fld(e.v("arg"), "argument"))));
+                mb.call(mb.typesEresult(), mb.typesCodeValue()),
+                e.p("a", e.eresultOk(mb.typesCodeValue(), e.fld(e.v("arg"), "argument"))));
         var record = e.call(
                 mb.builtin("eval", "record_value"), e.rec(e.p("loc", e.fld(e.v("arg"), "loc")), e.p("fields", fields)));
         var codeNone = e.call(mb.builtin("eval", "code_none"), e.fld(e.v("arg"), "loc"));
@@ -31,9 +31,9 @@ public final class T0243RecordValueHostTest {
                 record,
                 "__r",
                 e.eresultOk(
-                        mb.typesCve(),
-                        e.call(mb.evalCodevalue(), e.rec(e.p("code", codeNone), e.p("value", e.v("__r"))))),
-                errs -> e.eresultErrs(mb.typesCve(), errs));
+                        mb.typesCodeValue(),
+                        e.call(mb.evalCodeValue(), e.rec(e.p("code", codeNone), e.p("value", e.v("__r"))))),
+                errs -> e.eresultErrs(mb.typesCodeValue(), errs));
         var recordValueImpl = e.callM(
                 e.v("rv"),
                 "impl",
@@ -92,14 +92,14 @@ public final class T0243RecordValueHostTest {
                 e.call(e.fld(e.v("lib"), "rv"), e.mb.as(e.mb.as(part, e.mb.typesString()), e.v("canary"))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
-                throw new AssertionError("record_value of a runtime field compiled: " + ok.value());
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("record_value of a runtime field compiled: " + result.value());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 var refused = false;
-                for (var error : err.error()) {
+                for (var error : result.error()) {
                     if (error.message().contains("holds a runtime value")) refused = true;
                 }
-                assertTrue(refused, "errors: " + err.error());
+                assertTrue(refused, "errors: " + result.error());
             }
         }
     }

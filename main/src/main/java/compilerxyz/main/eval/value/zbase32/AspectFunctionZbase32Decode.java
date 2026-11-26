@@ -49,17 +49,18 @@ public final class AspectFunctionZbase32Decode implements AspectFunction {
             for (var b : bytes) store.add(b);
             var listType = new TypeListConst<>(new TypeByteConst());
             return switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
-                case EResult.Ok<Code> ok ->
-                    EResult.ok(new CodeValue(ok.value(), EvalOutcome.ofValue(new ValueObjectConst(listType, store))));
-                case EResult.Failed<Code> f -> f.failedReerr();
+                case EResult.Ok<Code> result ->
+                    EResult.ok(
+                            new CodeValue(result.value(), EvalOutcome.ofValue(new ValueObjectConst(listType, store))));
+                case EResult.Failed<Code> result -> result.failedReerr();
             };
         }
         if (GenAspectStringDynamic.getMaybe(xx, argType).optIsSome()) {
             CodeDynamicReg argDyn;
             switch (DynUtil.materialize(xx, loc, argument)) {
-                case EResult.Ok<CodeDynamicReg> ok -> argDyn = ok.value();
-                case EResult.Failed<CodeDynamicReg> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> argDyn = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var b = new JavaBytecodeBuilder(loc);

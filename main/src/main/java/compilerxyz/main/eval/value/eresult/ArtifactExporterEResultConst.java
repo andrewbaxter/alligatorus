@@ -28,16 +28,16 @@ public record ArtifactExporterEResultConst<T extends Type>(TypeEResultConst<T> t
         Opt<Artifact> okArt = Opt.none();
         var errArts = new TList<Artifact>();
         switch (host) {
-            case EResult.Failed<?> failed -> {
-                for (var e : failed.failedErrors()) {
+            case EResult.Failed<?> result -> {
+                for (var e : result.failedErrors()) {
                     var art = erb.mustEr(
                             Exporters.exportData(xx, loc, TypeForms.constForm(xx, GenExprErr.dynamicType()), e));
                     if (art.optIsSome()) errArts.add(art.optUnwrap());
                 }
             }
-            case EResult.Ok<?> ok -> {
+            case EResult.Ok<?> result -> {
                 var art = erb.mustEr(
-                        Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType), ok.value()));
+                        Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType), result.value()));
                 if (art.optIsSome()) okArt = Opt.some(art.optUnwrap());
             }
         }

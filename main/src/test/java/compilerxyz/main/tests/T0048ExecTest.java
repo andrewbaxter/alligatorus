@@ -24,10 +24,10 @@ public final class T0048ExecTest {
 
     private static TList<ExprErr> expectErr(Result<Compile.CompileResult, TList<ExprErr>> res) {
         return switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError(
-                        "expected failure; got logs " + ok.value().logs());
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> err.error();
+                        "expected failure; got logs " + result.value().logs());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
         };
     }
 
@@ -84,12 +84,11 @@ public final class T0048ExecTest {
                         log(e, e.toStr(e.fld(e.v("f"), "len"))),
                         log(e, e.ifElse(e.callM(e.v("d"), "exists", e.s("nope")), e.dstr("yes"), e.dstr("no"))),
                         log(e, e.join(e.callM(e.v("d"), "list", e.s("")), ","))));
-        var compiled =
-                switch (compile(tmp.resolve("cache"), main)) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                        throw new AssertionError("compile failed: " + err.error());
-                };
+        var compiled = switch (compile(tmp.resolve("cache"), main)) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
+        };
         var logs = compiled.logs();
         assertEquals(5, logs.size(), () -> "logs: " + logs);
         assertEquals("hello hi", logs.get(0).message());

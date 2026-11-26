@@ -103,35 +103,44 @@ public final class JavaClassPool {
         pool.methodTypes(desc.value());
         for (var insn : node.instructions) {
             switch (insn) {
-                case LdcInsnNode l -> pool.constant(l.cst);
-                case FieldInsnNode f -> {
-                    pool.member(TAG_FIELD, f.owner, f.name, f.desc);
-                    pool.valueType(Type.getType(f.desc));
+                case LdcInsnNode abstractInsnNode -> pool.constant(abstractInsnNode.cst);
+                case FieldInsnNode abstractInsnNode -> {
+                    pool.member(TAG_FIELD, abstractInsnNode.owner, abstractInsnNode.name, abstractInsnNode.desc);
+                    pool.valueType(Type.getType(abstractInsnNode.desc));
                 }
-                case MethodInsnNode m -> {
-                    pool.member(m.itf ? TAG_INTERFACE_METHOD : TAG_METHOD, m.owner, m.name, m.desc);
-                    pool.methodTypes(m.desc);
+                case MethodInsnNode abstractInsnNode -> {
+                    pool.member(
+                            abstractInsnNode.itf ? TAG_INTERFACE_METHOD : TAG_METHOD,
+                            abstractInsnNode.owner,
+                            abstractInsnNode.name,
+                            abstractInsnNode.desc);
+                    pool.methodTypes(abstractInsnNode.desc);
                 }
-                case TypeInsnNode t -> {
-                    pool.classRef(t.desc);
-                    pool.valueType(Type.getObjectType(t.desc));
-                    if (t.getOpcode() == Opcodes.ANEWARRAY) {
-                        pool.valueType(
-                                Type.getType("[" + Type.getObjectType(t.desc).getDescriptor()));
+                case TypeInsnNode abstractInsnNode -> {
+                    pool.classRef(abstractInsnNode.desc);
+                    pool.valueType(Type.getObjectType(abstractInsnNode.desc));
+                    if (abstractInsnNode.getOpcode() == Opcodes.ANEWARRAY) {
+                        pool.valueType(Type.getType(
+                                "[" + Type.getObjectType(abstractInsnNode.desc).getDescriptor()));
                     }
                 }
-                case MultiANewArrayInsnNode m -> {
-                    pool.classRef(m.desc);
-                    pool.valueType(Type.getType(m.desc));
+                case MultiANewArrayInsnNode abstractInsnNode -> {
+                    pool.classRef(abstractInsnNode.desc);
+                    pool.valueType(Type.getType(abstractInsnNode.desc));
                 }
-                case InvokeDynamicInsnNode i -> {
-                    pool.dynamic(TAG_INVOKE_DYNAMIC, i.name, i.desc, i.bsm, i.bsmArgs);
-                    pool.methodTypes(i.desc);
+                case InvokeDynamicInsnNode abstractInsnNode -> {
+                    pool.dynamic(
+                            TAG_INVOKE_DYNAMIC,
+                            abstractInsnNode.name,
+                            abstractInsnNode.desc,
+                            abstractInsnNode.bsm,
+                            abstractInsnNode.bsmArgs);
+                    pool.methodTypes(abstractInsnNode.desc);
                 }
-                case IntInsnNode n -> {
-                    if (n.getOpcode() == Opcodes.NEWARRAY) {
+                case IntInsnNode abstractInsnNode -> {
+                    if (abstractInsnNode.getOpcode() == Opcodes.NEWARRAY) {
                         pool.valueType(Type.getType(
-                                switch (n.operand) {
+                                switch (abstractInsnNode.operand) {
                                     case Opcodes.T_BOOLEAN -> "[Z";
                                     case Opcodes.T_CHAR -> "[C";
                                     case Opcodes.T_FLOAT -> "[F";
@@ -140,7 +149,8 @@ public final class JavaClassPool {
                                     case Opcodes.T_SHORT -> "[S";
                                     case Opcodes.T_INT -> "[I";
                                     case Opcodes.T_LONG -> "[J";
-                                    default -> throw new IllegalStateException("newarray operand " + n.operand);
+                                    default ->
+                                        throw new IllegalStateException("newarray operand " + abstractInsnNode.operand);
                                 }));
                     }
                 }
@@ -155,18 +165,18 @@ public final class JavaClassPool {
 
     private static int weight(Entry e) {
         return switch (e) {
-            case Entry.LongConst l -> 2;
-            case Entry.DoubleConst d -> 2;
-            case Entry.Utf8 u -> 1;
-            case Entry.ClassRef c -> 1;
-            case Entry.Str s -> 1;
-            case Entry.IntConst i -> 1;
-            case Entry.FloatConst f -> 1;
-            case Entry.NameType n -> 1;
-            case Entry.Member m -> 1;
-            case Entry.HandleRef h -> 1;
-            case Entry.MethodTypeRef m -> 1;
-            case Entry.Dynamic d -> 1;
+            case Entry.LongConst entry -> 2;
+            case Entry.DoubleConst entry -> 2;
+            case Entry.Utf8 entry -> 1;
+            case Entry.ClassRef entry -> 1;
+            case Entry.Str entry -> 1;
+            case Entry.IntConst entry -> 1;
+            case Entry.FloatConst entry -> 1;
+            case Entry.NameType entry -> 1;
+            case Entry.Member entry -> 1;
+            case Entry.HandleRef entry -> 1;
+            case Entry.MethodTypeRef entry -> 1;
+            case Entry.Dynamic entry -> 1;
         };
     }
 
@@ -211,35 +221,35 @@ public final class JavaClassPool {
 
     private void constant(Object value) {
         switch (value) {
-            case Integer i -> add(new Entry.IntConst(i));
-            case Float f -> add(new Entry.FloatConst(Float.floatToRawIntBits(f)));
-            case Long l -> add(new Entry.LongConst(l));
-            case Double d -> add(new Entry.DoubleConst(Double.doubleToRawLongBits(d)));
-            case String s -> {
-                add(new Entry.Str(s));
-                utf8(s);
+            case Integer object -> add(new Entry.IntConst(object));
+            case Float object -> add(new Entry.FloatConst(Float.floatToRawIntBits(object)));
+            case Long object -> add(new Entry.LongConst(object));
+            case Double object -> add(new Entry.DoubleConst(Double.doubleToRawLongBits(object)));
+            case String object -> {
+                add(new Entry.Str(object));
+                utf8(object);
                 valueType(Type.getType(String.class));
             }
-            case Type t -> {
-                if (t.getSort() == Type.METHOD) {
-                    add(new Entry.MethodTypeRef(t.getDescriptor()));
-                    utf8(t.getDescriptor());
-                    methodTypes(t.getDescriptor());
+            case Type object -> {
+                if (object.getSort() == Type.METHOD) {
+                    add(new Entry.MethodTypeRef(object.getDescriptor()));
+                    utf8(object.getDescriptor());
+                    methodTypes(object.getDescriptor());
                     valueType(Type.getType(java.lang.invoke.MethodType.class));
                 } else {
-                    classRef(t.getSort() == Type.OBJECT ? t.getInternalName() : t.getDescriptor());
+                    classRef(object.getSort() == Type.OBJECT ? object.getInternalName() : object.getDescriptor());
                     valueType(Type.getType(Class.class));
                 }
             }
-            case Handle h -> {
-                handle(h);
+            case Handle object -> {
+                handle(object);
                 valueType(Type.getType(java.lang.invoke.MethodHandle.class));
             }
-            case ConstantDynamic c -> {
-                var args = new Object[c.getBootstrapMethodArgumentCount()];
-                for (int i = 0; i < args.length; i++) args[i] = c.getBootstrapMethodArgument(i);
-                dynamic(TAG_DYNAMIC, c.getName(), c.getDescriptor(), c.getBootstrapMethod(), args);
-                valueType(Type.getType(c.getDescriptor()));
+            case ConstantDynamic object -> {
+                var args = new Object[object.getBootstrapMethodArgumentCount()];
+                for (int i = 0; i < args.length; i++) args[i] = object.getBootstrapMethodArgument(i);
+                dynamic(TAG_DYNAMIC, object.getName(), object.getDescriptor(), object.getBootstrapMethod(), args);
+                valueType(Type.getType(object.getDescriptor()));
             }
             default ->
                 throw new IllegalStateException(

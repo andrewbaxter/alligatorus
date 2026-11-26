@@ -61,9 +61,9 @@ public final class JavaBytecodeBuilder {
 
     public Opt<TList<ExprErr>> addCode(QExprId at, Code code) {
         switch (CodeDynamic.castOpt(at, code)) {
-            case EResult.Ok<Opt<CodeDynamic>> ok -> add(ok.value());
-            case EResult.Failed<Opt<CodeDynamic>> f -> {
-                return Opt.some(f.failedErrors());
+            case EResult.Ok<Opt<CodeDynamic>> result -> add(result.value());
+            case EResult.Failed<Opt<CodeDynamic>> result -> {
+                return Opt.some(result.failedErrors());
             }
         }
         return Opt.none();

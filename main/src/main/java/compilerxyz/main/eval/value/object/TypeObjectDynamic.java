@@ -179,8 +179,8 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static s -> staticSrc = s;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(typeDesc() + "::id: aspect id is not statically known");
         }
         return staticSrc.id();
@@ -204,20 +204,20 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             JsonValueString s;
             switch (data) {
-                case JsonValueString js -> s = js;
-                case JsonValueNull ignored -> {
+                case JsonValueString json -> s = json;
+                case JsonValueNull json -> {
                     return EResult.err(loc, "TypeObjectDynamic::import: expected host class name string, got " + data);
                 }
-                case JsonValueBoolean ignored -> {
+                case JsonValueBoolean json -> {
                     return EResult.err(loc, "TypeObjectDynamic::import: expected host class name string, got " + data);
                 }
-                case JsonValueNumber ignored -> {
+                case JsonValueNumber json -> {
                     return EResult.err(loc, "TypeObjectDynamic::import: expected host class name string, got " + data);
                 }
-                case JsonValueArray ignored -> {
+                case JsonValueArray json -> {
                     return EResult.err(loc, "TypeObjectDynamic::import: expected host class name string, got " + data);
                 }
-                case JsonValueObject ignored -> {
+                case JsonValueObject json -> {
                     return EResult.err(loc, "TypeObjectDynamic::import: expected host class name string, got " + data);
                 }
             }
@@ -351,9 +351,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
                         .optIsSome()) {
             CodeDynamicReg source;
             switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> source = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> source = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var b = new JavaBytecodeBuilder(loc);
@@ -386,8 +386,8 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static st -> staticSrc = st;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(typeDesc() + "::getInterfaceCell: missing static aspect source");
         }
         var data = GenBuiltinInterfaces.byIdentity(staticSrc.identity());

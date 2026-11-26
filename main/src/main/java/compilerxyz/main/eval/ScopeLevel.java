@@ -205,13 +205,13 @@ public sealed interface ScopeLevel {
 
         public int argumentIntern(ExprContext xx, Opt<Type> argument) {
             return switch (argument) {
-                case Opt.None<Type> ignored -> -1;
-                case Opt.Some<Type> some -> {
+                case Opt.None<Type> opt -> -1;
+                case Opt.Some<Type> opt -> {
                     var types = argumentTypes();
                     for (int i = 0; i < types.size(); i++) {
-                        if (types.get(i).typeIsEqual(xx, some.value())) yield i;
+                        if (types.get(i).typeIsEqual(xx, opt.value())) yield i;
                     }
-                    types.add(some.value());
+                    types.add(opt.value());
                     yield types.size() - 1;
                 }
             };

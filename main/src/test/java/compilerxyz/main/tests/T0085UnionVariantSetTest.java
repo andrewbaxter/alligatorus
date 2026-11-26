@@ -313,21 +313,19 @@ public final class T0085UnionVariantSetTest {
                                 "new_a",
                                 mb.call(
                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                        mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair("tag", mb.str("a")),
-                                                        new TestMb.RecordPair("type_ref", mb.typesInt()))))),
+                                        mb.recordOf(TList.of(
+                                                new TestMb.RecordPair("tag", mb.str("a")),
+                                                new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                         mb.bind("late", lateVariant),
                         mb.return_(mb.as(mb.str("unreached"), mb.typesString())))))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
-        var errs =
-                switch (res) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
-                        throw new AssertionError("late variant should be rejected; got: " + res);
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> e.error();
-                };
+        var errs = switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("late variant should be rejected; got: " + res);
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
+        };
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
         var err = errs.get(0);
         assertEquals(

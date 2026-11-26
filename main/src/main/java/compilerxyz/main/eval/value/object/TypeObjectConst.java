@@ -93,8 +93,8 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static s -> staticSrc = s;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(typeDesc() + "::id: aspect id is not statically known");
         }
         return staticSrc.id();
@@ -170,16 +170,16 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
                 CodeValue materialized = cv;
                 Opt<CodeDynamic> codeCast;
                 switch (CodeDynamic.castOpt(loc, cv.code())) {
-                    case EResult.Ok<Opt<CodeDynamic>> ok -> codeCast = ok.value();
-                    case EResult.Failed<Opt<CodeDynamic>> failed -> {
-                        return failed.failedReerr();
+                    case EResult.Ok<Opt<CodeDynamic>> result -> codeCast = result.value();
+                    case EResult.Failed<Opt<CodeDynamic>> result -> {
+                        return result.failedReerr();
                     }
                 }
                 if (codeCast.optIsNone()) {
                     switch (new ConvertObjectConst(this).convertToDynamic(xx, loc, cv)) {
-                        case EResult.Ok<CodeValue> ok -> materialized = ok.value();
-                        case EResult.Failed<CodeValue> failed -> {
-                            return failed.failedReerr();
+                        case EResult.Ok<CodeValue> result -> materialized = result.value();
+                        case EResult.Failed<CodeValue> result -> {
+                            return result.failedReerr();
                         }
                     }
                 }
@@ -228,20 +228,20 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             String className;
             switch (data) {
-                case JsonValueString s -> className = s.value();
-                case JsonValueNull ignored -> {
+                case JsonValueString json -> className = json.value();
+                case JsonValueNull json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueBoolean ignored -> {
+                case JsonValueBoolean json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueNumber ignored -> {
+                case JsonValueNumber json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueArray ignored -> {
+                case JsonValueArray json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueObject ignored -> {
+                case JsonValueObject json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
             }

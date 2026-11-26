@@ -122,9 +122,9 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, eresult.artifactIdCell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, eresult.elementType)) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> failed -> {
-                        return failed.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactEResultType(elementArt);
@@ -161,10 +161,10 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
                             Type elementT;
                             switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                     xx2, loc2, body.elementType())) {
-                                case EResult.Ok<Type> ok -> elementT = ok.value();
-                                case EResult.Failed<Type> failed ->
+                                case EResult.Ok<Type> result -> elementT = result.value();
+                                case EResult.Failed<Type> result ->
                                     throw new IllegalStateException(
-                                            "TypeEResultConst::finalizer element type: " + failed.failedErrors());
+                                            "TypeEResultConst::finalizer element type: " + result.failedErrors());
                             }
                             var out = new TypeEResultConst<>(elementT);
                             out.artifactIdCell.set(idValue);

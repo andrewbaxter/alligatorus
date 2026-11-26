@@ -21,12 +21,12 @@ public record AspectFieldMapEntryDynamic(TypeMapEntryDynamic type) implements As
         }
         var spec = specOpt.optUnwrap();
         return switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> {
+            case EResult.Ok<CodeDynamicReg> result -> {
                 var b = new JavaBytecodeBuilder(loc);
-                var out = TypeMapEntryDynamic.fieldReg(xx, b, b.reg(ok.value()), spec);
+                var out = TypeMapEntryDynamic.fieldReg(xx, b, b.reg(result.value()), spec);
                 yield EResult.ok(DynUtil.regToValue(b.code(), out, spec.type()));
             }
-            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };
     }
 }

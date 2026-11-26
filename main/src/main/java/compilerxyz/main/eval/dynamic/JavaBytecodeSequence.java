@@ -225,11 +225,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             for (int i = 0; i < n; i++) {
                 if (!layout.live[i]) continue;
                 switch (flat.get(i)) {
-                    case Item.Jump j -> target(layout, jumpSpan, j.n().jumpKey, i);
-                    case Item.Branch b -> target(layout, jumpSpan, b.n().jumpKey, i);
-                    case Item.Return r -> {
-                        if (r.n().value.optIsSome() && res.optIsNone()) {
-                            res = Opt.some(frameSlot(r.n().value.optUnwrap().desc));
+                    case Item.Jump item -> target(layout, jumpSpan, item.n().jumpKey, i);
+                    case Item.Branch item -> target(layout, jumpSpan, item.n().jumpKey, i);
+                    case Item.Return item -> {
+                        if (item.n().value.optIsSome() && res.optIsNone()) {
+                            res = Opt.some(frameSlot(item.n().value.optUnwrap().desc));
                         }
                     }
                     default -> {}
@@ -408,22 +408,22 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             + offsets[i + 1]
                             - offsets[i]
                             + switch (flat.get(i)) {
-                                case Item.Insn ins ->
+                                case Item.Insn item ->
                                     FRAME_STORE_COST
-                                            + FRAME_LOAD_COST * ins.n().args.size();
-                                case Item.Jump j ->
+                                            + FRAME_LOAD_COST * item.n().args.size();
+                                case Item.Jump item ->
                                     8
                                             + (FRAME_LOAD_COST + FRAME_STORE_COST)
-                                                    * j.n().args.size();
-                                case Item.Branch b ->
-                                    8 + FRAME_LOAD_COST * b.n().args.size();
-                                case Item.Return r -> 4 + FRAME_LOAD_COST + FRAME_STORE_COST;
-                                case Item.Throw t -> FRAME_LOAD_COST;
-                                case Item.Land l -> 16 + FRAME_LOAD_COST + FRAME_STORE_COST;
-                                case Item.TryRange tr -> 8 + FRAME_STORE_COST;
-                                case Item.Line l -> 0;
-                                case Item.RangeLabel l -> 0;
-                                case Item.Cut c -> 0;
+                                                    * item.n().args.size();
+                                case Item.Branch item ->
+                                    8 + FRAME_LOAD_COST * item.n().args.size();
+                                case Item.Return item -> 4 + FRAME_LOAD_COST + FRAME_STORE_COST;
+                                case Item.Throw item -> FRAME_LOAD_COST;
+                                case Item.Land item -> 16 + FRAME_LOAD_COST + FRAME_STORE_COST;
+                                case Item.TryRange item -> 8 + FRAME_STORE_COST;
+                                case Item.Line item -> 0;
+                                case Item.RangeLabel item -> 0;
+                                case Item.Cut item -> 0;
                             };
                 }
                 var pending = new boolean[n + 1];
@@ -437,17 +437,17 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 var forbidden = new boolean[n + 1];
                 for (int c = n - 1; c >= 0; c--) {
                     forbidden[c] = switch (flat.get(c)) {
-                        case Item.Land l ->
-                            layout.handlerKeys.containsKey(l.n().jumpKey) || !layout.live[c] && forbidden[c + 1];
-                        case Item.Cut x -> forbidden[c + 1];
-                        case Item.Line x -> forbidden[c + 1];
-                        case Item.RangeLabel x -> forbidden[c + 1];
-                        case Item.TryRange x -> forbidden[c + 1];
-                        case Item.Insn x -> !layout.live[c] && forbidden[c + 1];
-                        case Item.Jump x -> !layout.live[c] && forbidden[c + 1];
-                        case Item.Branch x -> !layout.live[c] && forbidden[c + 1];
-                        case Item.Return x -> !layout.live[c] && forbidden[c + 1];
-                        case Item.Throw x -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Land item ->
+                            layout.handlerKeys.containsKey(item.n().jumpKey) || !layout.live[c] && forbidden[c + 1];
+                        case Item.Cut item -> forbidden[c + 1];
+                        case Item.Line item -> forbidden[c + 1];
+                        case Item.RangeLabel item -> forbidden[c + 1];
+                        case Item.TryRange item -> forbidden[c + 1];
+                        case Item.Insn item -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Jump item -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Branch item -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Return item -> !layout.live[c] && forbidden[c + 1];
+                        case Item.Throw item -> !layout.live[c] && forbidden[c + 1];
                     };
                 }
                 var starts = new TList<Integer>();
@@ -666,22 +666,28 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     private static int insnSize(AbstractInsnNode insn) {
         return switch (insn) {
-            case LabelNode l -> 0;
-            case LineNumberNode l -> 0;
-            case FrameNode f -> 0;
-            case InsnNode n -> 1;
-            case IntInsnNode n -> n.getOpcode() == Opcodes.SIPUSH ? 3 : 2;
-            case VarInsnNode n -> n.var < 256 ? 2 : 4;
-            case TypeInsnNode n -> 3;
-            case FieldInsnNode n -> 3;
-            case MethodInsnNode n -> n.getOpcode() == Opcodes.INVOKEINTERFACE ? 5 : 3;
-            case InvokeDynamicInsnNode n -> 5;
-            case JumpInsnNode n -> 3;
-            case LdcInsnNode n -> 3;
-            case IincInsnNode n -> n.var < 256 && n.incr >= Byte.MIN_VALUE && n.incr <= Byte.MAX_VALUE ? 3 : 6;
-            case TableSwitchInsnNode n -> TABLESWITCH_FIXED_MAX + 4 * n.labels.size();
-            case LookupSwitchInsnNode n -> LOOKUPSWITCH_FIXED_MAX + 2 * SWITCH_OPERAND * n.keys.size();
-            case MultiANewArrayInsnNode n -> 4;
+            case LabelNode abstractInsnNode -> 0;
+            case LineNumberNode abstractInsnNode -> 0;
+            case FrameNode abstractInsnNode -> 0;
+            case InsnNode abstractInsnNode -> 1;
+            case IntInsnNode abstractInsnNode -> abstractInsnNode.getOpcode() == Opcodes.SIPUSH ? 3 : 2;
+            case VarInsnNode abstractInsnNode -> abstractInsnNode.var < 256 ? 2 : 4;
+            case TypeInsnNode abstractInsnNode -> 3;
+            case FieldInsnNode abstractInsnNode -> 3;
+            case MethodInsnNode abstractInsnNode -> abstractInsnNode.getOpcode() == Opcodes.INVOKEINTERFACE ? 5 : 3;
+            case InvokeDynamicInsnNode abstractInsnNode -> 5;
+            case JumpInsnNode abstractInsnNode -> 3;
+            case LdcInsnNode abstractInsnNode -> 3;
+            case IincInsnNode abstractInsnNode ->
+                abstractInsnNode.var < 256
+                                && abstractInsnNode.incr >= Byte.MIN_VALUE
+                                && abstractInsnNode.incr <= Byte.MAX_VALUE
+                        ? 3
+                        : 6;
+            case TableSwitchInsnNode abstractInsnNode -> TABLESWITCH_FIXED_MAX + 4 * abstractInsnNode.labels.size();
+            case LookupSwitchInsnNode abstractInsnNode ->
+                LOOKUPSWITCH_FIXED_MAX + 2 * SWITCH_OPERAND * abstractInsnNode.keys.size();
+            case MultiANewArrayInsnNode abstractInsnNode -> 4;
             default ->
                 throw new IllegalStateException(
                         "unsized instruction node " + insn.getClass().getName());
@@ -756,44 +762,47 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
             var bc = frame.iterator().next();
             switch (bc) {
-                case CodeDynamic cd -> {
-                    Opt<QExprId> line =
-                            switch (cd.loc()) {
-                                case CodeLoc.Some some -> Opt.some(some.qExprId());
-                                case CodeLoc.Infallible inf -> Opt.none();
-                            };
+                case CodeDynamic javaBytecode -> {
+                    Opt<QExprId> line = switch (javaBytecode.loc()) {
+                        case CodeLoc.Some codeLoc -> Opt.some(codeLoc.qExprId());
+                        case CodeLoc.Infallible codeLoc -> Opt.none();
+                    };
                     if (line.optIsSome()) pushLine(base, line.optUnwrap());
-                    frames.addLast(new Frame(TList.<JavaBytecode>of(cd.code()).iterator(), Opt.none(), line));
+                    frames.addLast(new Frame(
+                            TList.<JavaBytecode>of(javaBytecode.code()).iterator(), Opt.none(), line));
                 }
-                case JavaBytecodeSequence s ->
-                    frames.addLast(
-                            new Frame(TList.<JavaBytecode>from(s.children).iterator(), Opt.none(), Opt.none()));
-                case JavaBytecodeInsn n -> {
-                    base.add(new Item.Insn(n));
+                case JavaBytecodeSequence javaBytecode ->
+                    frames.addLast(new Frame(
+                            TList.<JavaBytecode>from(javaBytecode.children).iterator(), Opt.none(), Opt.none()));
+                case JavaBytecodeInsn javaBytecode -> {
+                    base.add(new Item.Insn(javaBytecode));
                     realCount[0] += 1;
                 }
-                case JavaBytecodeLand n -> base.add(new Item.Land(n));
-                case JavaBytecodeJump n -> {
-                    base.add(new Item.Jump(n));
+                case JavaBytecodeLand javaBytecode -> base.add(new Item.Land(javaBytecode));
+                case JavaBytecodeJump javaBytecode -> {
+                    base.add(new Item.Jump(javaBytecode));
                     realCount[0] += 1;
                 }
-                case JavaBytecodeBranch n -> {
-                    base.add(new Item.Branch(n));
+                case JavaBytecodeBranch javaBytecode -> {
+                    base.add(new Item.Branch(javaBytecode));
                     realCount[0] += 1;
                 }
-                case JavaBytecodeReturn n -> {
-                    base.add(new Item.Return(n));
+                case JavaBytecodeReturn javaBytecode -> {
+                    base.add(new Item.Return(javaBytecode));
                     realCount[0] += 1;
                 }
-                case JavaBytecodeThrow n -> {
-                    base.add(new Item.Throw(n));
+                case JavaBytecodeThrow javaBytecode -> {
+                    base.add(new Item.Throw(javaBytecode));
                     realCount[0] += 1;
                 }
-                case JavaBytecodeDefSet d -> refs.defSet(d.set());
-                case JavaBytecodeGuarded g -> {
-                    runs.boundary(Opt.some(g.dest));
-                    destStack.add(g.dest);
-                    frames.addLast(new Frame(TList.<JavaBytecode>of(g.inner).iterator(), Opt.some(g.dest), Opt.none()));
+                case JavaBytecodeDefSet javaBytecode -> refs.defSet(javaBytecode.set());
+                case JavaBytecodeGuarded javaBytecode -> {
+                    runs.boundary(Opt.some(javaBytecode.dest));
+                    destStack.add(javaBytecode.dest);
+                    frames.addLast(new Frame(
+                            TList.<JavaBytecode>of(javaBytecode.inner).iterator(),
+                            Opt.some(javaBytecode.dest),
+                            Opt.none()));
                 }
             }
         }
@@ -868,23 +877,23 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 if (i > info.lastUse) info.lastUse = i;
             }
             switch (item) {
-                case Item.Insn ins -> {}
-                case Item.Land land -> {
-                    if (landIndex.containsKey(land.n().jumpKey)) {
+                case Item.Insn itemVariant -> {}
+                case Item.Land itemVariant -> {
+                    if (landIndex.containsKey(itemVariant.n().jumpKey)) {
                         throw new IllegalStateException("landing emitted twice in one method\n" + listing(flat, i));
                     }
-                    landIndex.put(land.n().jumpKey, i);
-                    landParams.put(land.n().jumpKey, land.n().params);
+                    landIndex.put(itemVariant.n().jumpKey, i);
+                    landParams.put(itemVariant.n().jumpKey, itemVariant.n().params);
                     barriersBefore[i + 1] += 1;
                 }
-                case Item.Jump j -> barriersBefore[i + 1] += 1;
-                case Item.Branch b -> barriersBefore[i + 1] += 1;
-                case Item.Return r -> barriersBefore[i + 1] += 1;
-                case Item.Throw t -> barriersBefore[i + 1] += 1;
-                case Item.Cut c -> barriersBefore[i + 1] += 1;
-                case Item.TryRange tr -> handlerKeys.put(tr.handler(), Boolean.TRUE);
-                case Item.Line l -> {}
-                case Item.RangeLabel l -> {}
+                case Item.Jump itemVariant -> barriersBefore[i + 1] += 1;
+                case Item.Branch itemVariant -> barriersBefore[i + 1] += 1;
+                case Item.Return itemVariant -> barriersBefore[i + 1] += 1;
+                case Item.Throw itemVariant -> barriersBefore[i + 1] += 1;
+                case Item.Cut itemVariant -> barriersBefore[i + 1] += 1;
+                case Item.TryRange itemVariant -> handlerKeys.put(itemVariant.handler(), Boolean.TRUE);
+                case Item.Line itemVariant -> {}
+                case Item.RangeLabel itemVariant -> {}
             }
         }
 
@@ -945,9 +954,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 argPos[i] = pos;
                 chainStart[i] = n > 0 ? pos[0] : i;
                 switch (item) {
-                    case Item.Insn ins -> {
-                        if (ins.n().out.optIsNone()) break;
-                        var o = ins.n().out.optUnwrap();
+                    case Item.Insn itemVariant -> {
+                        if (itemVariant.n().out.optIsNone()) break;
+                        var o = itemVariant.n().out.optUnwrap();
                         var info = regInfoOrNew(infos, o);
                         if (info.def >= 0) {
                             throw new IllegalStateException("register defined twice\n" + listing(flat, i));
@@ -956,16 +965,17 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         if (info.uses == 0) {
                             info.kind = RegKind.DEAD;
                         } else if (info.uses == 1
-                                && switch (ins.n().body) {
-                                    case JavaBytecodeInsnBody.Op op ->
-                                        ins.n().args.isEmpty();
-                                    case JavaBytecodeInsnBody.Node nd -> nd.pureConstantLoad();
-                                    case JavaBytecodeInsnBody.External e -> true;
-                                    case JavaBytecodeInsnBody.Var v -> false;
-                                    case JavaBytecodeInsnBody.VarIndexed v -> false;
-                                    case JavaBytecodeInsnBody.New nw -> false;
-                                    case JavaBytecodeInsnBody.ArrayNew an -> false;
-                                    case JavaBytecodeInsnBody.ArrayAlloc aa -> false;
+                                && switch (itemVariant.n().body) {
+                                    case JavaBytecodeInsnBody.Op javaBytecodeInsnBody ->
+                                        itemVariant.n().args.isEmpty();
+                                    case JavaBytecodeInsnBody.Node javaBytecodeInsnBody ->
+                                        javaBytecodeInsnBody.pureConstantLoad();
+                                    case JavaBytecodeInsnBody.External javaBytecodeInsnBody -> true;
+                                    case JavaBytecodeInsnBody.Var javaBytecodeInsnBody -> false;
+                                    case JavaBytecodeInsnBody.VarIndexed javaBytecodeInsnBody -> false;
+                                    case JavaBytecodeInsnBody.New javaBytecodeInsnBody -> false;
+                                    case JavaBytecodeInsnBody.ArrayNew javaBytecodeInsnBody -> false;
+                                    case JavaBytecodeInsnBody.ArrayAlloc javaBytecodeInsnBody -> false;
                                 }) {
                             info.kind = RegKind.DEFER;
                         } else if (info.uses == 1 && barriersBefore[info.lastUse] == barriersBefore[i + 1]) {
@@ -975,11 +985,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             info.kind = RegKind.LOCAL;
                         }
                     }
-                    case Item.Land land -> {
+                    case Item.Land itemVariant -> {
                         if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a landing\n" + listing(flat, i));
                         }
-                        for (var p : land.n().params) {
+                        for (var p : itemVariant.n().params) {
                             var info = regInfoOrNew(infos, p);
                             if (info.def >= 0) {
                                 throw new IllegalStateException("landing parameter defined twice\n" + listing(flat, i));
@@ -988,34 +998,34 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             info.kind = RegKind.PARAM;
                         }
                     }
-                    case Item.Jump j -> {
+                    case Item.Jump itemVariant -> {
                         if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a jump\n" + listing(flat, i));
                         }
                     }
-                    case Item.Branch b -> {
+                    case Item.Branch itemVariant -> {
                         if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a branch\n" + listing(flat, i));
                         }
                     }
-                    case Item.Return r -> {
+                    case Item.Return itemVariant -> {
                         if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a return\n" + listing(flat, i));
                         }
                     }
-                    case Item.Throw t -> {
+                    case Item.Throw itemVariant -> {
                         if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a throw\n" + listing(flat, i));
                         }
                     }
-                    case Item.Cut c -> {
+                    case Item.Cut itemVariant -> {
                         if (!stack.pendingIsEmpty()) {
                             throw new AssertionError("operand stack not empty at a chunk cut\n" + listing(flat, i));
                         }
                     }
-                    case Item.Line l -> {}
-                    case Item.RangeLabel l -> {}
-                    case Item.TryRange tr -> {}
+                    case Item.Line itemVariant -> {}
+                    case Item.RangeLabel itemVariant -> {}
+                    case Item.TryRange itemVariant -> {}
                 }
             }
             if (!stack.pendingIsEmpty()) {
@@ -1027,12 +1037,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         {
             var backEdges = new TList<int[]>();
             for (int i = 0; i < flat.size(); i++) {
-                JumpKey key =
-                        switch (flat.get(i)) {
-                            case Item.Jump j -> j.n().jumpKey;
-                            case Item.Branch b -> b.n().jumpKey;
-                            default -> null;
-                        };
+                JumpKey key = switch (flat.get(i)) {
+                    case Item.Jump itemVariant -> itemVariant.n().jumpKey;
+                    case Item.Branch itemVariant -> itemVariant.n().jumpKey;
+                    default -> null;
+                };
                 if (key == null) continue;
                 var target = landIndex.get(key);
                 if (target == null) {
@@ -1100,29 +1109,29 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     liveCodeBefore[i + 1] = liveCodeBefore[i];
                     if (!fall) continue;
                     switch (item) {
-                        case Item.Insn x -> liveCodeBefore[i + 1] += 1;
-                        case Item.Jump j -> {
+                        case Item.Insn itemVariant -> liveCodeBefore[i + 1] += 1;
+                        case Item.Jump itemVariant -> {
                             liveCodeBefore[i + 1] += 1;
-                            changed |= liveLands.put(j.n().jumpKey, Boolean.TRUE) == null;
+                            changed |= liveLands.put(itemVariant.n().jumpKey, Boolean.TRUE) == null;
                             fall = false;
                         }
-                        case Item.Branch b -> {
+                        case Item.Branch itemVariant -> {
                             liveCodeBefore[i + 1] += 1;
-                            changed |= liveLands.put(b.n().jumpKey, Boolean.TRUE) == null;
+                            changed |= liveLands.put(itemVariant.n().jumpKey, Boolean.TRUE) == null;
                         }
-                        case Item.Return r -> {
-                            liveCodeBefore[i + 1] += 1;
-                            fall = false;
-                        }
-                        case Item.Throw t -> {
+                        case Item.Return itemVariant -> {
                             liveCodeBefore[i + 1] += 1;
                             fall = false;
                         }
-                        case Item.Land l -> {}
-                        case Item.Line l -> {}
-                        case Item.RangeLabel l -> {}
-                        case Item.TryRange tr -> {}
-                        case Item.Cut c -> {}
+                        case Item.Throw itemVariant -> {
+                            liveCodeBefore[i + 1] += 1;
+                            fall = false;
+                        }
+                        case Item.Land itemVariant -> {}
+                        case Item.Line itemVariant -> {}
+                        case Item.RangeLabel itemVariant -> {}
+                        case Item.TryRange itemVariant -> {}
+                        case Item.Cut itemVariant -> {}
                     }
                 }
                 for (var range : ranges) {
@@ -1277,21 +1286,21 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 for (var p : scheduled) {
                     var consumer = flat.get(p.consumer());
                     switch (consumer) {
-                        case Item.Insn ins -> {
-                            for (var n : segmentsOf(segments, p.consumer(), ins.n(), slots, refs, part)
+                        case Item.Insn itemVariant -> {
+                            for (var n : segmentsOf(segments, p.consumer(), itemVariant.n(), slots, refs, part)
                                     .get(p.arg())) {
                                 node.instructions.add(n);
                             }
                         }
-                        case Item.Jump j -> {}
-                        case Item.Branch b -> {}
-                        case Item.Return r -> {}
-                        case Item.Throw t -> {}
-                        case Item.Land l -> throw new AssertionError("landing has no operands");
-                        case Item.Line l -> throw new AssertionError("line marker has no operands");
-                        case Item.RangeLabel l -> throw new AssertionError("range label has no operands");
-                        case Item.TryRange tr -> throw new AssertionError("try range has no operands");
-                        case Item.Cut c -> throw new AssertionError("chunk cut has no operands");
+                        case Item.Jump itemVariant -> {}
+                        case Item.Branch itemVariant -> {}
+                        case Item.Return itemVariant -> {}
+                        case Item.Throw itemVariant -> {}
+                        case Item.Land itemVariant -> throw new AssertionError("landing has no operands");
+                        case Item.Line itemVariant -> throw new AssertionError("line marker has no operands");
+                        case Item.RangeLabel itemVariant -> throw new AssertionError("range label has no operands");
+                        case Item.TryRange itemVariant -> throw new AssertionError("try range has no operands");
+                        case Item.Cut itemVariant -> throw new AssertionError("chunk cut has no operands");
                     }
                     var a = argsOf(consumer).get(p.arg());
                     var info = regInfo(infos, a);
@@ -1327,8 +1336,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var item = flat.get(i);
             var args = argsOf(item);
             switch (item) {
-                case Item.Insn ins -> {
-                    var n = ins.n();
+                case Item.Insn itemVariant -> {
+                    var n = itemVariant.n();
                     var outInfo = n.out.optIsSome() ? regInfo(infos, n.out.optUnwrap()) : null;
                     if (outInfo != null && outInfo.kind == RegKind.DEFER) {
                         break;
@@ -1336,14 +1345,15 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     if (outInfo != null
                             && outInfo.kind == RegKind.DEAD
                             && switch (n.body) {
-                                case JavaBytecodeInsnBody.Var v -> true;
-                                case JavaBytecodeInsnBody.VarIndexed v -> true;
-                                case JavaBytecodeInsnBody.External e -> true;
-                                case JavaBytecodeInsnBody.Op o -> n.args.isEmpty();
-                                case JavaBytecodeInsnBody.Node nd -> nd.pureConstantLoad();
-                                case JavaBytecodeInsnBody.New nw -> false;
-                                case JavaBytecodeInsnBody.ArrayNew an -> false;
-                                case JavaBytecodeInsnBody.ArrayAlloc aa -> false;
+                                case JavaBytecodeInsnBody.Var javaBytecodeInsnBody -> true;
+                                case JavaBytecodeInsnBody.VarIndexed javaBytecodeInsnBody -> true;
+                                case JavaBytecodeInsnBody.External javaBytecodeInsnBody -> true;
+                                case JavaBytecodeInsnBody.Op javaBytecodeInsnBody -> n.args.isEmpty();
+                                case JavaBytecodeInsnBody.Node javaBytecodeInsnBody ->
+                                    javaBytecodeInsnBody.pureConstantLoad();
+                                case JavaBytecodeInsnBody.New javaBytecodeInsnBody -> false;
+                                case JavaBytecodeInsnBody.ArrayNew javaBytecodeInsnBody -> false;
+                                case JavaBytecodeInsnBody.ArrayAlloc javaBytecodeInsnBody -> false;
                             }) {
                         break;
                     }
@@ -1369,18 +1379,18 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         }
                     }
                 }
-                case Item.Land land -> {
-                    var key = land.n().jumpKey;
+                case Item.Land itemVariant -> {
+                    var key = itemVariant.n().jumpKey;
                     if (handlerKeys.containsKey(key)) {
                         if (reachable) {
                             throw new IllegalStateException(
                                     "exception handler landing is reachable by fall-through\n" + listing(flat, i));
                         }
                         node.visitLabel(handlerLabels.computeIfAbsent(key, k -> new Label()));
-                        if (land.n().params.isEmpty()) {
+                        if (itemVariant.n().params.isEmpty()) {
                             node.instructions.add(new InsnNode(POP));
-                        } else if (land.n().params.size() == 1) {
-                            var p = land.n().params.get(0);
+                        } else if (itemVariant.n().params.size() == 1) {
+                            var p = itemVariant.n().params.get(0);
                             var field = regField(part, p);
                             if (field.optIsSome()) {
                                 frameStoreInto(node, field.optUnwrap(), p.desc);
@@ -1395,12 +1405,12 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     node.visitLabel(labels.computeIfAbsent(key, k -> new Label()));
                     reachable = true;
                 }
-                case Item.Jump j -> {
-                    var key = j.n().jumpKey;
+                case Item.Jump itemVariant -> {
+                    var key = itemVariant.n().jumpKey;
                     var paramsOpt = landParams.getOpt(key);
                     if (paramsOpt.optIsNone()) throw new IllegalStateException("jump to a land that was never emitted");
                     var params = paramsOpt.optUnwrap();
-                    if (params.size() != j.n().args.size()) {
+                    if (params.size() != itemVariant.n().args.size()) {
                         throw new IllegalStateException(
                                 "jump argument count does not match the landing parameters\n" + listing(flat, i));
                     }
@@ -1422,8 +1432,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     }
                     reachable = false;
                 }
-                case Item.Branch b -> {
-                    var key = b.n().jumpKey;
+                case Item.Branch itemVariant -> {
+                    var key = itemVariant.n().jumpKey;
                     Label target;
                     if (part.optIsSome()
                             && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk) {
@@ -1436,40 +1446,40 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     } else {
                         target = labels.computeIfAbsent(key, k -> new Label());
                     }
-                    node.visitJumpInsn(b.n().opcode, target);
+                    node.visitJumpInsn(itemVariant.n().opcode, target);
                 }
-                case Item.Return r -> {
+                case Item.Return itemVariant -> {
                     if (part.optIsSome()) {
-                        if (r.n().value.optIsSome()) {
+                        if (itemVariant.n().value.optIsSome()) {
                             frameStoreInto(
                                     node,
                                     part.optUnwrap().plan().result.optUnwrap(),
-                                    r.n().value.optUnwrap().desc);
+                                    itemVariant.n().value.optUnwrap().desc);
                         }
                         node.instructions.add(new InsnNode(ICONST_M1));
                         node.instructions.add(new InsnNode(IRETURN));
-                    } else if (r.n().value.optIsSome()) {
-                        node.instructions.add(
-                                new InsnNode(r.n().value.optUnwrap().desc.returnOpcode()));
+                    } else if (itemVariant.n().value.optIsSome()) {
+                        node.instructions.add(new InsnNode(
+                                itemVariant.n().value.optUnwrap().desc.returnOpcode()));
                     } else {
                         node.instructions.add(new InsnNode(RETURN));
                     }
                     reachable = false;
                 }
-                case Item.Throw t -> {
+                case Item.Throw itemVariant -> {
                     node.instructions.add(new InsnNode(ATHROW));
                     reachable = false;
                 }
-                case Item.Line l -> {
+                case Item.Line itemVariant -> {
                     var start = new LabelNode();
                     var line = new LineNumberNode(0, start);
                     node.instructions.add(start);
                     node.instructions.add(line);
-                    lineLocs.put(line, l.loc());
+                    lineLocs.put(line, itemVariant.loc());
                 }
-                case Item.RangeLabel l -> node.visitLabel(labelCopy(labelCopies, l.label()));
-                case Item.TryRange tr -> tryRanges.add(tr);
-                case Item.Cut c -> {}
+                case Item.RangeLabel itemVariant -> node.visitLabel(labelCopy(labelCopies, itemVariant.label()));
+                case Item.TryRange itemVariant -> tryRanges.add(itemVariant);
+                case Item.Cut itemVariant -> {}
             }
             for (var a : args) {
                 var info = regInfo(infos, a);
@@ -1534,9 +1544,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             for (var insn : node.instructions) {
                 realBefore[at++] = real;
                 switch (insn) {
-                    case LabelNode l -> {}
-                    case LineNumberNode l -> {}
-                    case FrameNode f -> {}
+                    case LabelNode abstractInsnNode -> {}
+                    case LineNumberNode abstractInsnNode -> {}
+                    case FrameNode abstractInsnNode -> {}
                     default -> real++;
                 }
             }
@@ -1626,16 +1636,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
 
     private static TList<JavaBytecodeReg> argsOf(Item item) {
         return switch (item) {
-            case Item.Insn ins -> ins.n().args;
-            case Item.Jump j -> j.n().args;
-            case Item.Branch b -> b.n().args;
-            case Item.Return r -> r.n().value.optIsSome() ? TList.of(r.n().value.optUnwrap()) : new TList<>();
-            case Item.Throw t -> TList.of(t.n().exception);
-            case Item.Land l -> new TList<>();
-            case Item.Line l -> new TList<>();
-            case Item.RangeLabel l -> new TList<>();
-            case Item.TryRange tr -> new TList<>();
-            case Item.Cut c -> new TList<>();
+            case Item.Insn itemVariant -> itemVariant.n().args;
+            case Item.Jump itemVariant -> itemVariant.n().args;
+            case Item.Branch itemVariant -> itemVariant.n().args;
+            case Item.Return itemVariant ->
+                itemVariant.n().value.optIsSome()
+                        ? TList.of(itemVariant.n().value.optUnwrap())
+                        : new TList<>();
+            case Item.Throw itemVariant -> TList.of(itemVariant.n().exception);
+            case Item.Land itemVariant -> new TList<>();
+            case Item.Line itemVariant -> new TList<>();
+            case Item.RangeLabel itemVariant -> new TList<>();
+            case Item.TryRange itemVariant -> new TList<>();
+            case Item.Cut itemVariant -> new TList<>();
         };
     }
 
@@ -1655,65 +1668,80 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         var segs = new TList<TList<AbstractInsnNode>>(argc + 1);
         for (int i = 0; i <= argc; i++) segs.add(new TList<>());
         switch (n.body) {
-            case JavaBytecodeInsnBody.Op o -> segs.get(argc).add(new InsnNode(o.opcode()));
-            case JavaBytecodeInsnBody.Node nd -> segs.get(argc).add(nd.node().clone(new IdentityHashMap<>()));
-            case JavaBytecodeInsnBody.Var v -> {
+            case JavaBytecodeInsnBody.Op javaBytecodeInsnBody ->
+                segs.get(argc).add(new InsnNode(javaBytecodeInsnBody.opcode()));
+            case JavaBytecodeInsnBody.Node javaBytecodeInsnBody ->
+                segs.get(argc).add(javaBytecodeInsnBody.node().clone(new IdentityHashMap<>()));
+            case JavaBytecodeInsnBody.Var javaBytecodeInsnBody -> {
                 if (part.optIsSome()) {
                     frameAccess(
                             segs.get(argc),
                             n,
-                            v.opcode(),
-                            part.optUnwrap().plan().slot(v.slot(), varDesc(n, v.opcode())));
+                            javaBytecodeInsnBody.opcode(),
+                            part.optUnwrap()
+                                    .plan()
+                                    .slot(javaBytecodeInsnBody.slot(), varDesc(n, javaBytecodeInsnBody.opcode())));
                     break;
                 }
-                boolean wide = v.opcode() == Opcodes.LLOAD
-                        || v.opcode() == Opcodes.DLOAD
-                        || v.opcode() == Opcodes.LSTORE
-                        || v.opcode() == Opcodes.DSTORE;
-                segs.get(argc).add(new VarInsnNode(v.opcode(), slots.named(v.slot(), wide)));
+                boolean wide = javaBytecodeInsnBody.opcode() == Opcodes.LLOAD
+                        || javaBytecodeInsnBody.opcode() == Opcodes.DLOAD
+                        || javaBytecodeInsnBody.opcode() == Opcodes.LSTORE
+                        || javaBytecodeInsnBody.opcode() == Opcodes.DSTORE;
+                segs.get(argc)
+                        .add(new VarInsnNode(
+                                javaBytecodeInsnBody.opcode(), slots.named(javaBytecodeInsnBody.slot(), wide)));
             }
-            case JavaBytecodeInsnBody.VarIndexed v -> {
+            case JavaBytecodeInsnBody.VarIndexed javaBytecodeInsnBody -> {
                 if (part.optIsSome()) {
                     var plan = part.optUnwrap().plan();
-                    var key = plan.indexedSlots.getOpt(v.index());
+                    var key = plan.indexedSlots.getOpt(javaBytecodeInsnBody.index());
                     if (key.optIsNone()) {
-                        throw new IllegalStateException(
-                                "indexed local " + v.index() + " is not a parameter of the split method");
+                        throw new IllegalStateException("indexed local " + javaBytecodeInsnBody.index()
+                                + " is not a parameter of the split method");
                     }
-                    frameAccess(segs.get(argc), n, v.opcode(), plan.slot(key.optUnwrap(), varDesc(n, v.opcode())));
+                    frameAccess(
+                            segs.get(argc),
+                            n,
+                            javaBytecodeInsnBody.opcode(),
+                            plan.slot(key.optUnwrap(), varDesc(n, javaBytecodeInsnBody.opcode())));
                     break;
                 }
-                segs.get(argc).add(new VarInsnNode(v.opcode(), v.index()));
+                segs.get(argc).add(new VarInsnNode(javaBytecodeInsnBody.opcode(), javaBytecodeInsnBody.index()));
             }
-            case JavaBytecodeInsnBody.External e -> {
-                var field = refs.external(e.entry());
+            case JavaBytecodeInsnBody.External javaBytecodeInsnBody -> {
+                var field = refs.external(javaBytecodeInsnBody.entry());
                 segs.get(argc)
                         .add(new FieldInsnNode(
                                 Opcodes.GETSTATIC, field.owner.value(), field.name, field.descriptor.value()));
             }
-            case JavaBytecodeInsnBody.New nw -> {
-                segs.get(0).add(new TypeInsnNode(NEW, nw.klass().value()));
+            case JavaBytecodeInsnBody.New javaBytecodeInsnBody -> {
+                segs.get(0)
+                        .add(new TypeInsnNode(NEW, javaBytecodeInsnBody.klass().value()));
                 segs.get(0).add(new InsnNode(DUP));
                 segs.get(argc)
                         .add(new MethodInsnNode(
                                 INVOKESPECIAL,
-                                nw.klass().value(),
+                                javaBytecodeInsnBody.klass().value(),
                                 "<init>",
-                                nw.ctor().value(),
+                                javaBytecodeInsnBody.ctor().value(),
                                 false));
             }
-            case JavaBytecodeInsnBody.ArrayNew an -> {
+            case JavaBytecodeInsnBody.ArrayNew javaBytecodeInsnBody -> {
                 segs.get(0).add(intConst(argc));
-                segs.get(0).add(an.element().arrayNewInsn());
+                segs.get(0).add(javaBytecodeInsnBody.element().arrayNewInsn());
                 for (int i = 0; i < argc; i++) {
-                    if (i > 0) segs.get(i).add(new InsnNode(an.element().arrayStoreOpcode()));
+                    if (i > 0)
+                        segs.get(i)
+                                .add(new InsnNode(javaBytecodeInsnBody.element().arrayStoreOpcode()));
                     segs.get(i).add(new InsnNode(DUP));
                     segs.get(i).add(intConst(i));
                 }
-                if (argc > 0) segs.get(argc).add(new InsnNode(an.element().arrayStoreOpcode()));
+                if (argc > 0)
+                    segs.get(argc)
+                            .add(new InsnNode(javaBytecodeInsnBody.element().arrayStoreOpcode()));
             }
-            case JavaBytecodeInsnBody.ArrayAlloc aa ->
-                segs.get(argc).add(aa.element().arrayNewInsn());
+            case JavaBytecodeInsnBody.ArrayAlloc javaBytecodeInsnBody ->
+                segs.get(argc).add(javaBytecodeInsnBody.element().arrayNewInsn());
         }
         cache.put(index, segs);
         return segs;
@@ -1796,34 +1824,51 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     .append(' ')
                     .append(
                             switch (item) {
-                                case Item.Insn ins -> {
-                                    var n = ins.n();
+                                case Item.Insn itemVariant -> {
+                                    var n = itemVariant.n();
                                     var sb = new StringBuilder();
                                     if (n.out.optIsSome())
                                         sb.append(regName(n.out.optUnwrap())).append(" = ");
                                     sb.append(
                                             switch (n.body) {
-                                                case JavaBytecodeInsnBody.Op o -> "op " + o.opcode();
-                                                case JavaBytecodeInsnBody.Node nd ->
-                                                    nd.node().getClass().getSimpleName()
-                                                            + switch (nd.node()) {
-                                                                case MethodInsnNode m ->
-                                                                    " " + m.owner + "." + m.name + m.desc;
-                                                                case LdcInsnNode l -> " " + l.cst;
+                                                case JavaBytecodeInsnBody.Op javaBytecodeInsnBody ->
+                                                    "op " + javaBytecodeInsnBody.opcode();
+                                                case JavaBytecodeInsnBody.Node javaBytecodeInsnBody ->
+                                                    javaBytecodeInsnBody
+                                                                    .node()
+                                                                    .getClass()
+                                                                    .getSimpleName()
+                                                            + switch (javaBytecodeInsnBody.node()) {
+                                                                case MethodInsnNode abstractInsnNode ->
+                                                                    " " + abstractInsnNode.owner + "."
+                                                                            + abstractInsnNode.name
+                                                                            + abstractInsnNode.desc;
+                                                                case LdcInsnNode abstractInsnNode ->
+                                                                    " " + abstractInsnNode.cst;
                                                                 default -> "";
                                                             };
-                                                case JavaBytecodeInsnBody.Var v ->
-                                                    "var " + v.opcode() + " " + System.identityHashCode(v.slot());
-                                                case JavaBytecodeInsnBody.VarIndexed v ->
-                                                    "var " + v.opcode() + " #" + v.index();
-                                                case JavaBytecodeInsnBody.New nw -> "new " + nw.klass();
-                                                case JavaBytecodeInsnBody.ArrayNew an ->
-                                                    "newarray " + an.element().value();
-                                                case JavaBytecodeInsnBody.ArrayAlloc aa ->
-                                                    "arrayalloc " + aa.element().value();
-                                                case JavaBytecodeInsnBody.External e ->
+                                                case JavaBytecodeInsnBody.Var javaBytecodeInsnBody ->
+                                                    "var " + javaBytecodeInsnBody.opcode() + " "
+                                                            + System.identityHashCode(javaBytecodeInsnBody.slot());
+                                                case JavaBytecodeInsnBody.VarIndexed javaBytecodeInsnBody ->
+                                                    "var " + javaBytecodeInsnBody.opcode() + " #"
+                                                            + javaBytecodeInsnBody.index();
+                                                case JavaBytecodeInsnBody.New javaBytecodeInsnBody ->
+                                                    "new " + javaBytecodeInsnBody.klass();
+                                                case JavaBytecodeInsnBody.ArrayNew javaBytecodeInsnBody ->
+                                                    "newarray "
+                                                            + javaBytecodeInsnBody
+                                                                    .element()
+                                                                    .value();
+                                                case JavaBytecodeInsnBody.ArrayAlloc javaBytecodeInsnBody ->
+                                                    "arrayalloc "
+                                                            + javaBytecodeInsnBody
+                                                                    .element()
+                                                                    .value();
+                                                case JavaBytecodeInsnBody.External javaBytecodeInsnBody ->
                                                     "external "
-                                                            + e.entry()
+                                                            + javaBytecodeInsnBody
+                                                                    .entry()
                                                                     .descriptor()
                                                                     .value();
                                             });
@@ -1835,23 +1880,30 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                     sb.append(')');
                                     yield sb.toString();
                                 }
-                                case Item.Land l ->
-                                    "land " + System.identityHashCode(l.n().jumpKey) + " " + regNames(l.n().params);
-                                case Item.Jump j ->
-                                    "jump " + System.identityHashCode(j.n().jumpKey) + " " + regNames(j.n().args);
-                                case Item.Branch b ->
-                                    "branch " + b.n().opcode + " " + System.identityHashCode(b.n().jumpKey) + " "
-                                            + regNames(b.n().args);
-                                case Item.Return r ->
+                                case Item.Land itemVariant ->
+                                    "land " + System.identityHashCode(itemVariant.n().jumpKey) + " "
+                                            + regNames(itemVariant.n().params);
+                                case Item.Jump itemVariant ->
+                                    "jump " + System.identityHashCode(itemVariant.n().jumpKey) + " "
+                                            + regNames(itemVariant.n().args);
+                                case Item.Branch itemVariant ->
+                                    "branch " + itemVariant.n().opcode + " "
+                                            + System.identityHashCode(itemVariant.n().jumpKey) + " "
+                                            + regNames(itemVariant.n().args);
+                                case Item.Return itemVariant ->
                                     "return "
-                                            + (r.n().value.optIsSome()
-                                                    ? regName(r.n().value.optUnwrap())
+                                            + (itemVariant.n().value.optIsSome()
+                                                    ? regName(itemVariant
+                                                            .n()
+                                                            .value
+                                                            .optUnwrap())
                                                     : "");
-                                case Item.Throw t -> "throw " + regName(t.n().exception);
-                                case Item.Line l -> "line " + l.loc();
-                                case Item.RangeLabel l -> "range-label";
-                                case Item.TryRange tr -> "try-range -> " + System.identityHashCode(tr.handler());
-                                case Item.Cut c -> "cut";
+                                case Item.Throw itemVariant -> "throw " + regName(itemVariant.n().exception);
+                                case Item.Line itemVariant -> "line " + itemVariant.loc();
+                                case Item.RangeLabel itemVariant -> "range-label";
+                                case Item.TryRange itemVariant ->
+                                    "try-range -> " + System.identityHashCode(itemVariant.handler());
+                                case Item.Cut itemVariant -> "cut";
                             })
                     .append('\n');
         }

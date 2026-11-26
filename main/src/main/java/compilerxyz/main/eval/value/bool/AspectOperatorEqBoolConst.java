@@ -28,9 +28,9 @@ public final class AspectOperatorEqBoolConst implements AspectOperatorEq {
         if (baseConst.optIsSome() && refConst.optIsSome()) {
             Code concat;
             switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
-                case EResult.Ok<Code> ok -> concat = ok.value();
-                case EResult.Failed<Code> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<Code> result -> concat = result.value();
+                case EResult.Failed<Code> result -> {
+                    return result.failedReerr();
                 }
             }
             var equal = baseConst.optUnwrap().aspectBoolConstGet(baseValue)

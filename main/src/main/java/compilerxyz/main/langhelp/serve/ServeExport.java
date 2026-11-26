@@ -39,6 +39,7 @@ import compilerxyz.prelude.util.TList;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class ServeExport {
@@ -49,9 +50,9 @@ public final class ServeExport {
     private static Result<Resolved, String> resolve(CacheReal cache, Artifact artifact) {
         ArtifactBody body;
         switch (ArtifactResolve.artifactResolveBody(cache, artifact)) {
-            case Result.Ok<ArtifactBody, String> ok -> body = ok.value();
-            case Result.Err<ArtifactBody, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ArtifactBody, String> result -> body = result.value();
+            case Result.Err<ArtifactBody, String> result -> {
+                return Result.err(result.error());
             }
         }
         return switch (body.exporter()) {
@@ -60,9 +61,9 @@ public final class ServeExport {
                 Result.ok(new Resolved(body, ExporterRoot.ROOT.exporterRootTag()));
             case ArtifactBodyExporter.Body ignored ->
                 switch (ArtifactResolve.artifactResolveExporter(body)) {
-                    case Result.Ok<ExporterRoot, String> ok ->
-                        Result.ok(new Resolved(body, ok.value().exporterRootTag()));
-                    case Result.Err<ExporterRoot, String> err -> Result.err(err.error());
+                    case Result.Ok<ExporterRoot, String> result ->
+                        Result.ok(new Resolved(body, result.value().exporterRootTag()));
+                    case Result.Err<ExporterRoot, String> result -> Result.err(result.error());
                 };
         };
     }
@@ -82,9 +83,9 @@ public final class ServeExport {
                     "const value",
                     () -> ArtifactValueObjectConstCodec.fromValue(
                             resolved.body().data()))) {
-                case Result.Ok<ArtifactValueObjectConst, String> ok ->
-                    Opt.some(ok.value().data());
-                case Result.Err<ArtifactValueObjectConst, String> err -> Opt.none();
+                case Result.Ok<ArtifactValueObjectConst, String> result ->
+                    Opt.some(result.value().data());
+                case Result.Err<ArtifactValueObjectConst, String> result -> Opt.none();
             };
         }
         if (tag.equals(ExporterRoot.SOURCE_OBJECT_VALUE_CONST.exporterRootTag())) {
@@ -92,9 +93,9 @@ public final class ServeExport {
                     "source object instance",
                     () -> ValueSourceObjectConstArtifactValueSourceObjectCodec.fromValue(
                             resolved.body().data()))) {
-                case Result.Ok<ArtifactValueSourceObject, String> ok ->
-                    Opt.some(ok.value().underlying());
-                case Result.Err<ArtifactValueSourceObject, String> err -> Opt.none();
+                case Result.Ok<ArtifactValueSourceObject, String> result ->
+                    Opt.some(result.value().underlying());
+                case Result.Err<ArtifactValueSourceObject, String> result -> Opt.none();
             };
         }
         return Opt.none();
@@ -105,52 +106,54 @@ public final class ServeExport {
         while (true) {
             Resolved resolved;
             switch (resolve(cache, current)) {
-                case Result.Ok<Resolved, String> ok -> resolved = ok.value();
-                case Result.Err<Resolved, String> err -> {
+                case Result.Ok<Resolved, String> result -> resolved = result.value();
+                case Result.Err<Resolved, String> result -> {
                     return Opt.none();
                 }
             }
             var tag = resolved.exporter();
             if (tag.equals(ExporterRoot.OBJECT_CONST.exporterRootTag())) {
                 var inner = unwrap(resolved);
-                if (inner.optIsNone()) return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                if (inner.optIsNone()) return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 current = inner.optUnwrap();
                 continue;
             }
             if (!tag.equals(ExporterRoot.SOURCE_OBJECT_VALUE_CONST.exporterRootTag())) {
-                return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
             }
             ArtifactValueSourceObject instance;
             switch (decode(
                     "source object instance",
                     () -> ValueSourceObjectConstArtifactValueSourceObjectCodec.fromValue(
                             resolved.body().data()))) {
-                case Result.Ok<ArtifactValueSourceObject, String> ok -> instance = ok.value();
-                case Result.Err<ArtifactValueSourceObject, String> err -> {
-                    return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                case Result.Ok<ArtifactValueSourceObject, String> result -> instance = result.value();
+                case Result.Err<ArtifactValueSourceObject, String> result -> {
+                    return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 }
             }
             ArtifactBody typeBody;
             switch (ArtifactResolve.artifactResolveBody(cache, instance.typeArtifact())) {
-                case Result.Ok<ArtifactBody, String> ok -> typeBody = ok.value();
-                case Result.Err<ArtifactBody, String> err -> {
-                    return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                case Result.Ok<ArtifactBody, String> result -> typeBody = result.value();
+                case Result.Err<ArtifactBody, String> result -> {
+                    return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 }
             }
             ArtifactDataDefSetObject type;
             switch (decode("source object type", () -> ArtifactDataDefSetObjectCodec.fromValue(typeBody.data()))) {
-                case Result.Ok<ArtifactDataDefSetObject, String> ok -> type = ok.value();
-                case Result.Err<ArtifactDataDefSetObject, String> err -> {
-                    return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                case Result.Ok<ArtifactDataDefSetObject, String> result -> type = result.value();
+                case Result.Err<ArtifactDataDefSetObject, String> result -> {
+                    return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 }
             }
-            Opt<Source> typeSource =
-                    switch (type.identity()) {
-                        case Unique.Builtin b -> Opt.none();
-                        case Unique.Source s ->
-                            cache.sourcesSpecOf(s.compileId().source()).optMap(ServeCompiler::source);
-                    };
-            return Opt.some(new Export(tag, type.name(), typeSource));
+            Opt<Source> typeSource = switch (type.identity()) {
+                case Unique.Builtin unique -> Opt.none();
+                case Unique.Source unique ->
+                    cache.sourcesSpecOf(unique.compileId().source()).optMap(ServeCompiler::source);
+            };
+            return Opt.some(new Export(
+                    tag,
+                    type.name().optIsSome() ? Optional.of(type.name().optUnwrap()) : Optional.empty(),
+                    typeSource.optIsSome() ? Optional.of(typeSource.optUnwrap()) : Optional.empty()));
         }
     }
 
@@ -176,9 +179,9 @@ public final class ServeExport {
         while (true) {
             Resolved resolved;
             switch (resolve(cache, current)) {
-                case Result.Ok<Resolved, String> ok -> resolved = ok.value();
-                case Result.Err<Resolved, String> err -> {
-                    return Result.err(err.error());
+                case Result.Ok<Resolved, String> result -> resolved = result.value();
+                case Result.Err<Resolved, String> result -> {
+                    return Result.err(result.error());
                 }
             }
             var inner = unwrap(resolved);
@@ -201,9 +204,9 @@ public final class ServeExport {
                         "composite data",
                         () -> ArtifactCompositeDataCodec.fromValue(
                                 resolved.body().data()))) {
-                    case Result.Ok<ArtifactCompositeData, String> ok -> composite = ok.value();
-                    case Result.Err<ArtifactCompositeData, String> err -> {
-                        return Result.err(err.error());
+                    case Result.Ok<ArtifactCompositeData, String> result -> composite = result.value();
+                    case Result.Err<ArtifactCompositeData, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 ConstKey key = segment.matches("[0-9]+")
@@ -219,9 +222,9 @@ public final class ServeExport {
                 switch (decode(
                         "record",
                         () -> ArtifactRecordTypeCodec.fromValue(resolved.body().data()))) {
-                    case Result.Ok<ArtifactRecordType, String> ok -> record = ok.value();
-                    case Result.Err<ArtifactRecordType, String> err -> {
-                        return Result.err(err.error());
+                    case Result.Ok<ArtifactRecordType, String> result -> record = result.value();
+                    case Result.Err<ArtifactRecordType, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 var field = record.fields().getOpt(new ConstKey.Str(segment));
@@ -235,9 +238,9 @@ public final class ServeExport {
                         "list",
                         () -> TypeListConst.artifactListValueParse(
                                 resolved.body().data()))) {
-                    case Result.Ok<ArtifactListValue, String> ok -> list = ok.value();
-                    case Result.Err<ArtifactListValue, String> err -> {
-                        return Result.err(err.error());
+                    case Result.Ok<ArtifactListValue, String> result -> list = result.value();
+                    case Result.Err<ArtifactListValue, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 if (!segment.matches("[0-9]+")) return Result.err("the list at " + at + " is indexed by " + segment);
@@ -255,17 +258,15 @@ public final class ServeExport {
                 if (list.exporter().optIsNone()) {
                     return Result.err("the list at " + at + " has inline elements without an exporter");
                 }
-                ArtifactBodyExporter exporter =
-                        switch (list.exporter().optUnwrap()) {
-                            case Artifact.Ref r -> new ArtifactBodyExporter.SourceRef(r.id());
-                            case Artifact.Inline b ->
-                                switch (b.body().data()) {
-                                    case JsonValueString root
-                                    when root.value().equals(ExporterRoot.ROOT.tag()) ->
-                                        new ArtifactBodyExporter.Root();
-                                    default -> new ArtifactBodyExporter.Body(b.body());
-                                };
+                ArtifactBodyExporter exporter = switch (list.exporter().optUnwrap()) {
+                    case Artifact.Ref listExporter -> new ArtifactBodyExporter.SourceRef(listExporter.id());
+                    case Artifact.Inline listExporter ->
+                        switch (listExporter.body().data()) {
+                            case JsonValueString root
+                            when root.value().equals(ExporterRoot.ROOT.tag()) -> new ArtifactBodyExporter.Root();
+                            default -> new ArtifactBodyExporter.Body(listExporter.body());
                         };
+                };
                 current = new Artifact.Inline(new ArtifactBody(list.datas().get((int) index - ri), exporter));
                 continue;
             }
@@ -274,9 +275,9 @@ public final class ServeExport {
                 switch (decode(
                         "option",
                         () -> ArtifactOptionValueCodec.fromValue(resolved.body().data()))) {
-                    case Result.Ok<ArtifactOptionValue, String> ok -> option = ok.value();
-                    case Result.Err<ArtifactOptionValue, String> err -> {
-                        return Result.err(err.error());
+                    case Result.Ok<ArtifactOptionValue, String> result -> option = result.value();
+                    case Result.Err<ArtifactOptionValue, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 if (!segment.equals("some")) return Result.err("the option at " + at + " has no part " + segment);
@@ -291,9 +292,9 @@ public final class ServeExport {
                 ArtifactDir dir;
                 switch (decode(
                         "dir", () -> ArtifactDirCodec.fromValue(resolved.body().data()))) {
-                    case Result.Ok<ArtifactDir, String> ok -> dir = ok.value();
-                    case Result.Err<ArtifactDir, String> err -> {
-                        return Result.err(err.error());
+                    case Result.Ok<ArtifactDir, String> result -> dir = result.value();
+                    case Result.Err<ArtifactDir, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 for (var entry : dir.entries()) {
@@ -311,9 +312,9 @@ public final class ServeExport {
         Resolved resolved;
         String at;
         switch (walk(cache, artifact, path)) {
-            case Result.Ok<Walked, String> ok -> {
-                switch (ok.value()) {
-                    case Walked.Bytes b -> {
+            case Result.Ok<Walked, String> result -> {
+                switch (result.value()) {
+                    case Walked.Bytes walked -> {
                         var file = new StringBuilder("/");
                         for (int i = 0; i < path.size(); i++) {
                             if (i > 0) file.append("/");
@@ -321,14 +322,14 @@ public final class ServeExport {
                         }
                         return Result.err("the file at " + file + " has no parts");
                     }
-                    case Walked.Value v -> {
-                        resolved = v.resolved();
-                        at = v.at();
+                    case Walked.Value walked -> {
+                        resolved = walked.resolved();
+                        at = walked.at();
                     }
                 }
             }
-            case Result.Err<Walked, String> err -> {
-                return Result.err(err.error());
+            case Result.Err<Walked, String> result -> {
+                return Result.err(result.error());
             }
         }
         var tag = resolved.exporter();
@@ -337,55 +338,56 @@ public final class ServeExport {
             return switch (decode(
                     "composite data",
                     () -> ArtifactCompositeDataCodec.fromValue(resolved.body().data()))) {
-                case Result.Ok<ArtifactCompositeData, String> ok -> {
-                    for (var key : ok.value().slots().keySet()) out.add(keyText(key));
+                case Result.Ok<ArtifactCompositeData, String> result -> {
+                    for (var key : result.value().slots().keySet()) out.add(keyText(key));
                     yield Result.ok(out);
                 }
-                case Result.Err<ArtifactCompositeData, String> err -> Result.err(err.error());
+                case Result.Err<ArtifactCompositeData, String> result -> Result.err(result.error());
             };
         }
         if (tag.equals(ExporterRoot.RECORD.exporterRootTag())) {
             return switch (decode(
                     "record",
                     () -> ArtifactRecordTypeCodec.fromValue(resolved.body().data()))) {
-                case Result.Ok<ArtifactRecordType, String> ok -> {
-                    for (var key : ok.value().fields().keySet()) out.add(keyText(key));
+                case Result.Ok<ArtifactRecordType, String> result -> {
+                    for (var key : result.value().fields().keySet()) out.add(keyText(key));
                     yield Result.ok(out);
                 }
-                case Result.Err<ArtifactRecordType, String> err -> Result.err(err.error());
+                case Result.Err<ArtifactRecordType, String> result -> Result.err(result.error());
             };
         }
         if (tag.equals(ExporterRoot.LIST_CONST.exporterRootTag())) {
             return switch (decode(
                     "list",
                     () -> TypeListConst.artifactListValueParse(resolved.body().data()))) {
-                case Result.Ok<ArtifactListValue, String> ok -> {
-                    var count = ok.value().datas().size() + ok.value().refs().size();
+                case Result.Ok<ArtifactListValue, String> result -> {
+                    var count = result.value().datas().size()
+                            + result.value().refs().size();
                     for (int i = 0; i < count; i++) out.add(Integer.toString(i));
                     yield Result.ok(out);
                 }
-                case Result.Err<ArtifactListValue, String> err -> Result.err(err.error());
+                case Result.Err<ArtifactListValue, String> result -> Result.err(result.error());
             };
         }
         if (tag.equals(ExporterRoot.OPTION_CONST.exporterRootTag())) {
             return switch (decode(
                     "option",
                     () -> ArtifactOptionValueCodec.fromValue(resolved.body().data()))) {
-                case Result.Ok<ArtifactOptionValue, String> ok -> {
-                    if (ok.value().payload().optIsSome()) out.add("some");
+                case Result.Ok<ArtifactOptionValue, String> result -> {
+                    if (result.value().payload().optIsSome()) out.add("some");
                     yield Result.ok(out);
                 }
-                case Result.Err<ArtifactOptionValue, String> err -> Result.err(err.error());
+                case Result.Err<ArtifactOptionValue, String> result -> Result.err(result.error());
             };
         }
         if (tag.equals(ExporterRoot.DIR.exporterRootTag())) {
             return switch (decode(
                     "dir", () -> ArtifactDirCodec.fromValue(resolved.body().data()))) {
-                case Result.Ok<ArtifactDir, String> ok -> {
-                    for (var entry : ok.value().entries()) out.add(entry.path());
+                case Result.Ok<ArtifactDir, String> result -> {
+                    for (var entry : result.value().entries()) out.add(entry.path());
                     yield Result.ok(out);
                 }
-                case Result.Err<ArtifactDir, String> err -> Result.err(err.error());
+                case Result.Err<ArtifactDir, String> result -> Result.err(result.error());
             };
         }
         return Result.err("the export at " + at + " is " + tag + ", which has no parts");
@@ -395,28 +397,28 @@ public final class ServeExport {
         Resolved resolved;
         String at;
         switch (walk(cache, artifact, path)) {
-            case Result.Ok<Walked, String> ok -> {
-                switch (ok.value()) {
-                    case Walked.Bytes b -> {
-                        return Result.ok(b.bytes());
+            case Result.Ok<Walked, String> result -> {
+                switch (result.value()) {
+                    case Walked.Bytes walked -> {
+                        return Result.ok(walked.bytes());
                     }
-                    case Walked.Value v -> {
-                        resolved = v.resolved();
-                        at = v.at();
+                    case Walked.Value walked -> {
+                        resolved = walked.resolved();
+                        at = walked.at();
                     }
                 }
             }
-            case Result.Err<Walked, String> err -> {
-                return Result.err(err.error());
+            case Result.Err<Walked, String> result -> {
+                return Result.err(result.error());
             }
         }
         var tag = resolved.exporter();
         if (tag.equals(ExporterRoot.APP.exporterRootTag())) {
             return switch (decode(
                     "app", () -> ArtifactAppCodec.fromValue(resolved.body().data()))) {
-                case Result.Ok<ArtifactApp, String> ok ->
-                    Result.ok(Base64.getDecoder().decode(ok.value().bytesBase64()));
-                case Result.Err<ArtifactApp, String> err -> Result.err(err.error());
+                case Result.Ok<ArtifactApp, String> result ->
+                    Result.ok(Base64.getDecoder().decode(result.value().bytesBase64()));
+                case Result.Err<ArtifactApp, String> result -> Result.err(result.error());
             };
         }
         if (tag.equals(ExporterRoot.STRING_CONST.exporterRootTag())) {
@@ -430,18 +432,18 @@ public final class ServeExport {
             switch (decode(
                     "array",
                     () -> ArtifactArrayValueCodec.fromValue(resolved.body().data()))) {
-                case Result.Ok<ArtifactArrayValue, String> ok -> array = ok.value();
-                case Result.Err<ArtifactArrayValue, String> err -> {
-                    return Result.err(err.error());
+                case Result.Ok<ArtifactArrayValue, String> result -> array = result.value();
+                case Result.Err<ArtifactArrayValue, String> result -> {
+                    return Result.err(result.error());
                 }
             }
             var out = new byte[array.elements().size()];
             for (int i = 0; i < out.length; i++) {
                 Resolved element;
                 switch (resolve(cache, array.elements().get(i))) {
-                    case Result.Ok<Resolved, String> ok -> element = ok.value();
-                    case Result.Err<Resolved, String> err -> {
-                        return Result.err(err.error());
+                    case Result.Ok<Resolved, String> result -> element = result.value();
+                    case Result.Err<Resolved, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 var elementTag = element.exporter();

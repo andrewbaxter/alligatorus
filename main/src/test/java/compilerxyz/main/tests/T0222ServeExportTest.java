@@ -26,19 +26,19 @@ public final class T0222ServeExportTest {
 
     private static List<String> listOf(CacheReal cache, Artifact artifact, TList<String> path) {
         return switch (ServeExport.exportList(cache, artifact, path)) {
-            case Result.Ok<TList<String>, String> ok -> {
+            case Result.Ok<TList<String>, String> result -> {
                 var out = new ArrayList<String>();
-                for (var entry : ok.value()) out.add(entry);
+                for (var entry : result.value()) out.add(entry);
                 yield out;
             }
-            case Result.Err<TList<String>, String> err -> throw new AssertionError("list failed: " + err.error());
+            case Result.Err<TList<String>, String> result -> throw new AssertionError("list failed: " + result.error());
         };
     }
 
     private static String textOf(CacheReal cache, Artifact artifact, TList<String> path) {
         return switch (ServeExport.exportRead(cache, artifact, path)) {
-            case Result.Ok<byte[], String> ok -> new String(ok.value(), StandardCharsets.UTF_8);
-            case Result.Err<byte[], String> err -> throw new AssertionError("read failed: " + err.error());
+            case Result.Ok<byte[], String> result -> new String(result.value(), StandardCharsets.UTF_8);
+            case Result.Err<byte[], String> result -> throw new AssertionError("read failed: " + result.error());
         };
     }
 
@@ -60,14 +60,11 @@ public final class T0222ServeExportTest {
                                         e.p("input", e.strListType()),
                                         e.p(
                                                 "output",
-                                                e.listType(
-                                                        e.rec(
-                                                                e.p("name", e.mb.typesString()),
-                                                                e.p(
-                                                                        "source",
-                                                                        e.mb.call(
-                                                                                e.mb.typesOption(),
-                                                                                e.mb.typesString()))))))),
+                                                e.listType(e.rec(
+                                                        e.p("name", e.mb.typesString()),
+                                                        e.p(
+                                                                "source",
+                                                                e.mb.call(e.mb.typesOption(), e.mb.typesString()))))))),
                         e.let("build_b", e.defFunc(e.v("d"), "build")),
                         e.funcImpl(
                                 e.v("build_b"),
@@ -120,30 +117,30 @@ public final class T0222ServeExportTest {
                                                 e.p("notes.txt", T0048ExecTest.bytesOf(e, "hi\n"))))))));
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
             var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
-            Compile.CompileResult out =
-                    switch (res) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                            throw new AssertionError("compile failed: " + err.error());
-                    };
+            Compile.CompileResult out = switch (res) {
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                    throw new AssertionError("compile failed: " + result.error());
+            };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             Artifact artifact = out.artifact().optUnwrap();
             var export = ServeExport.exportDescribe(cache, artifact);
             assertTrue(export.optIsSome(), "export not described");
-            assertEquals("editor", export.optUnwrap().typeName().optUnwrap());
+            assertEquals("editor", export.optUnwrap().typeName().orElseThrow());
             assertEquals(
                     new SourceLocal(lib.toString()),
-                    export.optUnwrap().typeSource().optUnwrap());
+                    export.optUnwrap().typeSource().orElseThrow());
             var read = ServeExport.exportRead(cache, artifact, TList.of("files", "main.wasm"));
             switch (read) {
-                case Result.Ok<byte[], String> ok ->
-                    assertArrayEquals(WASM.getBytes(StandardCharsets.UTF_8), ok.value());
-                case Result.Err<byte[], String> err -> throw new AssertionError("read failed: " + err.error());
+                case Result.Ok<byte[], String> result ->
+                    assertArrayEquals(WASM.getBytes(StandardCharsets.UTF_8), result.value());
+                case Result.Err<byte[], String> result -> throw new AssertionError("read failed: " + result.error());
             }
             var missing = ServeExport.exportRead(cache, artifact, TList.of("files", "nope"));
             switch (missing) {
-                case Result.Ok<byte[], String> ok -> throw new AssertionError("read a missing entry");
-                case Result.Err<byte[], String> err -> assertEquals("the dir at /files has no entry nope", err.error());
+                case Result.Ok<byte[], String> result -> throw new AssertionError("read a missing entry");
+                case Result.Err<byte[], String> result ->
+                    assertEquals("the dir at /files has no entry nope", result.error());
             }
             assertEquals(List.of("files", "name", "input", "output"), listOf(cache, artifact, TList.of()));
             assertEquals("Hello", textOf(cache, artifact, TList.of("name")));
@@ -159,14 +156,14 @@ public final class T0222ServeExportTest {
             assertEquals(List.of(), listOf(cache, artifact, TList.of("output", "1", "source")));
             assertEquals(List.of("main.wasm", "notes.txt"), listOf(cache, artifact, TList.of("files")));
             switch (ServeExport.exportList(cache, artifact, TList.of("files", "notes.txt"))) {
-                case Result.Ok<TList<String>, String> ok -> throw new AssertionError("listed a file's parts");
-                case Result.Err<TList<String>, String> err ->
-                    assertEquals("the file at /files/notes.txt has no parts", err.error());
+                case Result.Ok<TList<String>, String> result -> throw new AssertionError("listed a file's parts");
+                case Result.Err<TList<String>, String> result ->
+                    assertEquals("the file at /files/notes.txt has no parts", result.error());
             }
             switch (ServeExport.exportRead(cache, artifact, TList.of("input", "2"))) {
-                case Result.Ok<byte[], String> ok -> throw new AssertionError("read past the list's end");
-                case Result.Err<byte[], String> err ->
-                    assertEquals("the list at /input has 2 elements, not 2", err.error());
+                case Result.Ok<byte[], String> result -> throw new AssertionError("read past the list's end");
+                case Result.Err<byte[], String> result ->
+                    assertEquals("the list at /input has 2 elements, not 2", result.error());
             }
         }
     }

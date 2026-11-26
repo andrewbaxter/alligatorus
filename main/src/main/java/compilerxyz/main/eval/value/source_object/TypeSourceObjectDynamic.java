@@ -105,9 +105,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         var loaderRes = set.install(xx, loc);
         DefinitionSetClassLoader loader;
         switch (loaderRes) {
-            case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
-            case EResult.Failed<DefinitionSetClassLoader> f -> {
-                return f.failedReerr();
+            case EResult.Ok<DefinitionSetClassLoader> result -> loader = result.value();
+            case EResult.Failed<DefinitionSetClassLoader> result -> {
+                return result.failedReerr();
             }
         }
         Object instance;
@@ -255,9 +255,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok ->
-                    EResult.ok(DynUtil.regToValue(ok.value(), new TypeJvmObjectDynamic()));
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result ->
+                    EResult.ok(DynUtil.regToValue(result.value(), new TypeJvmObjectDynamic()));
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IDENTITY).optIsSome()) {
@@ -270,9 +270,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             }
             if (hasTypeImpl) {
                 return switch (DynUtil.valueReg(xx, loc, cv)) {
-                    case EResult.Ok<CodeDynamicReg> ok ->
-                        EResult.ok(DynUtil.regToValue(ok.value(), GenType.dynamicType()));
-                    case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                    case EResult.Ok<CodeDynamicReg> result ->
+                        EResult.ok(DynUtil.regToValue(result.value(), GenType.dynamicType()));
+                    case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                 };
             }
         }
@@ -280,12 +280,12 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             for (var impl : interfaceImpls) {
                 if (impl.interface_.identity.equals(GenTrivialIdentityAspects.CODE_DYN_IDENTITY)) {
                     return switch (DynUtil.valueReg(xx, loc, cv)) {
-                        case EResult.Ok<CodeDynamicReg> ok -> {
+                        case EResult.Ok<CodeDynamicReg> result -> {
                             var b = new JavaBytecodeBuilder(loc);
-                            var out = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET, b.reg(ok.value()));
+                            var out = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET, b.reg(result.value()));
                             yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeCodeDynamic()));
                         }
-                        case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                        case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                     };
                 }
             }
@@ -300,8 +300,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                 }
                 if (resultType != null) {
                     return switch (DynUtil.valueReg(xx, loc, cv)) {
-                        case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(DynUtil.regToValue(ok.value(), resultType));
-                        case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                        case EResult.Ok<CodeDynamicReg> result ->
+                            EResult.ok(DynUtil.regToValue(result.value(), resultType));
+                        case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                     };
                 }
                 return EResult.ok(
@@ -310,9 +311,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.ASPECT_IDENTITY).optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok ->
-                    EResult.ok(DynUtil.regToValue(ok.value(), GenAspect.dynamicType()));
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result ->
+                    EResult.ok(DynUtil.regToValue(result.value(), GenAspect.dynamicType()));
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.err(loc, "Cannot convert " + typeDesc() + " to " + destType.typeDesc());
@@ -485,17 +486,21 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 deps.add(m.exceptionType().optUnwrap());
                             for (var ce : m.capturedExternals()) {
                                 switch (ce) {
-                                    case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
-                                    case ArtifactExternal.Lowered lw -> deps.add(lw.artifact());
-                                    case ArtifactExternal.HostType ht -> deps.add(ht.artifact());
-                                    case ArtifactExternal.HostValue hv -> deps.add(hv.artifact());
-                                    case ArtifactExternal.ExportedData ed -> {
-                                        deps.add(ed.artifact());
-                                        deps.add(ed.type());
+                                    case ArtifactExternal.StageLift artifactExternal ->
+                                        deps.add(artifactExternal.sourceTypeArtifact());
+                                    case ArtifactExternal.Lowered artifactExternal ->
+                                        deps.add(artifactExternal.artifact());
+                                    case ArtifactExternal.HostType artifactExternal ->
+                                        deps.add(artifactExternal.artifact());
+                                    case ArtifactExternal.HostValue artifactExternal ->
+                                        deps.add(artifactExternal.artifact());
+                                    case ArtifactExternal.ExportedData artifactExternal -> {
+                                        deps.add(artifactExternal.artifact());
+                                        deps.add(artifactExternal.type());
                                     }
-                                    case ArtifactExternal.StagedExpr ignored -> {}
-                                    case ArtifactExternal.UniqueRef ignored -> {}
-                                    case ArtifactExternal.Loc ignored -> {}
+                                    case ArtifactExternal.StagedExpr artifactExternal -> {}
+                                    case ArtifactExternal.UniqueRef artifactExternal -> {}
+                                    case ArtifactExternal.Loc artifactExternal -> {}
                                 }
                             }
                         }
@@ -505,134 +510,129 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 deps.add(mi.interfaceMethod());
                                 for (var ce : mi.capturedExternals()) {
                                     switch (ce) {
-                                        case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
-                                        case ArtifactExternal.Lowered lw -> deps.add(lw.artifact());
-                                        case ArtifactExternal.HostType ht -> deps.add(ht.artifact());
-                                        case ArtifactExternal.HostValue hv -> deps.add(hv.artifact());
-                                        case ArtifactExternal.ExportedData ed -> {
-                                            deps.add(ed.artifact());
-                                            deps.add(ed.type());
+                                        case ArtifactExternal.StageLift artifactExternal ->
+                                            deps.add(artifactExternal.sourceTypeArtifact());
+                                        case ArtifactExternal.Lowered artifactExternal ->
+                                            deps.add(artifactExternal.artifact());
+                                        case ArtifactExternal.HostType artifactExternal ->
+                                            deps.add(artifactExternal.artifact());
+                                        case ArtifactExternal.HostValue artifactExternal ->
+                                            deps.add(artifactExternal.artifact());
+                                        case ArtifactExternal.ExportedData artifactExternal -> {
+                                            deps.add(artifactExternal.artifact());
+                                            deps.add(artifactExternal.type());
                                         }
-                                        case ArtifactExternal.StagedExpr ignored -> {}
-                                        case ArtifactExternal.UniqueRef ignored -> {}
-                                        case ArtifactExternal.Loc ignored -> {}
+                                        case ArtifactExternal.StagedExpr artifactExternal -> {}
+                                        case ArtifactExternal.UniqueRef artifactExternal -> {}
+                                        case ArtifactExternal.Loc artifactExternal -> {}
                                     }
                                 }
                             }
                         }
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
-                            var defSetVal =
-                                    switch (defSetAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeTypeSourceObjectConst::finalizer defSet artifact: "
-                                                            + f.failedErrors());
-                                    };
+                            var defSetVal = switch (defSetAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeTypeSourceObjectConst::finalizer defSet artifact: "
+                                                    + result.failedErrors());
+                            };
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             dt.initSetReflectively(set);
                             dt.setId = set.defSetId;
                             var underlyingRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                     xx2, loc2, body.underlyingType());
-                            var underlyingVal =
-                                    switch (underlyingRes) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeTypeSourceObjectConst::finalizer underlying type: "
-                                                            + f.failedErrors());
-                                    };
+                            var underlyingVal = switch (underlyingRes) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeTypeSourceObjectConst::finalizer underlying type: "
+                                                    + result.failedErrors());
+                            };
                             dt.underlyingType = Opt.some(underlyingVal);
                             var bodyMethodsIt = body.methods().iterator();
                             for (var md : dt.methods) {
                                 var sm = bodyMethodsIt.next();
                                 var argRes =
                                         ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, sm.argType());
-                                var argVal =
-                                        switch (argRes) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
-                                                throw new IllegalStateException(
-                                                        "TypeTypeSourceObjectConst::finalizer method arg type: "
-                                                                + f.failedErrors());
-                                        };
+                                var argVal = switch (argRes) {
+                                    case EResult.Ok<Type> result -> result.value();
+                                    case EResult.Failed<Type> result ->
+                                        throw new IllegalStateException(
+                                                "TypeTypeSourceObjectConst::finalizer method arg type: "
+                                                        + result.failedErrors());
+                                };
                                 md.argType = Opt.some(argVal);
                                 if (sm.retType().optIsSome()) {
                                     var retRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, sm.retType().optUnwrap());
-                                    var retVal =
-                                            switch (retRes) {
-                                                case EResult.Ok<Type> ok -> ok.value();
-                                                case EResult.Failed<Type> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeTypeSourceObjectConst::finalizer method ret type: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var retVal = switch (retRes) {
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeTypeSourceObjectConst::finalizer method ret type: "
+                                                            + result.failedErrors());
+                                    };
                                     md.retType = Opt.some(retVal);
                                 }
                                 if (sm.exceptionType().optIsSome()) {
                                     var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, sm.exceptionType().optUnwrap());
-                                    var excVal =
-                                            switch (excRes) {
-                                                case EResult.Ok<Type> ok -> ok.value();
-                                                case EResult.Failed<Type> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeTypeSourceObjectConst::finalizer method exception type: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var excVal = switch (excRes) {
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeTypeSourceObjectConst::finalizer method exception type: "
+                                                            + result.failedErrors());
+                                    };
                                     md.exceptionType = Opt.some(excVal);
                                 }
                                 var extRes = ExternalCodec.importExternals(xx2, loc2, sm.capturedExternals());
-                                var extVal =
-                                        switch (extRes) {
-                                            case EResult.Ok<TList<EvalContext.ExternalEntry>> ok -> ok.value();
-                                            case EResult.Failed<TList<EvalContext.ExternalEntry>> f ->
-                                                throw new IllegalStateException(
-                                                        "TypeTypeSourceObjectConst::finalizer method externals: "
-                                                                + f.failedErrors());
-                                        };
+                                var extVal = switch (extRes) {
+                                    case EResult.Ok<TList<EvalContext.ExternalEntry>> result -> result.value();
+                                    case EResult.Failed<TList<EvalContext.ExternalEntry>> result ->
+                                        throw new IllegalStateException(
+                                                "TypeTypeSourceObjectConst::finalizer method externals: "
+                                                        + result.failedErrors());
+                                };
                                 md.capturedExternals.addAll(extVal);
                             }
                             for (var impl : body.interfaceImpls()) {
                                 var ifaceAny =
                                         ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, impl.iface());
-                                var ifaceVal =
-                                        switch (ifaceAny) {
-                                            case EResult.Ok<Object> ok -> ok.value();
-                                            case EResult.Failed<Object> f ->
-                                                throw new IllegalStateException(
-                                                        "TypeTypeSourceObjectConst::finalizer iface artifact: "
-                                                                + f.failedErrors());
-                                        };
+                                var ifaceVal = switch (ifaceAny) {
+                                    case EResult.Ok<Object> result -> result.value();
+                                    case EResult.Failed<Object> result ->
+                                        throw new IllegalStateException(
+                                                "TypeTypeSourceObjectConst::finalizer iface artifact: "
+                                                        + result.failedErrors());
+                                };
                                 var iface = MustCast.mustCast(TypeSourceInterfaceDynamic.class, ifaceVal)
                                         .cell();
                                 var implData = new SourceObjectInterfaceImplData(iface);
                                 for (var mi : impl.methodImpls()) {
                                     var methodAny = ArtifactSupport.independentFinalizeImportArtifact(
                                             xx2, loc2, mi.interfaceMethod());
-                                    var methodVal =
-                                            switch (methodAny) {
-                                                case EResult.Ok<Object> ok -> ok.value();
-                                                case EResult.Failed<Object> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeTypeSourceObjectConst::finalizer iface method artifact: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var methodVal = switch (methodAny) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeTypeSourceObjectConst::finalizer iface method artifact: "
+                                                            + result.failedErrors());
+                                    };
                                     var mid = new SourceObjectInterfaceMethodImplData(
                                             MustCast.mustCast(TypeInterfaceMethodDynamic.class, methodVal)
                                                     .method(),
                                             mi.jvmMethodName());
                                     var extRes = ExternalCodec.importExternals(xx2, loc2, mi.capturedExternals());
-                                    var extVal =
-                                            switch (extRes) {
-                                                case EResult.Ok<TList<EvalContext.ExternalEntry>> ok -> ok.value();
-                                                case EResult.Failed<TList<EvalContext.ExternalEntry>> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeTypeSourceObjectConst::finalizer iface method externals: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var extVal = switch (extRes) {
+                                        case EResult.Ok<TList<EvalContext.ExternalEntry>> result -> result.value();
+                                        case EResult.Failed<TList<EvalContext.ExternalEntry>> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeTypeSourceObjectConst::finalizer iface method externals: "
+                                                            + result.failedErrors());
+                                    };
                                     mid.capturedExternals.addAll(extVal);
                                     implData.methodImpls.add(mid);
                                 }

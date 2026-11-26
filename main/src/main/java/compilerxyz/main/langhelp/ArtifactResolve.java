@@ -19,21 +19,24 @@ public final class ArtifactResolve {
 
     public static Result<ArtifactBody, String> artifactResolveBody(Artifacts artifacts, Artifact artifact) {
         return switch (artifact) {
-            case Artifact.Inline b -> Result.ok(b.body());
-            case Artifact.Ref r -> {
-                var got = artifacts.artifactsGet(r.id());
-                yield got.optIsSome() ? Result.ok(got.optUnwrap()) : Result.err("Unknown artifact: " + r.id());
+            case Artifact.Inline artifactVariant -> Result.ok(artifactVariant.body());
+            case Artifact.Ref artifactVariant -> {
+                var got = artifacts.artifactsGet(artifactVariant.id());
+                yield got.optIsSome()
+                        ? Result.ok(got.optUnwrap())
+                        : Result.err("Unknown artifact: " + artifactVariant.id());
             }
         };
     }
 
     public static Result<ExporterRoot, String> artifactResolveExporter(ArtifactBody body) {
         return switch (body.exporter()) {
-            case ArtifactBodyExporter.Root ignored -> Result.ok(ExporterRoot.ROOT);
-            case ArtifactBodyExporter.SourceRef sr -> Result.err("artifact exported by a source exporter");
-            case ArtifactBodyExporter.Body inner -> {
+            case ArtifactBodyExporter.Root artifactBodyExporter -> Result.ok(ExporterRoot.ROOT);
+            case ArtifactBodyExporter.SourceRef artifactBodyExporter ->
+                Result.err("artifact exported by a source exporter");
+            case ArtifactBodyExporter.Body artifactBodyExporter -> {
                 String tagValue;
-                switch (inner.inner().data()) {
+                switch (artifactBodyExporter.inner().data()) {
                     case JsonValueString tag -> tagValue = tag.value();
                     default -> {
                         yield Result.err("artifact exporter tag is not a string");
@@ -50,16 +53,16 @@ public final class ArtifactResolve {
             Artifacts artifacts, Artifact artifact, ExporterRoot marker, String what) {
         ArtifactBody outer;
         switch (artifactResolveBody(artifacts, artifact)) {
-            case Result.Ok<ArtifactBody, String> ok -> outer = ok.value();
-            case Result.Err<ArtifactBody, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ArtifactBody, String> result -> outer = result.value();
+            case Result.Err<ArtifactBody, String> result -> {
+                return Result.err(result.error());
             }
         }
         ExporterRoot outerExporter;
         switch (artifactResolveExporter(outer)) {
-            case Result.Ok<ExporterRoot, String> ok -> outerExporter = ok.value();
-            case Result.Err<ExporterRoot, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ExporterRoot, String> result -> outerExporter = result.value();
+            case Result.Err<ExporterRoot, String> result -> {
+                return Result.err(result.error());
             }
         }
         if (outerExporter != ExporterRoot.OBJECT_CONST) {
@@ -73,16 +76,16 @@ public final class ArtifactResolve {
         }
         ArtifactBody data;
         switch (artifactResolveBody(artifacts, object.data())) {
-            case Result.Ok<ArtifactBody, String> ok -> data = ok.value();
-            case Result.Err<ArtifactBody, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ArtifactBody, String> result -> data = result.value();
+            case Result.Err<ArtifactBody, String> result -> {
+                return Result.err(result.error());
             }
         }
         ExporterRoot dataExporter;
         switch (artifactResolveExporter(data)) {
-            case Result.Ok<ExporterRoot, String> ok -> dataExporter = ok.value();
-            case Result.Err<ExporterRoot, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ExporterRoot, String> result -> dataExporter = result.value();
+            case Result.Err<ExporterRoot, String> result -> {
+                return Result.err(result.error());
             }
         }
         if (dataExporter != marker) {
@@ -94,9 +97,9 @@ public final class ArtifactResolve {
     public static Result<App, String> artifactResolveApp(Artifacts artifacts, Artifact artifact) {
         ArtifactBody data;
         switch (artifactResolveMarker(artifacts, artifact, ExporterRoot.APP, "an app")) {
-            case Result.Ok<ArtifactBody, String> ok -> data = ok.value();
-            case Result.Err<ArtifactBody, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ArtifactBody, String> result -> data = result.value();
+            case Result.Err<ArtifactBody, String> result -> {
+                return Result.err(result.error());
             }
         }
         try {
@@ -109,9 +112,9 @@ public final class ArtifactResolve {
     public static Result<Dir, String> artifactResolveDir(Artifacts artifacts, Artifact artifact) {
         ArtifactBody data;
         switch (artifactResolveMarker(artifacts, artifact, ExporterRoot.DIR, "a dir")) {
-            case Result.Ok<ArtifactBody, String> ok -> data = ok.value();
-            case Result.Err<ArtifactBody, String> err -> {
-                return Result.err(err.error());
+            case Result.Ok<ArtifactBody, String> result -> data = result.value();
+            case Result.Err<ArtifactBody, String> result -> {
+                return Result.err(result.error());
             }
         }
         try {

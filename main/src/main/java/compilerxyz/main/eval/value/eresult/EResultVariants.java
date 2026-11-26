@@ -30,9 +30,9 @@ final class EResultVariants {
         var registerType = TypeForms.registerForm(xx, elementType);
         AspectDynamic elemDyn;
         switch (GenAspectDynamic.get(xx, loc, registerType)) {
-            case EResult.Ok<AspectDynamic> ok -> elemDyn = ok.value();
-            case EResult.Failed<AspectDynamic> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<AspectDynamic> result -> elemDyn = result.value();
+            case EResult.Failed<AspectDynamic> result -> {
+                return result.failedReerr();
             }
         }
         var elemDesc = elemDyn.aspectDynamicJvmClass(xx);

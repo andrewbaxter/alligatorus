@@ -87,9 +87,9 @@ public record TypeNumericConvertDynamic(NumericKind kind, TypeNumericConvertDyna
                 other,
                 GenTrivialIdentityAspects.TYPE_NUMERIC_CONVERT_DYNAMIC_IDENTITY,
                 TypeNumericConvertDynamic.class)) {
-            case Opt.Some<TypeNumericConvertDynamic> o ->
-                o.value().kind() == kind && o.value().conversion() == conversion;
-            case Opt.None<TypeNumericConvertDynamic> ignored -> false;
+            case Opt.Some<TypeNumericConvertDynamic> opt ->
+                opt.value().kind() == kind && opt.value().conversion() == conversion;
+            case Opt.None<TypeNumericConvertDynamic> opt -> false;
         };
     }
 

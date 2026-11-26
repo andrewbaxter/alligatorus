@@ -32,9 +32,9 @@ public final class T0050IntsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok0 -> resOk = ok0;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                assertTrue(false, () -> "compile failed: " + err);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + result);
                 return;
             }
         }
@@ -61,46 +61,27 @@ public final class T0050IntsTest {
                                                         mb.str("maybe add 7"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("builder"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.typesInt()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesInt())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.ifOf(
-                                                                                                TList.of(
-                                                                                                        new TestMb
-                                                                                                                .Branch(
-                                                                                                                mb
-                                                                                                                        .operatorLt(
-                                                                                                                                mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "arg"),
-                                                                                                                                mb
-                                                                                                                                        .num(
-                                                                                                                                                5.0)),
-                                                                                                                mb.set(
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "arg"),
-                                                                                                                        mb
-                                                                                                                                .operatorAdd(
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "arg"),
-                                                                                                                                        mb
-                                                                                                                                                .num(
-                                                                                                                                                        7.0))))),
-                                                                                                Opt.none()),
-                                                                                        mb.return_(
-                                                                                                mb.scopeUse("arg"))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.typesInt()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesInt())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(
+                                                                        mb.ifOf(
+                                                                                TList.of(new TestMb.Branch(
+                                                                                        mb.operatorLt(
+                                                                                                mb.scopeUse("arg"),
+                                                                                                mb.num(5.0)),
+                                                                                        mb.set(
+                                                                                                mb.scopeUse("arg"),
+                                                                                                mb.operatorAdd(
+                                                                                                        mb.scopeUse(
+                                                                                                                "arg"),
+                                                                                                        mb.num(7.0))))),
+                                                                                Opt.none()),
+                                                                        mb.return_(mb.scopeUse("arg"))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.field(mb.scopeUse("builder"), mb.str("func")))))),
                         mb.call(
@@ -112,9 +93,9 @@ public final class T0050IntsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok0 -> resOk = ok0;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                assertTrue(false, () -> "compile failed: " + err);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + result);
                 return;
             }
         }

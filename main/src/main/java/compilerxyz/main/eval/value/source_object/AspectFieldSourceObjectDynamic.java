@@ -62,9 +62,9 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         var slotsRes = DynUtil.argSignatureSlots(xx, argType);
         TList<DynUtil.ArgSignatureSlot> slots;
         switch (slotsRes) {
-            case EResult.Ok<TList<DynUtil.ArgSignatureSlot>> ok -> slots = ok.value();
-            case EResult.Failed<TList<DynUtil.ArgSignatureSlot>> f -> {
-                return f.failedReerr();
+            case EResult.Ok<TList<DynUtil.ArgSignatureSlot>> result -> slots = result.value();
+            case EResult.Failed<TList<DynUtil.ArgSignatureSlot>> result -> {
+                return result.failedReerr();
             }
         }
         var argDescs = new TList<JavaDataDescriptor>(slots.size());

@@ -23,8 +23,8 @@ record ReinterpretArgs(CodeDynamicReg value, Type targetType, JavaDataDescriptor
             ExprContext xx, QExprId loc, String name, String shape, CodeValue argument) {
         Opt.Some<Value> argSome;
         switch (argument.value()) {
-            case Opt.Some<Value> s -> argSome = s;
-            case Opt.None<Value> ignored -> {
+            case Opt.Some<Value> opt -> argSome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, name + ": argument must have a compile-time value (a " + shape + " tuple)");
             }
         }
@@ -36,8 +36,8 @@ record ReinterpretArgs(CodeDynamicReg value, Type targetType, JavaDataDescriptor
         var erb = new Erb(loc);
         Opt.Some<Value> typeSome;
         switch (typeCv.value()) {
-            case Opt.Some<Value> s -> typeSome = s;
-            case Opt.None<Value> ignored -> {
+            case Opt.Some<Value> opt -> typeSome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, name + ": type must be constant");
             }
         }

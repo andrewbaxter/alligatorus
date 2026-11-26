@@ -76,8 +76,9 @@ public record TypeStringMethodDynamic(String methodName) implements Aspect, Type
                 other,
                 GenTrivialIdentityAspects.TYPE_STRING_METHOD_DYNAMIC_IDENTITY,
                 TypeStringMethodDynamic.class)) {
-            case Opt.Some<TypeStringMethodDynamic> o -> o.value().methodName().equals(methodName);
-            case Opt.None<TypeStringMethodDynamic> ignored -> false;
+            case Opt.Some<TypeStringMethodDynamic> opt ->
+                opt.value().methodName().equals(methodName);
+            case Opt.None<TypeStringMethodDynamic> opt -> false;
         };
     }
 

@@ -26,17 +26,16 @@ public final class T0049AppTest {
     static App compileApp(Path cacheDir, Path entry) {
         try (var cache = new CacheReal(cacheDir)) {
             var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
-            Compile.CompileResult out =
-                    switch (res) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                            throw new AssertionError("compile failed: " + err.error());
-                    };
+            Compile.CompileResult out = switch (res) {
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                    throw new AssertionError("compile failed: " + result.error());
+            };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             return switch (ArtifactResolve.artifactResolveApp(
                     cache, out.artifact().optUnwrap())) {
-                case Result.Ok<App, String> ok -> ok.value();
-                case Result.Err<App, String> err -> throw new AssertionError("not an app: " + err.error());
+                case Result.Ok<App, String> result -> result.value();
+                case Result.Err<App, String> result -> throw new AssertionError("not an app: " + result.error());
             };
         }
     }

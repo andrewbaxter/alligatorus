@@ -82,9 +82,9 @@ public record TypeTypeMap<K extends Type, V extends Type>(TypeMapDynamic<K, V> t
             var tt = MustCast.mustCast(TypeTypeMap.class, self);
             Artifact held;
             switch (Exporters.exportType(xx, loc, tt.type)) {
-                case EResult.Ok<Artifact> ok -> held = ok.value();
-                case EResult.Failed<Artifact> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Artifact> result -> held = result.value();
+                case EResult.Failed<Artifact> result -> {
+                    return result.failedReerr();
                 }
             }
             var body = new ArtifactTypeOfType(held);
@@ -102,9 +102,9 @@ public record TypeTypeMap<K extends Type, V extends Type>(TypeMapDynamic<K, V> t
             }
             Object heldObject;
             switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> ok -> heldObject = ok.value();
-                case EResult.Failed<Object> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Object> result -> heldObject = result.value();
+                case EResult.Failed<Object> result -> {
+                    return result.failedReerr();
                 }
             }
             TypeMapDynamic<Type, Type> held = MustCast.mustCast(TypeMapDynamic.class, heldObject);

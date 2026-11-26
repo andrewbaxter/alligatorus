@@ -48,8 +48,8 @@ public final class InterfaceCell {
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static st -> staticSrc = st;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(type.typeDesc() + "::ofBuiltin: missing static aspect source");
         }
         if (type.interfaceRepresented().optIsNone()) {
@@ -64,56 +64,56 @@ public final class InterfaceCell {
 
     public InterfaceBuilding building() {
         return switch (state) {
-            case State.Building b -> b.building();
-            case State.Frozen f ->
+            case State.Building stateVariant -> stateVariant.building();
+            case State.Frozen stateVariant ->
                 throw new IllegalStateException("InterfaceCell::building: interface is already finished");
         };
     }
 
     public InterfaceData frozen() {
         return switch (state) {
-            case State.Building b ->
+            case State.Building stateVariant ->
                 throw new IllegalStateException("InterfaceCell::frozen: interface definition set is not finished");
-            case State.Frozen f -> f.data();
+            case State.Frozen stateVariant -> stateVariant.data();
         };
     }
 
     public void markImplemented() {
         switch (state) {
-            case State.Building b -> b.building().implemented = true;
-            case State.Frozen f -> {}
+            case State.Building stateVariant -> stateVariant.building().implemented = true;
+            case State.Frozen stateVariant -> {}
         }
     }
 
     public void freeze(InterfaceData data) {
         switch (state) {
-            case State.Building b -> state = new State.Frozen(data);
-            case State.Frozen f -> throw new IllegalStateException("InterfaceCell::freeze: already frozen");
+            case State.Building stateVariant -> state = new State.Frozen(data);
+            case State.Frozen stateVariant -> throw new IllegalStateException("InterfaceCell::freeze: already frozen");
         }
     }
 
     public boolean isAspect() {
         return switch (state) {
-            case State.Building b -> b.building().isAspect;
-            case State.Frozen f -> f.data().isAspect;
+            case State.Building stateVariant -> stateVariant.building().isAspect;
+            case State.Frozen stateVariant -> stateVariant.data().isAspect;
         };
     }
 
     public Opt<Unique> aspectId() {
         return switch (state) {
-            case State.Building b -> b.building().aspectId;
-            case State.Frozen f -> f.data().aspectId;
+            case State.Building stateVariant -> stateVariant.building().aspectId;
+            case State.Frozen stateVariant -> stateVariant.data().aspectId;
         };
     }
 
     public TList<ConstKey> methodKeys() {
         var out = new TList<ConstKey>();
         switch (state) {
-            case State.Building b -> {
-                for (var m : b.building().methods) out.add(m.key);
+            case State.Building stateVariant -> {
+                for (var m : stateVariant.building().methods) out.add(m.key);
             }
-            case State.Frozen f -> {
-                for (var m : f.data().methods) out.add(m.key);
+            case State.Frozen stateVariant -> {
+                for (var m : stateVariant.data().methods) out.add(m.key);
             }
         }
         return out;
@@ -121,15 +121,15 @@ public final class InterfaceCell {
 
     public Opt<InterfaceData> frozenOpt() {
         return switch (state) {
-            case State.Building b -> Opt.none();
-            case State.Frozen f -> Opt.some(f.data());
+            case State.Building stateVariant -> Opt.none();
+            case State.Frozen stateVariant -> Opt.some(stateVariant.data());
         };
     }
 
     public Opt<String> description() {
         return switch (state) {
-            case State.Building b -> b.building().description;
-            case State.Frozen f -> f.data().description;
+            case State.Building stateVariant -> stateVariant.building().description;
+            case State.Frozen stateVariant -> stateVariant.data().description;
         };
     }
 

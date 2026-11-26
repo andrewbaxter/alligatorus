@@ -117,8 +117,8 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var dynRes = new ConvertSourceObjectConst(this).convertToDynamic(xx, loc, cv);
         return switch (dynRes) {
-            case EResult.Ok<CodeValue> ok -> dynamic.typeCastTo(xx, loc, ok.value(), destType);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> dynamic.typeCastTo(xx, loc, result.value(), destType);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
@@ -134,10 +134,10 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
             var type = MustCast.mustCast(TypeSourceObjectConst.class, self);
             var dynamicArtRes = Exporters.exportType(xx, loc, type.dynamic);
             return switch (dynamicArtRes) {
-                case EResult.Ok<Artifact> ok ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactSourceObjectConstTypeCodec.toValue(
-                            new ArtifactSourceObjectConstType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                            new ArtifactSourceObjectConstType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -153,9 +153,10 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
             }
             var dynamicRes = ArtifactSupport.importArtifact(xx, loc, body.dynamic());
             return switch (dynamicRes) {
-                case EResult.Ok<Object> ok ->
-                    EResult.ok(new TypeSourceObjectConst(MustCast.mustCast(TypeSourceObjectDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new TypeSourceObjectConst(
+                            MustCast.mustCast(TypeSourceObjectDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

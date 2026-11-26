@@ -23,11 +23,11 @@ public record ArtifactExporterArrayConstPacked<T extends Type>(TypeArrayConst<T>
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             return switch (Exporters.exportType(xx, loc, type.elementType)) {
-                case EResult.Ok<Artifact> ok -> {
-                    var body = new ArtifactArrayValuePacked(ok.value(), JavaDataPack.packArray(descriptor, self));
+                case EResult.Ok<Artifact> result -> {
+                    var body = new ArtifactArrayValuePacked(result.value(), JavaDataPack.packArray(descriptor, self));
                     yield EResult.ok(ExporterRoot.ARRAY_CONST_PACKED.body(ArtifactArrayValuePackedCodec.toValue(body)));
                 }
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         });
     }

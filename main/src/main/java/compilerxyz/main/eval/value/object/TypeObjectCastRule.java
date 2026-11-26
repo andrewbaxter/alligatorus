@@ -40,9 +40,9 @@ public sealed interface TypeObjectCastRule {
         public EResult<CodeValue> typeObjectCastRuleApply(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
             CodeDynamicReg source;
             switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> source = ok.value();
-                case EResult.Failed<CodeDynamicReg> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> source = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var b = new JavaBytecodeBuilder(loc);

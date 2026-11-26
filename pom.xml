@@ -25,11 +25,12 @@
         <errorprone.version>2.36.0</errorprone.version>
         <nullaway.version>0.12.4</nullaway.version>
         <javapoet.version>1.13.0</javapoet.version>
-        <palantir.version>2.57.0</palantir.version>
-        <spotless.version>2.44.5</spotless.version>
+        <openjavaformat.version>21.1.1</openjavaformat.version>
+        <spotless.version>3.12.0</spotless.version>
         <javaparser.version>3.26.4</javaparser.version>
         <asm.version>9.7</asm.version>
         <gson.version>2.10.1</gson.version>
+        <jackson.version>2.23.0</jackson.version>
         <caffeine.version>3.1.8</caffeine.version>
         <pcollections.version>4.0.2</pcollections.version>
         <sqlite.version>3.45.3.0</sqlite.version>
@@ -52,9 +53,9 @@
                 <version>${javapoet.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.palantir.javaformat</groupId>
-                <artifactId>palantir-java-format</artifactId>
-                <version>${palantir.version}</version>
+                <groupId>dev.openjavaformat</groupId>
+                <artifactId>open-java-format</artifactId>
+                <version>${openjavaformat.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.javaparser</groupId>
@@ -85,6 +86,11 @@
                 <groupId>com.google.code.gson</groupId>
                 <artifactId>gson</artifactId>
                 <version>${gson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.ben-manes.caffeine</groupId>
@@ -147,7 +153,8 @@
                 <configuration>
                     <java>
                         <palantirJavaFormat>
-                            <version>${palantir.version}</version>
+                            <groupArtifact>dev.openjavaformat:open-java-format</groupArtifact>
+                            <version>${openjavaformat.version}</version>
                         </palantirJavaFormat>
                     </java>
                 </configuration>
@@ -204,11 +211,6 @@
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>build-helper-maven-plugin</artifactId>
                     <version>3.5.0</version>
-                </plugin>
-                <plugin>
-                    <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-shade-plugin</artifactId>
-                    <version>3.6.0</version>
                 </plugin>
             </plugins>
         </pluginManagement>

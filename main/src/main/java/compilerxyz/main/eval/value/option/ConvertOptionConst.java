@@ -25,15 +25,14 @@ public record ConvertOptionConst<T extends Type>(TypeOptionConst<T> type) {
         var elementType = TypeForms.registerForm(xx, dynamic.optionDynamicElementType());
         var data = MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
                 .data();
-        Opt<Object> payload =
-                switch (dynamic) {
-                    case TypeOptionSpecializedDynamic<?> spec ->
-                        MustCast.mustCast(OptionStore.class, data).optionStoreBoxed();
-                    case TypeOptionDynamic<?> boxed -> {
-                        var opt = MustCast.mustCast(Opt.class, data);
-                        yield opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
-                    }
-                };
+        Opt<Object> payload = switch (dynamic) {
+            case TypeOptionSpecializedDynamic<?> optionDynamic ->
+                MustCast.mustCast(OptionStore.class, data).optionStoreBoxed();
+            case TypeOptionDynamic<?> optionDynamic -> {
+                var opt = MustCast.mustCast(Opt.class, data);
+                yield opt.optIsSome() ? Opt.some(opt.optUnwrap()) : Opt.none();
+            }
+        };
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
@@ -41,9 +40,9 @@ public record ConvertOptionConst<T extends Type>(TypeOptionConst<T> type) {
         if (payload.optIsSome()) {
             CodeDynamicReg payloadDyn;
             switch (ConstHost.elementRegister(xx, loc, elementType, payload.optUnwrap())) {
-                case EResult.Ok<CodeDynamicReg> ok -> payloadDyn = ok.value();
-                case EResult.Failed<CodeDynamicReg> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> payloadDyn = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             payloadReg = Opt.some(b.reg(payloadDyn));

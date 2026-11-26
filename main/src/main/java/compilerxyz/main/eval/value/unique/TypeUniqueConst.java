@@ -49,20 +49,20 @@ public record TypeUniqueConst() implements Aspect, Type {
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             return switch (data) {
-                case JsonValueObject obj ->
-                    switch (TypeUniqueDynamic.decodeUnique(loc, obj)) {
-                        case EResult.Ok<Unique> ok -> EResult.ok(ok.value());
-                        case EResult.Failed<Unique> f -> f.failedReerr();
+                case JsonValueObject json ->
+                    switch (TypeUniqueDynamic.decodeUnique(loc, json)) {
+                        case EResult.Ok<Unique> result -> EResult.ok(result.value());
+                        case EResult.Failed<Unique> result -> result.failedReerr();
                     };
-                case JsonValueNull ignored ->
+                case JsonValueNull json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueBoolean b ->
+                case JsonValueBoolean json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueNumber n ->
+                case JsonValueNumber json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueString s ->
+                case JsonValueString json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueArray a ->
+                case JsonValueArray json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
             };
         }

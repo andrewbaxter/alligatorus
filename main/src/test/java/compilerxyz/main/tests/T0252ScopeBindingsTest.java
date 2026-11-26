@@ -124,7 +124,7 @@ public final class T0252ScopeBindingsTest {
                 mb,
                 classify,
                 "use",
-                mb.return_(mb.eresultCveOk(mb.call(mb.builtin("eval", "codevalue_no_value"), logCode))));
+                mb.return_(mb.eresultCveOk(mb.call(mb.builtin("eval", "code_value_no_value"), logCode))));
         var drop = scan(
                 mb,
                 classify,
@@ -164,12 +164,11 @@ public final class T0252ScopeBindingsTest {
                                                                 mb.typesMap(),
                                                                 mb.tupleOf(mb.typesConstkey(), mb.typesExpr())),
                                                         mb.str("new")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("use", mb.stage(use)),
-                                                                new TestMb.RecordPair("drop", mb.stage(drop)),
-                                                                new TestMb.RecordPair("fork", mb.stage(fork)),
-                                                                new TestMb.RecordPair("merge", mb.stage(merge))))))))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("use", mb.stage(use)),
+                                                        new TestMb.RecordPair("drop", mb.stage(drop)),
+                                                        new TestMb.RecordPair("fork", mb.stage(fork)),
+                                                        new TestMb.RecordPair("merge", mb.stage(merge))))))))),
                 mb.call(mb.field(mb.scopeUse("sd"), mb.str("finish")), mb.tupleOf()));
         var probeBind = mb.seqOf(mb.return_(eresultOk(
                 mb,

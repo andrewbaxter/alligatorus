@@ -35,9 +35,9 @@ public record AspectFunctionSourceUnionNewDynamic(TypeSourceUnionNewDynamic type
         var underlyingRes = DynUtil.materialize(xx, loc, underlyingType, argument);
         CodeDynamicReg underlying;
         switch (underlyingRes) {
-            case EResult.Ok<CodeDynamicReg> ok -> underlying = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> underlying = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         Type resultType = type.type().withActiveVariants(TList.of(type.variantIndex()));

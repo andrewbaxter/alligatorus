@@ -27,9 +27,9 @@ public record AspectFieldOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
         if (ck.equals(VALUE) || ck.equals(IS_SOME)) {
             CodeDynamicReg selfDyn;
             switch (DynUtil.valueReg(xx, loc, self)) {
-                case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-                case EResult.Failed<CodeDynamicReg> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             var b = new JavaBytecodeBuilder(loc);
