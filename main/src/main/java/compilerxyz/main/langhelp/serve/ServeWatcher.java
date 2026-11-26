@@ -19,17 +19,18 @@ public final class ServeWatcher implements AutoCloseable {
         record Changed(Path path) implements Change {}
 
         record Deleted(Path path) implements Change {}
+
+        record Overflow() implements Change {}
     }
 
-    private final Path root;
     private final WatchService service;
     private final Object pendingLock = new Object();
     private final LinkedHashMap<Path, Long> pending = new LinkedHashMap<>();
+    private boolean overflowed = false;
 
     private final Thread thread;
 
     public ServeWatcher(Path root) {
-        this.root = root;
         try {
             service = root.getFileSystem().newWatchService();
             registerTree(root);
@@ -48,7 +49,10 @@ public final class ServeWatcher implements AutoCloseable {
                         var dir = (Path) key.watchable();
                         for (var event : key.pollEvents()) {
                             if (event.kind().name().equals(StandardWatchEventKinds.OVERFLOW.name())) {
-                                for (var module : watcherModules()) touch(module);
+                                synchronized (pendingLock) {
+                                    overflowed = true;
+                                    pendingLock.notifyAll();
+                                }
                                 continue;
                             }
                             var path = dir.resolve((Path) event.context());
@@ -59,8 +63,12 @@ public final class ServeWatcher implements AutoCloseable {
                                 } catch (IOException e) {
                                     throw new RuntimeException("ServeWatcher: cannot watch " + path, e);
                                 }
-                                for (var module : watcherModules()) {
-                                    if (module.startsWith(path)) touch(module);
+                                try (Stream<Path> walk = Files.walk(path)) {
+                                    for (var file : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+                                        if (CacheReal.isModulePath(file.toString())) touch(file);
+                                    }
+                                } catch (IOException e) {
+                                    throw new RuntimeException("ServeWatcher: cannot list " + path, e);
                                 }
                                 continue;
                             }
@@ -86,18 +94,6 @@ public final class ServeWatcher implements AutoCloseable {
         }
     }
 
-    public TList<Path> watcherModules() {
-        var out = new TList<Path>();
-        try (Stream<Path> walk = Files.walk(root)) {
-            for (var file : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
-                if (CacheReal.isModulePath(file.toString())) out.add(file);
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("ServeWatcher: cannot list " + root, e);
-        }
-        return out;
-    }
-
     private void touch(Path path) {
         synchronized (pendingLock) {
             pending.put(path, System.currentTimeMillis());
@@ -105,27 +101,31 @@ public final class ServeWatcher implements AutoCloseable {
         }
     }
 
-    public TList<Change> watcherDrain(boolean wait) {
+    private TList<Change> changesDue(long now, boolean all) {
+        var out = new TList<Change>();
+        if (overflowed) {
+            overflowed = false;
+            pending.clear();
+            out.add(new Change.Overflow());
+        }
+        var it = pending.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (!all && e.getValue() + DEBOUNCE_MS > now) continue;
+            out.add(Files.isRegularFile(e.getKey()) ? new Change.Changed(e.getKey()) : new Change.Deleted(e.getKey()));
+            it.remove();
+        }
+        return out;
+    }
+
+    public TList<Change> watcherDrain() {
         synchronized (pendingLock) {
             while (true) {
                 var now = System.currentTimeMillis();
-                var out = new TList<Change>();
+                var out = changesDue(now, false);
+                if (!out.isEmpty()) return out;
                 long soonest = Long.MAX_VALUE;
-                var it = pending.entrySet().iterator();
-                while (it.hasNext()) {
-                    var e = it.next();
-                    var due = e.getValue() + DEBOUNCE_MS;
-                    if (due <= now) {
-                        out.add(
-                                Files.isRegularFile(e.getKey())
-                                        ? new Change.Changed(e.getKey())
-                                        : new Change.Deleted(e.getKey()));
-                        it.remove();
-                    } else {
-                        soonest = Math.min(soonest, due);
-                    }
-                }
-                if (!out.isEmpty() || !wait) return out;
+                for (var stamp : pending.values()) soonest = Math.min(soonest, stamp + DEBOUNCE_MS);
                 try {
                     if (soonest == Long.MAX_VALUE) {
                         pendingLock.wait();
@@ -137,6 +137,12 @@ public final class ServeWatcher implements AutoCloseable {
                     return out;
                 }
             }
+        }
+    }
+
+    public TList<Change> watcherFlush() {
+        synchronized (pendingLock) {
+            return changesDue(System.currentTimeMillis(), true);
         }
     }
 

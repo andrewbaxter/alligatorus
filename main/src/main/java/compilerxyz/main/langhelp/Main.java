@@ -171,7 +171,7 @@ public final class Main {
                 var pump = new Thread(
                         () -> {
                             while (true) {
-                                var changes = watcher.watcherDrain(true);
+                                var changes = watcher.watcherDrain();
                                 if (changes.isEmpty()) return;
                                 compiler.compilerPost(new ServeCompiler.Job.Changes(changes));
                             }

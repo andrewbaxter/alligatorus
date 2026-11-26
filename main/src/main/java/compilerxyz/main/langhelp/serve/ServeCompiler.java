@@ -28,17 +28,21 @@ import compilerxyz.main.langserver.FileState;
 import compilerxyz.main.langserver.Location;
 import compilerxyz.main.langserver.Log;
 import compilerxyz.main.langserver.Related;
+import compilerxyz.main.langserver.RequestExportList;
 import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
+import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
 import compilerxyz.main.langserver.Response;
+import compilerxyz.main.langserver.ResponseExportList;
 import compilerxyz.main.langserver.ResponseExportRead;
 import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
+import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
 import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
@@ -76,6 +80,7 @@ public final class ServeCompiler {
     private final ServeProtocol protocol;
     private final LinkedBlockingQueue<Job> jobs = new LinkedBlockingQueue<>();
     private boolean paused = false;
+    private TreeSet<Path> roots = new TreeSet<>();
     private final TreeSet<Path> queued = new TreeSet<>();
     private final TreeSet<Path> dirty = new TreeSet<>();
 
@@ -97,8 +102,6 @@ public final class ServeCompiler {
     }
 
     public void compilerRun() {
-        for (var module : watcher.watcherModules()) markDirty(module);
-        runWave();
         while (true) {
             Job job;
             try {
@@ -123,7 +126,7 @@ public final class ServeCompiler {
                             yield new ResponsePause();
                         }
                         case RequestFlush request -> {
-                            applyChanges(watcher.watcherDrain(false));
+                            applyChanges(watcher.watcherFlush());
                             yield new ResponseFlush(runWave());
                         }
                         case RequestFileState request -> {
@@ -136,30 +139,50 @@ public final class ServeCompiler {
                             yield new ResponseFileState(
                                     new FileState(compiles, dirty.contains(Path.of(request.path()))));
                         }
+                        case RequestRoots request -> {
+                            var next = new TreeSet<Path>();
+                            for (var root : request.roots())
+                                next.add(dir.resolve(root).normalize());
+                            for (var root : roots) {
+                                if (next.contains(root)) continue;
+                                dirty.remove(root);
+                                queued.remove(root);
+                                protocol.protocolWrite(new ServerMessageEv(new AnnounceRemoved(root.toString())));
+                            }
+                            for (var root : next) {
+                                if (!roots.contains(root)) markDirty(root);
+                            }
+                            roots = next;
+                            if (!paused) runWave();
+                            yield new ResponseRoots();
+                        }
                         case RequestExportRead request -> {
-                            var spec = switch (request.source()) {
-                                case SourceLocal source -> new SourceSpecAbsolute.Local(source.path());
-                                case SourceRemote source ->
-                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(source.spec());
+                            yield switch (exportArtifact(request.source(), request.importState())) {
+                                case Result.Ok<Artifact, String> artifact ->
+                                    switch (ServeExport.exportRead(
+                                            cache, artifact.value(), TList.from(request.path()))) {
+                                        case Result.Ok<byte[], String> result ->
+                                            new ResponseExportRead(
+                                                    Base64.getEncoder().encodeToString(result.value()));
+                                        case Result.Err<byte[], String> result -> new ResponseFailed(result.error());
+                                    };
+                                case Result.Err<Artifact, String> artifact -> new ResponseFailed(artifact.error());
                             };
-                            var unit =
-                                    new CompileId(new ImportStateId(request.importState()), cache.sourcesIdFor(spec));
-                            var stored = cache.compilesGet(unit);
-                            if (stored.optIsNone()) {
-                                yield new ResponseFailed("the source has no compile under that import state");
-                            }
-                            Opt<Artifact> artifact = switch (stored.optUnwrap().result()) {
-                                case CompileResResult.Ok compileResResult -> compileResResult.artifact();
-                                case CompileResResult.Err compileResResult -> Opt.none();
-                            };
-                            if (artifact.optIsNone()) {
-                                yield new ResponseFailed("the compile exported nothing");
-                            }
-                            yield switch (ServeExport.exportRead(
-                                    cache, artifact.optUnwrap(), TList.from(request.path()))) {
-                                case Result.Ok<byte[], String> result ->
-                                    new ResponseExportRead(Base64.getEncoder().encodeToString(result.value()));
-                                case Result.Err<byte[], String> result -> new ResponseFailed(result.error());
+                        }
+                        case RequestExportList request -> {
+                            yield switch (exportArtifact(request.source(), request.importState())) {
+                                case Result.Ok<Artifact, String> artifact ->
+                                    switch (ServeExport.exportList(
+                                            cache, artifact.value(), TList.from(request.path()))) {
+                                        case Result.Ok<TList<String>, String> result -> {
+                                            var entries = new ArrayList<String>();
+                                            for (var entry : result.value()) entries.add(entry);
+                                            yield new ResponseExportList(entries);
+                                        }
+                                        case Result.Err<TList<String>, String> result ->
+                                            new ResponseFailed(result.error());
+                                    };
+                                case Result.Err<Artifact, String> artifact -> new ResponseFailed(artifact.error());
                             };
                         }
                         case RequestSourceRead request -> {
@@ -182,11 +205,30 @@ public final class ServeCompiler {
         }
     }
 
+    private Result<Artifact, String> exportArtifact(Source source, long importState) {
+        var spec = switch (source) {
+            case SourceLocal sourceVariant -> new SourceSpecAbsolute.Local(sourceVariant.path());
+            case SourceRemote sourceVariant -> SourceSpecAbsolute.sourceSpecAbsoluteParseKey(sourceVariant.spec());
+        };
+        var unit = new CompileId(new ImportStateId(importState), cache.sourcesIdFor(spec));
+        var stored = cache.compilesGet(unit);
+        if (stored.optIsNone()) return Result.err("the source has no compile under that import state");
+        Opt<Artifact> artifact = switch (stored.optUnwrap().result()) {
+            case CompileResResult.Ok compileResResult -> compileResResult.artifact();
+            case CompileResResult.Err compileResResult -> Opt.none();
+        };
+        if (artifact.optIsNone()) return Result.err("the compile exported nothing");
+        return Result.ok(artifact.optUnwrap());
+    }
+
     private void applyChanges(TList<ServeWatcher.Change> changes) {
         for (var change : changes) {
             switch (change) {
                 case ServeWatcher.Change.Changed changeVariant -> invalidate(changeVariant.path(), false);
                 case ServeWatcher.Change.Deleted changeVariant -> invalidate(changeVariant.path(), true);
+                case ServeWatcher.Change.Overflow changeVariant -> {
+                    for (var root : roots) markDirty(root);
+                }
             }
         }
     }
@@ -204,7 +246,7 @@ public final class ServeCompiler {
             }
         }
         for (var p : paths) {
-            if (!p.startsWith(dir)) continue;
+            if (!roots.contains(p)) continue;
             if (p.equals(path) && deleted) {
                 dirty.remove(p);
                 queued.remove(p);
@@ -221,15 +263,15 @@ public final class ServeCompiler {
     }
 
     private List<Compiled> runWave() {
-        var roots = new TList<Path>();
-        roots.addAll(queued);
+        var wave = new TList<Path>();
+        wave.addAll(queued);
         queued.clear();
         cache.compilesPrepare();
         var reported = new HashSet<CompileId>();
         var repaired = new HashSet<Path>();
         var out = new ArrayList<Compiled>();
-        for (int rootIndex = 0; rootIndex < roots.size(); rootIndex++) {
-            var root = roots.get(rootIndex);
+        for (int rootIndex = 0; rootIndex < wave.size(); rootIndex++) {
+            var root = wave.get(rootIndex);
             if (!Files.isRegularFile(root)) continue;
             var spec = new SourceSpecAbsolute.Local(root.toString());
             Sources.SourceResolved.Module module;
@@ -267,7 +309,7 @@ public final class ServeCompiler {
                 System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
                 cache.cacheClear();
                 reported.clear();
-                roots.add(root);
+                wave.add(root);
                 continue;
             }
             var pending = new ArrayDeque<CompileId>();

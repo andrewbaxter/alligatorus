@@ -21,11 +21,13 @@ import compilerxyz.main.langserver.Request;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
+import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
+import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
 import compilerxyz.main.langserver.ServerMessage;
 import compilerxyz.main.langserver.ServerMessageCodec;
@@ -85,7 +87,7 @@ public final class T0221ServeTest {
             compiler = new ServeCompiler(dir, cache, watcher, protocol, Helpers.emptyImportCredentials());
             var pump = new Thread(() -> {
                 while (true) {
-                    var changes = watcher.watcherDrain(true);
+                    var changes = watcher.watcherDrain();
                     if (changes.isEmpty()) return;
                     compiler.compilerPost(new ServeCompiler.Job.Changes(changes));
                 }
@@ -164,6 +166,13 @@ public final class T0221ServeTest {
             }
         }
 
+        List<Announce> roots(String... roots) throws IOException {
+            var reply = new ArrayList<Response>();
+            var out = requestAnnouncing(new RequestRoots(List.of(roots)), reply);
+            assertEquals(new ResponseRoots(), reply.get(0));
+            return out;
+        }
+
         @Override
         public void close() throws InterruptedException {
             toServer.close();
@@ -236,6 +245,28 @@ public final class T0221ServeTest {
         });
     }
 
+    private static boolean hasRemoved(List<Announce> announces, String path) {
+        return announces.stream().anyMatch(a -> switch (a) {
+            case AnnounceRemoved x -> x.path().equals(path);
+            case AnnounceDirty x -> false;
+            case AnnounceCompiled x -> false;
+            case AnnounceSettled x -> false;
+        });
+    }
+
+    private static boolean mentions(List<Announce> announces, String path) {
+        return announces.stream().anyMatch(a -> switch (a) {
+            case AnnounceRemoved x -> x.path().equals(path);
+            case AnnounceDirty x -> x.path().equals(path);
+            case AnnounceSettled x -> x.path().equals(path);
+            case AnnounceCompiled x ->
+                switch (x.value().source()) {
+                    case SourceLocal source -> source.path().equals(path);
+                    case SourceRemote source -> false;
+                };
+        });
+    }
+
     @Test
     public void test00100ServeLifecycle(@TempDir Path tmp) throws Exception {
         var mb = new TestMb();
@@ -254,18 +285,17 @@ public final class T0221ServeTest {
                                 mb.str("v")))));
 
         try (var h = new Harness(src, tmp.resolve("cache"))) {
-            var initial = h.readUntil(x -> settled(x, b));
-            assertTrue(hasDirty(initial, a) && hasDirty(initial, b));
+            var initial = h.roots(a);
+            assertTrue(hasDirty(initial, a) && !hasDirty(initial, b));
             assertEquals(1, compiledOf(initial, a).size());
             assertEquals(1, compiledOf(initial, b).size());
             assertEquals("v1", compiledOf(initial, a).get(0).logs().get(0).message());
             assertTrue(hasSettled(initial, a));
 
             writeModule(Path.of(b), TList.of(mb.return_(mb.str("v2"))));
-            var edited = h.readUntil(x -> settled(x, b));
-            assertTrue(hasDirty(edited, a) && hasDirty(edited, b));
+            var edited = h.readUntil(x -> settled(x, a));
+            assertTrue(hasDirty(edited, a) && !hasDirty(edited, b));
             assertEquals("v2", compiledOf(edited, a).get(0).logs().get(0).message());
-            assertTrue(hasSettled(edited, a));
 
             switch (h.request(new RequestFileState(a))) {
                 case ResponseFileState s -> {
@@ -275,15 +305,17 @@ public final class T0221ServeTest {
                 }
                 default -> throw new AssertionError("expected a file state reply");
             }
+            switch (h.request(new RequestFileState(b))) {
+                case ResponseFileState s -> {
+                    assertTrue(!s.value().dirty());
+                    assertEquals(1, s.value().compiles().size());
+                }
+                default -> throw new AssertionError("expected a file state reply");
+            }
 
             Files.delete(Path.of(b));
             var deleted = h.readUntil(x -> settled(x, a));
-            assertTrue(deleted.stream().anyMatch(ann -> switch (ann) {
-                case AnnounceRemoved x -> x.path().equals(b);
-                case AnnounceDirty x -> false;
-                case AnnounceSettled x -> false;
-                case AnnounceCompiled x -> false;
-            }));
+            assertTrue(!hasRemoved(deleted, b));
             var aCompiled = compiledOf(deleted, a).get(0);
             assertEquals(1, aCompiled.errors().size());
             var error = aCompiled.errors().get(0);
@@ -293,11 +325,10 @@ public final class T0221ServeTest {
 
             assertEquals(new ResponsePause(), h.request(new RequestPause(true)));
             writeModule(Path.of(b), TList.of(mb.return_(mb.str("v3"))));
-            var paused = h.readUntil(x -> dirty(x, a));
-            assertTrue(hasDirty(paused, b) || hasDirty(paused, a));
+            h.readUntil(x -> dirty(x, a));
             var reply = new ArrayList<Response>();
             var flushed = h.requestAnnouncing(new RequestFlush(), reply);
-            assertTrue(hasSettled(flushed, a) && hasSettled(flushed, b));
+            assertTrue(hasSettled(flushed, a) && !hasSettled(flushed, b));
             assertEquals("v3", compiledOf(flushed, a).get(0).logs().get(0).message());
             switch (reply.get(0)) {
                 case ResponseFlush f -> assertEquals(2, f.compiled().size());
@@ -314,6 +345,54 @@ public final class T0221ServeTest {
             var remote = sourceText(h.request(new RequestSourceRead(
                     new SourceRemote("remote:git:https://example.invalid/x@" + "0".repeat(40) + "!m.at"))));
             assertTrue(remote.optIsNone());
+        }
+    }
+
+    @Test
+    public void test00200Roots(@TempDir Path tmp) throws Exception {
+        var mb = new TestMb();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var a = src.resolve("a.at").toString();
+        var c = src.resolve("c.at").toString();
+        var d = src.resolve("d.at").toString();
+        writeModule(Path.of(a), TList.of(mb.call(mb.log(), mb.str("a1"))));
+        writeModule(Path.of(c), TList.of(mb.call(mb.log(), mb.str("c1"))));
+        writeModule(Path.of(d), TList.of(mb.call(mb.log(), mb.str("d1"))));
+
+        try (var h = new Harness(src, tmp.resolve("cache"))) {
+            var initial = h.roots(a);
+            assertTrue(hasDirty(initial, a) && hasSettled(initial, a));
+            assertTrue(!mentions(initial, c) && !mentions(initial, d));
+            assertEquals("a1", compiledOf(initial, a).get(0).logs().get(0).message());
+
+            var added = h.roots(a, c);
+            assertTrue(!mentions(added, a));
+            assertTrue(hasDirty(added, c) && hasSettled(added, c));
+            assertEquals("c1", compiledOf(added, c).get(0).logs().get(0).message());
+
+            writeModule(Path.of(d), TList.of(mb.call(mb.log(), mb.str("d2"))));
+            writeModule(Path.of(c), TList.of(mb.call(mb.log(), mb.str("c2"))));
+            var edited = h.readUntil(x -> settled(x, c));
+            assertTrue(!mentions(edited, d) && !mentions(edited, a));
+            assertEquals("c2", compiledOf(edited, c).get(0).logs().get(0).message());
+
+            var dropped = h.roots(a);
+            assertTrue(hasRemoved(dropped, c) && !mentions(dropped, a));
+
+            Files.delete(Path.of(a));
+            var deleted = h.readUntil(x -> switch (x) {
+                case AnnounceRemoved announce -> announce.path().equals(a);
+                case AnnounceDirty announce -> false;
+                case AnnounceSettled announce -> false;
+                case AnnounceCompiled announce -> false;
+            });
+            assertTrue(hasRemoved(deleted, a));
+
+            writeModule(Path.of(a), TList.of(mb.call(mb.log(), mb.str("a2"))));
+            var restored = h.readUntil(x -> settled(x, a));
+            assertTrue(hasDirty(restored, a));
+            assertEquals("a2", compiledOf(restored, a).get(0).logs().get(0).message());
         }
     }
 }
