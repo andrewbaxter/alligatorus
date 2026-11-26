@@ -501,7 +501,7 @@ public final class T0170NodejsTest {
                         rp("desc", mb.str(desc)),
                         rp("aspect", dispatch),
                         rp("can_cast_from", mb.bool(false)),
-                        rp("cast_from", eresultOk(mb, mb.typesCve(), mb.field(mb.scopeUse("arg"), mb.str("cv")))),
+                        rp("cast_from", eresultOk(mb, mb.typesCodeValue(), mb.field(mb.scopeUse("arg"), mb.str("cv")))),
                         rp("can_cast_to", mb.bool(false)),
                         rp("cast_to", mb.panic(mb.str(desc + ".cast_to not implemented"))),
                         rp("merge", mb.typeMergeDefault()),
@@ -668,7 +668,7 @@ public final class T0170NodejsTest {
                 mb.field(mb.scopeUse("aspect_consume_nodejs"), mb.str("func")),
                 mb.recordOf(TList.of(
                         rp("name", mb.str("to_code")),
-                        rp("arg", mb.typesCve()),
+                        rp("arg", mb.typesCodeValue()),
                         rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type")))),
                         rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("ntype_str", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs string"))));
@@ -824,9 +824,9 @@ public final class T0170NodejsTest {
                                                 mb.return_(
                                                         eresultOk(
                                                                 mb,
-                                                                mb.typesCve(),
+                                                                mb.typesCodeValue(),
                                                                 mb.call(
-                                                                        mb.evalCodevalue(),
+                                                                        mb.evalCodeValue(),
                                                                         mb.recordOf(
                                                                                 TList.of(
                                                                                         rp("code", codeNone(mb)),
@@ -921,9 +921,9 @@ public final class T0170NodejsTest {
                                                 mb.return_(
                                                         eresultOk(
                                                                 mb,
-                                                                mb.typesCve(),
+                                                                mb.typesCodeValue(),
                                                                 mb.call(
-                                                                        mb.evalCodevalue(),
+                                                                        mb.evalCodeValue(),
                                                                         mb.recordOf(
                                                                                 TList.of(
                                                                                         rp("code", codeNone(mb)),
@@ -990,7 +990,7 @@ public final class T0170NodejsTest {
                                         mb.seqOf(
                                                 mb.return_(
                                                         mb.call(
-                                                                mb.evalCodevalue(),
+                                                                mb.evalCodeValue(),
                                                                 mb.recordOf(
                                                                         TList.of(
                                                                                 rp("code", codeNone(mb)),
@@ -1063,9 +1063,9 @@ public final class T0170NodejsTest {
                                 "lower",
                                 eresultOk(
                                         mb,
-                                        mb.typesCve(),
+                                        mb.typesCodeValue(),
                                         mb.call(
-                                                mb.evalCodevalue(),
+                                                mb.evalCodeValue(),
                                                 mb.recordOf(
                                                         TList.of(
                                                                 rp("code", codeNone(mb)),
@@ -1077,7 +1077,7 @@ public final class T0170NodejsTest {
                         rp(
                                 "record",
                                 mb.call(
-                                        mb.evalCodevalue(),
+                                        mb.evalCodeValue(),
                                         mb.recordOf(
                                                 TList.of(
                                                         rp("code", mb.field(mb.scopeUse("arg"), mb.str("code"))),

@@ -70,7 +70,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 127;
+    private static final int SCHEMA_VERSION = 128;
 
     private final Connection conn;
     private final Path remoteDir;

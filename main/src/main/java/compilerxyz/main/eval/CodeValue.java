@@ -6,7 +6,7 @@ import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinFull(uniqueId = 1041L)
-@BuiltinPath("types.cve")
+@BuiltinPath("types.code_value")
 public record CodeValue(Code code, EvalOutcome outcome) {
 
     public Opt<Value> value() {

@@ -209,7 +209,7 @@ public final class T0130DropThrowTest {
                                                                         mb.field(
                                                                                 mb.call(
                                                                                         mb.typesEresult(),
-                                                                                        mb.typesCve()),
+                                                                                        mb.typesCodeValue()),
                                                                                 mb.str("ok")),
                                                                         mb.evalRetag(
                                                                                 mb.field(
@@ -471,7 +471,7 @@ public final class T0130DropThrowTest {
                                                                         mb.field(
                                                                                 mb.call(
                                                                                         mb.typesEresult(),
-                                                                                        mb.typesCve()),
+                                                                                        mb.typesCodeValue()),
                                                                                 mb.str("ok")),
                                                                         mb.field(
                                                                                 mb.scopeUse("arg"),

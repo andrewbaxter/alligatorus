@@ -446,7 +446,7 @@ public final class BuiltinBodies {
         };
     }
 
-    @BuiltinPath(value = "eval.codevalue", scopeId = 5005L)
+    @BuiltinPath(value = "eval.code_value", scopeId = 5005L)
     public static CodeValue codevalue(Code code, Value value) {
         return new CodeValue(code, EvalOutcome.ofValue(value));
     }
@@ -628,12 +628,12 @@ public final class BuiltinBodies {
         return Eval.typecheckConvert(xx, loc, type, cv);
     }
 
-    @BuiltinPath(value = "eval.codevalue_no_value", scopeId = 5034L)
+    @BuiltinPath(value = "eval.code_value_no_value", scopeId = 5034L)
     public static CodeValue codevalueNoValue(Code code) {
         return new CodeValue(code, EvalOutcome.NO_VALUE);
     }
 
-    @BuiltinPath(value = "eval.codevalue_control_ended", scopeId = 5035L)
+    @BuiltinPath(value = "eval.code_value_control_ended", scopeId = 5035L)
     public static CodeValue codevalueControlEnded(Code code) {
         return new CodeValue(code, EvalOutcome.CONTROL_ENDED);
     }
