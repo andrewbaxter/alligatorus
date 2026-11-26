@@ -46,15 +46,13 @@ public final class CompileModule {
             Expr.Module source,
             TList<CompileId> compilePath,
             SourceSpecAbsolute currentSpec) {
-        var sourceId =
-                switch (source) {
-                    case Expr.Module.V1 v1 -> v1.source();
-                };
+        var sourceId = switch (source) {
+            case Expr.Module.V1 v1 -> v1.source();
+        };
         var rootLoc = QExprId.root(sourceId, Opt.none());
-        Expr rootExpr =
-                switch (source) {
-                    case Expr.Module.V1 v1 -> new Expr(rootLoc, new Expr.Seq(v1.exprs(), true));
-                };
+        Expr rootExpr = switch (source) {
+            case Expr.Module.V1 v1 -> new Expr(rootLoc, new Expr.Seq(v1.exprs(), true));
+        };
         var extendedPath = new TList<CompileId>(compilePath.size() + 1);
         extendedPath.addAll(compilePath);
         extendedPath.add(new CompileId(importState, sourceId));
@@ -70,34 +68,33 @@ public final class CompileModule {
         var startMs = System.currentTimeMillis();
         var allLogs = new TList<LogEntry>();
         while (true) {
-            boolean isStage =
-                    switch (rootExpr.variant()) {
-                        case Expr.Stage variant -> true;
-                        case Expr.Import variant -> false;
-                        case Expr.ImportOverride variant -> false;
-                        case Expr.As variant -> false;
-                        case Expr.Bind variant -> false;
-                        case Expr.Call variant -> false;
-                        case Expr.Pipe variant -> false;
-                        case Expr.Field variant -> false;
-                        case Expr.Loop variant -> false;
-                        case Expr.Graft.Pending variant -> false;
-                        case Expr.Graft.Evaluated variant -> false;
-                        case Expr.If variant -> false;
-                        case Expr.Labeled variant -> false;
-                        case Expr.Lowered variant -> false;
-                        case Expr.Lower variant -> false;
-                        case Expr.Match variant -> false;
-                        case Expr.OperatorBinary variant -> false;
-                        case Expr.OperatorUnary variant -> false;
-                        case Expr.Record variant -> false;
-                        case Expr.Return variant -> false;
-                        case Expr.ScopeUse variant -> false;
-                        case Expr.Seq variant -> false;
-                        case Expr.Set variant -> false;
-                        case Expr.Try variant -> false;
-                        case Expr.Tuple variant -> false;
-                    };
+            boolean isStage = switch (rootExpr.variant()) {
+                case Expr.Stage variant -> true;
+                case Expr.Import variant -> false;
+                case Expr.ImportOverride variant -> false;
+                case Expr.As variant -> false;
+                case Expr.Bind variant -> false;
+                case Expr.Call variant -> false;
+                case Expr.Pipe variant -> false;
+                case Expr.Field variant -> false;
+                case Expr.Loop variant -> false;
+                case Expr.Graft.Pending variant -> false;
+                case Expr.Graft.Evaluated variant -> false;
+                case Expr.If variant -> false;
+                case Expr.Labeled variant -> false;
+                case Expr.Lowered variant -> false;
+                case Expr.Lower variant -> false;
+                case Expr.Match variant -> false;
+                case Expr.OperatorBinary variant -> false;
+                case Expr.OperatorUnary variant -> false;
+                case Expr.Record variant -> false;
+                case Expr.Return variant -> false;
+                case Expr.ScopeUse variant -> false;
+                case Expr.Seq variant -> false;
+                case Expr.Set variant -> false;
+                case Expr.Try variant -> false;
+                case Expr.Tuple variant -> false;
+            };
             EvalOutcome evalResult;
             evalBlock:
             {

@@ -59,16 +59,13 @@ public final class ArtifactJson {
         var obj = object(v, "decodeArtifactBody");
         var data = field(obj, "data", "decodeArtifactBody");
         var exporterEntry = tagged(field(obj, "exporter", "decodeArtifactBody"), "decodeArtifactBodyExporter");
-        ArtifactBodyExporter exporter =
-                switch (exporterEntry.getKey()) {
-                    case "body" -> new ArtifactBodyExporter.Body(decodeArtifactBody(exporterEntry.getValue()));
-                    case "root" -> new ArtifactBodyExporter.Root();
-                    case "source_ref" ->
-                        new ArtifactBodyExporter.SourceRef(decodeArtifactIdSource(exporterEntry.getValue()));
-                    default ->
-                        throw new IllegalStateException(
-                                "decodeArtifactBodyExporter: unknown tag " + exporterEntry.getKey());
-                };
+        ArtifactBodyExporter exporter = switch (exporterEntry.getKey()) {
+            case "body" -> new ArtifactBodyExporter.Body(decodeArtifactBody(exporterEntry.getValue()));
+            case "root" -> new ArtifactBodyExporter.Root();
+            case "source_ref" -> new ArtifactBodyExporter.SourceRef(decodeArtifactIdSource(exporterEntry.getValue()));
+            default ->
+                throw new IllegalStateException("decodeArtifactBodyExporter: unknown tag " + exporterEntry.getKey());
+        };
         return new ArtifactBody(data, exporter);
     }
 

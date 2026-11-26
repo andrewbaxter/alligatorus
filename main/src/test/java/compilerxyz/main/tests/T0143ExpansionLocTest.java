@@ -34,13 +34,12 @@ public final class T0143ExpansionLocTest {
                                 le.rec(
                                         le.p(
                                                 "impl_body",
-                                                le.stage(
-                                                        le.call(
-                                                                le.mb.evalConstEval(),
-                                                                le.rec(
-                                                                        le.p("xx", le.fld(le.v("arg"), "xx")),
-                                                                        le.p("loc", le.fld(le.v("arg"), "loc")),
-                                                                        le.p("staged", le.stage(missing)))))),
+                                                le.stage(le.call(
+                                                        le.mb.evalConstEval(),
+                                                        le.rec(
+                                                                le.p("xx", le.fld(le.v("arg"), "xx")),
+                                                                le.p("loc", le.fld(le.v("arg"), "loc")),
+                                                                le.p("staged", le.stage(missing)))))),
                                         le.p("exception_type", le.mb.optNoneType()),
                                         le.p("description", le.optNone(le.mb.typesString())))),
                         le.finish(le.v("d")),

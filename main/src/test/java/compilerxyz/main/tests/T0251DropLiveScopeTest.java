@@ -273,25 +273,19 @@ public final class T0251DropLiveScopeTest {
                                                                 mb.str("RootBinding"))),
                                                 mb.call(
                                                         mb.field(mb.scopeUse("rb"), mb.str("impl")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair(
-                                                                                "inner",
-                                                                                mb.recordOf(
-                                                                                        TList.of(
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "report",
-                                                                                                        strListType(
-                                                                                                                mb)),
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "uses",
-                                                                                                        mb.typesLong()),
-                                                                                                new TestMb.RecordPair(
-                                                                                                        "self_setter",
-                                                                                                        optSetterType(
-                                                                                                                mb))))),
-                                                                        new TestMb.RecordPair(
-                                                                                "description", mb.optNoneString())))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "inner",
+                                                                        mb.recordOf(TList.of(
+                                                                                new TestMb.RecordPair(
+                                                                                        "report", strListType(mb)),
+                                                                                new TestMb.RecordPair(
+                                                                                        "uses", mb.typesLong()),
+                                                                                new TestMb.RecordPair(
+                                                                                        "self_setter",
+                                                                                        optSetterType(mb))))),
+                                                                new TestMb.RecordPair(
+                                                                        "description", mb.optNoneString())))),
                                                 rootFunc(mb, "get_report", strListType(mb), "report"),
                                                 rootFunc(mb, "get_uses", mb.typesLong(), "uses"),
                                                 rootFunc(mb, "get_self_setter", optSetterType(mb), "self_setter"),
@@ -304,23 +298,18 @@ public final class T0251DropLiveScopeTest {
                                                                 canaryBindingDynamic(mb),
                                                                 TList.of(),
                                                                 Opt.some(holdBind),
-                                                                mb.recordOf(
-                                                                        TList.of(
-                                                                                new TestMb.RecordPair(
-                                                                                        "setter",
-                                                                                        typesBindingSetter(mb)),
-                                                                                new TestMb.RecordPair(
-                                                                                        "tag", mb.typesString()))),
+                                                                mb.recordOf(TList.of(
+                                                                        new TestMb.RecordPair(
+                                                                                "setter", typesBindingSetter(mb)),
+                                                                        new TestMb.RecordPair(
+                                                                                "tag", mb.typesString()))),
                                                                 Opt.some(holdDrop),
                                                                 Opt.some("sd"))),
                                                 mb.call(
                                                         mb.field(mb.scopeUse("rb"), mb.str("impl_interface")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair(
-                                                                                "iface_ref", mb.evalBinding()),
-                                                                        new TestMb.RecordPair(
-                                                                                "record", bindingMethods)))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("iface_ref", mb.evalBinding()),
+                                                                new TestMb.RecordPair("record", bindingMethods)))),
                                                 mb.bind(
                                                         "root_new",
                                                         makeCanaryConstructor(

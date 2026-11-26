@@ -35,6 +35,7 @@ import compilerxyz.prelude.util.TList;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 public final class ServeExport {
@@ -109,12 +110,12 @@ public final class ServeExport {
             var tag = resolved.exporter();
             if (tag.equals(ExporterRoot.OBJECT_CONST.exporterRootTag())) {
                 var inner = unwrap(resolved);
-                if (inner.optIsNone()) return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                if (inner.optIsNone()) return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 current = inner.optUnwrap();
                 continue;
             }
             if (!tag.equals(ExporterRoot.SOURCE_OBJECT_VALUE_CONST.exporterRootTag())) {
-                return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
             }
             ArtifactValueSourceObject instance;
             switch (decode(
@@ -123,30 +124,33 @@ public final class ServeExport {
                             resolved.body().data()))) {
                 case Result.Ok<ArtifactValueSourceObject, String> result -> instance = result.value();
                 case Result.Err<ArtifactValueSourceObject, String> result -> {
-                    return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                    return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 }
             }
             ArtifactBody typeBody;
             switch (ArtifactResolve.artifactResolveBody(cache, instance.typeArtifact())) {
                 case Result.Ok<ArtifactBody, String> result -> typeBody = result.value();
                 case Result.Err<ArtifactBody, String> result -> {
-                    return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                    return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 }
             }
             ArtifactDataDefSetObject type;
             switch (decode("source object type", () -> ArtifactDataDefSetObjectCodec.fromValue(typeBody.data()))) {
                 case Result.Ok<ArtifactDataDefSetObject, String> result -> type = result.value();
                 case Result.Err<ArtifactDataDefSetObject, String> result -> {
-                    return Opt.some(new Export(tag, Opt.none(), Opt.none()));
+                    return Opt.some(new Export(tag, Optional.empty(), Optional.empty()));
                 }
             }
-            Opt<Source> typeSource =
-                    switch (type.identity()) {
-                        case Unique.Builtin unique -> Opt.none();
-                        case Unique.Source unique ->
-                            cache.sourcesSpecOf(unique.compileId().source()).optMap(ServeCompiler::source);
-                    };
-            return Opt.some(new Export(tag, type.name(), typeSource));
+            Opt<Source> typeSource = switch (type.identity()) {
+                case Unique.Builtin unique -> Opt.none();
+                case Unique.Source unique ->
+                    cache.sourcesSpecOf(unique.compileId().source()).optMap(ServeCompiler::source);
+            };
+            var typeName = type.name();
+            return Opt.some(new Export(
+                    tag,
+                    typeName.optIsSome() ? Optional.of(typeName.optUnwrap()) : Optional.empty(),
+                    typeSource.optIsSome() ? Optional.of(typeSource.optUnwrap()) : Optional.empty()));
         }
     }
 

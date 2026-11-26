@@ -145,8 +145,8 @@ public final class T0150ReturnTest {
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "main",
-                new SourceModule.V1(TList.of(
-                        mb.call(mb.log(), mb.labeled("out", mb.seqOf(mb.return_("out", mb.str("returned-value"))))))));
+                new SourceModule.V1(TList.of(mb.call(
+                        mb.log(), mb.labeled("out", mb.seqOf(mb.return_("out", mb.str("returned-value"))))))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes144;
@@ -275,18 +275,14 @@ public final class T0150ReturnTest {
                                                 "new_str",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("strtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("strtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesString()))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                                        mb.return_(mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "type",
-                                                                mb.field(mb.scopeUse("builder"), mb.str("type"))),
-                                                        new TestMb.RecordPair("str", mb.scopeUse("new_str")))))))),
+                                        mb.return_(mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "type", mb.field(mb.scopeUse("builder"), mb.str("type"))),
+                                                new TestMb.RecordPair("str", mb.scopeUse("new_str")))))))),
                         mb.bind("x", mb.call(mb.field(mb.scopeUse("strnum"), mb.str("str")), mb.str("value"))),
                         mb.labeled(
                                 "outer",
@@ -398,16 +394,11 @@ public final class T0150ReturnTest {
                                                 mb.returnLabel("outer")),
                                         Opt.none(),
                                         Opt.some(mb.ifOf(
-                                                TList.of(
-                                                        new TestMb.Branch(
-                                                                dynTrue,
-                                                                mb.seqOf(
-                                                                        mb.call(mb.log(), mb.str("fin-then")),
-                                                                        mb.tupleOf()))),
-                                                Opt.some(
-                                                        mb.seqOf(
-                                                                mb.call(mb.log(), mb.str("fin-else")),
-                                                                mb.tupleOf())))))),
+                                                TList.of(new TestMb.Branch(
+                                                        dynTrue,
+                                                        mb.seqOf(mb.call(mb.log(), mb.str("fin-then")), mb.tupleOf()))),
+                                                Opt.some(mb.seqOf(
+                                                        mb.call(mb.log(), mb.str("fin-else")), mb.tupleOf())))))),
                         mb.seqOf(mb.call(mb.log(), mb.str("after")), mb.tupleOf()))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));

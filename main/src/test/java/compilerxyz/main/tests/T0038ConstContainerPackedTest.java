@@ -193,8 +193,8 @@ public final class T0038ConstContainerPackedTest {
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "source",
-                new SourceModule.V1(TList.of(e.ret(e.lower(
-                        e.seq(e.ret(e.rec(e.p("ints", e.listNew(e.mb.typesInt(), e.n(4), e.n(5), e.n(6)))))))))));
+                new SourceModule.V1(TList.of(e.ret(e.lower(e.seq(
+                        e.ret(e.rec(e.p("ints", e.listNew(e.mb.typesInt(), e.n(4), e.n(5), e.n(6)))))))))));
         for (var name : new String[] {"left", "right"}) {
             modules.put(
                     name,

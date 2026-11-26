@@ -185,12 +185,11 @@ public final class T0090MapsTest {
         modules.put("main", mapGetModule(mb, getCall));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
-        var errs =
-                switch (res) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
-                        throw new AssertionError("missing key should panic; got: " + res);
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
-                };
+        var errs = switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("missing key should panic; got: " + res);
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
+        };
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
         var err = errs.get(0);
         assertEquals(

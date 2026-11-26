@@ -294,18 +294,18 @@ public final class T0244AspectReferenceTest {
 
     @Test
     public void test00030MutMaterializeOfSlotValueIsAnError() {
-        assertCompileFails(
-                modules(e -> TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "keep_mut", e.v("x"))))));
-        assertCompileFails(modules(
-                e -> TList.of(e.let("xs", e.dstr("s")), e.call(e.mb.log(), libCall(e, "keep_mut", e.v("xs"))))));
+        assertCompileFails(modules(e ->
+                TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "keep_mut", e.v("x"))))));
+        assertCompileFails(modules(e ->
+                TList.of(e.let("xs", e.dstr("s")), e.call(e.mb.log(), libCall(e, "keep_mut", e.v("xs"))))));
         assertCompileFails(modules(e -> TList.of(
                 e.let("r", e.rec(e.p("a", dynInt(e, 5)))), logStr(e, libCall(e, "keep_mut", e.fld(e.v("r"), "a"))))));
     }
 
     @Test
     public void test00040WriteThroughMaterializedReferenceIsAnError() {
-        assertCompileFails(
-                modules(e -> TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "write_kept_shared", e.v("x"))))));
+        assertCompileFails(modules(e ->
+                TList.of(e.let("x", dynInt(e, 5)), logStr(e, libCall(e, "write_kept_shared", e.v("x"))))));
         assertCompileFails(modules(e -> TList.of(
                 e.let("l", e.listNew(e.mb.typesInt(), dynInt(e, 1))),
                 e.let("l2", libCall(e, "write_kept_mut", e.v("l"))))));

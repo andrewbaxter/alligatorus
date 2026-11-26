@@ -38,12 +38,11 @@ public final class T0049DirTest {
         Dir dir;
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
             var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
-            Compile.CompileResult out =
-                    switch (res) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
-                            throw new AssertionError("compile failed: " + result.error());
-                    };
+            Compile.CompileResult out = switch (res) {
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                    throw new AssertionError("compile failed: " + result.error());
+            };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             dir = switch (ArtifactResolve.artifactResolveDir(
                     cache, out.artifact().optUnwrap())) {

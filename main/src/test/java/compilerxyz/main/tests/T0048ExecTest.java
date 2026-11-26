@@ -84,12 +84,11 @@ public final class T0048ExecTest {
                         log(e, e.toStr(e.fld(e.v("f"), "len"))),
                         log(e, e.ifElse(e.callM(e.v("d"), "exists", e.s("nope")), e.dstr("yes"), e.dstr("no"))),
                         log(e, e.join(e.callM(e.v("d"), "list", e.s("")), ","))));
-        var compiled =
-                switch (compile(tmp.resolve("cache"), main)) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
-                        throw new AssertionError("compile failed: " + result.error());
-                };
+        var compiled = switch (compile(tmp.resolve("cache"), main)) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
+        };
         var logs = compiled.logs();
         assertEquals(5, logs.size(), () -> "logs: " + logs);
         assertEquals("hello hi", logs.get(0).message());

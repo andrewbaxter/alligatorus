@@ -33,7 +33,6 @@ import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
 import compilerxyz.main.langserver.SourceLocal;
 import compilerxyz.main.langserver.SourceRemote;
-import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.prelude.util.Opt;
@@ -132,7 +131,8 @@ public final class T0221ServeTest {
 
         Response request(Request req) throws IOException {
             var id = nextId++;
-            toServer.println(JsonValues.serialize(ClientMessageCodec.toValue(new ClientMessage(id, req))));
+            toServer.println(
+                    ClientMessageCodec.toValue(new ClientMessage(id, req)).toString());
             while (true) {
                 var message = read();
                 switch (message) {
@@ -148,7 +148,8 @@ public final class T0221ServeTest {
 
         List<Announce> requestAnnouncing(Request req, List<Response> reply) throws IOException {
             var id = nextId++;
-            toServer.println(JsonValues.serialize(ClientMessageCodec.toValue(new ClientMessage(id, req))));
+            toServer.println(
+                    ClientMessageCodec.toValue(new ClientMessage(id, req)).toString());
             var out = new ArrayList<Announce>();
             while (true) {
                 var message = read();
@@ -212,7 +213,7 @@ public final class T0221ServeTest {
 
     private static Opt<String> sourceText(Response response) {
         return switch (response) {
-            case ResponseSourceRead r -> r.text();
+            case ResponseSourceRead r -> r.text().map(Opt::some).orElseGet(Opt::none);
             default -> throw new AssertionError("expected a source read reply, got " + response);
         };
     }
@@ -286,7 +287,7 @@ public final class T0221ServeTest {
             var aCompiled = compiledOf(deleted, a).get(0);
             assertEquals(1, aCompiled.errors().size());
             var error = aCompiled.errors().get(0);
-            assertTrue(error.location().expr().optIsSome());
+            assertTrue(error.location().expr().isPresent());
             assertEquals(1, error.related().size());
             assertEquals(new SourceLocal(b), error.related().get(0).location().source());
 

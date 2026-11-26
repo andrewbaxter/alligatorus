@@ -86,12 +86,11 @@ public final class CompileImportContext {
     }
 
     synchronized boolean local() {
-        var own =
-                switch (currentSpec) {
-                    case SourceSpecAbsolute.Local sourceSpecAbsolute -> true;
-                    case SourceSpecAbsolute.Remote sourceSpecAbsolute -> false;
-                    case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
-                };
+        var own = switch (currentSpec) {
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> true;
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> false;
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
+        };
         return own || !localDependencies.isEmpty() || !localData.isEmpty();
     }
 }

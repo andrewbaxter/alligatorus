@@ -196,13 +196,11 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
         if (typeIsEqual(xx, sourceType)) {
             return EResult.ok(cv);
         }
-        var aspectRecord =
-                switch (GenAspectRecord.get(xx, loc, sourceType)) {
-                    case EResult.Ok<AspectRecord> result -> result.value();
-                    case EResult.Failed<AspectRecord> result ->
-                        throw new IllegalStateException(
-                                "TypeMapDynamic::typeCastFrom record source: " + result.failedErrors());
-                };
+        var aspectRecord = switch (GenAspectRecord.get(xx, loc, sourceType)) {
+            case EResult.Ok<AspectRecord> result -> result.value();
+            case EResult.Failed<AspectRecord> result ->
+                throw new IllegalStateException("TypeMapDynamic::typeCastFrom record source: " + result.failedErrors());
+        };
         var fieldCvs = aspectRecord.aspectRecordTakeFields(xx, loc, cvVal);
         var erb = new Erb(loc);
         var torderedMapIntname = JavaInternalName.fromClass(TOrderedMap.class);
@@ -287,22 +285,20 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
                         deps.add(body.keyType());
                         deps.add(body.valueType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var keyT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.keyType())) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeMapDynamic::finalizer key type: " + result.failedErrors());
-                                    };
-                            var valueT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.valueType())) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeMapDynamic::finalizer value type: " + result.failedErrors());
-                                    };
+                            var keyT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.keyType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeMapDynamic::finalizer key type: " + result.failedErrors());
+                            };
+                            var valueT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.valueType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeMapDynamic::finalizer value type: " + result.failedErrors());
+                            };
                             var out = new TypeMapDynamic(keyT, valueT);
                             out.artifactIdCell.set(idValue);
                             return out;

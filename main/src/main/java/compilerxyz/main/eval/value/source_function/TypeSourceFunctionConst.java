@@ -193,14 +193,13 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         }
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
-                            var defSetVal =
-                                    switch (defSetAny) {
-                                        case EResult.Ok<Object> result -> result.value();
-                                        case EResult.Failed<Object> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceFunctionConst::finalizer defSet artifact: "
-                                                            + result.failedErrors());
-                                    };
+                            var defSetVal = switch (defSetAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceFunctionConst::finalizer defSet artifact: "
+                                                    + result.failedErrors());
+                            };
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             funcData.initSetReflectively(set);
                             var classAny =
@@ -216,50 +215,43 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                     }));
                             var argRes =
                                     ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.argType());
-                            var argVal =
-                                    switch (argRes) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceFunctionConst::finalizer arg type: "
-                                                            + result.failedErrors());
-                                    };
+                            var argVal = switch (argRes) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceFunctionConst::finalizer arg type: " + result.failedErrors());
+                            };
                             funcData.argType = Opt.some(argVal);
                             if (body.retType().optIsSome()) {
                                 var retRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                         xx2, loc2, body.retType().optUnwrap());
-                                var retVal =
-                                        switch (retRes) {
-                                            case EResult.Ok<Type> result -> result.value();
-                                            case EResult.Failed<Type> result ->
-                                                throw new IllegalStateException(
-                                                        "TypeSourceFunctionConst::finalizer ret type: "
-                                                                + result.failedErrors());
-                                        };
+                                var retVal = switch (retRes) {
+                                    case EResult.Ok<Type> result -> result.value();
+                                    case EResult.Failed<Type> result ->
+                                        throw new IllegalStateException("TypeSourceFunctionConst::finalizer ret type: "
+                                                + result.failedErrors());
+                                };
                                 funcData.retType = Opt.some(retVal);
                             }
                             if (body.exceptionType().optIsSome()) {
                                 var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                         xx2, loc2, body.exceptionType().optUnwrap());
-                                var excVal =
-                                        switch (excRes) {
-                                            case EResult.Ok<Type> result -> result.value();
-                                            case EResult.Failed<Type> result ->
-                                                throw new IllegalStateException(
-                                                        "TypeSourceFunctionConst::finalizer exception type: "
-                                                                + result.failedErrors());
-                                        };
+                                var excVal = switch (excRes) {
+                                    case EResult.Ok<Type> result -> result.value();
+                                    case EResult.Failed<Type> result ->
+                                        throw new IllegalStateException(
+                                                "TypeSourceFunctionConst::finalizer exception type: "
+                                                        + result.failedErrors());
+                                };
                                 funcData.exceptionType = Opt.some(excVal);
                             }
                             var extRes = ExternalCodec.importExternals(xx2, loc2, body.capturedExternals());
-                            var extVal =
-                                    switch (extRes) {
-                                        case EResult.Ok<TList<EvalContext.ExternalEntry>> result -> result.value();
-                                        case EResult.Failed<TList<EvalContext.ExternalEntry>> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceFunctionConst::finalizer externals: "
-                                                            + result.failedErrors());
-                                    };
+                            var extVal = switch (extRes) {
+                                case EResult.Ok<TList<EvalContext.ExternalEntry>> result -> result.value();
+                                case EResult.Failed<TList<EvalContext.ExternalEntry>> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceFunctionConst::finalizer externals: " + result.failedErrors());
+                            };
                             funcData.capturedExternals.addAll(extVal);
                             funcData.compiledStaticFieldValues =
                                     Opt.some(DefSetFunctionsEmitter.rebuildStaticFieldValues(funcData));

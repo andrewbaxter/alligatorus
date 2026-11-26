@@ -25,13 +25,12 @@ public record AspectFieldObjectDynamic(TypeObjectDynamic type) implements Aspect
             if (key.equals(new ConstKey.Str(f.langName()))) {
                 var b = new JavaBytecodeBuilder(loc);
                 var selfReg = b.reg(dyn);
-                var out =
-                        switch (f.access()) {
-                            case ObjectDataField.Access.FieldGet access ->
-                                b.getField(type.jvmClass, access.jvmFieldName(), access.jvmFieldDesc(), selfReg);
-                            case ObjectDataField.Access.MethodCall access ->
-                                b.invokeVirtual(type.jvmClass, access.jvmMethodName(), access.jvmMethodDesc(), selfReg);
-                        };
+                var out = switch (f.access()) {
+                    case ObjectDataField.Access.FieldGet access ->
+                        b.getField(type.jvmClass, access.jvmFieldName(), access.jvmFieldDesc(), selfReg);
+                    case ObjectDataField.Access.MethodCall access ->
+                        b.invokeVirtual(type.jvmClass, access.jvmMethodName(), access.jvmMethodDesc(), selfReg);
+                };
                 return EResult.ok(DynUtil.regToValue(b.code(), out, f.fieldType()));
             }
         }

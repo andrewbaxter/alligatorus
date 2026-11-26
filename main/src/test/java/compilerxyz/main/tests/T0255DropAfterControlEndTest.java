@@ -120,10 +120,9 @@ public final class T0255DropAfterControlEndTest {
                                 mb.recordOf(TList.of(
                                         new TestMb.RecordPair(
                                                 "inner",
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("name", mb.typesString()),
-                                                                new TestMb.RecordPair("flag", mb.typesLong())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("name", mb.typesString()),
+                                                        new TestMb.RecordPair("flag", mb.typesLong())))),
                                         new TestMb.RecordPair("description", mb.optNoneString())))),
                         mb.call(
                                 mb.field(mb.scopeUse("fb"), mb.str("impl_interface")),

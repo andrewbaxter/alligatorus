@@ -180,28 +180,24 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     public String typeDesc() {
         var parts = new TList<String>(fields.size());
         for (var e : fields) {
-            var tDesc =
-                    switch (e.getValue()) {
-                        case RecordField.Dynamic recordField ->
-                            recordField.type().typeDesc();
-                        case RecordField.EvalRes recordField -> {
-                            var innerOpt =
-                                    switch (recordField.result()) {
-                                        case EResult.Ok<CodeValue> result -> Opt.some(result.value());
-                                        case EResult.Mixed<CodeValue> result -> Opt.some(result.value());
-                                        case EResult.Errs<CodeValue> result -> Opt.<CodeValue>none();
-                                    };
-                            if (innerOpt.optIsSome()
-                                    && innerOpt.optUnwrap().value().optIsSome()) {
-                                yield innerOpt.optUnwrap()
-                                        .value()
-                                        .optUnwrap()
-                                        .valueType()
-                                        .typeDesc();
-                            }
-                            yield "?";
-                        }
+            var tDesc = switch (e.getValue()) {
+                case RecordField.Dynamic recordField -> recordField.type().typeDesc();
+                case RecordField.EvalRes recordField -> {
+                    var innerOpt = switch (recordField.result()) {
+                        case EResult.Ok<CodeValue> result -> Opt.some(result.value());
+                        case EResult.Mixed<CodeValue> result -> Opt.some(result.value());
+                        case EResult.Errs<CodeValue> result -> Opt.<CodeValue>none();
                     };
+                    if (innerOpt.optIsSome() && innerOpt.optUnwrap().value().optIsSome()) {
+                        yield innerOpt.optUnwrap()
+                                .value()
+                                .optUnwrap()
+                                .valueType()
+                                .typeDesc();
+                    }
+                    yield "?";
+                }
+            };
             parts.add(e.getKey().constKeyToCanonical() + ": " + tDesc);
         }
         return "record(" + String.join(", ", parts) + ")";
@@ -345,28 +341,26 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                             var fields = new TOrderedMap<ConstKey, RecordField>();
                             for (var entry : body.fields().entrySet()) {
                                 if (entry.getValue().isValue()) {
-                                    var ea =
-                                            switch (ArtifactSupport.independentFinalizeImportArtifact(
-                                                    xx2, loc2, entry.getValue().artifact())) {
-                                                case EResult.Ok<Object> result -> result.value();
-                                                case EResult.Failed<Object> result ->
-                                                    throw new IllegalStateException("Record::finalizer field exporter: "
-                                                            + result.failedErrors());
-                                            };
+                                    var ea = switch (ArtifactSupport.independentFinalizeImportArtifact(
+                                            xx2, loc2, entry.getValue().artifact())) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "Record::finalizer field exporter: " + result.failedErrors());
+                                    };
                                     var v = MustCast.mustCast(Value.class, ea);
                                     fields.put(
                                             entry.getKey(),
                                             new RecordField.EvalRes(EResult.ok(
                                                     new CodeValue(Code.none(loc2), EvalOutcome.ofValue(v)))));
                                 } else {
-                                    var t =
-                                            switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                                    xx2, loc2, entry.getValue().artifact())) {
-                                                case EResult.Ok<Type> result -> result.value();
-                                                case EResult.Failed<Type> result ->
-                                                    throw new IllegalStateException(
-                                                            "Record::finalizer field type: " + result.failedErrors());
-                                            };
+                                    var t = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, entry.getValue().artifact())) {
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException(
+                                                    "Record::finalizer field type: " + result.failedErrors());
+                                    };
                                     fields.put(entry.getKey(), new RecordField.Dynamic(t));
                                 }
                             }
@@ -389,16 +383,14 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             var otherFieldOpt = o.fields().getOpt(entry.getKey());
             if (otherFieldOpt.optIsNone()) return false;
             var otherField = otherFieldOpt.optUnwrap();
-            var isSlot =
-                    switch (entry.getValue()) {
-                        case RecordField.Dynamic recordField -> true;
-                        case RecordField.EvalRes recordField -> false;
-                    };
-            var otherIsSlot =
-                    switch (otherField) {
-                        case RecordField.Dynamic recordField -> true;
-                        case RecordField.EvalRes recordField -> false;
-                    };
+            var isSlot = switch (entry.getValue()) {
+                case RecordField.Dynamic recordField -> true;
+                case RecordField.EvalRes recordField -> false;
+            };
+            var otherIsSlot = switch (otherField) {
+                case RecordField.Dynamic recordField -> true;
+                case RecordField.EvalRes recordField -> false;
+            };
             if (isSlot != otherIsSlot) return false;
             var thisType = recordFieldType(entry.getValue());
             var otherType = recordFieldType(otherField);
@@ -462,12 +454,11 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         return switch (f) {
             case RecordField.Dynamic recordField -> recordField.type();
             case RecordField.EvalRes recordField -> {
-                var innerOpt =
-                        switch (recordField.result()) {
-                            case EResult.Ok<CodeValue> result -> Opt.some(result.value());
-                            case EResult.Mixed<CodeValue> result -> Opt.some(result.value());
-                            case EResult.Errs<CodeValue> result -> Opt.<CodeValue>none();
-                        };
+                var innerOpt = switch (recordField.result()) {
+                    case EResult.Ok<CodeValue> result -> Opt.some(result.value());
+                    case EResult.Mixed<CodeValue> result -> Opt.some(result.value());
+                    case EResult.Errs<CodeValue> result -> Opt.<CodeValue>none();
+                };
                 if (innerOpt.optIsSome() && innerOpt.optUnwrap().value().optIsSome()) {
                     yield innerOpt.optUnwrap().value().optUnwrap().valueType();
                 }

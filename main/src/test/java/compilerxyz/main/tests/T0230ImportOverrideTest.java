@@ -212,11 +212,8 @@ public final class T0230ImportOverrideTest {
                                                 "virtual",
                                                 le.ifElse(
                                                         le.mb.operatorEq(le.fld(le.v("s"), "name"), le.s("dep")),
-                                                        le.ret(
-                                                                request(
-                                                                        le,
-                                                                        dynamic(le, virtual(le, "dep2")),
-                                                                        noHeaders(le))),
+                                                        le.ret(request(
+                                                                le, dynamic(le, virtual(le, "dep2")), noHeaders(le))),
                                                         le.ret(current(le)))),
                                         le.p("local", le.ret(current(le))),
                                         le.p("remote", le.ret(current(le)))))),
@@ -438,15 +435,14 @@ public final class T0230ImportOverrideTest {
                                         "s",
                                         le.p(
                                                 "remote",
-                                                le.ret(
-                                                        request(
-                                                                le,
-                                                                le.call(
-                                                                        le.mb.builtin("source", "subpath"),
-                                                                        le.rec(
-                                                                                le.p("spec", currentSpec(le)),
-                                                                                le.p("subpath", le.s("patched/x.at")))),
-                                                                noHeaders(le)))),
+                                                le.ret(request(
+                                                        le,
+                                                        le.call(
+                                                                le.mb.builtin("source", "subpath"),
+                                                                le.rec(
+                                                                        le.p("spec", currentSpec(le)),
+                                                                        le.p("subpath", le.s("patched/x.at")))),
+                                                        noHeaders(le)))),
                                         le.p("local", le.ret(current(le))),
                                         le.p("virtual", le.ret(current(le)))))),
                         log(le, le.mb.importExpr(le.s("dep"))),

@@ -39,7 +39,6 @@
     </properties>
 
     <build>
-        <finalName>docguard</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -89,39 +88,116 @@
                     </execution>
                 </executions>
             </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
-                        <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                            <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>compilerxyz.lint.docguard.DocGuardMain</mainClass>
-                                    <manifestEntries>
-                                        <Add-Exports>jdk.compiler/com.sun.tools.javac.api jdk.compiler/com.sun.tools.javac.code jdk.compiler/com.sun.tools.javac.file jdk.compiler/com.sun.tools.javac.parser jdk.compiler/com.sun.tools.javac.tree jdk.compiler/com.sun.tools.javac.util</Add-Exports>
-                                    </manifestEntries>
-                                </transformer>
-                            </transformers>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- The pre-commit hook (.githooks/pre-commit): fixes then checks the staged snapshot against freshly compiled
+             docguard. The hook skips the compile-bound gates with exec.skip; these executions set skip=false. -->
+        <profile>
+            <id>docguard-hook</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>docguard-fix</id>
+                                <phase>compile</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>false</skip>
+                                    <executable>java</executable>
+                                    <classpathScope>runtime</classpathScope>
+                                    <arguments>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</argument>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>compilerxyz.lint.docguard.DocGuardMain</argument>
+                                        <argument>--against</argument>
+                                        <argument>${docguard.against}</argument>
+                                        <argument>fix</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>docguard-check</id>
+                                <phase>compile</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>false</skip>
+                                    <executable>java</executable>
+                                    <classpathScope>runtime</classpathScope>
+                                    <arguments>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</argument>
+                                        <argument>--add-exports</argument>
+                                        <argument>jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</argument>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>compilerxyz.lint.docguard.DocGuardMain</argument>
+                                        <argument>--against</argument>
+                                        <argument>${docguard.against}</argument>
+                                        <argument>check</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- The Claude Code edit/stop hooks (.claude/hooks): strip non-Javadoc comments from the files in
+             docguard.paths (space-separated, single-quoted) with freshly compiled docguard. -->
+        <profile>
+            <id>docguard-strip</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>docguard-strip</id>
+                                <phase>compile</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>false</skip>
+                                    <executable>java</executable>
+                                    <classpathScope>runtime</classpathScope>
+                                    <commandlineArgs>-classpath %classpath compilerxyz.lint.docguard.DocGuardMain strip-inline ${docguard.paths}</commandlineArgs>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

@@ -26,20 +26,16 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
         }
         var reasons = new TList<String>();
         for (var name : new String[] {s.value(), s.value() + ".at", s.value() + ".atz"}) {
-            var entry =
-                    switch (type.base()) {
-                        case SourceSpecAbsolute.Local sourceSpecAbsolute ->
-                            new SourceSpecAbsolute.Local(
-                                    Path.of(sourceSpecAbsolute.path(), name).toString());
-                        case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
-                            new SourceSpecAbsolute.Remote(
-                                    sourceSpecAbsolute.origin(),
-                                    sourceSpecAbsolute.subpath().isEmpty()
-                                            ? name
-                                            : sourceSpecAbsolute.subpath() + "/" + name);
-                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
-                            throw new IllegalStateException("virtual bundle");
-                    };
+            var entry = switch (type.base()) {
+                case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                    new SourceSpecAbsolute.Local(
+                            Path.of(sourceSpecAbsolute.path(), name).toString());
+                case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                    new SourceSpecAbsolute.Remote(
+                            sourceSpecAbsolute.origin(),
+                            sourceSpecAbsolute.subpath().isEmpty() ? name : sourceSpecAbsolute.subpath() + "/" + name);
+                case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> throw new IllegalStateException("virtual bundle");
+            };
             var requestRes = ImportOverrides.apply(xx, loc, entry);
             ImportRequest request;
             switch (requestRes) {

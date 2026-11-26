@@ -30,25 +30,22 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret",
-                                                                        mb.call(
-                                                                                mb.field(
-                                                                                        mb.call(
-                                                                                                mb.typesOption(),
-                                                                                                mb.evalType()),
-                                                                                        mb.str("none")),
-                                                                                mb.tupleOf())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(mb.call(mb.log(), mb.str("acted")))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair(
+                                                                "ret",
+                                                                mb.call(
+                                                                        mb.field(
+                                                                                mb.call(
+                                                                                        mb.typesOption(),
+                                                                                        mb.evalType()),
+                                                                                mb.str("none")),
+                                                                        mb.tupleOf())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.call(mb.log(), mb.str("acted")))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.call(mb.scopeUse("act"), mb.tupleOf()))));
@@ -84,25 +81,22 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret",
-                                                                        mb.call(
-                                                                                mb.field(
-                                                                                        mb.call(
-                                                                                                mb.typesOption(),
-                                                                                                mb.evalType()),
-                                                                                        mb.str("none")),
-                                                                                mb.tupleOf())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(mb.call(mb.log(), mb.str("hello")))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair(
+                                                                "ret",
+                                                                mb.call(
+                                                                        mb.field(
+                                                                                mb.call(
+                                                                                        mb.typesOption(),
+                                                                                        mb.evalType()),
+                                                                                mb.str("none")),
+                                                                        mb.tupleOf())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.call(mb.log(), mb.str("hello")))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.call(mb.scopeUse("hello"), mb.tupleOf()))));
@@ -138,23 +132,18 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.typesString()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesString())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.call(
-                                                                                        mb.field(
-                                                                                                mb.scopeUse("arg"),
-                                                                                                mb.str("toUpperCase")),
-                                                                                        mb.tupleOf()))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.typesString()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.call(
+                                                                        mb.field(
+                                                                                mb.scopeUse("arg"),
+                                                                                mb.str("toUpperCase")),
+                                                                        mb.tupleOf()))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.call(mb.log(), mb.call(mb.scopeUse("my_func"), mb.str("hello world"))))));
@@ -190,23 +179,18 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.typesString()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesString())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.call(
-                                                                                        mb.field(
-                                                                                                mb.scopeUse("arg"),
-                                                                                                mb.str("toUpperCase")),
-                                                                                        mb.tupleOf()))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.typesString()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.call(
+                                                                        mb.field(
+                                                                                mb.scopeUse("arg"),
+                                                                                mb.str("toUpperCase")),
+                                                                        mb.tupleOf()))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.call(mb.log(), mb.call(mb.scopeUse("my_func"), mb.str("hello world"))))));
@@ -242,23 +226,16 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.typesInt()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesInt())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.operatorAdd(
-                                                                                        mb.scopeUse("arg"),
-                                                                                        mb.as(
-                                                                                                mb.num(1.),
-                                                                                                mb.typesInt())))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.typesInt()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesInt())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.operatorAdd(
+                                                                        mb.scopeUse("arg"),
+                                                                        mb.as(mb.num(1.), mb.typesInt())))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.bind("y", mb.call(mb.scopeUse("inc"), mb.as(mb.num(2.), mb.typesInt()))),
@@ -270,8 +247,7 @@ public final class T0010DefineFuncTest {
         var ok = Helpers.compileCaptured(modules);
         assertEquals(1, ok.logs().size());
         assertEquals("3", ok.logs().get(0).message());
-        assertEquals(
-                """
+        assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
         public final class compilerxyz/main/eval/gen/Functions$0_0_0 {
@@ -289,10 +265,8 @@ public final class T0010DefineFuncTest {
             MAXSTACK = 2
             MAXLOCALS = 1
         }
-        """,
-                Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
-        assertEquals(
-                """
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
+        assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
         public final class compilerxyz/main/eval/gen/EvalRoot$1 {
@@ -320,8 +294,7 @@ public final class T0010DefineFuncTest {
             MAXSTACK = 2
             MAXLOCALS = 3
         }
-        """,
-                Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$1"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$1"));
     }
 
     @Test
@@ -341,28 +314,21 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "arg",
-                                                                        mb.tupleOf(mb.typesString(), mb.typesString())),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesString())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.call(
-                                                                                        mb.field(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "arg"),
-                                                                                                        mb.num(1.0)),
-                                                                                                mb.str("toUpperCase")),
-                                                                                        mb.tupleOf()))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "arg", mb.tupleOf(mb.typesString(), mb.typesString())),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.call(
+                                                                        mb.field(
+                                                                                mb.field(
+                                                                                        mb.scopeUse("arg"),
+                                                                                        mb.num(1.0)),
+                                                                                mb.str("toUpperCase")),
+                                                                        mb.tupleOf()))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.call(
@@ -390,17 +356,12 @@ public final class T0010DefineFuncTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesString())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body", mb.stage(mb.str("no args"))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
+                                                        new TestMb.RecordPair("impl_body", mb.stage(mb.str("no args"))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.call(mb.log(), mb.call(mb.scopeUse("my_func"), mb.tupleOf())))));
@@ -440,24 +401,17 @@ public final class T0010DefineFuncTest {
                                         mb.bind("g", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.typesInt()),
-                                                                new TestMb.RecordPair(
-                                                                        "ret", mb.optSomeType(mb.typesInt())),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(
-                                                                                mb.seqOf(
-                                                                                        mb.bind(
-                                                                                                "v",
-                                                                                                mb.scopeUse("arg")),
-                                                                                        mb.scopeUse("v"),
-                                                                                        mb.return_(mb.scopeUse("v"))))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.typesInt()),
+                                                        new TestMb.RecordPair("ret", mb.optSomeType(mb.typesInt())),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body",
+                                                                mb.stage(mb.seqOf(
+                                                                        mb.bind("v", mb.scopeUse("arg")),
+                                                                        mb.scopeUse("v"),
+                                                                        mb.return_(mb.scopeUse("v"))))),
+                                                        new TestMb.RecordPair("exception_type", mb.optNoneType()),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("g"))))),
                         mb.bind("y", mb.call(mb.scopeUse("f"), mb.as(mb.num(4.), mb.typesInt()))),
@@ -468,8 +422,7 @@ public final class T0010DefineFuncTest {
                                 mb.tupleOf()))));
         var ok = Helpers.compileCaptured(modules);
         assertEquals("4", ok.logs().get(0).message());
-        assertEquals(
-                """
+        assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
         public final class compilerxyz/main/eval/gen/Functions$0_0_0 {
@@ -495,7 +448,6 @@ public final class T0010DefineFuncTest {
             MAXSTACK = 1
             MAXLOCALS = 4
         }
-        """,
-                Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
     }
 }

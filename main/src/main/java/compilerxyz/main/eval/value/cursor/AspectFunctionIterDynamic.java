@@ -48,16 +48,15 @@ public record AspectFunctionIterDynamic(TypeIterDynamic type) implements AspectF
         var cursorType = type.cursorType();
         var b = new JavaBytecodeBuilder(loc);
         var container = b.reg(selfDyn);
-        var cursor =
-                switch (cursorType.kind()) {
-                    case TypeCursorDynamic.Kind.OfList kind -> b.newInstance(INDEXED, INDEXED_CTOR, container);
-                    case TypeCursorDynamic.Kind.OfArray kind -> b.newInstance(INDEXED, INDEXED_CTOR, container);
-                    case TypeCursorDynamic.Kind.OfMap kind -> {
-                        var entries = b.invokeVirtual(MAP, "entrySet", ENTRY_SET, container);
-                        var iterator = b.invokeInterface(SET, "iterator", ITER, entries);
-                        yield b.newInstance(ITERATOR_CURSOR, ITERATOR_CTOR, iterator);
-                    }
-                };
+        var cursor = switch (cursorType.kind()) {
+            case TypeCursorDynamic.Kind.OfList kind -> b.newInstance(INDEXED, INDEXED_CTOR, container);
+            case TypeCursorDynamic.Kind.OfArray kind -> b.newInstance(INDEXED, INDEXED_CTOR, container);
+            case TypeCursorDynamic.Kind.OfMap kind -> {
+                var entries = b.invokeVirtual(MAP, "entrySet", ENTRY_SET, container);
+                var iterator = b.invokeInterface(SET, "iterator", ITER, entries);
+                yield b.newInstance(ITERATOR_CURSOR, ITERATOR_CTOR, iterator);
+            }
+        };
         return EResult.ok(DynUtil.regToValue(b.code(), cursor, cursorType));
     }
 

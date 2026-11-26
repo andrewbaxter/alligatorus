@@ -3,6 +3,7 @@ module compilerxyz.main {
     requires transitive org.jspecify;
     requires transitive compilerxyz.prelude;
     requires transitive com.google.gson;
+    requires com.fasterxml.jackson.databind;
     requires transitive org.objectweb.asm;
     requires transitive org.objectweb.asm.tree;
     requires transitive org.objectweb.asm.util;

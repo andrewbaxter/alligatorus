@@ -32,13 +32,12 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
                 case CompositeField.Slot compositeField ->
                     scope.put(entry.getKey(), new CompositeScopeField.Slot(compositeField.type()));
                 case CompositeField.Held compositeField -> {
-                    var heldCv =
-                            switch (compositeField.result()) {
-                                case EResult.Ok<CodeValue> result -> result.value();
-                                case EResult.Failed<CodeValue> result ->
-                                    throw new IllegalStateException(
-                                            "TypeCompositeDynamic::bind held: " + result.failedErrors());
-                            };
+                    var heldCv = switch (compositeField.result()) {
+                        case EResult.Ok<CodeValue> result -> result.value();
+                        case EResult.Failed<CodeValue> result ->
+                            throw new IllegalStateException(
+                                    "TypeCompositeDynamic::bind held: " + result.failedErrors());
+                    };
                     var bindOpt = erb.mustEr(GenAspectBind.get(
                             xx, loc, heldCv.value().optUnwrap().valueType()));
                     if (bindOpt.optIsNone()) continue;

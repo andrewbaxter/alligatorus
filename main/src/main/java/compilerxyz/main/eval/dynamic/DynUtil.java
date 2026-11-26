@@ -511,14 +511,12 @@ public final class DynUtil {
             }
             var fieldTypes = recordOpt.optUnwrap().aspectRecordFieldTypes();
             var convertedValue = converted.value().optUnwrap();
-            var fieldCvs =
-                    switch (GenAspectRecord.get(xx, loc, convertedValue.valueType())) {
-                        case EResult.Ok<AspectRecord> result ->
-                            result.value().aspectRecordTakeFields(xx, loc, convertedValue);
-                        case EResult.Failed<AspectRecord> result ->
-                            throw new IllegalStateException(
-                                    "DynUtil::destructurePositional record value: " + result.failedErrors());
-                    };
+            var fieldCvs = switch (GenAspectRecord.get(xx, loc, convertedValue.valueType())) {
+                case EResult.Ok<AspectRecord> result -> result.value().aspectRecordTakeFields(xx, loc, convertedValue);
+                case EResult.Failed<AspectRecord> result ->
+                    throw new IllegalStateException(
+                            "DynUtil::destructurePositional record value: " + result.failedErrors());
+            };
             if (fieldTypes.size() != fieldCvs.size()) {
                 throw new IllegalStateException(
                         "DynUtil::destructurePositional: record fieldTypes/takeFields size mismatch");

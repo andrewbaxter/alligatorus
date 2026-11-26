@@ -375,10 +375,9 @@ public final class T0190CarryCodeTest {
                                         new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
                                         new TestMb.RecordPair(
                                                 "impl_body",
-                                                mb.stage(
-                                                        mb.call(
-                                                                mb.field(mb.scopeUse("arg"), mb.str("toUpperCase")),
-                                                                mb.tupleOf()))),
+                                                mb.stage(mb.call(
+                                                        mb.field(mb.scopeUse("arg"), mb.str("toUpperCase")),
+                                                        mb.tupleOf()))),
                                         new TestMb.RecordPair("exception_type", mb.optNoneType()),
                                         new TestMb.RecordPair("description", mb.optNoneString())))),
                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),

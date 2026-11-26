@@ -99,19 +99,18 @@ public final class T0071TryInForeachTest {
             }
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
-            var sourceId =
-                    switch (cache.sourcesGet(ImportRequest.plain(
-                            new SourceSpecAbsolute.Local(src.resolve("main.at").toString())))) {
-                        case Result.Ok<Sources.SourceResolved, String> result ->
-                            switch (result.value()) {
-                                case Sources.SourceResolved.Module sourceResolved ->
-                                    sourceResolved.id().value();
-                                case Sources.SourceResolved.Bundle sourceResolved ->
-                                    throw new AssertionError("main.at is a bundle");
-                            };
-                        case Result.Err<Sources.SourceResolved, String> result ->
-                            throw new AssertionError("main.at does not resolve: " + result.error());
+            var sourceId = switch (cache.sourcesGet(ImportRequest.plain(
+                    new SourceSpecAbsolute.Local(src.resolve("main.at").toString())))) {
+                case Result.Ok<Sources.SourceResolved, String> result ->
+                    switch (result.value()) {
+                        case Sources.SourceResolved.Module sourceResolved ->
+                            sourceResolved.id().value();
+                        case Sources.SourceResolved.Bundle sourceResolved ->
+                            throw new AssertionError("main.at is a bundle");
                     };
+                case Result.Err<Sources.SourceResolved, String> result ->
+                    throw new AssertionError("main.at does not resolve: " + result.error());
+            };
             assertIterableEquals(
                     TList.of("ok 1", "[" + sourceId + ":" + locExpr.id().value() + "] boom"), messages);
         }

@@ -32,12 +32,11 @@ public final class Compile {
         if (!allErrors.isEmpty()) {
             return Result.err(allErrors);
         }
-        Opt<Artifact> artifact =
-                switch (res.result()) {
-                    case CompileResResult.Ok compileResResult -> compileResResult.artifact();
-                    case CompileResResult.Err compileResResult ->
-                        throw new IllegalStateException("root compile errors not collected");
-                };
+        Opt<Artifact> artifact = switch (res.result()) {
+            case CompileResResult.Ok compileResResult -> compileResResult.artifact();
+            case CompileResResult.Err compileResResult ->
+                throw new IllegalStateException("root compile errors not collected");
+        };
         return Result.ok(new CompileResult(res.logs(), gx.capturedBytecode, gx.capturedCompiled, artifact));
     }
 

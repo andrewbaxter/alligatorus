@@ -465,11 +465,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     }
 
     public EResult<CodeValue> instantiate(ExprContext xx, QExprId loc, CodeValue cv) {
-        var componentsOpt =
-                switch (cv.value().optUnwrap()) {
-                    case ValueCompositeDynamic c -> Opt.some(c);
-                    default -> Opt.<ValueCompositeDynamic>none();
-                };
+        var componentsOpt = switch (cv.value().optUnwrap()) {
+            case ValueCompositeDynamic c -> Opt.some(c);
+            default -> Opt.<ValueCompositeDynamic>none();
+        };
         if (componentsOpt.optIsNone()) return EResult.ok(cv);
         var components = componentsOpt.optUnwrap();
         var b = new JavaBytecodeBuilder(loc);
@@ -515,11 +514,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     public String typeDesc() {
         var parts = new TList<String>(fields.size());
         for (var entry : fields) {
-            var held =
-                    switch (entry.getValue()) {
-                        case CompositeField.Slot compositeField -> "";
-                        case CompositeField.Held compositeField -> "held ";
-                    };
+            var held = switch (entry.getValue()) {
+                case CompositeField.Slot compositeField -> "";
+                case CompositeField.Held compositeField -> "held ";
+            };
             var desc = held
                     + switch (entry.getValue()) {
                         case CompositeField.Slot compositeField ->
@@ -594,16 +592,14 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         for (var entry : fields) {
             var otherOpt = o.fields.getOpt(entry.getKey());
             if (otherOpt.optIsNone()) return false;
-            var isSlot =
-                    switch (entry.getValue()) {
-                        case CompositeField.Slot compositeField -> true;
-                        case CompositeField.Held compositeField -> false;
-                    };
-            var otherIsSlot =
-                    switch (otherOpt.optUnwrap()) {
-                        case CompositeField.Slot compositeField -> true;
-                        case CompositeField.Held compositeField -> false;
-                    };
+            var isSlot = switch (entry.getValue()) {
+                case CompositeField.Slot compositeField -> true;
+                case CompositeField.Held compositeField -> false;
+            };
+            var otherIsSlot = switch (otherOpt.optUnwrap()) {
+                case CompositeField.Slot compositeField -> true;
+                case CompositeField.Held compositeField -> false;
+            };
             if (isSlot != otherIsSlot) return false;
             if (!fieldType(entry.getValue()).typeIsEqual(xx, fieldType(otherOpt.optUnwrap()))) return false;
         }
@@ -628,11 +624,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         var sourceType = value.valueType();
         shared:
         {
-            var sourced =
-                    switch (value) {
-                        case ValueDynamic vd -> Opt.some(vd);
-                        default -> Opt.<ValueDynamic>none();
-                    };
+            var sourced = switch (value) {
+                case ValueDynamic vd -> Opt.some(vd);
+                default -> Opt.<ValueDynamic>none();
+            };
             if (sourced.optIsNone()) break shared;
             var source = AspectLookup.getMaybe(
                     xx,

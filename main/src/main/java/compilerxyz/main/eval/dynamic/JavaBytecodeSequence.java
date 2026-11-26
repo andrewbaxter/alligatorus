@@ -763,11 +763,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var bc = frame.iterator().next();
             switch (bc) {
                 case CodeDynamic javaBytecode -> {
-                    Opt<QExprId> line =
-                            switch (javaBytecode.loc()) {
-                                case CodeLoc.Some codeLoc -> Opt.some(codeLoc.qExprId());
-                                case CodeLoc.Infallible codeLoc -> Opt.none();
-                            };
+                    Opt<QExprId> line = switch (javaBytecode.loc()) {
+                        case CodeLoc.Some codeLoc -> Opt.some(codeLoc.qExprId());
+                        case CodeLoc.Infallible codeLoc -> Opt.none();
+                    };
                     if (line.optIsSome()) pushLine(base, line.optUnwrap());
                     frames.addLast(new Frame(
                             TList.<JavaBytecode>of(javaBytecode.code()).iterator(), Opt.none(), line));
@@ -1038,12 +1037,11 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         {
             var backEdges = new TList<int[]>();
             for (int i = 0; i < flat.size(); i++) {
-                JumpKey key =
-                        switch (flat.get(i)) {
-                            case Item.Jump itemVariant -> itemVariant.n().jumpKey;
-                            case Item.Branch itemVariant -> itemVariant.n().jumpKey;
-                            default -> null;
-                        };
+                JumpKey key = switch (flat.get(i)) {
+                    case Item.Jump itemVariant -> itemVariant.n().jumpKey;
+                    case Item.Branch itemVariant -> itemVariant.n().jumpKey;
+                    default -> null;
+                };
                 if (key == null) continue;
                 var target = landIndex.get(key);
                 if (target == null) {

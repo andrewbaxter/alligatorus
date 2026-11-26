@@ -214,15 +214,13 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeOptionDynamic::finalizer element type: "
-                                                            + result.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeOptionDynamic::finalizer element type: " + result.failedErrors());
+                            };
                             var out = GenOptions.optionDynamic(xx2, elementT);
                             out.optionDynamicArtifactIdCell().set(idValue);
                             return out;

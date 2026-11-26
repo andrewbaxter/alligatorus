@@ -59,20 +59,19 @@ public final class T0222ServeExportTest {
                                                 e.p("notes.txt", T0048ExecTest.bytesOf(e, "hi\n"))))))));
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
             var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
-            Compile.CompileResult out =
-                    switch (res) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
-                            throw new AssertionError("compile failed: " + result.error());
-                    };
+            Compile.CompileResult out = switch (res) {
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                    throw new AssertionError("compile failed: " + result.error());
+            };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             Artifact artifact = out.artifact().optUnwrap();
             var export = ServeExport.exportDescribe(cache, artifact);
             assertTrue(export.optIsSome(), "export not described");
-            assertEquals("editor", export.optUnwrap().typeName().optUnwrap());
+            assertEquals("editor", export.optUnwrap().typeName().orElseThrow());
             assertEquals(
                     new SourceLocal(lib.toString()),
-                    export.optUnwrap().typeSource().optUnwrap());
+                    export.optUnwrap().typeSource().orElseThrow());
             var read = ServeExport.exportRead(cache, artifact, TList.of("files", "main.wasm"));
             switch (read) {
                 case Result.Ok<byte[], String> result ->

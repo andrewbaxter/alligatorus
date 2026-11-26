@@ -66,13 +66,12 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                             CompositeClassEmitter.slotFieldName(
                                     sort.slotOfKey().getOpt(entry.getKey()).optUnwrap()),
                             CompositeClassEmitter.slotDescriptor(xx, s.type()));
-                    var fieldUse =
-                            switch (GenAspectFieldUseDynamic.get(xx, loc, s.type())) {
-                                case EResult.Ok<AspectFieldUseDynamic> result -> result.value();
-                                case EResult.Failed<AspectFieldUseDynamic> result ->
-                                    throw new IllegalStateException(
-                                            "BindingCompositeDynamic slot field use: " + result.failedErrors());
-                            };
+                    var fieldUse = switch (GenAspectFieldUseDynamic.get(xx, loc, s.type())) {
+                        case EResult.Ok<AspectFieldUseDynamic> result -> result.value();
+                        case EResult.Failed<AspectFieldUseDynamic> result ->
+                            throw new IllegalStateException(
+                                    "BindingCompositeDynamic slot field use: " + result.failedErrors());
+                    };
                     parts.put(entry.getKey(), fieldUse.aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource));
                 }
                 case CompositeScopeField.Scope s ->
@@ -143,11 +142,10 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
                                 .fields
                                 .getOpt(key)
                                 .optUnwrap();
-                        var otherIsSlot =
-                                switch (otherField) {
-                                    case CompositeScopeField.Slot os -> true;
-                                    case CompositeScopeField.Scope os -> false;
-                                };
+                        var otherIsSlot = switch (otherField) {
+                            case CompositeScopeField.Slot os -> true;
+                            case CompositeScopeField.Scope os -> false;
+                        };
                         if (!otherIsSlot) {
                             errors.add(new ExprErr(
                                     loc,

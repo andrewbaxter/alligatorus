@@ -70,20 +70,19 @@ public final class Helpers {
         var found = new TList<ArtifactBody>();
         for (var entry : artifacts.data.entrySet()) {
             var body = entry.getValue();
-            var matches =
-                    switch (body.exporter()) {
-                        case ArtifactBodyExporter.Body artifactBodyExporter ->
-                            switch (artifactBodyExporter.inner().data()) {
-                                case JsonValueString json -> json.value().equals(tag);
-                                case JsonValueNull json -> false;
-                                case JsonValueBoolean json -> false;
-                                case JsonValueNumber json -> false;
-                                case JsonValueArray json -> false;
-                                case JsonValueObject json -> false;
-                            };
-                        case ArtifactBodyExporter.Root artifactBodyExporter -> false;
-                        case ArtifactBodyExporter.SourceRef artifactBodyExporter -> false;
+            var matches = switch (body.exporter()) {
+                case ArtifactBodyExporter.Body artifactBodyExporter ->
+                    switch (artifactBodyExporter.inner().data()) {
+                        case JsonValueString json -> json.value().equals(tag);
+                        case JsonValueNull json -> false;
+                        case JsonValueBoolean json -> false;
+                        case JsonValueNumber json -> false;
+                        case JsonValueArray json -> false;
+                        case JsonValueObject json -> false;
                     };
+                case ArtifactBodyExporter.Root artifactBodyExporter -> false;
+                case ArtifactBodyExporter.SourceRef artifactBodyExporter -> false;
+            };
             if (matches) found.add(body);
         }
         return found;
@@ -95,31 +94,30 @@ public final class Helpers {
                 var out = new TOrderedMap<String, JsonValue>();
                 for (var k : json.keys()) {
                     var v = json.get(k).optUnwrap();
-                    var redacted =
-                            switch (v) {
-                                case JsonValueString jsonVariant ->
-                                    k.equals("compiled_bytecode") || k.equals("bytecode") ? jsonStr("BYTECODE") : v;
-                                case JsonValueNumber jsonVariant -> v;
-                                case JsonValueNull jsonVariant -> v;
-                                case JsonValueBoolean jsonVariant -> v;
-                                case JsonValueArray jsonVariant -> k.equals("locs") ? jsonStr("LOCS") : jsonRedacted(v);
-                                case JsonValueObject jsonVariant -> {
-                                    var someOpt = jsonVariant.get("some");
-                                    boolean someIsString = someOpt.optIsSome()
-                                            && switch (someOpt.optUnwrap()) {
-                                                case JsonValueString ignored2 -> true;
-                                                case JsonValueNumber ignored2 -> false;
-                                                case JsonValueNull ignored2 -> false;
-                                                case JsonValueBoolean ignored2 -> false;
-                                                case JsonValueArray ignored2 -> false;
-                                                case JsonValueObject ignored2 -> false;
-                                            };
-                                    if (k.equals("compiled_bytecode") && someIsString) {
-                                        yield jsonObj(jsonField("some", jsonStr("BYTECODE")));
-                                    }
-                                    yield jsonRedacted(v);
-                                }
-                            };
+                    var redacted = switch (v) {
+                        case JsonValueString jsonVariant ->
+                            k.equals("compiled_bytecode") || k.equals("bytecode") ? jsonStr("BYTECODE") : v;
+                        case JsonValueNumber jsonVariant -> v;
+                        case JsonValueNull jsonVariant -> v;
+                        case JsonValueBoolean jsonVariant -> v;
+                        case JsonValueArray jsonVariant -> k.equals("locs") ? jsonStr("LOCS") : jsonRedacted(v);
+                        case JsonValueObject jsonVariant -> {
+                            var someOpt = jsonVariant.get("some");
+                            boolean someIsString = someOpt.optIsSome()
+                                    && switch (someOpt.optUnwrap()) {
+                                        case JsonValueString ignored2 -> true;
+                                        case JsonValueNumber ignored2 -> false;
+                                        case JsonValueNull ignored2 -> false;
+                                        case JsonValueBoolean ignored2 -> false;
+                                        case JsonValueArray ignored2 -> false;
+                                        case JsonValueObject ignored2 -> false;
+                                    };
+                            if (k.equals("compiled_bytecode") && someIsString) {
+                                yield jsonObj(jsonField("some", jsonStr("BYTECODE")));
+                            }
+                            yield jsonRedacted(v);
+                        }
+                    };
                     out.put(k, redacted);
                 }
                 yield new JsonValueObject(out);
@@ -160,12 +158,11 @@ public final class Helpers {
     }
 
     public static Result<CompileResult, TList<ExprErr>> compile(GlobalContext gx, SourceSpecAbsolute entry) {
-        var resolved =
-                switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
-                    case Result.Err<Sources.SourceResolved, String> result ->
-                        throw new AssertionError("test entry does not resolve: " + result.error());
-                    case Result.Ok<Sources.SourceResolved, String> result -> result.value();
-                };
+        var resolved = switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
+            case Result.Err<Sources.SourceResolved, String> result ->
+                throw new AssertionError("test entry does not resolve: " + result.error());
+            case Result.Ok<Sources.SourceResolved, String> result -> result.value();
+        };
         return switch (resolved) {
             case Sources.SourceResolved.Module sourceResolved -> Compile.compile(gx, entry, sourceResolved);
             case Sources.SourceResolved.Bundle sourceResolved ->

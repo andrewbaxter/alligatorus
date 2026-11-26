@@ -208,26 +208,24 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                                 ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                                     var defSetAny =
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.defSet());
-                                    var defSetVal =
-                                            switch (defSetAny) {
-                                                case EResult.Ok<Object> result -> result.value();
-                                                case EResult.Failed<Object> result ->
-                                                    throw new IllegalStateException(
-                                                            "TypeSourceInterfaceDynamic::finalizer defSet artifact: "
-                                                                    + result.failedErrors());
-                                            };
+                                    var defSetVal = switch (defSetAny) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceInterfaceDynamic::finalizer defSet artifact: "
+                                                            + result.failedErrors());
+                                    };
                                     cell.initSetReflectively(MustCast.mustCast(DefinitionSet.class, defSetVal));
                                     var methods = new TList<InterfaceMethodData>();
                                     for (var mArt : user.methods()) {
                                         var mAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, mArt);
-                                        var mVal =
-                                                switch (mAny) {
-                                                    case EResult.Ok<Object> result -> result.value();
-                                                    case EResult.Failed<Object> result ->
-                                                        throw new IllegalStateException(
-                                                                "TypeSourceInterfaceDynamic::finalizer method artifact: "
-                                                                        + result.failedErrors());
-                                                };
+                                        var mVal = switch (mAny) {
+                                            case EResult.Ok<Object> result -> result.value();
+                                            case EResult.Failed<Object> result ->
+                                                throw new IllegalStateException(
+                                                        "TypeSourceInterfaceDynamic::finalizer method artifact: "
+                                                                + result.failedErrors());
+                                        };
                                         methods.add(MustCast.mustCast(TypeInterfaceMethodDynamic.class, mVal)
                                                 .method());
                                     }

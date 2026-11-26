@@ -537,83 +537,71 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     } else {
                         System.err.println("pull start " + origin.remoteOriginDesc());
                         var pullStartMs = System.currentTimeMillis();
-                        Result<byte[], String> fetched =
-                                switch (origin) {
-                                    case RemoteOrigin.Http remoteOrigin -> {
-                                        var url = remoteOrigin.url();
-                                        try {
-                                            var builder = HttpRequest.newBuilder(URI.create(url))
-                                                    .GET();
-                                            for (var header : headers.entrySet()) {
-                                                builder = builder.header(header.getKey(), header.getValue());
-                                            }
-                                            var response =
-                                                    http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
-                                            if (response.statusCode() != 200) {
-                                                yield Result.err(
-                                                        "remote fetch failed (" + response.statusCode() + "): " + url);
-                                            }
-                                            yield verifyHash(url, response.body(), remoteOrigin.hash());
-                                        } catch (IOException e) {
-                                            yield Result.err("remote fetch failed: " + url + ": " + e.getMessage());
-                                        } catch (InterruptedException e) {
-                                            Thread.currentThread().interrupt();
-                                            yield Result.err("remote fetch interrupted: " + url);
-                                        }
+                        Result<byte[], String> fetched = switch (origin) {
+                            case RemoteOrigin.Http remoteOrigin -> {
+                                var url = remoteOrigin.url();
+                                try {
+                                    var builder = HttpRequest.newBuilder(URI.create(url))
+                                            .GET();
+                                    for (var header : headers.entrySet()) {
+                                        builder = builder.header(header.getKey(), header.getValue());
                                     }
-                                    case RemoteOrigin.Git remoteOrigin -> {
-                                        Path dir;
-                                        try {
-                                            dir = Files.createTempDirectory("allig-git");
-                                        } catch (IOException e) {
-                                            yield Result.err(
-                                                    "git fetch: cannot create a work directory: " + e.getMessage());
-                                        }
-                                        try {
-                                            for (var argv : new String[][] {
-                                                {"git", "init", "-q", "."},
-                                                {
-                                                    "git",
-                                                    "fetch",
-                                                    "-q",
-                                                    "--depth",
-                                                    "1",
-                                                    remoteOrigin.url(),
-                                                    remoteOrigin.commit()
-                                                },
-                                            }) {
-                                                Result<byte[], String> gitRes = gitOutput(dir, argv);
-                                                switch (gitRes) {
-                                                    case Result.Ok<byte[], String> result -> {}
-                                                    case Result.Err<byte[], String> result -> {
-                                                        yield Result.err(result.error());
-                                                    }
-                                                }
-                                            }
-                                            var head = gitOutput(dir, "git", "rev-parse", "FETCH_HEAD");
-                                            switch (head) {
-                                                case Result.Ok<byte[], String> result -> {
-                                                    var got = new String(result.value(), StandardCharsets.UTF_8).trim();
-                                                    if (!got.equals(remoteOrigin.commit())) {
-                                                        yield Result.err(
-                                                                "git fetch of " + remoteOrigin.remoteOriginDesc()
-                                                                        + " yielded commit " + got);
-                                                    }
-                                                }
-                                                case Result.Err<byte[], String> result -> {
-                                                    yield Result.err(result.error());
-                                                }
-                                            }
-                                            yield gitOutput(dir, "git", "archive", "--format=zip", "FETCH_HEAD");
-                                        } finally {
-                                            try {
-                                                deleteTree(dir);
-                                            } catch (IOException e) {
-                                                throw new RuntimeException("CacheReal.gitArchive cleanup " + dir, e);
+                                    var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+                                    if (response.statusCode() != 200) {
+                                        yield Result.err("remote fetch failed (" + response.statusCode() + "): " + url);
+                                    }
+                                    yield verifyHash(url, response.body(), remoteOrigin.hash());
+                                } catch (IOException e) {
+                                    yield Result.err("remote fetch failed: " + url + ": " + e.getMessage());
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    yield Result.err("remote fetch interrupted: " + url);
+                                }
+                            }
+                            case RemoteOrigin.Git remoteOrigin -> {
+                                Path dir;
+                                try {
+                                    dir = Files.createTempDirectory("allig-git");
+                                } catch (IOException e) {
+                                    yield Result.err("git fetch: cannot create a work directory: " + e.getMessage());
+                                }
+                                try {
+                                    for (var argv : new String[][] {
+                                        {"git", "init", "-q", "."},
+                                        {"git", "fetch", "-q", "--depth", "1", remoteOrigin.url(), remoteOrigin.commit()
+                                        },
+                                    }) {
+                                        Result<byte[], String> gitRes = gitOutput(dir, argv);
+                                        switch (gitRes) {
+                                            case Result.Ok<byte[], String> result -> {}
+                                            case Result.Err<byte[], String> result -> {
+                                                yield Result.err(result.error());
                                             }
                                         }
                                     }
-                                };
+                                    var head = gitOutput(dir, "git", "rev-parse", "FETCH_HEAD");
+                                    switch (head) {
+                                        case Result.Ok<byte[], String> result -> {
+                                            var got = new String(result.value(), StandardCharsets.UTF_8).trim();
+                                            if (!got.equals(remoteOrigin.commit())) {
+                                                yield Result.err("git fetch of " + remoteOrigin.remoteOriginDesc()
+                                                        + " yielded commit " + got);
+                                            }
+                                        }
+                                        case Result.Err<byte[], String> result -> {
+                                            yield Result.err(result.error());
+                                        }
+                                    }
+                                    yield gitOutput(dir, "git", "archive", "--format=zip", "FETCH_HEAD");
+                                } finally {
+                                    try {
+                                        deleteTree(dir);
+                                    } catch (IOException e) {
+                                        throw new RuntimeException("CacheReal.gitArchive cleanup " + dir, e);
+                                    }
+                                }
+                            }
+                        };
                         var pullEndMs = System.currentTimeMillis();
                         System.err.println("pull end " + origin.remoteOriginDesc() + " " + logTime(pullStartMs) + " -> "
                                 + logTime(pullEndMs) + " (" + (pullEndMs - pullStartMs) + " ms)"
@@ -760,22 +748,21 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         return Result.err(result.error());
                     }
                 }
-                Result<byte[], String> bytes =
-                        switch (content) {
-                            case RemoteContent.Blob remoteContent ->
-                                sourceSpecAbsolute.subpath().isEmpty()
-                                        ? Result.ok(remoteContent.bytes())
-                                        : Result.err("remote source is not a bundle but a subpath was requested: "
-                                                + sourceSpecAbsolute.subpath());
-                            case RemoteContent.Bundle remoteContent ->
-                                sourceSpecAbsolute.subpath().isEmpty()
-                                        ? Result.ok(remoteFileBytes(remoteContent.file()))
-                                        : switch (bundleEntry(remoteContent, sourceSpecAbsolute.subpath())) {
-                                            case Result.Ok<ZipEntry, String> result ->
-                                                bundleEntryBytes(remoteContent, result.value());
-                                            case Result.Err<ZipEntry, String> result -> Result.err(result.error());
-                                        };
-                        };
+                Result<byte[], String> bytes = switch (content) {
+                    case RemoteContent.Blob remoteContent ->
+                        sourceSpecAbsolute.subpath().isEmpty()
+                                ? Result.ok(remoteContent.bytes())
+                                : Result.err("remote source is not a bundle but a subpath was requested: "
+                                        + sourceSpecAbsolute.subpath());
+                    case RemoteContent.Bundle remoteContent ->
+                        sourceSpecAbsolute.subpath().isEmpty()
+                                ? Result.ok(remoteFileBytes(remoteContent.file()))
+                                : switch (bundleEntry(remoteContent, sourceSpecAbsolute.subpath())) {
+                                    case Result.Ok<ZipEntry, String> result ->
+                                        bundleEntryBytes(remoteContent, result.value());
+                                    case Result.Err<ZipEntry, String> result -> Result.err(result.error());
+                                };
+                };
                 return switch (bytes) {
                     case Result.Ok<byte[], String> result -> Result.ok(new SourceData(result.value(), Opt.none()));
                     case Result.Err<byte[], String> result -> Result.err(result.error());

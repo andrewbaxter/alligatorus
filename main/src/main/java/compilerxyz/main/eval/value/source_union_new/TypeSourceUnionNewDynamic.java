@@ -117,14 +117,13 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
                         deps.add(tuArt);
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, tuArt);
-                            var parentVal =
-                                    switch (parentAny) {
-                                        case EResult.Ok<Object> result -> result.value();
-                                        case EResult.Failed<Object> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceUnionNewDynamic::finalizer parent union: "
-                                                            + result.failedErrors());
-                                    };
+                            var parentVal = switch (parentAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceUnionNewDynamic::finalizer parent union: "
+                                                    + result.failedErrors());
+                            };
                             var tuData = MustCast.mustCast(TypeSourceUnionDynamic.class, parentVal);
                             if (variantIndex >= 0 && variantIndex < tuData.variants.size()) {
                                 tuData.variants

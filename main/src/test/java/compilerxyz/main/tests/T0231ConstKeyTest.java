@@ -109,8 +109,8 @@ public final class T0231ConstKeyTest {
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "lib",
-                new SourceModule.V1(TList.of(e.ret(e.lower(
-                        seqAfter(e, mapOfEveryKind(e), e.ret(e.rec(e.p("m", e.v("m")), e.p("u", e.v("u"))))))))));
+                new SourceModule.V1(TList.of(e.ret(e.lower(seqAfter(
+                        e, mapOfEveryKind(e), e.ret(e.rec(e.p("m", e.v("m")), e.p("u", e.v("u"))))))))));
         modules.put(
                 "main",
                 new SourceModule.V1(TList.of(e.seq(

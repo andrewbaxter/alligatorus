@@ -108,11 +108,10 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                 if (imported.optIsSome()) payload = Opt.some(imported.optUnwrap());
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            Object host =
-                    switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType))) {
-                        case TypeOptionSpecializedDynamic<?> optionDynamic -> optionDynamic.storeFromBoxed(payload);
-                        case TypeOptionDynamic<?> optionDynamic -> payload;
-                    };
+            Object host = switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType))) {
+                case TypeOptionSpecializedDynamic<?> optionDynamic -> optionDynamic.storeFromBoxed(payload);
+                case TypeOptionDynamic<?> optionDynamic -> payload;
+            };
             return EResult.ok(host);
         }
     };
@@ -161,14 +160,13 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException("TypeOptionConst::finalizer element type: "
-                                                    + result.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeOptionConst::finalizer element type: " + result.failedErrors());
+                            };
                             var out = new TypeOptionConst<>(elementT);
                             out.artifactIdCell.set(idValue);
                             return out;

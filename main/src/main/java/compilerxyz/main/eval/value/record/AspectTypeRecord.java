@@ -24,12 +24,11 @@ public record AspectTypeRecord(IOrderedMap<ConstKey, AspectType> fieldAspects) i
                     throw new IllegalArgumentException("Record::type_: field '"
                             + entry.getKey().constKeyToCanonical() + "' has no compile-time value");
             }
-            var fieldCv =
-                    switch (er.result()) {
-                        case EResult.Ok<CodeValue> result -> result.value();
-                        case EResult.Failed<CodeValue> result ->
-                            throw new IllegalStateException("Record::type_ field: " + result.failedErrors());
-                    };
+            var fieldCv = switch (er.result()) {
+                case EResult.Ok<CodeValue> result -> result.value();
+                case EResult.Failed<CodeValue> result ->
+                    throw new IllegalStateException("Record::type_ field: " + result.failedErrors());
+            };
             var fieldValue = fieldCv.value().optUnwrap();
             var fieldType = fieldAspects.getOpt(entry.getKey()).optUnwrap().aspectTypeType(fieldValue);
             fieldTypes.put(entry.getKey(), new RecordField.Dynamic(fieldType));

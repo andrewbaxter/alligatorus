@@ -73,10 +73,9 @@ public final class T0075LoopTest {
                                 "inner",
                                 mb.loop(mb.seqOf(
                                         mb.ifOf(
-                                                TList.of(
-                                                        new TestMb.Branch(
-                                                                mb.operatorGe(mb.scopeUse("j"), mb.num(3)),
-                                                                mb.return_(Opt.some("inner"), Opt.none()))),
+                                                TList.of(new TestMb.Branch(
+                                                        mb.operatorGe(mb.scopeUse("j"), mb.num(3)),
+                                                        mb.return_(Opt.some("inner"), Opt.none()))),
                                                 Opt.none()),
                                         mb.set(mb.scopeUse("n"), mb.operatorAdd(mb.scopeUse("n"), mb.num(1))),
                                         mb.set(mb.scopeUse("j"), mb.operatorAdd(mb.scopeUse("j"), mb.num(1)))))),

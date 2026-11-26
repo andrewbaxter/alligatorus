@@ -227,34 +227,33 @@ public final class ConstEval {
             }
             case Expr.Field variant -> {
                 var erb = new Erb(loc);
-                Opt<Expr.ScopeUse> suOpt =
-                        switch (variant.base().variant()) {
-                            case Expr.ScopeUse exprVariant -> Opt.some(exprVariant);
-                            case Expr.Bind exprVariant -> Opt.none();
-                            case Expr.Import exprVariant -> Opt.none();
-                            case Expr.ImportOverride exprVariant -> Opt.none();
-                            case Expr.As exprVariant -> Opt.none();
-                            case Expr.Call exprVariant -> Opt.none();
-                            case Expr.Pipe exprVariant -> Opt.none();
-                            case Expr.Field exprVariant -> Opt.none();
-                            case Expr.Loop exprVariant -> Opt.none();
-                            case Expr.Graft.Pending exprVariant -> Opt.none();
-                            case Expr.Graft.Evaluated exprVariant -> Opt.none();
-                            case Expr.If exprVariant -> Opt.none();
-                            case Expr.Labeled exprVariant -> Opt.none();
-                            case Expr.Lowered exprVariant -> Opt.none();
-                            case Expr.Lower exprVariant -> Opt.none();
-                            case Expr.Match exprVariant -> Opt.none();
-                            case Expr.OperatorBinary exprVariant -> Opt.none();
-                            case Expr.OperatorUnary exprVariant -> Opt.none();
-                            case Expr.Record exprVariant -> Opt.none();
-                            case Expr.Return exprVariant -> Opt.none();
-                            case Expr.Seq exprVariant -> Opt.none();
-                            case Expr.Set exprVariant -> Opt.none();
-                            case Expr.Stage exprVariant -> Opt.none();
-                            case Expr.Try exprVariant -> Opt.none();
-                            case Expr.Tuple exprVariant -> Opt.none();
-                        };
+                Opt<Expr.ScopeUse> suOpt = switch (variant.base().variant()) {
+                    case Expr.ScopeUse exprVariant -> Opt.some(exprVariant);
+                    case Expr.Bind exprVariant -> Opt.none();
+                    case Expr.Import exprVariant -> Opt.none();
+                    case Expr.ImportOverride exprVariant -> Opt.none();
+                    case Expr.As exprVariant -> Opt.none();
+                    case Expr.Call exprVariant -> Opt.none();
+                    case Expr.Pipe exprVariant -> Opt.none();
+                    case Expr.Field exprVariant -> Opt.none();
+                    case Expr.Loop exprVariant -> Opt.none();
+                    case Expr.Graft.Pending exprVariant -> Opt.none();
+                    case Expr.Graft.Evaluated exprVariant -> Opt.none();
+                    case Expr.If exprVariant -> Opt.none();
+                    case Expr.Labeled exprVariant -> Opt.none();
+                    case Expr.Lowered exprVariant -> Opt.none();
+                    case Expr.Lower exprVariant -> Opt.none();
+                    case Expr.Match exprVariant -> Opt.none();
+                    case Expr.OperatorBinary exprVariant -> Opt.none();
+                    case Expr.OperatorUnary exprVariant -> Opt.none();
+                    case Expr.Record exprVariant -> Opt.none();
+                    case Expr.Return exprVariant -> Opt.none();
+                    case Expr.Seq exprVariant -> Opt.none();
+                    case Expr.Set exprVariant -> Opt.none();
+                    case Expr.Stage exprVariant -> Opt.none();
+                    case Expr.Try exprVariant -> Opt.none();
+                    case Expr.Tuple exprVariant -> Opt.none();
+                };
                 if (suOpt.optIsSome()) {
                     var su = suOpt.optUnwrap();
                     var fopt = erb.mustCv(xx, constEvalOperand(xx, variant.key()));
@@ -269,12 +268,11 @@ public final class ConstEval {
                     var foundOpt = scopeUseEntry(xx, erb, su);
                     if (foundOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var found = foundOpt.optUnwrap();
-                    Opt<BindingRecord> partsOpt =
-                            switch (found.entry().binding) {
-                                case BindingRecord br
-                                when br.fields().getOpt(keyOpt.optUnwrap()).optIsSome() -> Opt.some(br);
-                                default -> Opt.none();
-                            };
+                    Opt<BindingRecord> partsOpt = switch (found.entry().binding) {
+                        case BindingRecord br
+                        when br.fields().getOpt(keyOpt.optUnwrap()).optIsSome() -> Opt.some(br);
+                        default -> Opt.none();
+                    };
                     if (partsOpt.optIsSome()) {
                         var br = partsOpt.optUnwrap();
                         var setter = new ScopeEntrySetter(found.entry().emission);
@@ -578,94 +576,93 @@ public final class ConstEval {
                         baseType = referenceType;
                     }
                 }
-                var out =
-                        switch (variant.op()) {
-                            case ADD -> {
-                                var aopt = erb.mustEr(GenAspectOperatorAdd.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorAddAdd(xx, loc, base, reference));
-                            }
-                            case SUB -> {
-                                var aopt = erb.mustEr(GenAspectOperatorSub.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorSubSub(xx, loc, base, reference));
-                            }
-                            case MUL -> {
-                                var aopt = erb.mustEr(GenAspectOperatorMul.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorMulMul(xx, loc, base, reference));
-                            }
-                            case DIV -> {
-                                var aopt = erb.mustEr(GenAspectOperatorDiv.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorDivDiv(xx, loc, base, reference));
-                            }
-                            case MOD -> {
-                                var aopt = erb.mustEr(GenAspectOperatorMod.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorModMod(xx, loc, base, reference));
-                            }
-                            case AND -> {
-                                var aopt = erb.mustEr(GenAspectOperatorAnd.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorAndAnd(xx, loc, base, reference));
-                            }
-                            case OR -> {
-                                var aopt = erb.mustEr(GenAspectOperatorOr.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorOrOr(xx, loc, base, reference));
-                            }
-                            case XOR -> {
-                                var aopt = erb.mustEr(GenAspectOperatorXor.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorXorXor(xx, loc, base, reference));
-                            }
-                            case SHL -> {
-                                var aopt = erb.mustEr(GenAspectOperatorShl.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorShlShl(xx, loc, base, reference));
-                            }
-                            case SHR -> {
-                                var aopt = erb.mustEr(GenAspectOperatorShr.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorShrShr(xx, loc, base, reference));
-                            }
-                            case USHR -> {
-                                var aopt = erb.mustEr(GenAspectOperatorUshr.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorUshrUshr(xx, loc, base, reference));
-                            }
-                            case EQ -> {
-                                var aopt = erb.mustEr(GenAspectOperatorEq.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorEqEq(xx, loc, base, reference));
-                            }
-                            case NE -> {
-                                var aopt = erb.mustEr(GenAspectOperatorNe.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorNeNe(xx, loc, base, reference));
-                            }
-                            case LT -> {
-                                var aopt = erb.mustEr(GenAspectOperatorLt.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorLtLt(xx, loc, base, reference));
-                            }
-                            case LE -> {
-                                var aopt = erb.mustEr(GenAspectOperatorLe.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorLeLe(xx, loc, base, reference));
-                            }
-                            case GT -> {
-                                var aopt = erb.mustEr(GenAspectOperatorGt.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorGtGt(xx, loc, base, reference));
-                            }
-                            case GE -> {
-                                var aopt = erb.mustEr(GenAspectOperatorGe.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorGeGe(xx, loc, base, reference));
-                            }
-                        };
+                var out = switch (variant.op()) {
+                    case ADD -> {
+                        var aopt = erb.mustEr(GenAspectOperatorAdd.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorAddAdd(xx, loc, base, reference));
+                    }
+                    case SUB -> {
+                        var aopt = erb.mustEr(GenAspectOperatorSub.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorSubSub(xx, loc, base, reference));
+                    }
+                    case MUL -> {
+                        var aopt = erb.mustEr(GenAspectOperatorMul.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorMulMul(xx, loc, base, reference));
+                    }
+                    case DIV -> {
+                        var aopt = erb.mustEr(GenAspectOperatorDiv.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorDivDiv(xx, loc, base, reference));
+                    }
+                    case MOD -> {
+                        var aopt = erb.mustEr(GenAspectOperatorMod.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorModMod(xx, loc, base, reference));
+                    }
+                    case AND -> {
+                        var aopt = erb.mustEr(GenAspectOperatorAnd.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorAndAnd(xx, loc, base, reference));
+                    }
+                    case OR -> {
+                        var aopt = erb.mustEr(GenAspectOperatorOr.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorOrOr(xx, loc, base, reference));
+                    }
+                    case XOR -> {
+                        var aopt = erb.mustEr(GenAspectOperatorXor.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorXorXor(xx, loc, base, reference));
+                    }
+                    case SHL -> {
+                        var aopt = erb.mustEr(GenAspectOperatorShl.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorShlShl(xx, loc, base, reference));
+                    }
+                    case SHR -> {
+                        var aopt = erb.mustEr(GenAspectOperatorShr.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorShrShr(xx, loc, base, reference));
+                    }
+                    case USHR -> {
+                        var aopt = erb.mustEr(GenAspectOperatorUshr.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorUshrUshr(xx, loc, base, reference));
+                    }
+                    case EQ -> {
+                        var aopt = erb.mustEr(GenAspectOperatorEq.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorEqEq(xx, loc, base, reference));
+                    }
+                    case NE -> {
+                        var aopt = erb.mustEr(GenAspectOperatorNe.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorNeNe(xx, loc, base, reference));
+                    }
+                    case LT -> {
+                        var aopt = erb.mustEr(GenAspectOperatorLt.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorLtLt(xx, loc, base, reference));
+                    }
+                    case LE -> {
+                        var aopt = erb.mustEr(GenAspectOperatorLe.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorLeLe(xx, loc, base, reference));
+                    }
+                    case GT -> {
+                        var aopt = erb.mustEr(GenAspectOperatorGt.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorGtGt(xx, loc, base, reference));
+                    }
+                    case GE -> {
+                        var aopt = erb.mustEr(GenAspectOperatorGe.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorGeGe(xx, loc, base, reference));
+                    }
+                };
                 if (out.optIsNone()) yield EResult.errs(erb.errors());
                 var opOut = withPendingBlocks(xx, loc, erb, out.optUnwrap(), pendingBlocks);
                 if (opOut.optIsNone()) yield EResult.errs(erb.errors());
@@ -678,19 +675,18 @@ public final class ConstEval {
                 var base = bopt.optUnwrap();
                 var bv = (Opt.Some<Value>) base.value();
                 var baseType = bv.value().valueType();
-                var out =
-                        switch (variant.op()) {
-                            case NEG -> {
-                                var aopt = erb.mustEr(GenAspectOperatorNeg.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorNegNeg(xx, loc, base));
-                            }
-                            case BITNOT -> {
-                                var aopt = erb.mustEr(GenAspectOperatorBitNot.get(xx, loc, baseType));
-                                if (aopt.optIsNone()) yield Opt.<CodeValue>none();
-                                yield erb.mustErCv(aopt.optUnwrap().aspectOperatorBitNotBitNot(xx, loc, base));
-                            }
-                        };
+                var out = switch (variant.op()) {
+                    case NEG -> {
+                        var aopt = erb.mustEr(GenAspectOperatorNeg.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorNegNeg(xx, loc, base));
+                    }
+                    case BITNOT -> {
+                        var aopt = erb.mustEr(GenAspectOperatorBitNot.get(xx, loc, baseType));
+                        if (aopt.optIsNone()) yield Opt.<CodeValue>none();
+                        yield erb.mustErCv(aopt.optUnwrap().aspectOperatorBitNotBitNot(xx, loc, base));
+                    }
+                };
                 if (out.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(out.optUnwrap(), xx.scope));
             }
@@ -1691,34 +1687,33 @@ public final class ConstEval {
                 }
                 pendingDiscard = null;
             }
-            Opt<Expr.ImportOverride> overrideOpt =
-                    switch (sub.variant()) {
-                        case Expr.ImportOverride variant -> Opt.some(variant);
-                        case Expr.Bind variant -> Opt.none();
-                        case Expr.Import variant -> Opt.none();
-                        case Expr.As variant -> Opt.none();
-                        case Expr.Call variant -> Opt.none();
-                        case Expr.Pipe variant -> Opt.none();
-                        case Expr.Field variant -> Opt.none();
-                        case Expr.Loop variant -> Opt.none();
-                        case Expr.Graft.Pending variant -> Opt.none();
-                        case Expr.Graft.Evaluated variant -> Opt.none();
-                        case Expr.If variant -> Opt.none();
-                        case Expr.Labeled variant -> Opt.none();
-                        case Expr.Lowered variant -> Opt.none();
-                        case Expr.Lower variant -> Opt.none();
-                        case Expr.Match variant -> Opt.none();
-                        case Expr.OperatorBinary variant -> Opt.none();
-                        case Expr.OperatorUnary variant -> Opt.none();
-                        case Expr.Record variant -> Opt.none();
-                        case Expr.Return variant -> Opt.none();
-                        case Expr.ScopeUse variant -> Opt.none();
-                        case Expr.Seq variant -> Opt.none();
-                        case Expr.Set variant -> Opt.none();
-                        case Expr.Stage variant -> Opt.none();
-                        case Expr.Try variant -> Opt.none();
-                        case Expr.Tuple variant -> Opt.none();
-                    };
+            Opt<Expr.ImportOverride> overrideOpt = switch (sub.variant()) {
+                case Expr.ImportOverride variant -> Opt.some(variant);
+                case Expr.Bind variant -> Opt.none();
+                case Expr.Import variant -> Opt.none();
+                case Expr.As variant -> Opt.none();
+                case Expr.Call variant -> Opt.none();
+                case Expr.Pipe variant -> Opt.none();
+                case Expr.Field variant -> Opt.none();
+                case Expr.Loop variant -> Opt.none();
+                case Expr.Graft.Pending variant -> Opt.none();
+                case Expr.Graft.Evaluated variant -> Opt.none();
+                case Expr.If variant -> Opt.none();
+                case Expr.Labeled variant -> Opt.none();
+                case Expr.Lowered variant -> Opt.none();
+                case Expr.Lower variant -> Opt.none();
+                case Expr.Match variant -> Opt.none();
+                case Expr.OperatorBinary variant -> Opt.none();
+                case Expr.OperatorUnary variant -> Opt.none();
+                case Expr.Record variant -> Opt.none();
+                case Expr.Return variant -> Opt.none();
+                case Expr.ScopeUse variant -> Opt.none();
+                case Expr.Seq variant -> Opt.none();
+                case Expr.Set variant -> Opt.none();
+                case Expr.Stage variant -> Opt.none();
+                case Expr.Try variant -> Opt.none();
+                case Expr.Tuple variant -> Opt.none();
+            };
             if (overrideOpt.optIsSome()) {
                 var overrideLoc = exprLoc(sx, sub);
                 var overrideBody = overrideOpt.optUnwrap().body();
@@ -1768,34 +1763,33 @@ public final class ConstEval {
                 sx = new ExprContext(xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
                 continue;
             }
-            Opt<Expr.Bind> bindOpt =
-                    switch (sub.variant()) {
-                        case Expr.Bind variant -> Opt.some(variant);
-                        case Expr.Import variant -> Opt.none();
-                        case Expr.ImportOverride variant -> Opt.none();
-                        case Expr.As variant -> Opt.none();
-                        case Expr.Call variant -> Opt.none();
-                        case Expr.Pipe variant -> Opt.none();
-                        case Expr.Field variant -> Opt.none();
-                        case Expr.Loop variant -> Opt.none();
-                        case Expr.Graft.Pending variant -> Opt.none();
-                        case Expr.Graft.Evaluated variant -> Opt.none();
-                        case Expr.If variant -> Opt.none();
-                        case Expr.Labeled variant -> Opt.none();
-                        case Expr.Lowered variant -> Opt.none();
-                        case Expr.Lower variant -> Opt.none();
-                        case Expr.Match variant -> Opt.none();
-                        case Expr.OperatorBinary variant -> Opt.none();
-                        case Expr.OperatorUnary variant -> Opt.none();
-                        case Expr.Record variant -> Opt.none();
-                        case Expr.Return variant -> Opt.none();
-                        case Expr.ScopeUse variant -> Opt.none();
-                        case Expr.Seq variant -> Opt.none();
-                        case Expr.Set variant -> Opt.none();
-                        case Expr.Stage variant -> Opt.none();
-                        case Expr.Try variant -> Opt.none();
-                        case Expr.Tuple variant -> Opt.none();
-                    };
+            Opt<Expr.Bind> bindOpt = switch (sub.variant()) {
+                case Expr.Bind variant -> Opt.some(variant);
+                case Expr.Import variant -> Opt.none();
+                case Expr.ImportOverride variant -> Opt.none();
+                case Expr.As variant -> Opt.none();
+                case Expr.Call variant -> Opt.none();
+                case Expr.Pipe variant -> Opt.none();
+                case Expr.Field variant -> Opt.none();
+                case Expr.Loop variant -> Opt.none();
+                case Expr.Graft.Pending variant -> Opt.none();
+                case Expr.Graft.Evaluated variant -> Opt.none();
+                case Expr.If variant -> Opt.none();
+                case Expr.Labeled variant -> Opt.none();
+                case Expr.Lowered variant -> Opt.none();
+                case Expr.Lower variant -> Opt.none();
+                case Expr.Match variant -> Opt.none();
+                case Expr.OperatorBinary variant -> Opt.none();
+                case Expr.OperatorUnary variant -> Opt.none();
+                case Expr.Record variant -> Opt.none();
+                case Expr.Return variant -> Opt.none();
+                case Expr.ScopeUse variant -> Opt.none();
+                case Expr.Seq variant -> Opt.none();
+                case Expr.Set variant -> Opt.none();
+                case Expr.Stage variant -> Opt.none();
+                case Expr.Try variant -> Opt.none();
+                case Expr.Tuple variant -> Opt.none();
+            };
             if (bindOpt.optIsSome()) {
                 var bind = bindOpt.optUnwrap();
                 var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
@@ -1948,11 +1942,10 @@ public final class ConstEval {
         var sited = expr.loc().site().optIsSome()
                 ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
                 : xx;
-        var res =
-                switch (expr.variant()) {
-                    case Expr.Seq seq -> constEvalSeq(sited, loc, seq, true);
-                    default -> constEvalAt(sited, loc, expr);
-                };
+        var res = switch (expr.variant()) {
+            case Expr.Seq seq -> constEvalSeq(sited, loc, seq, true);
+            default -> constEvalAt(sited, loc, expr);
+        };
         var erb = new Erb(loc);
         var evOpt = erb.mustErKeep(res);
         if (evOpt.optIsNone()) return res;
@@ -2283,12 +2276,11 @@ public final class ConstEval {
             throw new AssertionError("labeledConsume: a return site is still pending in an unresolved finally");
         }
         var blocks = level.scopeLevelEmission().blocks();
-        boolean fallsThrough =
-                switch (innerCv.outcome()) {
-                    case EvalOutcome.ControlEnded evalOutcome -> false;
-                    case EvalOutcome.NoValue evalOutcome -> true;
-                    case EvalOutcome.HasValue evalOutcome -> true;
-                };
+        boolean fallsThrough = switch (innerCv.outcome()) {
+            case EvalOutcome.ControlEnded evalOutcome -> false;
+            case EvalOutcome.NoValue evalOutcome -> true;
+            case EvalOutcome.HasValue evalOutcome -> true;
+        };
         if (arrivals.isEmpty()) {
             var code = innerCv.code();
             if (!blocks.isEmpty()) {

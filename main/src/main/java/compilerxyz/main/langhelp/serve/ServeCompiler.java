@@ -52,8 +52,11 @@ import compilerxyz.prelude.util.TList;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.TreeSet;
 import java.util.concurrent.LinkedBlockingQueue;
 
@@ -113,70 +116,65 @@ public final class ServeCompiler {
                     if (!paused) runWave();
                 }
                 case Job.Message jobVariant -> {
-                    Response res =
-                            switch (jobVariant.message().req()) {
-                                case RequestPause request -> {
-                                    paused = request.paused();
-                                    if (!paused) runWave();
-                                    yield new ResponsePause();
-                                }
-                                case RequestFlush request -> {
-                                    applyChanges(watcher.watcherDrain(false));
-                                    yield new ResponseFlush(runWave());
-                                }
-                                case RequestFileState request -> {
-                                    var compiles = new TList<Compiled>();
-                                    for (var unit : cache.compilesUnitsOf(
-                                            cache.sourcesIdFor(new SourceSpecAbsolute.Local(request.path())))) {
-                                        var stored = cache.compilesGet(unit);
-                                        if (stored.optIsSome()) compiles.add(compiled(unit, stored.optUnwrap()));
-                                    }
-                                    yield new ResponseFileState(
-                                            new FileState(compiles, dirty.contains(Path.of(request.path()))));
-                                }
-                                case RequestExportRead request -> {
-                                    var spec =
-                                            switch (request.source()) {
-                                                case SourceLocal source -> new SourceSpecAbsolute.Local(source.path());
-                                                case SourceRemote source ->
-                                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(source.spec());
-                                            };
-                                    var unit = new CompileId(
-                                            new ImportStateId(request.importState()), cache.sourcesIdFor(spec));
-                                    var stored = cache.compilesGet(unit);
-                                    if (stored.optIsNone()) {
-                                        yield new ResponseFailed("the source has no compile under that import state");
-                                    }
-                                    Opt<Artifact> artifact =
-                                            switch (stored.optUnwrap().result()) {
-                                                case CompileResResult.Ok compileResResult ->
-                                                    compileResResult.artifact();
-                                                case CompileResResult.Err compileResResult -> Opt.none();
-                                            };
-                                    if (artifact.optIsNone()) {
-                                        yield new ResponseFailed("the compile exported nothing");
-                                    }
-                                    yield switch (ServeExport.exportRead(cache, artifact.optUnwrap(), request.path())) {
-                                        case Result.Ok<byte[], String> result ->
-                                            new ResponseExportRead(
-                                                    Base64.getEncoder().encodeToString(result.value()));
-                                        case Result.Err<byte[], String> result -> new ResponseFailed(result.error());
-                                    };
-                                }
-                                case RequestSourceRead request -> {
-                                    var spec =
-                                            switch (request.source()) {
-                                                case SourceLocal source -> new SourceSpecAbsolute.Local(source.path());
-                                                case SourceRemote source ->
-                                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(source.spec());
-                                            };
-                                    yield new ResponseSourceRead(
-                                            switch (cache.sourcesGetText(spec)) {
-                                                case Result.Ok<String, String> result -> Opt.some(result.value());
-                                                case Result.Err<String, String> result -> Opt.none();
-                                            });
-                                }
+                    Response res = switch (jobVariant.message().req()) {
+                        case RequestPause request -> {
+                            paused = request.paused();
+                            if (!paused) runWave();
+                            yield new ResponsePause();
+                        }
+                        case RequestFlush request -> {
+                            applyChanges(watcher.watcherDrain(false));
+                            yield new ResponseFlush(runWave());
+                        }
+                        case RequestFileState request -> {
+                            var compiles = new ArrayList<Compiled>();
+                            for (var unit : cache.compilesUnitsOf(
+                                    cache.sourcesIdFor(new SourceSpecAbsolute.Local(request.path())))) {
+                                var stored = cache.compilesGet(unit);
+                                if (stored.optIsSome()) compiles.add(compiled(unit, stored.optUnwrap()));
+                            }
+                            yield new ResponseFileState(
+                                    new FileState(compiles, dirty.contains(Path.of(request.path()))));
+                        }
+                        case RequestExportRead request -> {
+                            var spec = switch (request.source()) {
+                                case SourceLocal source -> new SourceSpecAbsolute.Local(source.path());
+                                case SourceRemote source ->
+                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(source.spec());
                             };
+                            var unit =
+                                    new CompileId(new ImportStateId(request.importState()), cache.sourcesIdFor(spec));
+                            var stored = cache.compilesGet(unit);
+                            if (stored.optIsNone()) {
+                                yield new ResponseFailed("the source has no compile under that import state");
+                            }
+                            Opt<Artifact> artifact = switch (stored.optUnwrap().result()) {
+                                case CompileResResult.Ok compileResResult -> compileResResult.artifact();
+                                case CompileResResult.Err compileResResult -> Opt.none();
+                            };
+                            if (artifact.optIsNone()) {
+                                yield new ResponseFailed("the compile exported nothing");
+                            }
+                            yield switch (ServeExport.exportRead(
+                                    cache, artifact.optUnwrap(), TList.from(request.path()))) {
+                                case Result.Ok<byte[], String> result ->
+                                    new ResponseExportRead(Base64.getEncoder().encodeToString(result.value()));
+                                case Result.Err<byte[], String> result -> new ResponseFailed(result.error());
+                            };
+                        }
+                        case RequestSourceRead request -> {
+                            var spec = switch (request.source()) {
+                                case SourceLocal source -> new SourceSpecAbsolute.Local(source.path());
+                                case SourceRemote source ->
+                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(source.spec());
+                            };
+                            yield new ResponseSourceRead(
+                                    switch (cache.sourcesGetText(spec)) {
+                                        case Result.Ok<String, String> result -> Optional.of(result.value());
+                                        case Result.Err<String, String> result -> Optional.empty();
+                                    });
+                        }
+                    };
                     protocol.protocolWrite(
                             new ServerMessageRes(jobVariant.message().id(), res));
                 }
@@ -222,14 +220,14 @@ public final class ServeCompiler {
         if (dirty.add(path)) protocol.protocolWrite(new ServerMessageEv(new AnnounceDirty(path.toString())));
     }
 
-    private TList<Compiled> runWave() {
+    private List<Compiled> runWave() {
         var roots = new TList<Path>();
         roots.addAll(queued);
         queued.clear();
         cache.compilesPrepare();
         var reported = new HashSet<CompileId>();
         var repaired = new HashSet<Path>();
-        var out = new TList<Compiled>();
+        var out = new ArrayList<Compiled>();
         for (int rootIndex = 0; rootIndex < roots.size(); rootIndex++) {
             var root = roots.get(rootIndex);
             if (!Files.isRegularFile(root)) continue;
@@ -239,9 +237,11 @@ public final class ServeCompiler {
                 case Result.Err<Sources.SourceResolved, String> result -> {
                     var now = System.currentTimeMillis();
                     var error = new CompileError(
-                            new Location(Opt.none(), new SourceLocal(root.toString())), result.error(), new TList<>());
+                            new Location(Optional.empty(), new SourceLocal(root.toString())),
+                            result.error(),
+                            List.of());
                     var compiled = new Compiled(
-                            now, TList.of(error), Opt.none(), 0, new TList<>(), new SourceLocal(root.toString()), now);
+                            now, List.of(error), Optional.empty(), 0, List.of(), new SourceLocal(root.toString()), now);
                     protocol.protocolWrite(new ServerMessageEv(new AnnounceCompiled(compiled)));
                     out.add(compiled);
                     continue;
@@ -289,35 +289,40 @@ public final class ServeCompiler {
     }
 
     private Compiled compiled(CompileId unit, CompileRes res) {
-        var errors = new TList<CompileError>();
-        Opt<Export> export = Opt.none();
+        var errors = new ArrayList<CompileError>();
+        var export = Optional.<Export>empty();
         switch (res.result()) {
             case CompileResResult.Ok compileResResult -> {
-                if (compileResResult.artifact().optIsSome())
-                    export = ServeExport.exportDescribe(
+                if (compileResResult.artifact().optIsSome()) {
+                    var described = ServeExport.exportDescribe(
                             cache, compileResResult.artifact().optUnwrap());
+                    if (described.optIsSome()) export = Optional.of(described.optUnwrap());
+                }
             }
             case CompileResResult.Err compileResResult -> {
                 for (var e : compileResResult.errors()) {
-                    var location = new Location(e.loc().expr(), source(e.loc().source()));
+                    var expr = e.loc().expr();
+                    var location = new Location(
+                            expr.optIsSome() ? Optional.of(expr.optUnwrap()) : Optional.empty(),
+                            source(e.loc().source()));
                     for (var sub : e.errors()) {
                         errors.add(
                                 switch (sub) {
                                     case ExprSubErr.Opaque exprSubErr ->
-                                        new CompileError(location, exprSubErr.message(), new TList<>());
+                                        new CompileError(location, exprSubErr.message(), List.of());
                                     case ExprSubErr.ImportFailed exprSubErr ->
                                         new CompileError(
                                                 location,
                                                 exprSubErr.reason(),
-                                                TList.of(new Related(
+                                                List.of(new Related(
                                                         "the imported module",
-                                                        new Location(Opt.none(), source(exprSubErr.spec())))));
+                                                        new Location(Optional.empty(), source(exprSubErr.spec())))));
                                 });
                     }
                 }
             }
         }
-        var logs = new TList<Log>();
+        var logs = new ArrayList<Log>();
         for (var log : res.logs()) logs.add(new Log(log.timestampMs(), log.message()));
         return new Compiled(
                 res.endMs(), errors, export, unit.importState().value(), logs, source(unit.source()), res.startMs());

@@ -189,21 +189,19 @@ public final class DynRuntime {
                         new Expr.ImportOverride(
                                 cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
             case Expr.Graft variant -> {
-                Expr.Graft next =
-                        switch (variant) {
-                            case Expr.Graft.Pending graftVariant -> {
-                                if (sd == 0) {
-                                    if (!grafts.hasNext()) {
-                                        throw new IllegalStateException(
-                                                "__stage: not enough graft values for substitution");
-                                    }
-                                    yield new Expr.Graft.Evaluated(grafts.next());
-                                }
-                                yield new Expr.Graft.Pending(
-                                        cloneWithLowerSubstitutions(graftVariant.expr(), sd, ld, values, grafts));
+                Expr.Graft next = switch (variant) {
+                    case Expr.Graft.Pending graftVariant -> {
+                        if (sd == 0) {
+                            if (!grafts.hasNext()) {
+                                throw new IllegalStateException("__stage: not enough graft values for substitution");
                             }
-                            case Expr.Graft.Evaluated graftVariant -> graftVariant;
-                        };
+                            yield new Expr.Graft.Evaluated(grafts.next());
+                        }
+                        yield new Expr.Graft.Pending(
+                                cloneWithLowerSubstitutions(graftVariant.expr(), sd, ld, values, grafts));
+                    }
+                    case Expr.Graft.Evaluated graftVariant -> graftVariant;
+                };
                 yield new Expr(loc, next);
             }
             case Expr.Lowered variant -> expr;

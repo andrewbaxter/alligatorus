@@ -55,8 +55,8 @@ public final class T0257StageLowerExprTest {
     public void test00000RuntimeExprLoweredInsideStageIsAValueNotSpliced() {
         var e = new TestMbShorthand();
         var mb = e.mb;
-        var messages = messages(
-                compileOk(modules(e, TList.of(e.let("y", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))))));
+        var messages = messages(compileOk(modules(
+                e, TList.of(e.let("y", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))))));
         assertIterableEquals(TList.of("hit"), messages);
     }
 

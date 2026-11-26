@@ -1527,65 +1527,60 @@ public final class GenMain {
             {
                 var pathToLeaf = new LinkedHashMap<String, BuiltinTreeGen.LeafSpec>();
                 for (var entry : scannedPathEntries) {
-                    BuiltinTreeGen.LeafSpec spec =
-                            switch (entry) {
-                                case BuiltinPathScanner.TypeLeaf entryVariant -> {
-                                    var wrapper = BuiltinTreeGen.TYPE_OF_TYPES_EXPR;
-                                    yield new BuiltinTreeGen.LeafSpec(
-                                            DynamicTypes.leaf(entryVariant.typeClass(), scannedLeaves),
-                                            wrapper,
-                                            entryVariant.function());
+                    BuiltinTreeGen.LeafSpec spec = switch (entry) {
+                        case BuiltinPathScanner.TypeLeaf entryVariant -> {
+                            var wrapper = BuiltinTreeGen.TYPE_OF_TYPES_EXPR;
+                            yield new BuiltinTreeGen.LeafSpec(
+                                    DynamicTypes.leaf(entryVariant.typeClass(), scannedLeaves),
+                                    wrapper,
+                                    entryVariant.function());
+                        }
+                        case BuiltinPathScanner.FunctionLeaf entryVariant -> {
+                            Opt<CodeBlock> retDynamicType = entryVariant
+                                            .retType()
+                                            .optIsSome()
+                                    ? Opt.some(
+                                            entryVariant.retType().optUnwrap().dynamicType())
+                                    : Opt.none();
+                            var retExpr = retDynamicType.optIsSome()
+                                    ? CodeBlock.of("$T.some($L)", BuiltinTreeGen.OPT, retDynamicType.optUnwrap())
+                                    : CodeBlock.of("$T.<$T>none()", BuiltinTreeGen.OPT, BuiltinTreeGen.TYPE);
+                            CodeBlock rParamsExpr;
+                            _paramsExpr:
+                            {
+                                var functionParam =
+                                        ClassName.get("compilerxyz.main.eval.value.function", "FunctionParam");
+                                var b = CodeBlock.builder();
+                                b.add("$T.<$T>of(", BuiltinTreeGen.TLIST, functionParam);
+                                for (var i = 0; i < entryVariant.args().size(); i++) {
+                                    var a = entryVariant.args().get(i);
+                                    if (i > 0) b.add(", ");
+                                    b.add(
+                                            "new $T($S, $L)",
+                                            functionParam,
+                                            a.name(),
+                                            a.type().dynamicType());
                                 }
-                                case BuiltinPathScanner.FunctionLeaf entryVariant -> {
-                                    Opt<CodeBlock> retDynamicType =
-                                            entryVariant.retType().optIsSome()
-                                                    ? Opt.some(entryVariant
-                                                            .retType()
-                                                            .optUnwrap()
-                                                            .dynamicType())
-                                                    : Opt.none();
-                                    var retExpr = retDynamicType.optIsSome()
-                                            ? CodeBlock.of(
-                                                    "$T.some($L)", BuiltinTreeGen.OPT, retDynamicType.optUnwrap())
-                                            : CodeBlock.of("$T.<$T>none()", BuiltinTreeGen.OPT, BuiltinTreeGen.TYPE);
-                                    CodeBlock rParamsExpr;
-                                    _paramsExpr:
-                                    {
-                                        var functionParam =
-                                                ClassName.get("compilerxyz.main.eval.value.function", "FunctionParam");
-                                        var b = CodeBlock.builder();
-                                        b.add("$T.<$T>of(", BuiltinTreeGen.TLIST, functionParam);
-                                        for (var i = 0; i < entryVariant.args().size(); i++) {
-                                            var a = entryVariant.args().get(i);
-                                            if (i > 0) b.add(", ");
-                                            b.add(
-                                                    "new $T($S, $L)",
-                                                    functionParam,
-                                                    a.name(),
-                                                    a.type().dynamicType());
-                                        }
-                                        b.add(")");
-                                        {
-                                            rParamsExpr = b.build();
-                                            break _paramsExpr;
-                                        }
-                                    }
-                                    dispatchRoots.add(
-                                            entryVariant.ownerInternalName().replace('/', '.') + "#"
-                                                    + entryVariant.methodName());
-                                    var innerExpr = CodeBlock.of(
-                                            "new $T($L, $L, $T.of($S), $S, $L)",
-                                            BuiltinTreeGen.TYPE_FUNCTION_DYNAMIC,
-                                            rParamsExpr,
-                                            retExpr,
-                                            BuiltinTreeGen.JAVA_INTERNAL_NAME,
-                                            entryVariant.ownerInternalName(),
-                                            entryVariant.methodName(),
-                                            entryVariant.needsEvalContext());
-                                    yield new BuiltinTreeGen.LeafSpec(
-                                            innerExpr, BuiltinTreeGen.TYPE_OF_TYPES_EXPR, true);
+                                b.add(")");
+                                {
+                                    rParamsExpr = b.build();
+                                    break _paramsExpr;
                                 }
-                            };
+                            }
+                            dispatchRoots.add(entryVariant.ownerInternalName().replace('/', '.') + "#"
+                                    + entryVariant.methodName());
+                            var innerExpr = CodeBlock.of(
+                                    "new $T($L, $L, $T.of($S), $S, $L)",
+                                    BuiltinTreeGen.TYPE_FUNCTION_DYNAMIC,
+                                    rParamsExpr,
+                                    retExpr,
+                                    BuiltinTreeGen.JAVA_INTERNAL_NAME,
+                                    entryVariant.ownerInternalName(),
+                                    entryVariant.methodName(),
+                                    entryVariant.needsEvalContext());
+                            yield new BuiltinTreeGen.LeafSpec(innerExpr, BuiltinTreeGen.TYPE_OF_TYPES_EXPR, true);
+                        }
+                    };
                     if (pathToLeaf.put(entry.entryPath(), spec) != null) {
                         throw new IllegalStateException("duplicate @BuiltinPath entry: " + entry.entryPath());
                     }

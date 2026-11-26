@@ -122,11 +122,10 @@ public final class ScopeChains {
             var targetLabel = target.optUnwrap().label;
             label = Opt.some(targetLabel.optIsSome() ? targetLabel.optUnwrap() : "");
         }
-        var argument =
-                switch (exit) {
-                    case Opt.None<ScopeLevel.LabeledExit> opt -> Opt.<Type>none();
-                    case Opt.Some<ScopeLevel.LabeledExit> opt -> opt.value().argument();
-                };
+        var argument = switch (exit) {
+            case Opt.None<ScopeLevel.LabeledExit> opt -> Opt.<Type>none();
+            case Opt.Some<ScopeLevel.LabeledExit> opt -> opt.value().argument();
+        };
         var dropXx = exit.optIsNone() ? forkedContext(xx) : xx;
         var drops = new TList<Opt<Code>>(cleanups.size());
         var erb = new Erb(loc);
@@ -140,14 +139,13 @@ public final class ScopeChains {
         for (int i = cleanups.size() - 1; i >= 0; i--) {
             var level = cleanups.get(i);
             var emission = level.scopeLevelEmission();
-            long dropState =
-                    switch (level) {
-                        case ScopeLevel.Entry scopeLevel -> scopeLevel.dropState;
-                        case ScopeLevel.Temp scopeLevel -> scopeLevel.dropState;
-                        case ScopeLevel.Finally scopeLevel -> throw new AssertionError();
-                        case ScopeLevel.Labeled scopeLevel -> throw new AssertionError();
-                        case ScopeLevel.Catch scopeLevel -> throw new AssertionError();
-                    };
+            long dropState = switch (level) {
+                case ScopeLevel.Entry scopeLevel -> scopeLevel.dropState;
+                case ScopeLevel.Temp scopeLevel -> scopeLevel.dropState;
+                case ScopeLevel.Finally scopeLevel -> throw new AssertionError();
+                case ScopeLevel.Labeled scopeLevel -> throw new AssertionError();
+                case ScopeLevel.Catch scopeLevel -> throw new AssertionError();
+            };
             var key = new ScopeLevel.DestKey(dropState, label, parent, emission.argumentIntern(xx, argument));
             var existingOpt = emission.dests().getOpt(key);
             if (existingOpt.optIsSome()) {

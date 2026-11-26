@@ -93,8 +93,8 @@ public final class T0258SourceRecordLiftTest {
         main.addAll(readFields(e, "got", "x"));
         main.add(e.let("dyn", e.mb.as(e.v("got"), recordType(e))));
         main.addAll(readFields(e, "dyn", "y"));
-        var messages = messages(
-                compileOk(modules(e, recordDefs(e, TList.of()), e.rec(e.p("rec", instance(e, 7, "hi", 1, 2))), main)));
+        var messages = messages(compileOk(
+                modules(e, recordDefs(e, TList.of()), e.rec(e.p("rec", instance(e, 7, "hi", 1, 2))), main)));
         assertIterableEquals(TList.of("7", "hi", "1", "2", "7", "hi", "1", "2"), messages);
     }
 

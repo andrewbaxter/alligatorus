@@ -135,15 +135,14 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                     var path = Json.FieldPath.root();
                     var obj = JsonValues.object(data, path);
                     var exporterJson = listField(obj, "exporter", path);
-                    Opt<Artifact> exporter =
-                            switch (exporterJson) {
-                                case JsonValueNull ignored -> Opt.none();
-                                case JsonValueBoolean ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueNumber ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueString ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueArray ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueObject ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                            };
+                    Opt<Artifact> exporter = switch (exporterJson) {
+                        case JsonValueNull ignored -> Opt.none();
+                        case JsonValueBoolean ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                        case JsonValueNumber ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                        case JsonValueString ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                        case JsonValueArray ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                        case JsonValueObject ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                    };
                     var refs = new TList<ArtifactIdSource>();
                     for (var r : JsonValues.array(listField(obj, "refs", path), path.field("refs"))) {
                         refs.add(ArtifactJson.decodeArtifactIdSource(r));
@@ -282,14 +281,13 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeListConst::finalizer element type: " + result.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeListConst::finalizer element type: " + result.failedErrors());
+                            };
                             var out = new TypeListConst<>(elementT);
                             out.artifactIdCell.set(idValue);
                             return out;

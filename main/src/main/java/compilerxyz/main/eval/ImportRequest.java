@@ -16,16 +16,15 @@ public record ImportRequest(SourceSpecAbsolute spec, TOrderedMap<String, String>
 
     public static Opt<String> headersRejected(ImportRequest request) {
         if (request.headers().isEmpty()) return Opt.none();
-        var http =
-                switch (request.spec()) {
-                    case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
-                        switch (sourceSpecAbsolute.origin()) {
-                            case RemoteOrigin.Http remoteOrigin -> true;
-                            case RemoteOrigin.Git remoteOrigin -> false;
-                        };
-                    case SourceSpecAbsolute.Local sourceSpecAbsolute -> false;
-                    case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
+        var http = switch (request.spec()) {
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                switch (sourceSpecAbsolute.origin()) {
+                    case RemoteOrigin.Http remoteOrigin -> true;
+                    case RemoteOrigin.Git remoteOrigin -> false;
                 };
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> false;
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
+        };
         if (http) return Opt.none();
         return Opt.some("import headers are only supported for http sources: "
                 + request.spec().sourceSpecAbsoluteSpecKey());

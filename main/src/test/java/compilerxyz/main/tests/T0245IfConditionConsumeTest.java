@@ -78,8 +78,8 @@ public final class T0245IfConditionConsumeTest {
                 e.seq(mark(e, " evaluated"), e.ret(e.eresultOk(mb.typesCodeValue(), argField(e, "cv")))),
                 mb.panic(e.s("Mark.cast_to unreachable"))));
         constructorParts.add(e.finish(e.v("d")));
-        constructorParts.add(
-                e.ret(e.rec(e.p("cond", e.fld(e.v("o_Cond"), "new")), e.p("mark", e.fld(e.v("o_Mark"), "new")))));
+        constructorParts.add(e.ret(
+                e.rec(e.p("cond", e.fld(e.v("o_Cond"), "new")), e.p("mark", e.fld(e.v("o_Mark"), "new")))));
         var tracingTypes = e.lower(e.seq(
                 e.let("trace", e.strList()),
                 e.let("ns", e.lower(e.seq(constructorParts.toArray(SourceExpr[]::new)))),

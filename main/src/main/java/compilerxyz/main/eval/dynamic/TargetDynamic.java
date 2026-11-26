@@ -464,12 +464,11 @@ public final class TargetDynamic implements Target {
         b.land(loopKey);
         var bodyAdd = b.addCode(loc, body.code());
         if (bodyAdd.optIsSome()) return EResult.errs(bodyAdd.optUnwrap());
-        boolean ended =
-                switch (body.outcome()) {
-                    case EvalOutcome.ControlEnded evalOutcome -> true;
-                    case EvalOutcome.NoValue evalOutcome -> false;
-                    case EvalOutcome.HasValue evalOutcome -> false;
-                };
+        boolean ended = switch (body.outcome()) {
+            case EvalOutcome.ControlEnded evalOutcome -> true;
+            case EvalOutcome.NoValue evalOutcome -> false;
+            case EvalOutcome.HasValue evalOutcome -> false;
+        };
         if (!ended) b.jump(loopKey);
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.CONTROL_ENDED));
     }

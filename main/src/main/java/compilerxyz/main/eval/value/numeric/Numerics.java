@@ -134,15 +134,14 @@ public final class Numerics {
     }
 
     public static Value constValue(NumericKind k, Number n) {
-        Object boxed =
-                switch (k) {
-                    case BYTE, UBYTE -> (byte) n.longValue();
-                    case SHORT, USHORT -> (short) n.longValue();
-                    case INT, UINT -> (int) n.longValue();
-                    case LONG, ULONG -> n.longValue();
-                    case FLOAT -> n.floatValue();
-                    case DOUBLE -> n.doubleValue();
-                };
+        Object boxed = switch (k) {
+            case BYTE, UBYTE -> (byte) n.longValue();
+            case SHORT, USHORT -> (short) n.longValue();
+            case INT, UINT -> (int) n.longValue();
+            case LONG, ULONG -> n.longValue();
+            case FLOAT -> n.floatValue();
+            case DOUBLE -> n.doubleValue();
+        };
         return new ValueObjectConst(constType(k), boxed);
     }
 
@@ -331,202 +330,174 @@ public final class Numerics {
             var c = constNumber(xx, r.value());
             Value result;
             if (op.comparison()) {
-                boolean boolResult =
-                        switch (compute) {
-                            case INT, BYTE, SHORT ->
-                                switch (op) {
-                                    case EQ -> a.intValue() == c.intValue();
-                                    case NE -> a.intValue() != c.intValue();
-                                    case LT -> a.intValue() < c.intValue();
-                                    case LE -> a.intValue() <= c.intValue();
-                                    case GT -> a.intValue() > c.intValue();
-                                    case GE -> a.intValue() >= c.intValue();
-                                    default -> throw new IllegalStateException("not a comparison op: " + op);
-                                };
-                            case LONG ->
-                                switch (op) {
-                                    case EQ -> a.longValue() == c.longValue();
-                                    case NE -> a.longValue() != c.longValue();
-                                    case LT -> a.longValue() < c.longValue();
-                                    case LE -> a.longValue() <= c.longValue();
-                                    case GT -> a.longValue() > c.longValue();
-                                    case GE -> a.longValue() >= c.longValue();
-                                    default -> throw new IllegalStateException("not a comparison op: " + op);
-                                };
-                            case FLOAT ->
-                                switch (op) {
-                                    case EQ -> a.floatValue() == c.floatValue();
-                                    case NE -> a.floatValue() != c.floatValue();
-                                    case LT -> a.floatValue() < c.floatValue();
-                                    case LE -> a.floatValue() <= c.floatValue();
-                                    case GT -> a.floatValue() > c.floatValue();
-                                    case GE -> a.floatValue() >= c.floatValue();
-                                    default -> throw new IllegalStateException("not a comparison op: " + op);
-                                };
-                            case DOUBLE ->
-                                switch (op) {
-                                    case EQ -> a.doubleValue() == c.doubleValue();
-                                    case NE -> a.doubleValue() != c.doubleValue();
-                                    case LT -> a.doubleValue() < c.doubleValue();
-                                    case LE -> a.doubleValue() <= c.doubleValue();
-                                    case GT -> a.doubleValue() > c.doubleValue();
-                                    case GE -> a.doubleValue() >= c.doubleValue();
-                                    default -> throw new IllegalStateException("not a comparison op: " + op);
-                                };
-                            case UBYTE, USHORT, UINT -> {
-                                int av = uintVal(b.kind(), a), cv2 = uintVal(r.kind(), c);
-                                yield switch (op) {
-                                    case EQ -> av == cv2;
-                                    case NE -> av != cv2;
-                                    case LT -> Integer.compareUnsigned(av, cv2) < 0;
-                                    case LE -> Integer.compareUnsigned(av, cv2) <= 0;
-                                    case GT -> Integer.compareUnsigned(av, cv2) > 0;
-                                    case GE -> Integer.compareUnsigned(av, cv2) >= 0;
-                                    default -> throw new IllegalStateException("not a comparison op: " + op);
-                                };
-                            }
-                            case ULONG -> {
-                                long av = ulongVal(b.kind(), a), cv2 = ulongVal(r.kind(), c);
-                                yield switch (op) {
-                                    case EQ -> av == cv2;
-                                    case NE -> av != cv2;
-                                    case LT -> Long.compareUnsigned(av, cv2) < 0;
-                                    case LE -> Long.compareUnsigned(av, cv2) <= 0;
-                                    case GT -> Long.compareUnsigned(av, cv2) > 0;
-                                    case GE -> Long.compareUnsigned(av, cv2) >= 0;
-                                    default -> throw new IllegalStateException("not a comparison op: " + op);
-                                };
-                            }
+                boolean boolResult = switch (compute) {
+                    case INT, BYTE, SHORT ->
+                        switch (op) {
+                            case EQ -> a.intValue() == c.intValue();
+                            case NE -> a.intValue() != c.intValue();
+                            case LT -> a.intValue() < c.intValue();
+                            case LE -> a.intValue() <= c.intValue();
+                            case GT -> a.intValue() > c.intValue();
+                            case GE -> a.intValue() >= c.intValue();
+                            default -> throw new IllegalStateException("not a comparison op: " + op);
                         };
+                    case LONG ->
+                        switch (op) {
+                            case EQ -> a.longValue() == c.longValue();
+                            case NE -> a.longValue() != c.longValue();
+                            case LT -> a.longValue() < c.longValue();
+                            case LE -> a.longValue() <= c.longValue();
+                            case GT -> a.longValue() > c.longValue();
+                            case GE -> a.longValue() >= c.longValue();
+                            default -> throw new IllegalStateException("not a comparison op: " + op);
+                        };
+                    case FLOAT ->
+                        switch (op) {
+                            case EQ -> a.floatValue() == c.floatValue();
+                            case NE -> a.floatValue() != c.floatValue();
+                            case LT -> a.floatValue() < c.floatValue();
+                            case LE -> a.floatValue() <= c.floatValue();
+                            case GT -> a.floatValue() > c.floatValue();
+                            case GE -> a.floatValue() >= c.floatValue();
+                            default -> throw new IllegalStateException("not a comparison op: " + op);
+                        };
+                    case DOUBLE ->
+                        switch (op) {
+                            case EQ -> a.doubleValue() == c.doubleValue();
+                            case NE -> a.doubleValue() != c.doubleValue();
+                            case LT -> a.doubleValue() < c.doubleValue();
+                            case LE -> a.doubleValue() <= c.doubleValue();
+                            case GT -> a.doubleValue() > c.doubleValue();
+                            case GE -> a.doubleValue() >= c.doubleValue();
+                            default -> throw new IllegalStateException("not a comparison op: " + op);
+                        };
+                    case UBYTE, USHORT, UINT -> {
+                        int av = uintVal(b.kind(), a), cv2 = uintVal(r.kind(), c);
+                        yield switch (op) {
+                            case EQ -> av == cv2;
+                            case NE -> av != cv2;
+                            case LT -> Integer.compareUnsigned(av, cv2) < 0;
+                            case LE -> Integer.compareUnsigned(av, cv2) <= 0;
+                            case GT -> Integer.compareUnsigned(av, cv2) > 0;
+                            case GE -> Integer.compareUnsigned(av, cv2) >= 0;
+                            default -> throw new IllegalStateException("not a comparison op: " + op);
+                        };
+                    }
+                    case ULONG -> {
+                        long av = ulongVal(b.kind(), a), cv2 = ulongVal(r.kind(), c);
+                        yield switch (op) {
+                            case EQ -> av == cv2;
+                            case NE -> av != cv2;
+                            case LT -> Long.compareUnsigned(av, cv2) < 0;
+                            case LE -> Long.compareUnsigned(av, cv2) <= 0;
+                            case GT -> Long.compareUnsigned(av, cv2) > 0;
+                            case GE -> Long.compareUnsigned(av, cv2) >= 0;
+                            default -> throw new IllegalStateException("not a comparison op: " + op);
+                        };
+                    }
+                };
                 result = new ValueObjectConst(new TypeBoolConst(), boolResult);
             } else {
-                EResult<Value> foldedRes =
-                        switch (compute) {
-                            case INT, BYTE, SHORT -> {
-                                var v =
-                                        switch (op) {
-                                            case ADD -> Opt.some(a.intValue() + c.intValue());
-                                            case SUB -> Opt.some(a.intValue() - c.intValue());
-                                            case MUL -> Opt.some(a.intValue() * c.intValue());
-                                            case DIV ->
-                                                c.intValue() == 0
-                                                        ? Opt.<Integer>none()
-                                                        : Opt.some(a.intValue() / c.intValue());
-                                            case MOD ->
-                                                c.intValue() == 0
-                                                        ? Opt.<Integer>none()
-                                                        : Opt.some(a.intValue() % c.intValue());
-                                            case AND -> Opt.some(a.intValue() & c.intValue());
-                                            case OR -> Opt.some(a.intValue() | c.intValue());
-                                            case XOR -> Opt.some(a.intValue() ^ c.intValue());
-                                            case SHL -> Opt.some(a.intValue() << c.intValue());
-                                            case SHR -> Opt.some(a.intValue() >> c.intValue());
-                                            case USHR -> Opt.some(a.intValue() >>> c.intValue());
-                                            default -> throw new IllegalStateException("not an int fold op: " + op);
-                                        };
-                                yield v.optIsNone()
-                                        ? divZero(loc, op)
-                                        : EResult.ok(constValue(NumericKind.INT, ((Opt.Some<Integer>) v).value()));
-                            }
-                            case LONG -> {
-                                var v =
-                                        switch (op) {
-                                            case ADD -> Opt.some(a.longValue() + c.longValue());
-                                            case SUB -> Opt.some(a.longValue() - c.longValue());
-                                            case MUL -> Opt.some(a.longValue() * c.longValue());
-                                            case DIV ->
-                                                c.longValue() == 0
-                                                        ? Opt.<Long>none()
-                                                        : Opt.some(a.longValue() / c.longValue());
-                                            case MOD ->
-                                                c.longValue() == 0
-                                                        ? Opt.<Long>none()
-                                                        : Opt.some(a.longValue() % c.longValue());
-                                            case AND -> Opt.some(a.longValue() & c.longValue());
-                                            case OR -> Opt.some(a.longValue() | c.longValue());
-                                            case XOR -> Opt.some(a.longValue() ^ c.longValue());
-                                            case SHL -> Opt.some(a.longValue() << c.longValue());
-                                            case SHR -> Opt.some(a.longValue() >> c.longValue());
-                                            case USHR -> Opt.some(a.longValue() >>> c.longValue());
-                                            default -> throw new IllegalStateException("not a long fold op: " + op);
-                                        };
-                                yield v.optIsNone()
-                                        ? divZero(loc, op)
-                                        : EResult.ok(constValue(NumericKind.LONG, ((Opt.Some<Long>) v).value()));
-                            }
-                            case FLOAT ->
-                                EResult.ok(constValue(
-                                        NumericKind.FLOAT,
-                                        switch (op) {
-                                            case ADD -> a.floatValue() + c.floatValue();
-                                            case SUB -> a.floatValue() - c.floatValue();
-                                            case MUL -> a.floatValue() * c.floatValue();
-                                            case DIV -> a.floatValue() / c.floatValue();
-                                            case MOD -> a.floatValue() % c.floatValue();
-                                            default -> throw new IllegalStateException("not a float fold op: " + op);
-                                        }));
-                            case DOUBLE ->
-                                EResult.ok(constValue(
-                                        NumericKind.DOUBLE,
-                                        switch (op) {
-                                            case ADD -> a.doubleValue() + c.doubleValue();
-                                            case SUB -> a.doubleValue() - c.doubleValue();
-                                            case MUL -> a.doubleValue() * c.doubleValue();
-                                            case DIV -> a.doubleValue() / c.doubleValue();
-                                            case MOD -> a.doubleValue() % c.doubleValue();
-                                            default -> throw new IllegalStateException("not a double fold op: " + op);
-                                        }));
-                            case UBYTE, USHORT, UINT -> {
-                                int av = uintVal(b.kind(), a), cv2 = uintVal(r.kind(), c);
-                                var v =
-                                        switch (op) {
-                                            case ADD -> Opt.some(av + cv2);
-                                            case SUB -> Opt.some(av - cv2);
-                                            case MUL -> Opt.some(av * cv2);
-                                            case DIV ->
-                                                cv2 == 0
-                                                        ? Opt.<Integer>none()
-                                                        : Opt.some(Integer.divideUnsigned(av, cv2));
-                                            case MOD ->
-                                                cv2 == 0
-                                                        ? Opt.<Integer>none()
-                                                        : Opt.some(Integer.remainderUnsigned(av, cv2));
-                                            case AND -> Opt.some(av & cv2);
-                                            case OR -> Opt.some(av | cv2);
-                                            case XOR -> Opt.some(av ^ cv2);
-                                            case SHL -> Opt.some(av << cv2);
-                                            case SHR, USHR -> Opt.some(av >>> cv2);
-                                            default ->
-                                                throw new IllegalStateException("not an unsigned-int fold op: " + op);
-                                        };
-                                yield v.optIsNone()
-                                        ? divZero(loc, op)
-                                        : EResult.ok(constValue(NumericKind.UINT, ((Opt.Some<Integer>) v).value()));
-                            }
-                            case ULONG -> {
-                                long av = ulongVal(b.kind(), a), cv2 = ulongVal(r.kind(), c);
-                                var v =
-                                        switch (op) {
-                                            case ADD -> Opt.some(av + cv2);
-                                            case SUB -> Opt.some(av - cv2);
-                                            case MUL -> Opt.some(av * cv2);
-                                            case DIV ->
-                                                cv2 == 0 ? Opt.<Long>none() : Opt.some(Long.divideUnsigned(av, cv2));
-                                            case MOD ->
-                                                cv2 == 0 ? Opt.<Long>none() : Opt.some(Long.remainderUnsigned(av, cv2));
-                                            case AND -> Opt.some(av & cv2);
-                                            case OR -> Opt.some(av | cv2);
-                                            case XOR -> Opt.some(av ^ cv2);
-                                            case SHL -> Opt.some(av << cv2);
-                                            case SHR, USHR -> Opt.some(av >>> cv2);
-                                            default ->
-                                                throw new IllegalStateException("not an unsigned-long fold op: " + op);
-                                        };
-                                yield v.optIsNone()
-                                        ? divZero(loc, op)
-                                        : EResult.ok(constValue(NumericKind.ULONG, ((Opt.Some<Long>) v).value()));
-                            }
+                EResult<Value> foldedRes = switch (compute) {
+                    case INT, BYTE, SHORT -> {
+                        var v = switch (op) {
+                            case ADD -> Opt.some(a.intValue() + c.intValue());
+                            case SUB -> Opt.some(a.intValue() - c.intValue());
+                            case MUL -> Opt.some(a.intValue() * c.intValue());
+                            case DIV -> c.intValue() == 0 ? Opt.<Integer>none() : Opt.some(a.intValue() / c.intValue());
+                            case MOD -> c.intValue() == 0 ? Opt.<Integer>none() : Opt.some(a.intValue() % c.intValue());
+                            case AND -> Opt.some(a.intValue() & c.intValue());
+                            case OR -> Opt.some(a.intValue() | c.intValue());
+                            case XOR -> Opt.some(a.intValue() ^ c.intValue());
+                            case SHL -> Opt.some(a.intValue() << c.intValue());
+                            case SHR -> Opt.some(a.intValue() >> c.intValue());
+                            case USHR -> Opt.some(a.intValue() >>> c.intValue());
+                            default -> throw new IllegalStateException("not an int fold op: " + op);
                         };
+                        yield v.optIsNone()
+                                ? divZero(loc, op)
+                                : EResult.ok(constValue(NumericKind.INT, ((Opt.Some<Integer>) v).value()));
+                    }
+                    case LONG -> {
+                        var v = switch (op) {
+                            case ADD -> Opt.some(a.longValue() + c.longValue());
+                            case SUB -> Opt.some(a.longValue() - c.longValue());
+                            case MUL -> Opt.some(a.longValue() * c.longValue());
+                            case DIV -> c.longValue() == 0 ? Opt.<Long>none() : Opt.some(a.longValue() / c.longValue());
+                            case MOD -> c.longValue() == 0 ? Opt.<Long>none() : Opt.some(a.longValue() % c.longValue());
+                            case AND -> Opt.some(a.longValue() & c.longValue());
+                            case OR -> Opt.some(a.longValue() | c.longValue());
+                            case XOR -> Opt.some(a.longValue() ^ c.longValue());
+                            case SHL -> Opt.some(a.longValue() << c.longValue());
+                            case SHR -> Opt.some(a.longValue() >> c.longValue());
+                            case USHR -> Opt.some(a.longValue() >>> c.longValue());
+                            default -> throw new IllegalStateException("not a long fold op: " + op);
+                        };
+                        yield v.optIsNone()
+                                ? divZero(loc, op)
+                                : EResult.ok(constValue(NumericKind.LONG, ((Opt.Some<Long>) v).value()));
+                    }
+                    case FLOAT ->
+                        EResult.ok(constValue(
+                                NumericKind.FLOAT,
+                                switch (op) {
+                                    case ADD -> a.floatValue() + c.floatValue();
+                                    case SUB -> a.floatValue() - c.floatValue();
+                                    case MUL -> a.floatValue() * c.floatValue();
+                                    case DIV -> a.floatValue() / c.floatValue();
+                                    case MOD -> a.floatValue() % c.floatValue();
+                                    default -> throw new IllegalStateException("not a float fold op: " + op);
+                                }));
+                    case DOUBLE ->
+                        EResult.ok(constValue(
+                                NumericKind.DOUBLE,
+                                switch (op) {
+                                    case ADD -> a.doubleValue() + c.doubleValue();
+                                    case SUB -> a.doubleValue() - c.doubleValue();
+                                    case MUL -> a.doubleValue() * c.doubleValue();
+                                    case DIV -> a.doubleValue() / c.doubleValue();
+                                    case MOD -> a.doubleValue() % c.doubleValue();
+                                    default -> throw new IllegalStateException("not a double fold op: " + op);
+                                }));
+                    case UBYTE, USHORT, UINT -> {
+                        int av = uintVal(b.kind(), a), cv2 = uintVal(r.kind(), c);
+                        var v = switch (op) {
+                            case ADD -> Opt.some(av + cv2);
+                            case SUB -> Opt.some(av - cv2);
+                            case MUL -> Opt.some(av * cv2);
+                            case DIV -> cv2 == 0 ? Opt.<Integer>none() : Opt.some(Integer.divideUnsigned(av, cv2));
+                            case MOD -> cv2 == 0 ? Opt.<Integer>none() : Opt.some(Integer.remainderUnsigned(av, cv2));
+                            case AND -> Opt.some(av & cv2);
+                            case OR -> Opt.some(av | cv2);
+                            case XOR -> Opt.some(av ^ cv2);
+                            case SHL -> Opt.some(av << cv2);
+                            case SHR, USHR -> Opt.some(av >>> cv2);
+                            default -> throw new IllegalStateException("not an unsigned-int fold op: " + op);
+                        };
+                        yield v.optIsNone()
+                                ? divZero(loc, op)
+                                : EResult.ok(constValue(NumericKind.UINT, ((Opt.Some<Integer>) v).value()));
+                    }
+                    case ULONG -> {
+                        long av = ulongVal(b.kind(), a), cv2 = ulongVal(r.kind(), c);
+                        var v = switch (op) {
+                            case ADD -> Opt.some(av + cv2);
+                            case SUB -> Opt.some(av - cv2);
+                            case MUL -> Opt.some(av * cv2);
+                            case DIV -> cv2 == 0 ? Opt.<Long>none() : Opt.some(Long.divideUnsigned(av, cv2));
+                            case MOD -> cv2 == 0 ? Opt.<Long>none() : Opt.some(Long.remainderUnsigned(av, cv2));
+                            case AND -> Opt.some(av & cv2);
+                            case OR -> Opt.some(av | cv2);
+                            case XOR -> Opt.some(av ^ cv2);
+                            case SHL -> Opt.some(av << cv2);
+                            case SHR, USHR -> Opt.some(av >>> cv2);
+                            default -> throw new IllegalStateException("not an unsigned-long fold op: " + op);
+                        };
+                        yield v.optIsNone()
+                                ? divZero(loc, op)
+                                : EResult.ok(constValue(NumericKind.ULONG, ((Opt.Some<Long>) v).value()));
+                    }
+                };
                 switch (foldedRes) {
                     case EResult.Ok<Value> resultVariant -> result = resultVariant.value();
                     case EResult.Failed<Value> resultVariant -> {
@@ -636,82 +607,81 @@ public final class Numerics {
             out = convert(jb, compute, kind, out);
             resultType = dynamicType(kind);
         } else {
-            int opcode =
-                    switch (compute) {
-                        case INT, BYTE, SHORT ->
-                            switch (op) {
-                                case ADD -> Opcodes.IADD;
-                                case SUB -> Opcodes.ISUB;
-                                case MUL -> Opcodes.IMUL;
-                                case DIV -> Opcodes.IDIV;
-                                case MOD -> Opcodes.IREM;
-                                case AND -> Opcodes.IAND;
-                                case OR -> Opcodes.IOR;
-                                case XOR -> Opcodes.IXOR;
-                                case SHL -> Opcodes.ISHL;
-                                case SHR -> Opcodes.ISHR;
-                                case USHR -> Opcodes.IUSHR;
-                                default -> throw new IllegalStateException("not an int arithmetic op: " + op);
-                            };
-                        case LONG ->
-                            switch (op) {
-                                case ADD -> Opcodes.LADD;
-                                case SUB -> Opcodes.LSUB;
-                                case MUL -> Opcodes.LMUL;
-                                case DIV -> Opcodes.LDIV;
-                                case MOD -> Opcodes.LREM;
-                                case AND -> Opcodes.LAND;
-                                case OR -> Opcodes.LOR;
-                                case XOR -> Opcodes.LXOR;
-                                case SHL -> Opcodes.LSHL;
-                                case SHR -> Opcodes.LSHR;
-                                case USHR -> Opcodes.LUSHR;
-                                default -> throw new IllegalStateException("not a long arithmetic op: " + op);
-                            };
-                        case UINT ->
-                            switch (op) {
-                                case ADD -> Opcodes.IADD;
-                                case SUB -> Opcodes.ISUB;
-                                case MUL -> Opcodes.IMUL;
-                                case AND -> Opcodes.IAND;
-                                case OR -> Opcodes.IOR;
-                                case XOR -> Opcodes.IXOR;
-                                case SHL -> Opcodes.ISHL;
-                                case SHR, USHR -> Opcodes.IUSHR;
-                                default -> throw new IllegalStateException("not an unsigned-int arithmetic op: " + op);
-                            };
-                        case ULONG ->
-                            switch (op) {
-                                case ADD -> Opcodes.LADD;
-                                case SUB -> Opcodes.LSUB;
-                                case MUL -> Opcodes.LMUL;
-                                case AND -> Opcodes.LAND;
-                                case OR -> Opcodes.LOR;
-                                case XOR -> Opcodes.LXOR;
-                                case SHL -> Opcodes.LSHL;
-                                case SHR, USHR -> Opcodes.LUSHR;
-                                default -> throw new IllegalStateException("not an unsigned-long arithmetic op: " + op);
-                            };
-                        case FLOAT ->
-                            switch (op) {
-                                case ADD -> Opcodes.FADD;
-                                case SUB -> Opcodes.FSUB;
-                                case MUL -> Opcodes.FMUL;
-                                case DIV -> Opcodes.FDIV;
-                                case MOD -> Opcodes.FREM;
-                                default -> throw new IllegalStateException("not a float arithmetic op: " + op);
-                            };
-                        case DOUBLE ->
-                            switch (op) {
-                                case ADD -> Opcodes.DADD;
-                                case SUB -> Opcodes.DSUB;
-                                case MUL -> Opcodes.DMUL;
-                                case DIV -> Opcodes.DDIV;
-                                case MOD -> Opcodes.DREM;
-                                default -> throw new IllegalStateException("not a double arithmetic op: " + op);
-                            };
-                        case UBYTE, USHORT -> throw new IllegalStateException("compute kind not promoted: " + compute);
+            int opcode = switch (compute) {
+                case INT, BYTE, SHORT ->
+                    switch (op) {
+                        case ADD -> Opcodes.IADD;
+                        case SUB -> Opcodes.ISUB;
+                        case MUL -> Opcodes.IMUL;
+                        case DIV -> Opcodes.IDIV;
+                        case MOD -> Opcodes.IREM;
+                        case AND -> Opcodes.IAND;
+                        case OR -> Opcodes.IOR;
+                        case XOR -> Opcodes.IXOR;
+                        case SHL -> Opcodes.ISHL;
+                        case SHR -> Opcodes.ISHR;
+                        case USHR -> Opcodes.IUSHR;
+                        default -> throw new IllegalStateException("not an int arithmetic op: " + op);
                     };
+                case LONG ->
+                    switch (op) {
+                        case ADD -> Opcodes.LADD;
+                        case SUB -> Opcodes.LSUB;
+                        case MUL -> Opcodes.LMUL;
+                        case DIV -> Opcodes.LDIV;
+                        case MOD -> Opcodes.LREM;
+                        case AND -> Opcodes.LAND;
+                        case OR -> Opcodes.LOR;
+                        case XOR -> Opcodes.LXOR;
+                        case SHL -> Opcodes.LSHL;
+                        case SHR -> Opcodes.LSHR;
+                        case USHR -> Opcodes.LUSHR;
+                        default -> throw new IllegalStateException("not a long arithmetic op: " + op);
+                    };
+                case UINT ->
+                    switch (op) {
+                        case ADD -> Opcodes.IADD;
+                        case SUB -> Opcodes.ISUB;
+                        case MUL -> Opcodes.IMUL;
+                        case AND -> Opcodes.IAND;
+                        case OR -> Opcodes.IOR;
+                        case XOR -> Opcodes.IXOR;
+                        case SHL -> Opcodes.ISHL;
+                        case SHR, USHR -> Opcodes.IUSHR;
+                        default -> throw new IllegalStateException("not an unsigned-int arithmetic op: " + op);
+                    };
+                case ULONG ->
+                    switch (op) {
+                        case ADD -> Opcodes.LADD;
+                        case SUB -> Opcodes.LSUB;
+                        case MUL -> Opcodes.LMUL;
+                        case AND -> Opcodes.LAND;
+                        case OR -> Opcodes.LOR;
+                        case XOR -> Opcodes.LXOR;
+                        case SHL -> Opcodes.LSHL;
+                        case SHR, USHR -> Opcodes.LUSHR;
+                        default -> throw new IllegalStateException("not an unsigned-long arithmetic op: " + op);
+                    };
+                case FLOAT ->
+                    switch (op) {
+                        case ADD -> Opcodes.FADD;
+                        case SUB -> Opcodes.FSUB;
+                        case MUL -> Opcodes.FMUL;
+                        case DIV -> Opcodes.FDIV;
+                        case MOD -> Opcodes.FREM;
+                        default -> throw new IllegalStateException("not a float arithmetic op: " + op);
+                    };
+                case DOUBLE ->
+                    switch (op) {
+                        case ADD -> Opcodes.DADD;
+                        case SUB -> Opcodes.DSUB;
+                        case MUL -> Opcodes.DMUL;
+                        case DIV -> Opcodes.DDIV;
+                        case MOD -> Opcodes.DREM;
+                        default -> throw new IllegalStateException("not a double arithmetic op: " + op);
+                    };
+                case UBYTE, USHORT -> throw new IllegalStateException("compute kind not promoted: " + compute);
+            };
             out = convert(jb, compute, kind, jb.op(opcode, primDesc(compute), baseReg, refReg));
             resultType = dynamicType(kind);
         }
@@ -735,25 +705,23 @@ public final class Numerics {
 
         if (b.isConst()) {
             var n = constNumber(xx, b.value());
-            Value result =
-                    switch (compute) {
-                        case INT, BYTE, SHORT ->
-                            new ValueObjectConst(
-                                    constType(NumericKind.INT), op == Unary.NEG ? -n.intValue() : ~n.intValue());
-                        case LONG ->
-                            new ValueObjectConst(
-                                    constType(NumericKind.LONG), op == Unary.NEG ? -n.longValue() : ~n.longValue());
-                        case FLOAT -> new ValueObjectConst(constType(NumericKind.FLOAT), -n.floatValue());
-                        case DOUBLE -> new ValueObjectConst(constType(NumericKind.DOUBLE), -n.doubleValue());
-                        case UBYTE, USHORT, UINT -> {
-                            int uv = uintVal(b.kind(), n);
-                            yield new ValueObjectConst(constType(NumericKind.UINT), op == Unary.NEG ? -uv : ~uv);
-                        }
-                        case ULONG -> {
-                            long uv = ulongVal(b.kind(), n);
-                            yield new ValueObjectConst(constType(NumericKind.ULONG), op == Unary.NEG ? -uv : ~uv);
-                        }
-                    };
+            Value result = switch (compute) {
+                case INT, BYTE, SHORT ->
+                    new ValueObjectConst(constType(NumericKind.INT), op == Unary.NEG ? -n.intValue() : ~n.intValue());
+                case LONG ->
+                    new ValueObjectConst(
+                            constType(NumericKind.LONG), op == Unary.NEG ? -n.longValue() : ~n.longValue());
+                case FLOAT -> new ValueObjectConst(constType(NumericKind.FLOAT), -n.floatValue());
+                case DOUBLE -> new ValueObjectConst(constType(NumericKind.DOUBLE), -n.doubleValue());
+                case UBYTE, USHORT, UINT -> {
+                    int uv = uintVal(b.kind(), n);
+                    yield new ValueObjectConst(constType(NumericKind.UINT), op == Unary.NEG ? -uv : ~uv);
+                }
+                case ULONG -> {
+                    long uv = ulongVal(b.kind(), n);
+                    yield new ValueObjectConst(constType(NumericKind.ULONG), op == Unary.NEG ? -uv : ~uv);
+                }
+            };
             return EResult.ok(new CodeValue(base.code(), EvalOutcome.ofValue(result)));
         }
 
@@ -800,19 +768,18 @@ public final class Numerics {
         var kind = GenAspectNumericDynamic.getMaybe(xx, type);
         if (kind.optIsNone()) return Opt.none();
         var k = kind.optUnwrap().aspectNumericDynamicKind(xx);
-        var identity =
-                switch (k) {
-                    case BYTE -> GenTrivialIdentityAspects.TYPE_BYTE_DYNAMIC_IDENTITY;
-                    case SHORT -> GenTrivialIdentityAspects.TYPE_SHORT_DYNAMIC_IDENTITY;
-                    case INT -> GenTrivialIdentityAspects.TYPE_INT_DYNAMIC_IDENTITY;
-                    case LONG -> GenTrivialIdentityAspects.TYPE_LONG_DYNAMIC_IDENTITY;
-                    case FLOAT -> GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_IDENTITY;
-                    case DOUBLE -> GenTrivialIdentityAspects.TYPE_DOUBLE_DYNAMIC_IDENTITY;
-                    case UBYTE -> GenTrivialIdentityAspects.TYPE_UBYTE_DYNAMIC_IDENTITY;
-                    case USHORT -> GenTrivialIdentityAspects.TYPE_USHORT_DYNAMIC_IDENTITY;
-                    case UINT -> GenTrivialIdentityAspects.TYPE_UINT_DYNAMIC_IDENTITY;
-                    case ULONG -> GenTrivialIdentityAspects.TYPE_ULONG_DYNAMIC_IDENTITY;
-                };
+        var identity = switch (k) {
+            case BYTE -> GenTrivialIdentityAspects.TYPE_BYTE_DYNAMIC_IDENTITY;
+            case SHORT -> GenTrivialIdentityAspects.TYPE_SHORT_DYNAMIC_IDENTITY;
+            case INT -> GenTrivialIdentityAspects.TYPE_INT_DYNAMIC_IDENTITY;
+            case LONG -> GenTrivialIdentityAspects.TYPE_LONG_DYNAMIC_IDENTITY;
+            case FLOAT -> GenTrivialIdentityAspects.TYPE_FLOAT_DYNAMIC_IDENTITY;
+            case DOUBLE -> GenTrivialIdentityAspects.TYPE_DOUBLE_DYNAMIC_IDENTITY;
+            case UBYTE -> GenTrivialIdentityAspects.TYPE_UBYTE_DYNAMIC_IDENTITY;
+            case USHORT -> GenTrivialIdentityAspects.TYPE_USHORT_DYNAMIC_IDENTITY;
+            case UINT -> GenTrivialIdentityAspects.TYPE_UINT_DYNAMIC_IDENTITY;
+            case ULONG -> GenTrivialIdentityAspects.TYPE_ULONG_DYNAMIC_IDENTITY;
+        };
         if (type.typeAspect(xx, identity).optIsNone()) return Opt.none();
         return Opt.some(k);
     }
@@ -877,15 +844,14 @@ public final class Numerics {
 
     public static JavaBytecodeReg unbox(JavaBytecodeBuilder b, NumericKind kind, JavaBytecodeReg boxed) {
         var wrapper = JavaInternalName.fromClass(wrapperClass(kind));
-        String name =
-                switch (kind) {
-                    case BYTE, UBYTE -> "byteValue";
-                    case SHORT, USHORT -> "shortValue";
-                    case INT, UINT -> "intValue";
-                    case LONG, ULONG -> "longValue";
-                    case FLOAT -> "floatValue";
-                    case DOUBLE -> "doubleValue";
-                };
+        String name = switch (kind) {
+            case BYTE, UBYTE -> "byteValue";
+            case SHORT, USHORT -> "shortValue";
+            case INT, UINT -> "intValue";
+            case LONG, ULONG -> "longValue";
+            case FLOAT -> "floatValue";
+            case DOUBLE -> "doubleValue";
+        };
         return b.invokeVirtual(wrapper, name, JavaMethodDescriptor.fromParts(primDesc(kind), TList.of()), boxed);
     }
 
@@ -956,13 +922,12 @@ public final class Numerics {
             var n = constNumber(xx, op.value());
             var carriedRes = jb.addCode(loc, cv.code());
             if (carriedRes.optIsSome()) return EResult.errs(carriedRes.optUnwrap());
-            var natural =
-                    switch (op.kind()) {
-                        case BYTE, SHORT, INT, UBYTE, USHORT, UINT -> jb.constInt((int) n.longValue());
-                        case LONG, ULONG -> jb.constLong(n.longValue());
-                        case FLOAT -> jb.constFloat(n.floatValue());
-                        case DOUBLE -> jb.constDouble(n.doubleValue());
-                    };
+            var natural = switch (op.kind()) {
+                case BYTE, SHORT, INT, UBYTE, USHORT, UINT -> jb.constInt((int) n.longValue());
+                case LONG, ULONG -> jb.constLong(n.longValue());
+                case FLOAT -> jb.constFloat(n.floatValue());
+                case DOUBLE -> jb.constDouble(n.doubleValue());
+            };
             return EResult.ok(convert(jb, op.kind(), target, natural));
         }
         return switch (DynUtil.materialize(xx, loc, cv)) {

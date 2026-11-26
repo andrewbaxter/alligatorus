@@ -159,18 +159,16 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var constants = new TList<Object>(elements.size());
         for (var element : elements) {
             var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
-            Opt<Object> constant =
-                    switch (sourceOpt) {
-                        case Opt.None<ValueDynamicSource> opt -> Opt.none();
-                        case Opt.Some<ValueDynamicSource> opt ->
-                            switch (opt.value()) {
-                                case ValueDynamicSource.Constant valueDynamicSource ->
-                                    Opt.some(valueDynamicSource.value());
-                                case ValueDynamicSource.Reg valueDynamicSource -> Opt.none();
-                                case ValueDynamicSource.Slot valueDynamicSource -> Opt.none();
-                                case ValueDynamicSource.Field valueDynamicSource -> Opt.none();
-                            };
+            Opt<Object> constant = switch (sourceOpt) {
+                case Opt.None<ValueDynamicSource> opt -> Opt.none();
+                case Opt.Some<ValueDynamicSource> opt ->
+                    switch (opt.value()) {
+                        case ValueDynamicSource.Constant valueDynamicSource -> Opt.some(valueDynamicSource.value());
+                        case ValueDynamicSource.Reg valueDynamicSource -> Opt.none();
+                        case ValueDynamicSource.Slot valueDynamicSource -> Opt.none();
+                        case ValueDynamicSource.Field valueDynamicSource -> Opt.none();
                     };
+            };
             if (constant.optIsNone()) {
                 allConstant = false;
                 break;
@@ -561,14 +559,13 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> result -> result.value();
-                                        case EResult.Failed<Type> result ->
-                                            throw new IllegalStateException("TypeListDynamic::finalizer element type: "
-                                                    + result.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeListDynamic::finalizer element type: " + result.failedErrors());
+                            };
                             var out = GenLists.listDynamic(xx2, elementT);
                             out.artifactIdCell.set(idValue);
                             return out;

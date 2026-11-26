@@ -70,8 +70,7 @@ public final class T0070ForeachTest {
                                         mb.tupleOf()))))));
         var ok = Helpers.compileCaptured(modules);
         assertEquals(3, ok.logs().size());
-        assertEquals(
-                """
+        assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
         public final class compilerxyz/main/eval/gen/EvalRoot$0 {
@@ -131,7 +130,6 @@ public final class T0070ForeachTest {
             MAXSTACK = 3
             MAXLOCALS = 5
         }
-        """,
-                Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
     }
 }

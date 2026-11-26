@@ -164,14 +164,13 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
                         deps.add(objectArt);
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, objectArt);
-                            var parentVal =
-                                    switch (parentAny) {
-                                        case EResult.Ok<Object> result -> result.value();
-                                        case EResult.Failed<Object> result ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceObjectNewDynamic::finalizer parent object: "
-                                                            + result.failedErrors());
-                                    };
+                            var parentVal = switch (parentAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceObjectNewDynamic::finalizer parent object: "
+                                                    + result.failedErrors());
+                            };
                             var dtData = MustCast.mustCast(TypeSourceObjectDynamic.class, parentVal);
                             dtData.newArtifactIdCell.set(idValue);
                             return new TypeSourceObjectNewDynamic(dtData);

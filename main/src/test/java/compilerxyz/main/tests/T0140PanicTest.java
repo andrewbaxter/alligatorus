@@ -95,18 +95,14 @@ public final class T0140PanicTest {
                                         mb.bind("f", mb.field(mb.scopeUse("nfr"), mb.str("func"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                                                new TestMb.RecordPair("ret", mb.optNoneType()),
-                                                                new TestMb.RecordPair(
-                                                                        "impl_body",
-                                                                        mb.stage(mb.panic(mb.str("inner panic")))),
-                                                                new TestMb.RecordPair(
-                                                                        "exception_type",
-                                                                        mb.optSomeType(mb.typesString())),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("arg", mb.tupleOf()),
+                                                        new TestMb.RecordPair("ret", mb.optNoneType()),
+                                                        new TestMb.RecordPair(
+                                                                "impl_body", mb.stage(mb.panic(mb.str("inner panic")))),
+                                                        new TestMb.RecordPair(
+                                                                "exception_type", mb.optSomeType(mb.typesString())),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("f"))))),
                         mb.tryCatchFinally(

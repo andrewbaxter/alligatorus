@@ -28,24 +28,23 @@ public record AspectFunctionCursorStepDynamic(TypeCursorStepDynamic type) implem
         }
         var b = new JavaBytecodeBuilder(loc);
         var cursor = b.reg(selfDyn);
-        var stepped =
-                switch (type.cursorType().kind()) {
-                    case TypeCursorDynamic.Kind.OfList kind -> {
-                        var listType = kind.list();
-                        var source = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_SOURCE, cursor);
-                        var list = b.checkcast(listType.storeDescriptor(), source);
-                        var size = b.invokeVirtual(listType.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, list);
-                        yield b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_STEP, cursor, size);
-                    }
-                    case TypeCursorDynamic.Kind.OfArray kind -> {
-                        var source = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_SOURCE, cursor);
-                        var array = b.checkcast(kind.array().descriptor(xx), source);
-                        var size = b.op(Opcodes.ARRAYLENGTH, JavaDataDescriptor.DESC_INT, array);
-                        yield b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_STEP, cursor, size);
-                    }
-                    case TypeCursorDynamic.Kind.OfMap kind ->
-                        b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_ITERATOR_STEP, cursor);
-                };
+        var stepped = switch (type.cursorType().kind()) {
+            case TypeCursorDynamic.Kind.OfList kind -> {
+                var listType = kind.list();
+                var source = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_SOURCE, cursor);
+                var list = b.checkcast(listType.storeDescriptor(), source);
+                var size = b.invokeVirtual(listType.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, list);
+                yield b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_STEP, cursor, size);
+            }
+            case TypeCursorDynamic.Kind.OfArray kind -> {
+                var source = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_SOURCE, cursor);
+                var array = b.checkcast(kind.array().descriptor(xx), source);
+                var size = b.op(Opcodes.ARRAYLENGTH, JavaDataDescriptor.DESC_INT, array);
+                yield b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_STEP, cursor, size);
+            }
+            case TypeCursorDynamic.Kind.OfMap kind ->
+                b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_ITERATOR_STEP, cursor);
+        };
         return EResult.ok(DynUtil.regToValue(b.code(), stepped, new TypeBoolDynamic()));
     }
 

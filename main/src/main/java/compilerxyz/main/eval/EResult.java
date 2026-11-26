@@ -24,7 +24,8 @@ public sealed interface EResult<T> permits EResult.Ok, EResult.Failed {
         }
     }
 
-    record Mixed<T>(@CodegenDescriptor T value, @CodegenDescriptor TList<ExprErr> errors) implements Failed<T> {
+    record Mixed<T>(
+            @CodegenDescriptor T value, @CodegenDescriptor TList<ExprErr> errors) implements Failed<T> {
         @Override
         public TList<ExprErr> failedErrors() {
             return errors;

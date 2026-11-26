@@ -48,16 +48,15 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
                         refAt.add(at);
                     }
                     case Artifact.Inline artifact -> {
-                        Artifact elementExporter =
-                                switch (artifact.body().exporter()) {
-                                    case ArtifactBodyExporter.Root artifactBodyExporter ->
-                                        new Artifact.Inline(
-                                                ExporterRoot.ROOT.body(new JsonValueString(ExporterRoot.ROOT.tag())));
-                                    case ArtifactBodyExporter.Body artifactBodyExporter ->
-                                        new Artifact.Inline(artifactBodyExporter.inner());
-                                    case ArtifactBodyExporter.SourceRef artifactBodyExporter ->
-                                        new Artifact.Ref(artifactBodyExporter.id());
-                                };
+                        Artifact elementExporter = switch (artifact.body().exporter()) {
+                            case ArtifactBodyExporter.Root artifactBodyExporter ->
+                                new Artifact.Inline(
+                                        ExporterRoot.ROOT.body(new JsonValueString(ExporterRoot.ROOT.tag())));
+                            case ArtifactBodyExporter.Body artifactBodyExporter ->
+                                new Artifact.Inline(artifactBodyExporter.inner());
+                            case ArtifactBodyExporter.SourceRef artifactBodyExporter ->
+                                new Artifact.Ref(artifactBodyExporter.id());
+                        };
                         var text = JsonValues.serialize(ArtifactJson.encodeArtifact(elementExporter));
                         if (exporter.optIsNone()) {
                             exporter = Opt.some(elementExporter);
