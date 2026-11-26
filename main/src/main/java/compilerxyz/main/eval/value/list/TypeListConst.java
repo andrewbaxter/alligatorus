@@ -119,6 +119,39 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
         };
     }
 
+    public static ArtifactListValue artifactListValueParse(JsonValue data) {
+        var path = Json.FieldPath.root();
+        var obj = JsonValues.object(data, path);
+        var exporterJson = listField(obj, "exporter", path);
+        Opt<Artifact> exporter =
+                switch (exporterJson) {
+                    case JsonValueNull ignored -> Opt.none();
+                    case JsonValueBoolean ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                    case JsonValueNumber ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                    case JsonValueString ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                    case JsonValueArray ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                    case JsonValueObject ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
+                };
+        var refs = new TList<ArtifactIdSource>();
+        for (var r : JsonValues.array(listField(obj, "refs", path), path.field("refs"))) {
+            refs.add(ArtifactJson.decodeArtifactIdSource(r));
+        }
+        var refAt = new TList<Long>();
+        var atPath = path.field("ref_at");
+        for (var a : JsonValues.array(listField(obj, "ref_at", path), atPath)) {
+            refAt.add(JsonValues.numberInt(a, atPath));
+        }
+        if (refs.size() != refAt.size()) {
+            throw new Json.DeserializationException("refs and ref_at differ in length", path);
+        }
+        return new ArtifactListValue(
+                ArtifactJson.decodeArtifact(listField(obj, "element_type", path)),
+                exporter,
+                TList.from(JsonValues.array(listField(obj, "datas", path), path.field("datas"))),
+                refs,
+                refAt);
+    }
+
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
@@ -132,36 +165,7 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
                 ArtifactListValue body;
                 try {
-                    var path = Json.FieldPath.root();
-                    var obj = JsonValues.object(data, path);
-                    var exporterJson = listField(obj, "exporter", path);
-                    Opt<Artifact> exporter =
-                            switch (exporterJson) {
-                                case JsonValueNull ignored -> Opt.none();
-                                case JsonValueBoolean ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueNumber ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueString ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueArray ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                                case JsonValueObject ignored -> Opt.some(ArtifactJson.decodeArtifact(exporterJson));
-                            };
-                    var refs = new TList<ArtifactIdSource>();
-                    for (var r : JsonValues.array(listField(obj, "refs", path), path.field("refs"))) {
-                        refs.add(ArtifactJson.decodeArtifactIdSource(r));
-                    }
-                    var refAt = new TList<Long>();
-                    var atPath = path.field("ref_at");
-                    for (var a : JsonValues.array(listField(obj, "ref_at", path), atPath)) {
-                        refAt.add(JsonValues.numberInt(a, atPath));
-                    }
-                    if (refs.size() != refAt.size()) {
-                        throw new Json.DeserializationException("refs and ref_at differ in length", path);
-                    }
-                    body = new ArtifactListValue(
-                            ArtifactJson.decodeArtifact(listField(obj, "element_type", path)),
-                            exporter,
-                            TList.from(JsonValues.array(listField(obj, "datas", path), path.field("datas"))),
-                            refs,
-                            refAt);
+                    body = artifactListValueParse(data);
                 } catch (Json.DeserializationException e) {
                     throw new CacheDamaged("TypeListConst data: failed to parse ArtifactListValue: " + e.getMessage());
                 }

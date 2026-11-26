@@ -88,7 +88,7 @@ public final class T0221ServeTest {
             compiler = new ServeCompiler(dir, cache, watcher, protocol, Helpers.emptyImportCredentials());
             var pump = new Thread(() -> {
                 while (true) {
-                    var changes = watcher.watcherDrain(true);
+                    var changes = watcher.watcherDrain();
                     if (changes.isEmpty()) return;
                     compiler.compilerPost(new ServeCompiler.Job.Changes(changes));
                 }

@@ -101,32 +101,31 @@ public final class ServeWatcher implements AutoCloseable {
         }
     }
 
-    public TList<Change> watcherDrain(boolean wait) {
+    private TList<Change> changesDue(long now, boolean all) {
+        var out = new TList<Change>();
+        if (overflowed) {
+            overflowed = false;
+            pending.clear();
+            out.add(new Change.Overflow());
+        }
+        var it = pending.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (!all && e.getValue() + DEBOUNCE_MS > now) continue;
+            out.add(Files.isRegularFile(e.getKey()) ? new Change.Changed(e.getKey()) : new Change.Deleted(e.getKey()));
+            it.remove();
+        }
+        return out;
+    }
+
+    public TList<Change> watcherDrain() {
         synchronized (pendingLock) {
             while (true) {
                 var now = System.currentTimeMillis();
-                var out = new TList<Change>();
-                if (overflowed) {
-                    overflowed = false;
-                    pending.clear();
-                    out.add(new Change.Overflow());
-                }
+                var out = changesDue(now, false);
+                if (!out.isEmpty()) return out;
                 long soonest = Long.MAX_VALUE;
-                var it = pending.entrySet().iterator();
-                while (it.hasNext()) {
-                    var e = it.next();
-                    var due = e.getValue() + DEBOUNCE_MS;
-                    if (due <= now) {
-                        out.add(
-                                Files.isRegularFile(e.getKey())
-                                        ? new Change.Changed(e.getKey())
-                                        : new Change.Deleted(e.getKey()));
-                        it.remove();
-                    } else {
-                        soonest = Math.min(soonest, due);
-                    }
-                }
-                if (!out.isEmpty() || !wait) return out;
+                for (var stamp : pending.values()) soonest = Math.min(soonest, stamp + DEBOUNCE_MS);
                 try {
                     if (soonest == Long.MAX_VALUE) {
                         pendingLock.wait();
@@ -138,6 +137,12 @@ public final class ServeWatcher implements AutoCloseable {
                     return out;
                 }
             }
+        }
+    }
+
+    public TList<Change> watcherFlush() {
+        synchronized (pendingLock) {
+            return changesDue(System.currentTimeMillis(), true);
         }
     }
 
