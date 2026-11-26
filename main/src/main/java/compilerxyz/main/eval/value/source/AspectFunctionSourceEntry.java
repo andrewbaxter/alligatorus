@@ -61,12 +61,16 @@ public final class AspectFunctionSourceEntry implements AspectFunction {
         var subpath = subpathOpt.optUnwrap();
         SourceSpecAbsolute abs;
         switch (specOpt.optUnwrap()) {
-            case SourceSpecAbsolute.Local l ->
-                abs = new SourceSpecAbsolute.Local(Path.of(l.path(), subpath).toString());
-            case SourceSpecAbsolute.Remote r ->
+            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                abs = new SourceSpecAbsolute.Local(
+                        Path.of(sourceSpecAbsolute.path(), subpath).toString());
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
                 abs = new SourceSpecAbsolute.Remote(
-                        r.origin(), r.subpath().isEmpty() ? subpath : r.subpath() + "/" + subpath);
-            case SourceSpecAbsolute.Virtual v -> {
+                        sourceSpecAbsolute.origin(),
+                        sourceSpecAbsolute.subpath().isEmpty()
+                                ? subpath
+                                : sourceSpecAbsolute.subpath() + "/" + subpath);
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {
                 return EResult.err(loc, "source.entry: a virtual spec has no entries");
             }
         }

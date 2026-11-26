@@ -147,8 +147,8 @@ public final class T0038ConstContainerPackedTest {
         var res = Helpers.compile(gxa.gx(), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         return messages(ok.value());
     }

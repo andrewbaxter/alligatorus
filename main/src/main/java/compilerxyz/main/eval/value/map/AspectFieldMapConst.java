@@ -13,9 +13,9 @@ public record AspectFieldMapConst<K extends Type, V extends Type>(TypeMapConst<K
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         return switch (new ConvertMapConst<>(type).convertToDynamic(xx, loc, self)) {
-            case EResult.Ok<CodeValue> ok ->
-                new AspectFieldMapDynamic<>(type.dynamicPair(xx)).aspectFieldField(xx, loc, ok.value(), key);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result ->
+                new AspectFieldMapDynamic<>(type.dynamicPair(xx)).aspectFieldField(xx, loc, result.value(), key);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 }

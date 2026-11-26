@@ -40,15 +40,15 @@ public final class T0049DirTest {
             var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
             Compile.CompileResult out =
                     switch (res) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                            throw new AssertionError("compile failed: " + err.error());
+                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                        case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                            throw new AssertionError("compile failed: " + result.error());
                     };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             dir = switch (ArtifactResolve.artifactResolveDir(
                     cache, out.artifact().optUnwrap())) {
-                case Result.Ok<Dir, String> ok -> ok.value();
-                case Result.Err<Dir, String> err -> throw new AssertionError("not a dir: " + err.error());
+                case Result.Ok<Dir, String> result -> result.value();
+                case Result.Err<Dir, String> result -> throw new AssertionError("not a dir: " + result.error());
             };
         }
         assertEquals(2, dir.files().size());

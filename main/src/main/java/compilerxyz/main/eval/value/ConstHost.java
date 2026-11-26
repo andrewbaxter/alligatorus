@@ -53,8 +53,8 @@ public final class ConstHost {
         var descriptors = new TList<JavaDataDescriptor>(elementTypes.size());
         for (var elementType : elementTypes) {
             switch (packedDescriptor(xx, elementType)) {
-                case Opt.Some<JavaDataDescriptor> some -> descriptors.add(some.value());
-                case Opt.None<JavaDataDescriptor> ignored -> {
+                case Opt.Some<JavaDataDescriptor> opt -> descriptors.add(opt.value());
+                case Opt.None<JavaDataDescriptor> opt -> {
                     return new AspectArtifactObjectConst(unpacked.get());
                 }
             }
@@ -108,8 +108,8 @@ public final class ConstHost {
 
     public static EResult<CodeDynamicReg> elementRegister(ExprContext xx, QExprId loc, Type dynamicType, Object data) {
         return switch (elementDynamic(xx, loc, dynamicType, data)) {
-            case EResult.Ok<CodeValue> ok -> DynUtil.valueReg(xx, loc, ok.value());
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> DynUtil.valueReg(xx, loc, result.value());
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 }

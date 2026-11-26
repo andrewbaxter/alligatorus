@@ -436,8 +436,8 @@ public final class T0170NodejsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -584,8 +584,8 @@ public final class T0170NodejsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -1433,8 +1433,8 @@ public final class T0170NodejsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }

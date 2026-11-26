@@ -27,17 +27,17 @@ public record ConvertEResultConst<T extends Type>(TypeEResultConst<T> type) {
                         .data());
         Object payload;
         switch (data) {
-            case EResult.Ok<?> ok -> payload = ok.value();
-            case EResult.Failed<?> failed -> {
+            case EResult.Ok<?> result -> payload = result.value();
+            case EResult.Failed<?> result -> {
                 return ConstHost.loadExternal(xx, loc, cv, dynamic, new ExternalHost.Data(data));
             }
         }
         var elementType = TypeForms.registerForm(xx, dynamic.elementType());
         CodeDynamicReg payloadDyn;
         switch (ConstHost.elementRegister(xx, loc, elementType, payload)) {
-            case EResult.Ok<CodeDynamicReg> ok -> payloadDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> payloadDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

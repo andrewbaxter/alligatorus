@@ -39,17 +39,17 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var argValue = argument.value().optUnwrap();
         AspectType aspectType;
         switch (GenAspectType.get(xx, loc, argValue.valueType())) {
-            case EResult.Ok<AspectType> ok -> aspectType = ok.value();
-            case EResult.Failed<AspectType> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<AspectType> result -> aspectType = result.value();
+            case EResult.Failed<AspectType> result -> {
+                return result.failedReerr();
             }
         }
         var destType = aspectType.aspectTypeType(argValue);
         AspectDynamic consume;
         switch (GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, destType))) {
-            case EResult.Ok<AspectDynamic> ok -> consume = ok.value();
-            case EResult.Failed<AspectDynamic> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<AspectDynamic> result -> consume = result.value();
+            case EResult.Failed<AspectDynamic> result -> {
+                return result.failedReerr();
             }
         }
         var destDesc = consume.aspectDynamicJvmClass(xx);

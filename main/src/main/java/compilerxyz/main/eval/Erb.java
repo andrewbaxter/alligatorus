@@ -24,9 +24,9 @@ public final class Erb {
 
     public <T> Opt<T> mustEr(EResult<T> r) {
         return switch (r) {
-            case EResult.Ok<T> ok -> Opt.some(ok.value());
-            case EResult.Failed<T> failed -> {
-                addFailed(failed);
+            case EResult.Ok<T> result -> Opt.some(result.value());
+            case EResult.Failed<T> result -> {
+                addFailed(result);
                 yield Opt.none();
             }
         };
@@ -34,22 +34,22 @@ public final class Erb {
 
     public <T> Opt<T> mustErKeep(EResult<T> r) {
         return switch (r) {
-            case EResult.Ok<T> ok -> Opt.some(ok.value());
-            case EResult.Errs<T> errs -> {
-                addFailed(errs);
+            case EResult.Ok<T> result -> Opt.some(result.value());
+            case EResult.Errs<T> result -> {
+                addFailed(result);
                 yield Opt.none();
             }
-            case EResult.Mixed<T> mixed -> {
-                addFailed(mixed);
-                yield Opt.some(mixed.value());
+            case EResult.Mixed<T> result -> {
+                addFailed(result);
+                yield Opt.some(result.value());
             }
         };
     }
 
     public void mustDrain(EResult<?> r) {
         switch (r) {
-            case EResult.Ok<?> ok -> {}
-            case EResult.Failed<?> failed -> addFailed(failed);
+            case EResult.Ok<?> result -> {}
+            case EResult.Failed<?> result -> addFailed(result);
         }
     }
 
@@ -102,9 +102,9 @@ public final class Erb {
 
     public <T> Opt<T> mustRes(Result<T, String> r) {
         return switch (r) {
-            case Result.Ok<T, String> o -> Opt.some(o.value());
-            case Result.Err<T, String> e -> {
-                errPush(e.error());
+            case Result.Ok<T, String> result -> Opt.some(result.value());
+            case Result.Err<T, String> result -> {
+                errPush(result.error());
                 yield Opt.none();
             }
         };

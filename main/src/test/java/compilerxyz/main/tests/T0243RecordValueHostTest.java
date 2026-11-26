@@ -92,14 +92,14 @@ public final class T0243RecordValueHostTest {
                 e.call(e.fld(e.v("lib"), "rv"), e.mb.as(e.mb.as(part, e.mb.typesString()), e.v("canary"))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
-                throw new AssertionError("record_value of a runtime field compiled: " + ok.value());
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("record_value of a runtime field compiled: " + result.value());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 var refused = false;
-                for (var error : err.error()) {
+                for (var error : result.error()) {
                     if (error.message().contains("holds a runtime value")) refused = true;
                 }
-                assertTrue(refused, "errors: " + err.error());
+                assertTrue(refused, "errors: " + result.error());
             }
         }
     }

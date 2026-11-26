@@ -931,26 +931,26 @@ public enum ExporterRoot implements ArtifactExporter {
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             JsonValueString s;
             switch (data) {
-                case JsonValueString js -> s = js;
-                case JsonValueNull ignored -> {
+                case JsonValueString json -> s = json;
+                case JsonValueNull json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueBoolean ignored -> {
+                case JsonValueBoolean json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueNumber ignored -> {
+                case JsonValueNumber json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueArray ignored -> {
+                case JsonValueArray json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueObject ignored -> {
+                case JsonValueObject json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
             }
             return switch (fromTag(s.value())) {
-                case Opt.Some<ExporterRoot> some -> EResult.ok(some.value());
-                case Opt.None<ExporterRoot> n ->
+                case Opt.Some<ExporterRoot> opt -> EResult.ok(opt.value());
+                case Opt.None<ExporterRoot> opt ->
                     EResult.err(loc, "ExporterRoot::ROOT::import: unknown tag " + s.value());
             };
         }

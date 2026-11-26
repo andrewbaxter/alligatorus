@@ -22,8 +22,8 @@ public final class T0075LoopTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> resOk = ok;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile failed: " + res);
         }
         var messages = new TList<String>();

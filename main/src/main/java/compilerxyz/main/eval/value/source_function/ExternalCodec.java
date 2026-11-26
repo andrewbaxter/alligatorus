@@ -36,8 +36,8 @@ public final class ExternalCodec {
         var out = new TList<ArtifactExternal>(entries.size());
         for (var entry : entries) {
             switch (entry.external().host()) {
-                case ExternalHost.Staged s -> {
-                    var value = s.cell().value();
+                case ExternalHost.Staged externalHost -> {
+                    var value = externalHost.cell().value();
                     if (value.valueType()
                             .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
                             .optIsSome()) {
@@ -51,33 +51,34 @@ public final class ExternalCodec {
                         out.add(new ArtifactExternal.Lowered(art.optUnwrap()));
                     }
                 }
-                case ExternalHost.Lift l -> {
-                    var art = erb.mustEr(Exporters.exportType(xx, loc, l.cell().sourceType()));
+                case ExternalHost.Lift externalHost -> {
+                    var art = erb.mustEr(
+                            Exporters.exportType(xx, loc, externalHost.cell().sourceType()));
                     if (art.optIsNone()) continue;
                     out.add(new ArtifactExternal.StageLift(art.optUnwrap()));
                 }
-                case ExternalHost.HostType t -> {
-                    var art = erb.mustEr(Exporters.exportType(xx, loc, t.type()));
+                case ExternalHost.HostType externalHost -> {
+                    var art = erb.mustEr(Exporters.exportType(xx, loc, externalHost.type()));
                     var entryArt = erb.mustEr(Exporters.exportType(xx, loc, entry.type()));
                     if (art.optIsNone() || entryArt.optIsNone()) continue;
                     out.add(new ArtifactExternal.HostType(art.optUnwrap(), entryArt.optUnwrap()));
                 }
-                case ExternalHost.HostValue v -> {
-                    var art = erb.mustEr(Exporters.exportValue(xx, loc, v.value()));
+                case ExternalHost.HostValue externalHost -> {
+                    var art = erb.mustEr(Exporters.exportValue(xx, loc, externalHost.value()));
                     var entryArt = erb.mustEr(Exporters.exportType(xx, loc, entry.type()));
                     if (art.optIsNone() || entryArt.optIsNone()) continue;
                     out.add(new ArtifactExternal.HostValue(art.optUnwrap(), entryArt.optUnwrap()));
                 }
-                case ExternalHost.Id i -> out.add(new ArtifactExternal.UniqueRef(i.unique()));
-                case ExternalHost.Loc l ->
-                    out.add(new ArtifactExternal.Loc(ArtifactExpr.ArtifactQExprId.fromQExprId(l.loc())));
-                case ExternalHost.Graft g -> {
-                    var data = exportData(xx, loc, entry.type(), g.cv(), erb);
+                case ExternalHost.Id externalHost -> out.add(new ArtifactExternal.UniqueRef(externalHost.unique()));
+                case ExternalHost.Loc externalHost ->
+                    out.add(new ArtifactExternal.Loc(ArtifactExpr.ArtifactQExprId.fromQExprId(externalHost.loc())));
+                case ExternalHost.Graft externalHost -> {
+                    var data = exportData(xx, loc, entry.type(), externalHost.cv(), erb);
                     if (data.optIsNone()) continue;
                     out.add(data.optUnwrap());
                 }
-                case ExternalHost.Data d -> {
-                    var data = exportData(xx, loc, entry.type(), d.data(), erb);
+                case ExternalHost.Data externalHost -> {
+                    var data = exportData(xx, loc, entry.type(), externalHost.data(), erb);
                     if (data.optIsNone()) continue;
                     out.add(data.optUnwrap());
                 }
@@ -100,16 +101,16 @@ public final class ExternalCodec {
         var out = new TList<EvalContext.ExternalEntry>(entries.size());
         for (var entry : entries) {
             switch (entry) {
-                case ArtifactExternal.StagedExpr se -> {
-                    var expr = erb.mustEr(ExprArtifacts.exprFromArtifact(xx, se.expr()));
+                case ArtifactExternal.StagedExpr artifactExternal -> {
+                    var expr = erb.mustEr(ExprArtifacts.exprFromArtifact(xx, artifactExternal.expr()));
                     if (expr.optIsNone()) continue;
                     var cell = new StagedExprCell(expr.optUnwrap());
                     out.add(EvalContext.ExternalEntry.of(
                             xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell))));
                 }
-                case ArtifactExternal.StageLift sl -> {
-                    var sourceTypeOpt = erb.mustEr(
-                            ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, sl.sourceTypeArtifact()));
+                case ArtifactExternal.StageLift artifactExternal -> {
+                    var sourceTypeOpt = erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(
+                            xx, loc, artifactExternal.sourceTypeArtifact()));
                     if (sourceTypeOpt.optIsNone()) continue;
                     var sourceType = sourceTypeOpt.optUnwrap();
                     var liftCell = new StageLiftCell(
@@ -117,9 +118,9 @@ public final class ExternalCodec {
                     out.add(EvalContext.ExternalEntry.of(
                             xx, new BindingId(), sourceType, new External(new ExternalHost.Lift(liftCell))));
                 }
-                case ArtifactExternal.Lowered lw -> {
-                    var imported =
-                            erb.mustEr(ArtifactSupport.independentFinalizeImportArtifact(xx, loc, lw.artifact()));
+                case ArtifactExternal.Lowered artifactExternal -> {
+                    var imported = erb.mustEr(
+                            ArtifactSupport.independentFinalizeImportArtifact(xx, loc, artifactExternal.artifact()));
                     if (imported.optIsNone()) continue;
                     var value = MustCast.mustCast(Value.class, imported.optUnwrap());
                     out.add(EvalContext.ExternalEntry.of(
@@ -128,11 +129,11 @@ public final class ExternalCodec {
                             new TypeExpr(),
                             new External(new ExternalHost.Staged(new StagedExprCell(value)))));
                 }
-                case ArtifactExternal.HostType ht -> {
-                    var type =
-                            erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, ht.artifact()));
-                    var entryType =
-                            erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, ht.entryType()));
+                case ArtifactExternal.HostType artifactExternal -> {
+                    var type = erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(
+                            xx, loc, artifactExternal.artifact()));
+                    var entryType = erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(
+                            xx, loc, artifactExternal.entryType()));
                     if (type.optIsNone() || entryType.optIsNone()) continue;
                     out.add(EvalContext.ExternalEntry.of(
                             xx,
@@ -140,11 +141,11 @@ public final class ExternalCodec {
                             entryType.optUnwrap(),
                             new External(new ExternalHost.HostType(type.optUnwrap()))));
                 }
-                case ArtifactExternal.HostValue hv -> {
-                    var imported =
-                            erb.mustEr(ArtifactSupport.independentFinalizeImportArtifact(xx, loc, hv.artifact()));
-                    var entryType =
-                            erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, hv.entryType()));
+                case ArtifactExternal.HostValue artifactExternal -> {
+                    var imported = erb.mustEr(
+                            ArtifactSupport.independentFinalizeImportArtifact(xx, loc, artifactExternal.artifact()));
+                    var entryType = erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(
+                            xx, loc, artifactExternal.entryType()));
                     if (imported.optIsNone() || entryType.optIsNone()) continue;
                     var value = MustCast.mustCast(Value.class, imported.optUnwrap());
                     out.add(EvalContext.ExternalEntry.of(
@@ -153,10 +154,11 @@ public final class ExternalCodec {
                             entryType.optUnwrap(),
                             new External(new ExternalHost.HostValue(value))));
                 }
-                case ArtifactExternal.ExportedData ed -> {
-                    var imported =
-                            erb.mustEr(ArtifactSupport.independentFinalizeImportArtifact(xx, loc, ed.artifact()));
-                    var type = erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, ed.type()));
+                case ArtifactExternal.ExportedData artifactExternal -> {
+                    var imported = erb.mustEr(
+                            ArtifactSupport.independentFinalizeImportArtifact(xx, loc, artifactExternal.artifact()));
+                    var type = erb.mustEr(
+                            ArtifactSupport.independentFinalizeImportTypeArtifact(xx, loc, artifactExternal.type()));
                     if (imported.optIsNone() || type.optIsNone()) continue;
                     out.add(EvalContext.ExternalEntry.of(
                             xx,
@@ -164,19 +166,20 @@ public final class ExternalCodec {
                             type.optUnwrap(),
                             new External(new ExternalHost.Data(imported.optUnwrap()))));
                 }
-                case ArtifactExternal.UniqueRef uq -> {
+                case ArtifactExternal.UniqueRef artifactExternal -> {
                     out.add(EvalContext.ExternalEntry.of(
                             xx,
                             new BindingId(),
                             new TypeUniqueDynamic(),
-                            new External(new ExternalHost.Id(uq.unique()))));
+                            new External(new ExternalHost.Id(artifactExternal.unique()))));
                 }
-                case ArtifactExternal.Loc l -> {
+                case ArtifactExternal.Loc artifactExternal -> {
                     out.add(EvalContext.ExternalEntry.of(
                             xx,
                             new BindingId(),
                             GenQExprId.dynamicType(),
-                            new External(new ExternalHost.Loc(l.loc().toQExprId()))));
+                            new External(
+                                    new ExternalHost.Loc(artifactExternal.loc().toQExprId()))));
                 }
             }
         }

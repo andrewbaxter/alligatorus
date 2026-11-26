@@ -112,9 +112,9 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         var loaderRes = set.install(xx, loc);
         DefinitionSetClassLoader loader;
         switch (loaderRes) {
-            case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
-            case EResult.Failed<DefinitionSetClassLoader> f -> {
-                return f.failedReerr();
+            case EResult.Ok<DefinitionSetClassLoader> result -> loader = result.value();
+            case EResult.Failed<DefinitionSetClassLoader> result -> {
+                return result.failedReerr();
             }
         }
         Object instance;
@@ -340,11 +340,11 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
                             var defSetVal =
                                     switch (defSetAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
                                             throw new IllegalStateException(
                                                     "TypeSourceUnionDynamic::finalizer defSet artifact: "
-                                                            + f.failedErrors());
+                                                            + result.failedErrors());
                                     };
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             tu.initSetReflectively(set);
@@ -356,11 +356,11 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                                         ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, artV.type());
                                 var tVal =
                                         switch (tRes) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
+                                            case EResult.Ok<Type> result -> result.value();
+                                            case EResult.Failed<Type> result ->
                                                 throw new IllegalStateException(
                                                         "TypeSourceUnionDynamic::finalizer variant type: "
-                                                                + f.failedErrors());
+                                                                + result.failedErrors());
                                         };
                                 tu.variants.set(i, new SourceUnionVariant(v.tag, tVal));
                             }

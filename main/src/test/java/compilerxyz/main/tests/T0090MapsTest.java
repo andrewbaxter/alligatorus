@@ -47,8 +47,8 @@ public final class T0090MapsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -89,8 +89,8 @@ public final class T0090MapsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -127,8 +127,8 @@ public final class T0090MapsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -167,8 +167,8 @@ public final class T0090MapsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -187,9 +187,9 @@ public final class T0090MapsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         var errs =
                 switch (res) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
+                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                         throw new AssertionError("missing key should panic; got: " + res);
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> e.error();
+                    case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
                 };
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
         var err = errs.get(0);

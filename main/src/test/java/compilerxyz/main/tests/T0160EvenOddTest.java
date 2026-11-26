@@ -3656,8 +3656,8 @@ public final class T0160EvenOddTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 throw new AssertionError("compile failed: " + res);
             }
         }

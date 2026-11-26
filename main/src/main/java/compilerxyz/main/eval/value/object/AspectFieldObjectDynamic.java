@@ -16,9 +16,9 @@ public record AspectFieldObjectDynamic(TypeObjectDynamic type) implements Aspect
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         CodeDynamicReg dyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> dyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> dyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         for (var f : type.dataFields()) {
@@ -27,10 +27,10 @@ public record AspectFieldObjectDynamic(TypeObjectDynamic type) implements Aspect
                 var selfReg = b.reg(dyn);
                 var out =
                         switch (f.access()) {
-                            case ObjectDataField.Access.FieldGet fg ->
-                                b.getField(type.jvmClass, fg.jvmFieldName(), fg.jvmFieldDesc(), selfReg);
-                            case ObjectDataField.Access.MethodCall mc ->
-                                b.invokeVirtual(type.jvmClass, mc.jvmMethodName(), mc.jvmMethodDesc(), selfReg);
+                            case ObjectDataField.Access.FieldGet access ->
+                                b.getField(type.jvmClass, access.jvmFieldName(), access.jvmFieldDesc(), selfReg);
+                            case ObjectDataField.Access.MethodCall access ->
+                                b.invokeVirtual(type.jvmClass, access.jvmMethodName(), access.jvmMethodDesc(), selfReg);
                         };
                 return EResult.ok(DynUtil.regToValue(b.code(), out, f.fieldType()));
             }

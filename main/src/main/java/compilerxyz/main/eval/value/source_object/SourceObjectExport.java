@@ -90,10 +90,10 @@ public final class SourceObjectExport {
                     deps.add(body.underlying());
                     ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                         switch (ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.underlying())) {
-                            case EResult.Ok<Object> ok -> instance.sourceObjectInstanceAdopt(ok.value());
-                            case EResult.Failed<Object> f ->
+                            case EResult.Ok<Object> result -> instance.sourceObjectInstanceAdopt(result.value());
+                            case EResult.Failed<Object> result ->
                                 throw new IllegalStateException(
-                                        "source object instance::finalizer underlying: " + f.failedErrors());
+                                        "source object instance::finalizer underlying: " + result.failedErrors());
                         }
                         return instance;
                     };

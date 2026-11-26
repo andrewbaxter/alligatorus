@@ -42,8 +42,8 @@ public final class T0140PanicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> ok -> false;
-                    case Result.Err<?, ?> err -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "panic from called function should propagate as uncaught runtime exception; got: " + res);
         var combined = res.toString();
@@ -69,8 +69,8 @@ public final class T0140PanicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> ok -> false;
-                    case Result.Err<?, ?> err -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "panic should propagate through user try/catch; got: " + res);
         var combined = res.toString();
@@ -120,8 +120,8 @@ public final class T0140PanicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> ok -> false;
-                    case Result.Err<?, ?> err -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "panic inside a function declaring its own exception type should still propagate"
                         + " through the auto-injected cast_exception try/catch; got: "

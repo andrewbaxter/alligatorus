@@ -54,9 +54,9 @@ public final class T0143ExpansionLocTest {
                     Helpers.newGxReal(cache),
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             errs = switch (res) {
-                case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                     throw new AssertionError("expected the expansion to fail; got: " + res);
-                case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> err.error();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
             };
         }
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);

@@ -17,21 +17,21 @@ public final class JsonValues {
 
     public static void encode(JsonWriter writer, JsonValue value) throws IOException {
         switch (value) {
-            case JsonValueNull ignored -> writer.nullValue();
-            case JsonValueBoolean b -> writer.value(b.value());
-            case JsonValueNumberInt n -> writer.value(n.value());
-            case JsonValueNumberFloat n -> writer.value(n.value());
-            case JsonValueString s -> writer.value(s.value());
-            case JsonValueArray a -> {
+            case JsonValueNull json -> writer.nullValue();
+            case JsonValueBoolean json -> writer.value(json.value());
+            case JsonValueNumberInt json -> writer.value(json.value());
+            case JsonValueNumberFloat json -> writer.value(json.value());
+            case JsonValueString json -> writer.value(json.value());
+            case JsonValueArray json -> {
                 writer.beginArray();
-                for (var element : a.view()) {
+                for (var element : json.view()) {
                     encode(writer, element);
                 }
                 writer.endArray();
             }
-            case JsonValueObject o -> {
+            case JsonValueObject json -> {
                 writer.beginObject();
-                for (var entry : o.view()) {
+                for (var entry : json.view()) {
                     writer.name(entry.getKey());
                     encode(writer, entry.getValue());
                 }

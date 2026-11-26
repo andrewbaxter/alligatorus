@@ -249,23 +249,23 @@ public final class Numerics {
 
         if (op.shift() && r.isConst()) {
             switch (constAdopt(xx, loc, op, r, NumericKind.INT)) {
-                case EResult.Ok<Operand> ok -> r = ok.value();
-                case EResult.Failed<Operand> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Operand> resultVariant -> r = resultVariant.value();
+                case EResult.Failed<Operand> resultVariant -> {
+                    return resultVariant.failedReerr();
                 }
             }
         } else if (!op.shift() && b.isConst() && !r.isConst()) {
             switch (constAdopt(xx, loc, op, b, r.kind())) {
-                case EResult.Ok<Operand> ok -> b = ok.value();
-                case EResult.Failed<Operand> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Operand> resultVariant -> b = resultVariant.value();
+                case EResult.Failed<Operand> resultVariant -> {
+                    return resultVariant.failedReerr();
                 }
             }
         } else if (!op.shift() && r.isConst() && !b.isConst()) {
             switch (constAdopt(xx, loc, op, r, b.kind())) {
-                case EResult.Ok<Operand> ok -> r = ok.value();
-                case EResult.Failed<Operand> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Operand> resultVariant -> r = resultVariant.value();
+                case EResult.Failed<Operand> resultVariant -> {
+                    return resultVariant.failedReerr();
                 }
             }
         }
@@ -528,15 +528,16 @@ public final class Numerics {
                             }
                         };
                 switch (foldedRes) {
-                    case EResult.Ok<Value> ok -> result = ok.value();
-                    case EResult.Failed<Value> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Value> resultVariant -> result = resultVariant.value();
+                    case EResult.Failed<Value> resultVariant -> {
+                        return resultVariant.failedReerr();
                     }
                 }
             }
             return switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
-                case EResult.Ok<Code> ok -> EResult.ok(new CodeValue(ok.value(), EvalOutcome.ofValue(result)));
-                case EResult.Failed<Code> f -> f.failedReerr();
+                case EResult.Ok<Code> resultVariant ->
+                    EResult.ok(new CodeValue(resultVariant.value(), EvalOutcome.ofValue(result)));
+                case EResult.Failed<Code> resultVariant -> resultVariant.failedReerr();
             };
         }
 
@@ -759,9 +760,9 @@ public final class Numerics {
         var jb = new JavaBytecodeBuilder(loc);
         JavaBytecodeReg baseReg;
         switch (pushConverted(xx, loc, jb, base, b, compute)) {
-            case EResult.Ok<JavaBytecodeReg> ok -> baseReg = ok.value();
-            case EResult.Failed<JavaBytecodeReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<JavaBytecodeReg> resultVariant -> baseReg = resultVariant.value();
+            case EResult.Failed<JavaBytecodeReg> resultVariant -> {
+                return resultVariant.failedReerr();
             }
         }
         JavaBytecodeReg out;
@@ -922,17 +923,17 @@ public final class Numerics {
         }
         if (src.kind() == to) {
             switch (DynUtil.sourceOf(src.value())) {
-                case Opt.Some<ValueDynamicSource> source -> {
-                    return EResult.ok(DynUtil.dynamicCastWithSource(cv, source.value(), dest));
+                case Opt.Some<ValueDynamicSource> opt -> {
+                    return EResult.ok(DynUtil.dynamicCastWithSource(cv, opt.value(), dest));
                 }
-                case Opt.None<ValueDynamicSource> none -> {}
+                case Opt.None<ValueDynamicSource> opt -> {}
             }
         }
         CodeDynamicReg consumed;
         switch (DynUtil.materialize(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> consumed = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> consumed = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         return EResult.ok(DynUtil.regToValue(jb.code(), convert(jb, src.kind(), to, jb.reg(consumed)), dest));
@@ -965,8 +966,9 @@ public final class Numerics {
             return EResult.ok(convert(jb, op.kind(), target, natural));
         }
         return switch (DynUtil.materialize(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> EResult.ok(convert(jb, op.kind(), target, jb.reg(ok.value())));
-            case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result ->
+                EResult.ok(convert(jb, op.kind(), target, jb.reg(result.value())));
+            case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };
     }
 

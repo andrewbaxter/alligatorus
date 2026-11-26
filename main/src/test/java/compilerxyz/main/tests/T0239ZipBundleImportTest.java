@@ -157,38 +157,38 @@ public final class T0239ZipBundleImportTest {
 
     private static Sources.SourceResolved resolved(CacheReal cache, RemoteOrigin origin, String subpath) {
         return switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
-            case Result.Ok<Sources.SourceResolved, String> ok -> ok.value();
-            case Result.Err<Sources.SourceResolved, String> err ->
-                throw new AssertionError("resolve " + subpath + " failed: " + err.error());
+            case Result.Ok<Sources.SourceResolved, String> result -> result.value();
+            case Result.Err<Sources.SourceResolved, String> result ->
+                throw new AssertionError("resolve " + subpath + " failed: " + result.error());
         };
     }
 
     private static boolean resolveFails(CacheReal cache, RemoteOrigin origin, String subpath) {
         return switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
-            case Result.Ok<Sources.SourceResolved, String> ok -> false;
-            case Result.Err<Sources.SourceResolved, String> err -> true;
+            case Result.Ok<Sources.SourceResolved, String> result -> false;
+            case Result.Err<Sources.SourceResolved, String> result -> true;
         };
     }
 
     private static byte[] data(CacheReal cache, RemoteOrigin origin, String subpath) {
         return switch (cache.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
-            case Result.Ok<Sources.SourceData, String> ok -> ok.value().bytes();
-            case Result.Err<Sources.SourceData, String> err ->
-                throw new AssertionError("data " + subpath + " failed: " + err.error());
+            case Result.Ok<Sources.SourceData, String> result -> result.value().bytes();
+            case Result.Err<Sources.SourceData, String> result ->
+                throw new AssertionError("data " + subpath + " failed: " + result.error());
         };
     }
 
     private static boolean dataFails(CacheReal cache, RemoteOrigin origin, String subpath) {
         return switch (cache.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
-            case Result.Ok<Sources.SourceData, String> ok -> false;
-            case Result.Err<Sources.SourceData, String> err -> true;
+            case Result.Ok<Sources.SourceData, String> result -> false;
+            case Result.Err<Sources.SourceData, String> result -> true;
         };
     }
 
     private static String kind(Sources.SourceResolved resolved) {
         return switch (resolved) {
-            case Sources.SourceResolved.Bundle b -> "bundle";
-            case Sources.SourceResolved.Module m -> "module";
+            case Sources.SourceResolved.Bundle sourceResolved -> "bundle";
+            case Sources.SourceResolved.Module sourceResolved -> "module";
         };
     }
 
@@ -363,8 +363,9 @@ public final class T0239ZipBundleImportTest {
             try (var cache = new CacheReal(tmp.resolve("cache"))) {
                 Compile.CompileResult ok;
                 switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(mainFile.toString()))) {
-                    case Result.Ok<Compile.CompileResult, ?> o -> ok = o.value();
-                    case Result.Err<Compile.CompileResult, ?> e -> throw new AssertionError("compile failed: " + e);
+                    case Result.Ok<Compile.CompileResult, ?> result -> ok = result.value();
+                    case Result.Err<Compile.CompileResult, ?> result ->
+                        throw new AssertionError("compile failed: " + result);
                 }
                 var logs = TList.of("from-mod", "200000", "18", "0", "4");
                 assertEquals(logs.size(), ok.logs().size());
@@ -373,15 +374,16 @@ public final class T0239ZipBundleImportTest {
                 assertTrue(
                         switch (Helpers.compile(
                                 Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(badFile.toString()))) {
-                            case Result.Ok<?, ?> o -> false;
-                            case Result.Err<?, ?> e -> true;
+                            case Result.Ok<?, ?> result -> false;
+                            case Result.Err<?, ?> result -> true;
                         });
                 var fileImportRes =
                         Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(fileImport.toString()));
                 assertTrue(
                         switch (fileImportRes) {
-                            case Result.Ok<?, ?> o -> false;
-                            case Result.Err<?, ?> e -> e.error().toString().contains("neither a module nor a bundle");
+                            case Result.Ok<?, ?> result -> false;
+                            case Result.Err<?, ?> result ->
+                                result.error().toString().contains("neither a module nor a bundle");
                         },
                         () -> "" + fileImportRes);
             }

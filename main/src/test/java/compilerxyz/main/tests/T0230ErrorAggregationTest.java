@@ -20,9 +20,9 @@ public final class T0230ErrorAggregationTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         var out = new TSet<Long>();
         switch (res) {
-            case Result.Ok<?, TList<ExprErr>> ok -> throw new AssertionError("compile must fail");
-            case Result.Err<?, TList<ExprErr>> err -> {
-                for (var e : err.error()) {
+            case Result.Ok<?, TList<ExprErr>> result -> throw new AssertionError("compile must fail");
+            case Result.Err<?, TList<ExprErr>> result -> {
+                for (var e : result.error()) {
                     if (e.loc().expr().optIsSome()) out.add(e.loc().expr().optUnwrap());
                 }
             }

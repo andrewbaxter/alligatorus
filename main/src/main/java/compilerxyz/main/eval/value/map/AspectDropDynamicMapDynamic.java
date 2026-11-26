@@ -52,12 +52,12 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
             switch (keyDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType))) {
-                case EResult.Ok<Code> ok -> {
+                case EResult.Ok<Code> result -> {
                     body.add(access.code());
-                    var r = body.addCode(loc, ok.value());
+                    var r = body.addCode(loc, result.value());
                     if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
                 }
-                case EResult.Failed<Code> f -> dropErrors.addAll(f.failedErrors());
+                case EResult.Failed<Code> result -> dropErrors.addAll(result.failedErrors());
             }
         }
         if (valDropOpt.optIsSome()) {
@@ -70,12 +70,12 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
             switch (valDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType))) {
-                case EResult.Ok<Code> ok -> {
+                case EResult.Ok<Code> result -> {
                     body.add(access.code());
-                    var r = body.addCode(loc, ok.value());
+                    var r = body.addCode(loc, result.value());
                     if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
                 }
-                case EResult.Failed<Code> f -> dropErrors.addAll(f.failedErrors());
+                case EResult.Failed<Code> result -> dropErrors.addAll(result.failedErrors());
             }
         }
         if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);

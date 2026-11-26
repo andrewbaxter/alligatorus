@@ -228,9 +228,10 @@ public final class T0255DropAfterControlEndTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         boolean flagged = false;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compile must fail");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                for (var error : err.error()) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile must fail");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                for (var error : result.error()) {
                     if (error.toString().contains("dropped while flagged")) flagged = true;
                 }
             }

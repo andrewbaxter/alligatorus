@@ -72,8 +72,8 @@ public final class T0180ImportRealTest {
     private static Compile.CompileResult expectOk(Result<Compile.CompileResult, ?> res) {
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> e -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         return ok.value();
     }
@@ -321,8 +321,8 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(mainFile.toString()));
             assertTrue(
                     switch (res) {
-                        case Result.Ok<?, ?> o -> false;
-                        case Result.Err<?, ?> e -> true;
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
                     },
                     () -> "expected failure, got " + res);
             var id = new CompileId(
@@ -350,8 +350,8 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), entry);
             assertTrue(
                     switch (res) {
-                        case Result.Ok<?, ?> o -> false;
-                        case Result.Err<?, ?> e -> true;
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
                     },
                     () -> "expected failure, got " + res);
             writeModule(mainFile, TList.of(mb.call(mb.log(), mb.str("fixed"))));
@@ -376,8 +376,8 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), entry);
             assertTrue(
                     switch (res) {
-                        case Result.Ok<?, ?> o -> false;
-                        case Result.Err<?, ?> e -> true;
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
                     },
                     () -> "expected failure, got " + res);
             writeModule(src.resolve("dep.at"), TList.of(mb.return_(mb.str("appeared"))));
@@ -526,8 +526,8 @@ public final class T0180ImportRealTest {
                 var res = Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(badFile.toString()));
                 assertTrue(
                         switch (res) {
-                            case Result.Ok<?, ?> o -> false;
-                            case Result.Err<?, ?> e -> true;
+                            case Result.Ok<?, ?> result -> false;
+                            case Result.Err<?, ?> result -> true;
                         },
                         () -> "expected hash mismatch, got " + res);
             }
@@ -608,8 +608,9 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(mainFile.toString()));
             assertTrue(
                     switch (res) {
-                        case Result.Err<?, ?> err -> err.error().toString().contains("40-digit");
-                        case Result.Ok<?, ?> ok -> false;
+                        case Result.Err<?, ?> result ->
+                            result.error().toString().contains("40-digit");
+                        case Result.Ok<?, ?> result -> false;
                     },
                     () -> "" + res);
         }

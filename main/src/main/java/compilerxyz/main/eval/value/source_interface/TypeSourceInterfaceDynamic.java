@@ -170,23 +170,26 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                         + e.getMessage());
             }
             return switch (body) {
-                case ArtifactDataDefSetInterface.Builtin b -> {
+                case ArtifactDataDefSetInterface.Builtin artifactDataDefSetInterface -> {
                     if (id.optIsSome()) {
                         yield EResult.err(loc, "TypeSourceInterfaceDynamic: builtin interface carries an artifact id");
                     }
-                    var builtinData = GenBuiltinInterfaces.byIdentity(b.identity());
+                    var builtinData = GenBuiltinInterfaces.byIdentity(artifactDataDefSetInterface.identity());
                     if (builtinData.optIsNone()) {
-                        yield EResult.err(loc, "TypeSourceInterfaceDynamic: unknown builtin interface " + b.identity());
+                        yield EResult.err(
+                                loc,
+                                "TypeSourceInterfaceDynamic: unknown builtin interface "
+                                        + artifactDataDefSetInterface.identity());
                     }
                     yield EResult.ok(new TypeSourceInterfaceDynamic(InterfaceCell.ofBuiltin(builtinData.optUnwrap())));
                 }
-                case ArtifactDataDefSetInterface.User u -> {
+                case ArtifactDataDefSetInterface.User artifactDataDefSetInterface -> {
                     if (id.optIsNone()) {
                         yield EResult.err(loc, "TypeSourceInterfaceDynamic: source interface requires an artifact id");
                     }
                     var idValue = id.optUnwrap();
                     yield ArtifactSupport.implImportIndependentArtifact(
-                            xx, loc, idValue, data, (raw) -> new Result.Ok<>(u), (user) -> {
+                            xx, loc, idValue, data, (raw) -> new Result.Ok<>(artifactDataDefSetInterface), (user) -> {
                                 var building = new InterfaceBuilding();
                                 building.description = user.description();
                                 building.isAspect = user.isAspect();
@@ -207,11 +210,11 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.defSet());
                                     var defSetVal =
                                             switch (defSetAny) {
-                                                case EResult.Ok<Object> ok -> ok.value();
-                                                case EResult.Failed<Object> f ->
+                                                case EResult.Ok<Object> result -> result.value();
+                                                case EResult.Failed<Object> result ->
                                                     throw new IllegalStateException(
                                                             "TypeSourceInterfaceDynamic::finalizer defSet artifact: "
-                                                                    + f.failedErrors());
+                                                                    + result.failedErrors());
                                             };
                                     cell.initSetReflectively(MustCast.mustCast(DefinitionSet.class, defSetVal));
                                     var methods = new TList<InterfaceMethodData>();
@@ -219,11 +222,11 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                                         var mAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, mArt);
                                         var mVal =
                                                 switch (mAny) {
-                                                    case EResult.Ok<Object> ok -> ok.value();
-                                                    case EResult.Failed<Object> f ->
+                                                    case EResult.Ok<Object> result -> result.value();
+                                                    case EResult.Failed<Object> result ->
                                                         throw new IllegalStateException(
                                                                 "TypeSourceInterfaceDynamic::finalizer method artifact: "
-                                                                        + f.failedErrors());
+                                                                        + result.failedErrors());
                                                 };
                                         methods.add(MustCast.mustCast(TypeInterfaceMethodDynamic.class, mVal)
                                                 .method());
@@ -265,13 +268,14 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                 .optIsSome()) {
             var sourceRes = DynUtil.valueReg(xx, loc, cv);
             return switch (sourceRes) {
-                case EResult.Ok<CodeDynamicReg> ok -> {
+                case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
                     var out = b.invokeVirtual(
-                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL, b.reg(ok.value()));
+                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
+                            b.reg(result.value()));
                     yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
                 }
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.err(loc, "Cannot cast interface_const to " + destType.typeDesc());

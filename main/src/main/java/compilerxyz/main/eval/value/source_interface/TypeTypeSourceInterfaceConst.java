@@ -139,10 +139,10 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
             var tt = MustCast.mustCast(TypeTypeSourceInterfaceConst.class, self);
             var iRes = Exporters.exportType(xx, loc, tt.type);
             return switch (iRes) {
-                case EResult.Ok<Artifact> ok ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceInterfaceTypeCodec.toValue(
-                            new ArtifactDataSourceInterfaceType(Opt.some(ok.value()))))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                            new ArtifactDataSourceInterfaceType(Opt.some(result.value()))))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -162,10 +162,10 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
             }
             var iRes = ArtifactSupport.importArtifact(xx, loc, body.interface_().optUnwrap());
             return switch (iRes) {
-                case EResult.Ok<Object> ok ->
+                case EResult.Ok<Object> result ->
                     EResult.ok(new TypeTypeSourceInterfaceConst(
-                            MustCast.mustCast(TypeSourceInterfaceDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                            MustCast.mustCast(TypeSourceInterfaceDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

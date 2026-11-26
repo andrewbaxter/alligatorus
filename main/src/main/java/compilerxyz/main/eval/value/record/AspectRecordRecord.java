@@ -27,8 +27,8 @@ public record AspectRecordRecord(Record type) implements AspectRecord {
         for (var entry : r.fields()) {
             RecordField.EvalRes er;
             switch (entry.getValue()) {
-                case RecordField.EvalRes erVal -> er = erVal;
-                case RecordField.Dynamic d ->
+                case RecordField.EvalRes recordField -> er = recordField;
+                case RecordField.Dynamic recordField ->
                     throw new IllegalStateException("Record::recordTakeFields: field '"
                             + entry.getKey().constKeyToCanonical() + "' is not EvalRes-form");
             }

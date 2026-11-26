@@ -103,10 +103,10 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
             var uc = MustCast.mustCast(TypeTypeSourceUnionConst.class, self);
             var uRes = Exporters.exportType(xx, loc, uc.type);
             return switch (uRes) {
-                case EResult.Ok<Artifact> ok ->
-                    EResult.ok(new Artifact.Inline(makeBody.apply(
-                            ArtifactDataSourceUnionTypeCodec.toValue(new ArtifactDataSourceUnionType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Ok<Artifact> result ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceUnionTypeCodec.toValue(
+                            new ArtifactDataSourceUnionType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -122,10 +122,10 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
             }
             var uRes = ArtifactSupport.importArtifact(xx, loc, body.union());
             return switch (uRes) {
-                case EResult.Ok<Object> ok ->
-                    EResult.ok(
-                            new TypeTypeSourceUnionConst(MustCast.mustCast(TypeSourceUnionDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new TypeTypeSourceUnionConst(
+                            MustCast.mustCast(TypeSourceUnionDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

@@ -30,9 +30,9 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
         var loaderRes = set.install(xx, loc);
         DefinitionSetClassLoader loader;
         switch (loaderRes) {
-            case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
-            case EResult.Failed<DefinitionSetClassLoader> f -> {
-                return f.failedReerr();
+            case EResult.Ok<DefinitionSetClassLoader> resultVariant -> loader = resultVariant.value();
+            case EResult.Failed<DefinitionSetClassLoader> resultVariant -> {
+                return resultVariant.failedReerr();
             }
         }
         var binaryName = function.compiledClass.optUnwrap().binaryName;
@@ -53,8 +53,8 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
         }
         EResult<?> host = MustCast.mustCast(EResult.class, result);
         return switch (host) {
-            case EResult.Ok<?> ok -> EResult.ok(MustCast.mustCast(CodeValue.class, ok.value()));
-            case EResult.Failed<?> f -> f.failedReerr();
+            case EResult.Ok<?> resultVariant -> EResult.ok(MustCast.mustCast(CodeValue.class, resultVariant.value()));
+            case EResult.Failed<?> resultVariant -> resultVariant.failedReerr();
         };
     }
 

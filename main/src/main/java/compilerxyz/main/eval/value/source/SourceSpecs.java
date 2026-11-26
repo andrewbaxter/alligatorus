@@ -26,8 +26,8 @@ public final class SourceSpecs {
     public static EResult<Value> argValue(QExprId loc, CodeValue argument, String context) {
         Opt.Some<Value> some;
         switch (argument.value()) {
-            case Opt.Some<Value> s -> some = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> some = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, context + ": argument has no compile-time value");
             }
         }
@@ -37,8 +37,8 @@ public final class SourceSpecs {
     public static EResult<String> constString(ExprContext xx, QExprId loc, Value value, String context) {
         Opt.Some<AspectStringConst> some;
         switch (GenAspectStringConst.getMaybe(xx, value.valueType())) {
-            case Opt.Some<AspectStringConst> s -> some = s;
-            case Opt.None<AspectStringConst> n -> {
+            case Opt.Some<AspectStringConst> opt -> some = opt;
+            case Opt.None<AspectStringConst> opt -> {
                 return EResult.err(
                         loc,
                         context + ": expected a const string, got "

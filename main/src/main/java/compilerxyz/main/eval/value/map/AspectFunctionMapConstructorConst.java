@@ -27,8 +27,8 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         Opt.Some<Value> argSome;
         switch (argument.value()) {
-            case Opt.Some<Value> s -> argSome = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> argSome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, "TypeMapConstructorConst::call: argument must have a compile-time value");
             }
         }
@@ -41,15 +41,15 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
         var valueCv = parts.get(1);
         Opt.Some<Value> keySome;
         switch (keyCv.value()) {
-            case Opt.Some<Value> s -> keySome = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> keySome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, "TypeMapConstructorConst::call: key slot has no compile-time value");
             }
         }
         Opt.Some<Value> valueSome;
         switch (valueCv.value()) {
-            case Opt.Some<Value> s -> valueSome = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> valueSome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, "TypeMapConstructorConst::call: value slot has no compile-time value");
             }
         }

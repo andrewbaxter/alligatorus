@@ -56,9 +56,9 @@ public final class T0010DefineFuncTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                fail("compile failed: " + e);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                fail("compile failed: " + result);
                 return;
             }
         }
@@ -110,9 +110,9 @@ public final class T0010DefineFuncTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                fail("compile failed: " + e);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                fail("compile failed: " + result);
                 return;
             }
         }
@@ -162,9 +162,9 @@ public final class T0010DefineFuncTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                fail("compile failed: " + e);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                fail("compile failed: " + result);
                 return;
             }
         }
@@ -214,9 +214,9 @@ public final class T0010DefineFuncTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                fail("compile failed: " + e);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                fail("compile failed: " + result);
                 return;
             }
         }
@@ -413,11 +413,11 @@ public final class T0010DefineFuncTest {
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> {
-                return o.value();
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> {
+                return result.value();
             }
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                fail("compile failed: " + e);
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                fail("compile failed: " + result);
                 throw new AssertionError();
             }
         }

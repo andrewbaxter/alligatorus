@@ -113,7 +113,7 @@ public final class GenMain {
         Files.createDirectories(outRoot);
 
         var formatter = Formatter.createFormatter(JavaFormatterOptions.builder()
-                .style(JavaFormatterOptions.Style.PALANTIR)
+                .style(JavaFormatterOptions.Style.OJF)
                 .build());
 
         var aspectIds = new TSet<Long>();
@@ -1529,15 +1529,21 @@ public final class GenMain {
                 for (var entry : scannedPathEntries) {
                     BuiltinTreeGen.LeafSpec spec =
                             switch (entry) {
-                                case BuiltinPathScanner.TypeLeaf tl -> {
+                                case BuiltinPathScanner.TypeLeaf entryVariant -> {
                                     var wrapper = BuiltinTreeGen.TYPE_OF_TYPES_EXPR;
                                     yield new BuiltinTreeGen.LeafSpec(
-                                            DynamicTypes.leaf(tl.typeClass(), scannedLeaves), wrapper, tl.function());
+                                            DynamicTypes.leaf(entryVariant.typeClass(), scannedLeaves),
+                                            wrapper,
+                                            entryVariant.function());
                                 }
-                                case BuiltinPathScanner.FunctionLeaf fl -> {
-                                    Opt<CodeBlock> retDynamicType = fl.retType().optIsSome()
-                                            ? Opt.some(fl.retType().optUnwrap().dynamicType())
-                                            : Opt.none();
+                                case BuiltinPathScanner.FunctionLeaf entryVariant -> {
+                                    Opt<CodeBlock> retDynamicType =
+                                            entryVariant.retType().optIsSome()
+                                                    ? Opt.some(entryVariant
+                                                            .retType()
+                                                            .optUnwrap()
+                                                            .dynamicType())
+                                                    : Opt.none();
                                     var retExpr = retDynamicType.optIsSome()
                                             ? CodeBlock.of(
                                                     "$T.some($L)", BuiltinTreeGen.OPT, retDynamicType.optUnwrap())
@@ -1549,8 +1555,8 @@ public final class GenMain {
                                                 ClassName.get("compilerxyz.main.eval.value.function", "FunctionParam");
                                         var b = CodeBlock.builder();
                                         b.add("$T.<$T>of(", BuiltinTreeGen.TLIST, functionParam);
-                                        for (var i = 0; i < fl.args().size(); i++) {
-                                            var a = fl.args().get(i);
+                                        for (var i = 0; i < entryVariant.args().size(); i++) {
+                                            var a = entryVariant.args().get(i);
                                             if (i > 0) b.add(", ");
                                             b.add(
                                                     "new $T($S, $L)",
@@ -1564,16 +1570,18 @@ public final class GenMain {
                                             break _paramsExpr;
                                         }
                                     }
-                                    dispatchRoots.add(fl.ownerInternalName().replace('/', '.') + "#" + fl.methodName());
+                                    dispatchRoots.add(
+                                            entryVariant.ownerInternalName().replace('/', '.') + "#"
+                                                    + entryVariant.methodName());
                                     var innerExpr = CodeBlock.of(
                                             "new $T($L, $L, $T.of($S), $S, $L)",
                                             BuiltinTreeGen.TYPE_FUNCTION_DYNAMIC,
                                             rParamsExpr,
                                             retExpr,
                                             BuiltinTreeGen.JAVA_INTERNAL_NAME,
-                                            fl.ownerInternalName(),
-                                            fl.methodName(),
-                                            fl.needsEvalContext());
+                                            entryVariant.ownerInternalName(),
+                                            entryVariant.methodName(),
+                                            entryVariant.needsEvalContext());
                                     yield new BuiltinTreeGen.LeafSpec(
                                             innerExpr, BuiltinTreeGen.TYPE_OF_TYPES_EXPR, true);
                                 }
@@ -2447,8 +2455,7 @@ public final class GenMain {
                     try {
                         formatted = formatter.formatSource(source);
                     } catch (FormatterException e) {
-                        throw new IOException(
-                                "palantir-java-format failed for " + fqcn + "\n--- source ---\n" + source, e);
+                        throw new IOException("open-java-format failed for " + fqcn + "\n--- source ---\n" + source, e);
                     }
                     var slash = fqcn.lastIndexOf('.');
                     var pkg = fqcn.substring(0, slash);
@@ -2522,7 +2529,7 @@ public final class GenMain {
         try {
             formatted = formatter.formatSource(raw);
         } catch (FormatterException e) {
-            throw new IOException("palantir-java-format failed for " + file.typeSpec.name, e);
+            throw new IOException("open-java-format failed for " + file.typeSpec.name, e);
         }
         var pkgDir = outRoot.resolve(file.packageName.replace('.', '/'));
         Files.createDirectories(pkgDir);

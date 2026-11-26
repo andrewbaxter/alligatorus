@@ -146,9 +146,9 @@ public final class T0241ClassSplitTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         var errs =
                 switch (res) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
+                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                         throw new AssertionError("expected evaluation to fail; got: " + res);
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> err.error();
+                    case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
                 };
         assertTrue(hasCompanion(gx.capturedCompiled));
         assertEquals(1, errs.size());

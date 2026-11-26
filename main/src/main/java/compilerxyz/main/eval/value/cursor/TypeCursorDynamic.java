@@ -49,25 +49,25 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
 
     public Type elementType() {
         return switch (kind) {
-            case Kind.OfList l -> l.list().elementType;
-            case Kind.OfArray a -> a.array().elementType;
-            case Kind.OfMap m -> m.map().entryType();
+            case Kind.OfList kindVariant -> kindVariant.list().elementType;
+            case Kind.OfArray kindVariant -> kindVariant.array().elementType;
+            case Kind.OfMap kindVariant -> kindVariant.map().entryType();
         };
     }
 
     public Type containerType() {
         return switch (kind) {
-            case Kind.OfList l -> l.list();
-            case Kind.OfArray a -> a.array();
-            case Kind.OfMap m -> m.map();
+            case Kind.OfList kindVariant -> kindVariant.list();
+            case Kind.OfArray kindVariant -> kindVariant.array();
+            case Kind.OfMap kindVariant -> kindVariant.map();
         };
     }
 
     public JavaDataDescriptor descriptor() {
         return switch (kind) {
-            case Kind.OfList l -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
-            case Kind.OfArray a -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
-            case Kind.OfMap m -> JavaDataDescriptor.fromClass(DynCursorIterator.class);
+            case Kind.OfList kindVariant -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
+            case Kind.OfArray kindVariant -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
+            case Kind.OfMap kindVariant -> JavaDataDescriptor.fromClass(DynCursorIterator.class);
         };
     }
 

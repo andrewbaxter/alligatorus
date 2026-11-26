@@ -40,9 +40,9 @@ public final class ImportOverrides {
             }
             DefinitionSetClassLoader loader;
             switch (override.set().install(xx, loc)) {
-                case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
-                case EResult.Failed<DefinitionSetClassLoader> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<DefinitionSetClassLoader> result -> loader = result.value();
+                case EResult.Failed<DefinitionSetClassLoader> result -> {
+                    return result.failedReerr();
                 }
             }
             var function = override.function();

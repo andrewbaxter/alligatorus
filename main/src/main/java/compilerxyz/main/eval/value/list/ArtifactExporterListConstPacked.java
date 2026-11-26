@@ -27,15 +27,15 @@ public record ArtifactExporterListConstPacked<T extends Type>(TypeListConst<T> t
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             return switch (Exporters.exportType(xx, loc, type.elementType())) {
-                case EResult.Ok<Artifact> ok -> {
+                case EResult.Ok<Artifact> result -> {
                     var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType()));
                     var body = new ArtifactListValuePacked(
-                            ok.value(),
+                            result.value(),
                             JavaDataPack.packArray(
                                     descriptor, dynamic.storeToArray(MustCast.mustCast(ListStore.class, self))));
                     yield EResult.ok(ExporterRoot.LIST_CONST_PACKED.body(ArtifactListValuePackedCodec.toValue(body)));
                 }
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         });
     }

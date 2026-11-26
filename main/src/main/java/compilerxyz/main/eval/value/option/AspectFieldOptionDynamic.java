@@ -45,12 +45,12 @@ public record AspectFieldOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         }
         if (key.equals(IS_SOME)) {
             return switch (DynUtil.valueReg(xx, loc, self)) {
-                case EResult.Ok<CodeDynamicReg> ok -> {
+                case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
-                    var out = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), b.reg(ok.value()));
+                    var out = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), b.reg(result.value()));
                     yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
                 }
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.err(loc, "Field " + key.constKeyToCanonical() + " not found on option");

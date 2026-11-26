@@ -209,10 +209,10 @@ public final class T0244AspectReferenceTest {
     private static void assertCompileFails(TMap<String, SourceModule> modules) {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                assertFalse(err.error().isEmpty());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                assertFalse(result.error().isEmpty());
         }
     }
 

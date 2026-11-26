@@ -29,8 +29,8 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
         if (type.set().optIsNone()) return callRes;
         CodeValue call;
         switch (callRes) {
-            case EResult.Ok<CodeValue> ok -> call = ok.value();
-            case EResult.Failed<CodeValue> failed -> {
+            case EResult.Ok<CodeValue> result -> call = result.value();
+            case EResult.Failed<CodeValue> result -> {
                 return callRes;
             }
         }

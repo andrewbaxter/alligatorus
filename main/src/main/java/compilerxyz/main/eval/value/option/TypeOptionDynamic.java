@@ -134,8 +134,8 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftOptionDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftOptionDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
@@ -178,9 +178,9 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, option.optionDynamicElementType())) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactOptionType(elementArt);
@@ -217,10 +217,11 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
                             var elementT =
                                     switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
                                             throw new IllegalStateException(
-                                                    "TypeOptionDynamic::finalizer element type: " + f.failedErrors());
+                                                    "TypeOptionDynamic::finalizer element type: "
+                                                            + result.failedErrors());
                                     };
                             var out = GenOptions.optionDynamic(xx2, elementT);
                             out.optionDynamicArtifactIdCell().set(idValue);

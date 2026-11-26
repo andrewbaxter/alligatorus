@@ -29,8 +29,8 @@
             <artifactId>javaparser-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.palantir.javaformat</groupId>
-            <artifactId>palantir-java-format</artifactId>
+            <groupId>dev.openjavaformat</groupId>
+            <artifactId>open-java-format</artifactId>
         </dependency>
     </dependencies>
 

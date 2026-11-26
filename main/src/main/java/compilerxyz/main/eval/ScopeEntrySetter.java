@@ -14,8 +14,8 @@ public final class ScopeEntrySetter implements BindingSetter {
     @Override
     public Opt<Binding> bindingSetterGet(ExprContext xx, QExprId loc) {
         return switch (xx.scope.entryOfEmission(emission)) {
-            case Opt.Some<ScopeLevel.Entry> some -> Opt.some(some.value().binding);
-            case Opt.None<ScopeLevel.Entry> none -> Opt.none();
+            case Opt.Some<ScopeLevel.Entry> opt -> Opt.some(opt.value().binding);
+            case Opt.None<ScopeLevel.Entry> opt -> Opt.none();
         };
     }
 

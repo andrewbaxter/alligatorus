@@ -120,11 +120,12 @@ public final class T0221ServeTest {
             while (true) {
                 var message = read();
                 switch (message) {
-                    case ServerMessageEv ev -> {
-                        out.add(ev.ev());
-                        if (last.test(ev.ev())) return out;
+                    case ServerMessageEv serverMessage -> {
+                        out.add(serverMessage.ev());
+                        if (last.test(serverMessage.ev())) return out;
                     }
-                    case ServerMessageRes res -> throw new AssertionError("unexpected reply: " + res);
+                    case ServerMessageRes serverMessage ->
+                        throw new AssertionError("unexpected reply: " + serverMessage);
                 }
             }
         }
@@ -135,10 +136,11 @@ public final class T0221ServeTest {
             while (true) {
                 var message = read();
                 switch (message) {
-                    case ServerMessageEv ev -> throw new AssertionError("unexpected announcement: " + ev);
-                    case ServerMessageRes res -> {
-                        assertEquals(id, res.id());
-                        return res.res();
+                    case ServerMessageEv serverMessage ->
+                        throw new AssertionError("unexpected announcement: " + serverMessage);
+                    case ServerMessageRes serverMessage -> {
+                        assertEquals(id, serverMessage.id());
+                        return serverMessage.res();
                     }
                 }
             }
@@ -151,10 +153,10 @@ public final class T0221ServeTest {
             while (true) {
                 var message = read();
                 switch (message) {
-                    case ServerMessageEv ev -> out.add(ev.ev());
-                    case ServerMessageRes res -> {
-                        assertEquals(id, res.id());
-                        reply.add(res.res());
+                    case ServerMessageEv serverMessage -> out.add(serverMessage.ev());
+                    case ServerMessageRes serverMessage -> {
+                        assertEquals(id, serverMessage.id());
+                        reply.add(serverMessage.res());
                         return out;
                     }
                 }
@@ -172,19 +174,19 @@ public final class T0221ServeTest {
 
     private static boolean settled(Announce a, String path) {
         return switch (a) {
-            case AnnounceSettled s -> s.path().equals(path);
-            case AnnounceDirty d -> false;
-            case AnnounceCompiled c -> false;
-            case AnnounceRemoved r -> false;
+            case AnnounceSettled announce -> announce.path().equals(path);
+            case AnnounceDirty announce -> false;
+            case AnnounceCompiled announce -> false;
+            case AnnounceRemoved announce -> false;
         };
     }
 
     private static boolean dirty(Announce a, String path) {
         return switch (a) {
-            case AnnounceDirty d -> d.path().equals(path);
-            case AnnounceSettled s -> false;
-            case AnnounceCompiled c -> false;
-            case AnnounceRemoved r -> false;
+            case AnnounceDirty announce -> announce.path().equals(path);
+            case AnnounceSettled announce -> false;
+            case AnnounceCompiled announce -> false;
+            case AnnounceRemoved announce -> false;
         };
     }
 
@@ -192,17 +194,17 @@ public final class T0221ServeTest {
         var out = new ArrayList<Compiled>();
         for (var a : announces) {
             switch (a) {
-                case AnnounceCompiled c -> {
-                    switch (c.value().source()) {
-                        case SourceLocal l -> {
-                            if (l.path().equals(path)) out.add(c.value());
+                case AnnounceCompiled announce -> {
+                    switch (announce.value().source()) {
+                        case SourceLocal source -> {
+                            if (source.path().equals(path)) out.add(announce.value());
                         }
-                        case SourceRemote r -> {}
+                        case SourceRemote source -> {}
                     }
                 }
-                case AnnounceDirty d -> {}
-                case AnnounceSettled s -> {}
-                case AnnounceRemoved r -> {}
+                case AnnounceDirty announce -> {}
+                case AnnounceSettled announce -> {}
+                case AnnounceRemoved announce -> {}
             }
         }
         return out;
@@ -217,10 +219,10 @@ public final class T0221ServeTest {
 
     private static boolean hasDirty(List<Announce> announces, String path) {
         return announces.stream().anyMatch(a -> switch (a) {
-            case AnnounceDirty d -> d.path().equals(path);
-            case AnnounceSettled x -> false;
-            case AnnounceCompiled x -> false;
-            case AnnounceRemoved x -> false;
+            case AnnounceDirty announce -> announce.path().equals(path);
+            case AnnounceSettled announce -> false;
+            case AnnounceCompiled announce -> false;
+            case AnnounceRemoved announce -> false;
         });
     }
 

@@ -31,9 +31,9 @@ public record LowerEmpty(Type type) {
             var value = MustCast.mustCast(LowerEmpty.class, self);
             Artifact typeValue;
             switch (Exporters.exportType(xx, loc, value.type)) {
-                case EResult.Ok<Artifact> ok -> typeValue = ok.value();
-                case EResult.Failed<Artifact> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Artifact> result -> typeValue = result.value();
+                case EResult.Failed<Artifact> result -> {
+                    return result.failedReerr();
                 }
             }
             var body = new ArtifactLowerEmpty(typeValue);
@@ -50,8 +50,9 @@ public record LowerEmpty(Type type) {
                 throw new CacheDamaged("LowerEmpty data: failed to parse ArtifactLowerEmpty: " + e.getMessage());
             }
             return switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> ok -> EResult.ok(new LowerEmpty(MustCast.mustCast(Type.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new LowerEmpty(MustCast.mustCast(Type.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

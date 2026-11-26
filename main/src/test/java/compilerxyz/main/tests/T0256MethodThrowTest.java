@@ -65,8 +65,8 @@ public final class T0256MethodThrowTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Compile.CompileResult ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o.value();
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result.value();
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var l : ok.logs()) out.add(l.message());
@@ -125,9 +125,9 @@ public final class T0256MethodThrowTest {
         modules.put("main", new SourceModule.V1(useIface(e, ifaceLib(e, e.mb.optNoneType()))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, ?> err -> {
-                var text = err.error().toString();
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {
+                var text = result.error().toString();
                 assertTrue(text.contains("exception type"), text);
             }
         }

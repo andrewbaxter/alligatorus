@@ -23,8 +23,8 @@ public final class ArtifactJson {
     public static JsonValue encodeArtifact(Artifact a) {
         var m = new TOrderedMap<String, JsonValue>();
         switch (a) {
-            case Artifact.Inline b -> m.put("body", encodeArtifactBody(b.body()));
-            case Artifact.Ref r -> m.put("ref", encodeArtifactIdSource(r.id()));
+            case Artifact.Inline artifact -> m.put("body", encodeArtifactBody(artifact.body()));
+            case Artifact.Ref artifact -> m.put("ref", encodeArtifactIdSource(artifact.id()));
         }
         return new JsonValueObject(m);
     }
@@ -44,9 +44,12 @@ public final class ArtifactJson {
         m.put("data", body.data());
         var exporterM = new TOrderedMap<String, JsonValue>();
         switch (body.exporter()) {
-            case ArtifactBodyExporter.Body b -> exporterM.put("body", encodeArtifactBody(b.inner()));
-            case ArtifactBodyExporter.Root r -> exporterM.put("root", new JsonValueObject(new TOrderedMap<>()));
-            case ArtifactBodyExporter.SourceRef sr -> exporterM.put("source_ref", encodeArtifactIdSource(sr.id()));
+            case ArtifactBodyExporter.Body artifactBodyExporter ->
+                exporterM.put("body", encodeArtifactBody(artifactBodyExporter.inner()));
+            case ArtifactBodyExporter.Root artifactBodyExporter ->
+                exporterM.put("root", new JsonValueObject(new TOrderedMap<>()));
+            case ArtifactBodyExporter.SourceRef artifactBodyExporter ->
+                exporterM.put("source_ref", encodeArtifactIdSource(artifactBodyExporter.id()));
         }
         m.put("exporter", new JsonValueObject(exporterM));
         return new JsonValueObject(m);
@@ -93,12 +96,12 @@ public final class ArtifactJson {
 
     private static JsonValueObject object(JsonValue v, String what) {
         return switch (v) {
-            case JsonValueObject o -> o;
-            case JsonValueNull n -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueBoolean b -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueNumber n -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueString s -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueArray a -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueObject json -> json;
+            case JsonValueNull json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueBoolean json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueNumber json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueString json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueArray json -> throw new IllegalStateException(what + ": expected object");
         };
     }
 
@@ -121,13 +124,14 @@ public final class ArtifactJson {
 
     private static long number(JsonValueObject obj, String key, String what) {
         return switch (field(obj, key, what)) {
-            case JsonValueNumberInt n -> n.value();
-            case JsonValueNumberFloat n -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueNull n -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueBoolean b -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueString s -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueArray a -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueObject o -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueNumberInt json -> json.value();
+            case JsonValueNumberFloat json ->
+                throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueNull json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueBoolean json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueString json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueArray json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueObject json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
         };
     }
 }

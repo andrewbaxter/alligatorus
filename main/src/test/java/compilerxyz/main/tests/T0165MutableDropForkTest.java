@@ -3626,12 +3626,12 @@ public final class T0165MutableDropForkTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<?, ?> o -> {
+            case Result.Ok<?, ?> result -> {
                 @SuppressWarnings("unchecked")
-                var cast = (Result.Ok<Compile.CompileResult, TList<ExprErr>>) o;
+                var cast = (Result.Ok<Compile.CompileResult, TList<ExprErr>>) result;
                 resOk = cast;
             }
-            case Result.Err<?, ?> e -> {
+            case Result.Err<?, ?> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 throw new RuntimeException("unreachable");
             }

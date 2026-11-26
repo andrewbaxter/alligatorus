@@ -122,11 +122,11 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
                             var function = MustCast.mustCast(
                                     TypeSourceFunctionConst.class,
                                     switch (functionAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
                                             throw new IllegalStateException(
                                                     "TypeSourceMacroConst::finalizer function artifact: "
-                                                            + f.failedErrors());
+                                                            + result.failedErrors());
                                     });
                             var macroData = new SourceMacroData(DynRuntime.freshUnique(xx2.vx), function.data());
                             macroData.artifactIdCell.set(idValue);
@@ -135,11 +135,11 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
                                         xx2, loc2, body.exceptionType().optUnwrap());
                                 macroData.exceptionType = Opt.some(
                                         switch (exceptionRes) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
+                                            case EResult.Ok<Type> result -> result.value();
+                                            case EResult.Failed<Type> result ->
                                                 throw new IllegalStateException(
                                                         "TypeSourceMacroConst::finalizer exception type: "
-                                                                + f.failedErrors());
+                                                                + result.failedErrors());
                                         });
                             }
                             macroData.description = body.description();

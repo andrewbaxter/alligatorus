@@ -29,9 +29,9 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var baseRes = DynUtil.materialize(xx, loc, type, base);
         CodeDynamicReg baseDyn;
         switch (baseRes) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -46,9 +46,9 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var baseRes = DynUtil.materialize(xx, loc, type, base);
         CodeDynamicReg baseDyn;
         switch (baseRes) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var variantType = type.variants.get(variantIndex).type;

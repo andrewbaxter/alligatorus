@@ -117,8 +117,8 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftArrayDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftArrayDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectBind.AspectId)) {

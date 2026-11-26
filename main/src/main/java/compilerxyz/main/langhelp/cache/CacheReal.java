@@ -106,11 +106,11 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 if (value.optIsSome() && version == currentVersion) return Result.ok(value.optUnwrap());
                 var computed = compute.get();
                 switch (computed) {
-                    case Result.Ok<V, String> ok -> {
-                        value = Opt.some(ok.value());
+                    case Result.Ok<V, String> result -> {
+                        value = Opt.some(result.value());
                         version = currentVersion;
                     }
-                    case Result.Err<V, String> err -> {}
+                    case Result.Err<V, String> result -> {}
                 }
                 return computed;
             } finally {
@@ -361,12 +361,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             var content = entry.getValue().remote.memoPeek();
             if (content.optIsNone()) continue;
             switch (content.optUnwrap()) {
-                case RemoteContent.Blob blob -> {}
-                case RemoteContent.Bundle bundle -> {
+                case RemoteContent.Blob remoteContent -> {}
+                case RemoteContent.Bundle remoteContent -> {
                     try {
-                        bundle.zip().close();
+                        remoteContent.zip().close();
                     } catch (IOException e) {
-                        throw new RuntimeException("CacheReal.remoteBundlesClose " + bundle.file(), e);
+                        throw new RuntimeException("CacheReal.remoteBundlesClose " + remoteContent.file(), e);
                     }
                 }
             }
@@ -382,8 +382,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     private static Result<SourceResolved, String> widen(Result<SourceResolved.Module, String> res) {
         return switch (res) {
-            case Result.Ok<SourceResolved.Module, String> ok -> Result.ok(ok.value());
-            case Result.Err<SourceResolved.Module, String> err -> Result.err(err.error());
+            case Result.Ok<SourceResolved.Module, String> result -> Result.ok(result.value());
+            case Result.Err<SourceResolved.Module, String> result -> Result.err(result.error());
         };
     }
 
@@ -393,71 +393,74 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
         var spec = request.spec();
         switch (spec) {
-            case SourceSpecAbsolute.Virtual v -> {
-                return Result.err("virtual sources are not supported by the real cache: " + v.name());
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {
+                return Result.err("virtual sources are not supported by the real cache: " + sourceSpecAbsolute.name());
             }
-            case SourceSpecAbsolute.Local l -> {
-                var file = Path.of(l.path());
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                var file = Path.of(sourceSpecAbsolute.path());
                 if (Files.isDirectory(file)) {
-                    return Result.ok(new SourceResolved.Bundle(l));
+                    return Result.ok(new SourceResolved.Bundle(sourceSpecAbsolute));
                 }
                 if (!Files.isRegularFile(file)) {
-                    return Result.err("local source not found: " + l.path());
+                    return Result.err("local source not found: " + sourceSpecAbsolute.path());
                 }
-                if (!isModulePath(l.path())) {
-                    return Result.err(neitherModuleNorBundle(l.path()));
+                if (!isModulePath(sourceSpecAbsolute.path())) {
+                    return Result.err(neitherModuleNorBundle(sourceSpecAbsolute.path()));
                 }
                 long mtime;
                 try {
                     mtime = Files.getLastModifiedTime(file).toMillis();
                 } catch (IOException e) {
-                    return Result.err("failed to read local source " + l.path() + ": " + e.getMessage());
+                    return Result.err(
+                            "failed to read local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
                 }
-                var specKey = l.sourceSpecAbsoluteSpecKey();
+                var specKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
                 return widen(sourceShared(specKey, mtime, () -> {
                     byte[] raw;
                     try {
                         raw = Files.readAllBytes(file);
                     } catch (IOException e) {
-                        return Result.err("failed to read local source " + l.path() + ": " + e.getMessage());
+                        return Result.err(
+                                "failed to read local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
                     }
                     SourceModule module;
                     try {
                         module = SourceModuleCodec.deserialize(moduleText(raw));
                     } catch (IOException | RuntimeException e) {
-                        return Result.err("failed to parse local source " + l.path() + ": " + e.getMessage());
+                        return Result.err(
+                                "failed to parse local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
                     }
                     var id = sourceIdFor(specKey);
-                    return Result.ok(
-                            new SourceResolved.Module(id, module, Opt.some(new Compiles.LocalMeta(l.path(), mtime))));
+                    return Result.ok(new SourceResolved.Module(
+                            id, module, Opt.some(new Compiles.LocalMeta(sourceSpecAbsolute.path(), mtime))));
                 }));
             }
-            case SourceSpecAbsolute.Remote r -> {
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
                 RemoteContent content;
-                switch (remoteContent(r.origin(), request.headers())) {
-                    case Result.Ok<RemoteContent, String> ok -> content = ok.value();
-                    case Result.Err<RemoteContent, String> err -> {
-                        return Result.err(err.error());
+                switch (remoteContent(sourceSpecAbsolute.origin(), request.headers())) {
+                    case Result.Ok<RemoteContent, String> result -> content = result.value();
+                    case Result.Err<RemoteContent, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
-                if (r.subpath().isEmpty()) {
+                if (sourceSpecAbsolute.subpath().isEmpty()) {
                     switch (content) {
-                        case RemoteContent.Bundle b -> {
-                            return Result.ok(new SourceResolved.Bundle(r));
+                        case RemoteContent.Bundle remoteContent -> {
+                            return Result.ok(new SourceResolved.Bundle(sourceSpecAbsolute));
                         }
-                        case RemoteContent.Blob blob -> {
-                            if (!isModulePath(r.origin().remoteOriginDesc())) {
-                                return Result.err(
-                                        neitherModuleNorBundle(r.origin().remoteOriginDesc()));
+                        case RemoteContent.Blob remoteContent -> {
+                            if (!isModulePath(sourceSpecAbsolute.origin().remoteOriginDesc())) {
+                                return Result.err(neitherModuleNorBundle(
+                                        sourceSpecAbsolute.origin().remoteOriginDesc()));
                             }
-                            var specKey = r.sourceSpecAbsoluteSpecKey();
+                            var specKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
                             return widen(sourceShared(specKey, 0L, () -> {
                                 SourceModule module;
                                 try {
-                                    module = SourceModuleCodec.deserialize(moduleText(blob.bytes()));
+                                    module = SourceModuleCodec.deserialize(moduleText(remoteContent.bytes()));
                                 } catch (IOException | RuntimeException e) {
                                     return Result.err("failed to parse remote source "
-                                            + r.origin().remoteOriginDesc() + ": " + e.getMessage());
+                                            + sourceSpecAbsolute.origin().remoteOriginDesc() + ": " + e.getMessage());
                                 }
                                 return Result.ok(new SourceResolved.Module(sourceIdFor(specKey), module, Opt.none()));
                             }));
@@ -466,32 +469,34 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 }
                 RemoteContent.Bundle bundle;
                 switch (content) {
-                    case RemoteContent.Bundle b -> bundle = b;
-                    case RemoteContent.Blob blob -> {
-                        return Result.err("remote source is not a bundle but a subpath was requested: " + r.subpath());
+                    case RemoteContent.Bundle remoteContent -> bundle = remoteContent;
+                    case RemoteContent.Blob remoteContent -> {
+                        return Result.err("remote source is not a bundle but a subpath was requested: "
+                                + sourceSpecAbsolute.subpath());
                     }
                 }
-                var subpath = r.subpath();
+                var subpath = sourceSpecAbsolute.subpath();
                 ZipEntry entry;
                 switch (bundleEntry(bundle, subpath)) {
-                    case Result.Ok<ZipEntry, String> ok -> entry = ok.value();
-                    case Result.Err<ZipEntry, String> err -> {
+                    case Result.Ok<ZipEntry, String> result -> entry = result.value();
+                    case Result.Err<ZipEntry, String> result -> {
                         if (bundle.directories().contains(subpath.endsWith("/") ? subpath : subpath + "/")) {
-                            return Result.ok(new SourceResolved.Bundle(r));
+                            return Result.ok(new SourceResolved.Bundle(sourceSpecAbsolute));
                         }
-                        return Result.err(err.error());
+                        return Result.err(result.error());
                     }
                 }
-                if (!isModulePath(r.subpath())) {
-                    return Result.err(neitherModuleNorBundle(r.origin().remoteOriginDesc() + " " + r.subpath()));
+                if (!isModulePath(sourceSpecAbsolute.subpath())) {
+                    return Result.err(neitherModuleNorBundle(
+                            sourceSpecAbsolute.origin().remoteOriginDesc() + " " + sourceSpecAbsolute.subpath()));
                 }
-                var entryKey = r.sourceSpecAbsoluteSpecKey();
+                var entryKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
                 return widen(sourceShared(entryKey, 0L, () -> {
                     byte[] entryBytes;
                     switch (bundleEntryBytes(bundle, entry)) {
-                        case Result.Ok<byte[], String> ok -> entryBytes = ok.value();
-                        case Result.Err<byte[], String> err -> {
-                            return Result.err(err.error());
+                        case Result.Ok<byte[], String> result -> entryBytes = result.value();
+                        case Result.Err<byte[], String> result -> {
+                            return Result.err(result.error());
                         }
                     }
                     SourceModule module;
@@ -499,7 +504,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         module = SourceModuleCodec.deserialize(moduleText(entryBytes));
                     } catch (IOException | RuntimeException e) {
                         return Result.err("failed to parse remote source "
-                                + r.origin().remoteOriginDesc() + ": " + e.getMessage());
+                                + sourceSpecAbsolute.origin().remoteOriginDesc() + ": " + e.getMessage());
                     }
                     return Result.ok(new SourceResolved.Module(sourceIdFor(entryKey), module, Opt.none()));
                 }));
@@ -525,16 +530,17 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     if (Files.isRegularFile(file)) {
                         var cached = remoteFileBytes(file);
                         loaded = switch (origin) {
-                            case RemoteOrigin.Http h -> verifyHash(h.url(), cached, h.hash());
-                            case RemoteOrigin.Git g -> Result.ok(cached);
+                            case RemoteOrigin.Http remoteOrigin ->
+                                verifyHash(remoteOrigin.url(), cached, remoteOrigin.hash());
+                            case RemoteOrigin.Git remoteOrigin -> Result.ok(cached);
                         };
                     } else {
                         System.err.println("pull start " + origin.remoteOriginDesc());
                         var pullStartMs = System.currentTimeMillis();
                         Result<byte[], String> fetched =
                                 switch (origin) {
-                                    case RemoteOrigin.Http h -> {
-                                        var url = h.url();
+                                    case RemoteOrigin.Http remoteOrigin -> {
+                                        var url = remoteOrigin.url();
                                         try {
                                             var builder = HttpRequest.newBuilder(URI.create(url))
                                                     .GET();
@@ -547,7 +553,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                                 yield Result.err(
                                                         "remote fetch failed (" + response.statusCode() + "): " + url);
                                             }
-                                            yield verifyHash(url, response.body(), h.hash());
+                                            yield verifyHash(url, response.body(), remoteOrigin.hash());
                                         } catch (IOException e) {
                                             yield Result.err("remote fetch failed: " + url + ": " + e.getMessage());
                                         } catch (InterruptedException e) {
@@ -555,7 +561,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                             yield Result.err("remote fetch interrupted: " + url);
                                         }
                                     }
-                                    case RemoteOrigin.Git g -> {
+                                    case RemoteOrigin.Git remoteOrigin -> {
                                         Path dir;
                                         try {
                                             dir = Files.createTempDirectory("allig-git");
@@ -566,27 +572,36 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                         try {
                                             for (var argv : new String[][] {
                                                 {"git", "init", "-q", "."},
-                                                {"git", "fetch", "-q", "--depth", "1", g.url(), g.commit()},
+                                                {
+                                                    "git",
+                                                    "fetch",
+                                                    "-q",
+                                                    "--depth",
+                                                    "1",
+                                                    remoteOrigin.url(),
+                                                    remoteOrigin.commit()
+                                                },
                                             }) {
                                                 Result<byte[], String> gitRes = gitOutput(dir, argv);
                                                 switch (gitRes) {
-                                                    case Result.Ok<byte[], String> ok -> {}
-                                                    case Result.Err<byte[], String> err -> {
-                                                        yield Result.err(err.error());
+                                                    case Result.Ok<byte[], String> result -> {}
+                                                    case Result.Err<byte[], String> result -> {
+                                                        yield Result.err(result.error());
                                                     }
                                                 }
                                             }
                                             var head = gitOutput(dir, "git", "rev-parse", "FETCH_HEAD");
                                             switch (head) {
-                                                case Result.Ok<byte[], String> ok -> {
-                                                    var got = new String(ok.value(), StandardCharsets.UTF_8).trim();
-                                                    if (!got.equals(g.commit())) {
-                                                        yield Result.err("git fetch of " + g.remoteOriginDesc()
-                                                                + " yielded commit " + got);
+                                                case Result.Ok<byte[], String> result -> {
+                                                    var got = new String(result.value(), StandardCharsets.UTF_8).trim();
+                                                    if (!got.equals(remoteOrigin.commit())) {
+                                                        yield Result.err(
+                                                                "git fetch of " + remoteOrigin.remoteOriginDesc()
+                                                                        + " yielded commit " + got);
                                                     }
                                                 }
-                                                case Result.Err<byte[], String> err -> {
-                                                    yield Result.err(err.error());
+                                                case Result.Err<byte[], String> result -> {
+                                                    yield Result.err(result.error());
                                                 }
                                             }
                                             yield gitOutput(dir, "git", "archive", "--format=zip", "FETCH_HEAD");
@@ -603,15 +618,15 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         System.err.println("pull end " + origin.remoteOriginDesc() + " " + logTime(pullStartMs) + " -> "
                                 + logTime(pullEndMs) + " (" + (pullEndMs - pullStartMs) + " ms)"
                                 + switch (fetched) {
-                                    case Result.Ok<byte[], String> ok -> "";
-                                    case Result.Err<byte[], String> err -> " failed";
+                                    case Result.Ok<byte[], String> result -> "";
+                                    case Result.Err<byte[], String> result -> " failed";
                                 });
                         switch (fetched) {
-                            case Result.Ok<byte[], String> ok -> {
+                            case Result.Ok<byte[], String> result -> {
                                 var partial = partialDir.resolve(ProcessHandle.current()
                                                 .pid() + "-" + partialCounter.getAndIncrement() + ".partial");
                                 try {
-                                    Files.write(partial, ok.value());
+                                    Files.write(partial, result.value());
                                     Files.move(
                                             partial,
                                             file,
@@ -626,15 +641,15 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                     throw new RuntimeException("CacheReal.storeRemote " + file, e);
                                 }
                             }
-                            case Result.Err<byte[], String> err -> {}
+                            case Result.Err<byte[], String> result -> {}
                         }
                         loaded = fetched;
                     }
                     byte[] bytes;
                     switch (loaded) {
-                        case Result.Ok<byte[], String> ok -> bytes = ok.value();
-                        case Result.Err<byte[], String> err -> {
-                            return Result.err(err.error());
+                        case Result.Ok<byte[], String> result -> bytes = result.value();
+                        case Result.Err<byte[], String> result -> {
+                            return Result.err(result.error());
                         }
                     }
                     if (!(bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4)) {
@@ -717,51 +732,53 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
         var spec = request.spec();
         switch (spec) {
-            case SourceSpecAbsolute.Virtual v -> {
-                return Result.err("virtual sources are not supported by the real cache: " + v.name());
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {
+                return Result.err("virtual sources are not supported by the real cache: " + sourceSpecAbsolute.name());
             }
-            case SourceSpecAbsolute.Local l -> {
-                var file = Path.of(l.path());
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                var file = Path.of(sourceSpecAbsolute.path());
                 if (Files.isDirectory(file)) {
-                    return Result.err("local file is a directory: " + l.path());
+                    return Result.err("local file is a directory: " + sourceSpecAbsolute.path());
                 }
                 if (!Files.isRegularFile(file)) {
-                    return Result.err("local file not found: " + l.path());
+                    return Result.err("local file not found: " + sourceSpecAbsolute.path());
                 }
                 try {
                     var bytes = Files.readAllBytes(file);
                     var mtime = Files.getLastModifiedTime(file).toMillis();
-                    return Result.ok(new SourceData(bytes, Opt.some(new Compiles.LocalMeta(l.path(), mtime))));
+                    return Result.ok(
+                            new SourceData(bytes, Opt.some(new Compiles.LocalMeta(sourceSpecAbsolute.path(), mtime))));
                 } catch (IOException e) {
-                    return Result.err("failed to read local file " + l.path() + ": " + e.getMessage());
+                    return Result.err("failed to read local file " + sourceSpecAbsolute.path() + ": " + e.getMessage());
                 }
             }
-            case SourceSpecAbsolute.Remote r -> {
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
                 RemoteContent content;
-                switch (remoteContent(r.origin(), request.headers())) {
-                    case Result.Ok<RemoteContent, String> ok -> content = ok.value();
-                    case Result.Err<RemoteContent, String> err -> {
-                        return Result.err(err.error());
+                switch (remoteContent(sourceSpecAbsolute.origin(), request.headers())) {
+                    case Result.Ok<RemoteContent, String> result -> content = result.value();
+                    case Result.Err<RemoteContent, String> result -> {
+                        return Result.err(result.error());
                     }
                 }
                 Result<byte[], String> bytes =
                         switch (content) {
-                            case RemoteContent.Blob blob ->
-                                r.subpath().isEmpty()
-                                        ? Result.ok(blob.bytes())
+                            case RemoteContent.Blob remoteContent ->
+                                sourceSpecAbsolute.subpath().isEmpty()
+                                        ? Result.ok(remoteContent.bytes())
                                         : Result.err("remote source is not a bundle but a subpath was requested: "
-                                                + r.subpath());
-                            case RemoteContent.Bundle bundle ->
-                                r.subpath().isEmpty()
-                                        ? Result.ok(remoteFileBytes(bundle.file()))
-                                        : switch (bundleEntry(bundle, r.subpath())) {
-                                            case Result.Ok<ZipEntry, String> ok -> bundleEntryBytes(bundle, ok.value());
-                                            case Result.Err<ZipEntry, String> err -> Result.err(err.error());
+                                                + sourceSpecAbsolute.subpath());
+                            case RemoteContent.Bundle remoteContent ->
+                                sourceSpecAbsolute.subpath().isEmpty()
+                                        ? Result.ok(remoteFileBytes(remoteContent.file()))
+                                        : switch (bundleEntry(remoteContent, sourceSpecAbsolute.subpath())) {
+                                            case Result.Ok<ZipEntry, String> result ->
+                                                bundleEntryBytes(remoteContent, result.value());
+                                            case Result.Err<ZipEntry, String> result -> Result.err(result.error());
                                         };
                         };
                 return switch (bytes) {
-                    case Result.Ok<byte[], String> ok -> Result.ok(new SourceData(ok.value(), Opt.none()));
-                    case Result.Err<byte[], String> err -> Result.err(err.error());
+                    case Result.Ok<byte[], String> result -> Result.ok(new SourceData(result.value(), Opt.none()));
+                    case Result.Err<byte[], String> result -> Result.err(result.error());
                 };
             }
         }
@@ -1098,10 +1115,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     public Result<String, String> sourcesGetText(SourceSpecAbsolute spec) {
         return switch (sourcesGetData(ImportRequest.plain(spec))) {
-            case Result.Err<SourceData, String> err -> Result.err(err.error());
-            case Result.Ok<SourceData, String> ok -> {
+            case Result.Err<SourceData, String> result -> Result.err(result.error());
+            case Result.Ok<SourceData, String> result -> {
                 try {
-                    yield Result.ok(moduleText(ok.value().bytes()));
+                    yield Result.ok(moduleText(result.value().bytes()));
                 } catch (IOException e) {
                     yield Result.err(
                             "failed to decompress " + spec.sourceSpecAbsoluteSpecKey() + ": " + e.getMessage());
@@ -1157,8 +1174,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     conn.setAutoCommit(false);
                     try {
                         switch (product.res().result()) {
-                            case CompileResResult.Err err -> {}
-                            case CompileResResult.Ok ok -> {
+                            case CompileResResult.Err compileResResult -> {}
+                            case CompileResResult.Ok compileResResult -> {
                                 try (var ps = conn.prepareStatement(
                                         "INSERT OR REPLACE INTO artifacts (import_state, source, idx, body) VALUES (?, ?, ?, ?)")) {
                                     for (var e : artifacts.entrySet()) {
@@ -1191,11 +1208,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                             logsArr.add(new JsonValueObject(lm));
                                         }
                                         obj.put("logs", new JsonValueArray(logsArr));
-                                        if (ok.artifact().optIsSome()) {
+                                        if (compileResResult.artifact().optIsSome()) {
                                             obj.put(
                                                     "artifact",
-                                                    ArtifactJson.encodeArtifact(
-                                                            ok.artifact().optUnwrap()));
+                                                    ArtifactJson.encodeArtifact(compileResResult
+                                                            .artifact()
+                                                            .optUnwrap()));
                                         }
                                         ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
                                     }
@@ -1284,11 +1302,11 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             try {
                 if (slot.value.optIsNone()) continue;
                 switch (slot.value.optUnwrap().result()) {
-                    case CompileResResult.Err err -> {
-                        out.addAll(err.errors());
+                    case CompileResResult.Err compileResResult -> {
+                        out.addAll(compileResResult.errors());
                         for (var dep : slot.deps) pending.add(dep);
                     }
-                    case CompileResResult.Ok ignored -> {}
+                    case CompileResResult.Ok compileResResult -> {}
                 }
             } finally {
                 slot.lock.unlock();

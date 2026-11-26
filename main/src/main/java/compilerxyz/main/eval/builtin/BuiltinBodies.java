@@ -199,11 +199,11 @@ public final class BuiltinBodies {
         var out = new TList<Binding>();
         for (int i = 0; i < xx.scope.levelCount(); i++) {
             switch (xx.scope.levelAt(i)) {
-                case ScopeLevel.Entry entry -> out.add(entry.binding);
-                case ScopeLevel.Temp t -> {}
-                case ScopeLevel.Labeled l -> {}
-                case ScopeLevel.Catch c -> {}
-                case ScopeLevel.Finally f -> {}
+                case ScopeLevel.Entry scopeLevel -> out.add(scopeLevel.binding);
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
             }
         }
         return out;
@@ -214,11 +214,11 @@ public final class BuiltinBodies {
         var out = new TList<Type>();
         for (int i = 0; i < xx.scope.levelCount(); i++) {
             switch (xx.scope.levelAt(i)) {
-                case ScopeLevel.Temp t -> out.add(t.value.valueType());
-                case ScopeLevel.Entry entry -> {}
-                case ScopeLevel.Labeled l -> {}
-                case ScopeLevel.Catch c -> {}
-                case ScopeLevel.Finally f -> {}
+                case ScopeLevel.Temp scopeLevel -> out.add(scopeLevel.value.valueType());
+                case ScopeLevel.Entry scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
             }
         }
         return out;
@@ -262,10 +262,11 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "source.subpath", scopeId = 5080L)
     public static SourceSpecAbsolute sourceSubpath(SourceSpecAbsolute spec, String subpath) {
         return switch (spec) {
-            case SourceSpecAbsolute.Remote r -> new SourceSpecAbsolute.Remote(r.origin(), subpath);
-            case SourceSpecAbsolute.Local l ->
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                new SourceSpecAbsolute.Remote(sourceSpecAbsolute.origin(), subpath);
+            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
                 throw new DynPanic("source.subpath: only remote specs have a subpath; got a local spec");
-            case SourceSpecAbsolute.Virtual v ->
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
                 throw new DynPanic("source.subpath: only remote specs have a subpath; got a virtual spec");
         };
     }
@@ -441,8 +442,8 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.constkey_extract", scopeId = 5089L)
     public static Opt<ConstKey> constkeyExtract(ExprContext xx, Value value) {
         return switch (Eval.extractConstKey(xx, value)) {
-            case Result.Ok<ConstKey, String> ok -> Opt.some(ok.value());
-            case Result.Err<ConstKey, String> err -> Opt.none();
+            case Result.Ok<ConstKey, String> result -> Opt.some(result.value());
+            case Result.Err<ConstKey, String> result -> Opt.none();
         };
     }
 
@@ -460,9 +461,9 @@ public final class BuiltinBodies {
 
     public static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
         return switch (evalResult) {
-            case EResult.Ok<EvalRes> ok -> EResult.ok(ok.value().cv());
-            case EResult.Mixed<EvalRes> mixed -> EResult.mixed(mixed.value().cv(), mixed.errors());
-            case EResult.Errs<EvalRes> e -> e.failedReerr();
+            case EResult.Ok<EvalRes> result -> EResult.ok(result.value().cv());
+            case EResult.Mixed<EvalRes> result -> EResult.mixed(result.value().cv(), result.errors());
+            case EResult.Errs<EvalRes> result -> result.failedReerr();
         };
     }
 

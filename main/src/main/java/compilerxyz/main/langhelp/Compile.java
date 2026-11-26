@@ -34,8 +34,8 @@ public final class Compile {
         }
         Opt<Artifact> artifact =
                 switch (res.result()) {
-                    case CompileResResult.Ok ok -> ok.artifact();
-                    case CompileResResult.Err err ->
+                    case CompileResResult.Ok compileResResult -> compileResResult.artifact();
+                    case CompileResResult.Err compileResResult ->
                         throw new IllegalStateException("root compile errors not collected");
                 };
         return Result.ok(new CompileResult(res.logs(), gx.capturedBytecode, gx.capturedCompiled, artifact));

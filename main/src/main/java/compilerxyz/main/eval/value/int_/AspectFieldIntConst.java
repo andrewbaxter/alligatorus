@@ -20,9 +20,9 @@ public final class AspectFieldIntConst implements AspectField {
         var dyn = new TypeIntDynamic();
         CodeValue converted;
         switch (Numerics.castTo(xx, loc, self, NumericKind.INT, dyn)) {
-            case EResult.Ok<CodeValue> ok -> converted = ok.value();
-            case EResult.Failed<CodeValue> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeValue> result -> converted = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         return GenAspectField.getMaybe(xx, dyn).optUnwrap().aspectFieldField(xx, loc, converted, key);

@@ -11,17 +11,17 @@ public record CodeValue(Code code, EvalOutcome outcome) {
 
     public Opt<Value> value() {
         return switch (outcome) {
-            case EvalOutcome.HasValue h -> Opt.some(h.value());
-            case EvalOutcome.ControlEnded c -> Opt.none();
-            case EvalOutcome.NoValue n -> Opt.none();
+            case EvalOutcome.HasValue evalOutcome -> Opt.some(evalOutcome.value());
+            case EvalOutcome.ControlEnded evalOutcome -> Opt.none();
+            case EvalOutcome.NoValue evalOutcome -> Opt.none();
         };
     }
 
     public boolean controlEnded() {
         return switch (outcome) {
-            case EvalOutcome.ControlEnded c -> true;
-            case EvalOutcome.HasValue h -> false;
-            case EvalOutcome.NoValue n -> false;
+            case EvalOutcome.ControlEnded evalOutcome -> true;
+            case EvalOutcome.HasValue evalOutcome -> false;
+            case EvalOutcome.NoValue evalOutcome -> false;
         };
     }
 }

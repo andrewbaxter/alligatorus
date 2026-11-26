@@ -18,12 +18,12 @@ public final class AspectLiftLookup {
         var maybe = GenAspectLift.getMaybe(xx, type);
         if (maybe.optIsSome()) return EResult.ok(maybe.optUnwrap());
         return switch (innerCulprit(xx, type)) {
-            case Opt.Some<Type> inner ->
+            case Opt.Some<Type> opt ->
                 EResult.err(
                         loc,
-                        "Type " + inner.value().typeDesc() + " does not implement AspectLift (lifting a value of type "
+                        "Type " + opt.value().typeDesc() + " does not implement AspectLift (lifting a value of type "
                                 + type.typeDesc() + ")");
-            case Opt.None<Type> none -> EResult.err(loc, "Type " + type.typeDesc() + " does not implement AspectLift");
+            case Opt.None<Type> opt -> EResult.err(loc, "Type " + type.typeDesc() + " does not implement AspectLift");
         };
     }
 

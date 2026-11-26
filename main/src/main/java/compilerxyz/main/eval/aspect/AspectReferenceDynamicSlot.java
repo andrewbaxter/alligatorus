@@ -40,8 +40,8 @@ public record AspectReferenceDynamicSlot(Type type) implements AspectReference {
     public EResult<CodeValue> aspectReferenceMaterialize(
             ExprContext xx, QExprId loc, CodeValue cv, ReferenceKind kind) {
         return switch (kind) {
-            case ReferenceKind.Ref r -> DynUtil.referenceMaterialize(xx, loc, cv);
-            case ReferenceKind.Mut m ->
+            case ReferenceKind.Ref referenceKind -> DynUtil.referenceMaterialize(xx, loc, cv);
+            case ReferenceKind.Mut referenceKind ->
                 EResult.err(
                         loc,
                         "the dynamic target cannot keep a mutable reference to a " + type.typeDesc()

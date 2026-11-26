@@ -18,13 +18,13 @@ public record ImportRequest(SourceSpecAbsolute spec, TOrderedMap<String, String>
         if (request.headers().isEmpty()) return Opt.none();
         var http =
                 switch (request.spec()) {
-                    case SourceSpecAbsolute.Remote r ->
-                        switch (r.origin()) {
-                            case RemoteOrigin.Http h -> true;
-                            case RemoteOrigin.Git g -> false;
+                    case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                        switch (sourceSpecAbsolute.origin()) {
+                            case RemoteOrigin.Http remoteOrigin -> true;
+                            case RemoteOrigin.Git remoteOrigin -> false;
                         };
-                    case SourceSpecAbsolute.Local l -> false;
-                    case SourceSpecAbsolute.Virtual v -> false;
+                    case SourceSpecAbsolute.Local sourceSpecAbsolute -> false;
+                    case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
                 };
         if (http) return Opt.none();
         return Opt.some("import headers are only supported for http sources: "

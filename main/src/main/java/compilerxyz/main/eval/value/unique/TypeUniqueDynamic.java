@@ -108,20 +108,22 @@ public record TypeUniqueDynamic() implements Aspect, Type {
     static JsonValue encodeUnique(Unique u) {
         var m = new TOrderedMap<String, JsonValue>();
         switch (u) {
-            case Unique.Builtin b -> {
+            case Unique.Builtin unique -> {
                 var inner = new TOrderedMap<String, JsonValue>();
-                inner.put("id", new JsonValueNumberInt(b.id()));
+                inner.put("id", new JsonValueNumberInt(unique.id()));
                 m.put("builtin", new JsonValueObject(inner));
             }
-            case Unique.Source s -> {
+            case Unique.Source unique -> {
                 var inner = new TOrderedMap<String, JsonValue>();
                 var ci = new TOrderedMap<String, JsonValue>();
                 ci.put(
                         "import_state",
-                        new JsonValueNumberInt(s.compileId().importState().value()));
-                ci.put("source", new JsonValueNumberInt(s.compileId().source().value()));
+                        new JsonValueNumberInt(unique.compileId().importState().value()));
+                ci.put(
+                        "source",
+                        new JsonValueNumberInt(unique.compileId().source().value()));
                 inner.put("compile_id", new JsonValueObject(ci));
-                inner.put("id", new JsonValueNumberInt(s.id()));
+                inner.put("id", new JsonValueNumberInt(unique.id()));
                 m.put("source", new JsonValueObject(inner));
             }
         }
@@ -133,20 +135,20 @@ public record TypeUniqueDynamic() implements Aspect, Type {
         var tag = obj.keys().get(0);
         JsonValueObject inner;
         switch (obj.get(tag).optUnwrap()) {
-            case JsonValueObject o -> inner = o;
-            case JsonValueNull jn -> {
+            case JsonValueObject json -> inner = json;
+            case JsonValueNull json -> {
                 return EResult.err(loc, "expected inner object");
             }
-            case JsonValueBoolean b -> {
+            case JsonValueBoolean json -> {
                 return EResult.err(loc, "expected inner object");
             }
-            case JsonValueNumber n -> {
+            case JsonValueNumber json -> {
                 return EResult.err(loc, "expected inner object");
             }
-            case JsonValueString s -> {
+            case JsonValueString json -> {
                 return EResult.err(loc, "expected inner object");
             }
-            case JsonValueArray a -> {
+            case JsonValueArray json -> {
                 return EResult.err(loc, "expected inner object");
             }
         }
@@ -156,13 +158,13 @@ public record TypeUniqueDynamic() implements Aspect, Type {
                 if (idRawOpt.optIsNone()) yield EResult.err(loc, "builtin: missing id");
                 var idRaw = idRawOpt.optUnwrap();
                 yield switch (idRaw) {
-                    case JsonValueNumberInt n -> EResult.ok(new Unique.Builtin(n.value()));
-                    case JsonValueNumberFloat n -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueNull jn -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueBoolean b -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueString s -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueArray a -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueObject o -> EResult.err(loc, "builtin: missing id");
+                    case JsonValueNumberInt json -> EResult.ok(new Unique.Builtin(json.value()));
+                    case JsonValueNumberFloat json -> EResult.err(loc, "builtin: missing id");
+                    case JsonValueNull json -> EResult.err(loc, "builtin: missing id");
+                    case JsonValueBoolean json -> EResult.err(loc, "builtin: missing id");
+                    case JsonValueString json -> EResult.err(loc, "builtin: missing id");
+                    case JsonValueArray json -> EResult.err(loc, "builtin: missing id");
+                    case JsonValueObject json -> EResult.err(loc, "builtin: missing id");
                 };
             }
             case "source" -> {
@@ -174,42 +176,42 @@ public record TypeUniqueDynamic() implements Aspect, Type {
                 var idRaw = idRawOpt.optUnwrap();
                 JsonValueObject ci;
                 switch (ciRaw) {
-                    case JsonValueObject o -> ci = o;
-                    case JsonValueNull jn -> {
+                    case JsonValueObject json -> ci = json;
+                    case JsonValueNull json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueBoolean b -> {
+                    case JsonValueBoolean json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueNumber n -> {
+                    case JsonValueNumber json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueString s -> {
+                    case JsonValueString json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueArray a -> {
+                    case JsonValueArray json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
                 }
                 long nVal;
                 switch (idRaw) {
-                    case JsonValueNumberInt n -> nVal = n.value();
-                    case JsonValueNumberFloat n -> {
+                    case JsonValueNumberInt json -> nVal = json.value();
+                    case JsonValueNumberFloat json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueNull jn -> {
+                    case JsonValueNull json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueBoolean b -> {
+                    case JsonValueBoolean json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueString s -> {
+                    case JsonValueString json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueArray a -> {
+                    case JsonValueArray json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueObject o -> {
+                    case JsonValueObject json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
                 }
@@ -221,45 +223,45 @@ public record TypeUniqueDynamic() implements Aspect, Type {
                 var srcRaw = srcRawOpt.optUnwrap();
                 long isVal;
                 switch (isRaw) {
-                    case JsonValueNumberInt n -> isVal = n.value();
-                    case JsonValueNumberFloat n -> {
+                    case JsonValueNumberInt json -> isVal = json.value();
+                    case JsonValueNumberFloat json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueNull jn -> {
+                    case JsonValueNull json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueBoolean b -> {
+                    case JsonValueBoolean json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueString s -> {
+                    case JsonValueString json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueArray a -> {
+                    case JsonValueArray json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueObject o -> {
+                    case JsonValueObject json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
                 }
                 long srcVal;
                 switch (srcRaw) {
-                    case JsonValueNumberInt n -> srcVal = n.value();
-                    case JsonValueNumberFloat n -> {
+                    case JsonValueNumberInt json -> srcVal = json.value();
+                    case JsonValueNumberFloat json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueNull jn -> {
+                    case JsonValueNull json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueBoolean b -> {
+                    case JsonValueBoolean json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueString s -> {
+                    case JsonValueString json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueArray a -> {
+                    case JsonValueArray json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
-                    case JsonValueObject o -> {
+                    case JsonValueObject json -> {
                         yield EResult.err(loc, "source: malformed compile_id/id");
                     }
                 }

@@ -272,8 +272,8 @@ public final class T0030DefineInterfaceTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> ok = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> ok = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile failed: " + res);
         }
         assertEquals(1, ok.value().logs().size());
@@ -578,8 +578,8 @@ public final class T0030DefineInterfaceTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> ok = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> ok = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile failed: " + res);
         }
         assertEquals(1, ok.value().logs().size());
@@ -646,9 +646,9 @@ public final class T0030DefineInterfaceTest {
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("expected compile error but got: " + res);
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {}
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {}
         }
     }
 }

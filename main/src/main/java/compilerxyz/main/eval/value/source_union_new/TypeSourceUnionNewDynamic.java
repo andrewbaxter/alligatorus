@@ -80,10 +80,10 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
             return ArtifactSupport.implExportIndependentArtifact(xx, variant.newArtifactIdCell, () -> {
                 var tuArtRes = Exporters.exportType(xx, loc, tu);
                 return switch (tuArtRes) {
-                    case EResult.Ok<Artifact> ok ->
+                    case EResult.Ok<Artifact> result ->
                         EResult.ok(makeBody.apply(ArtifactDataSourceUnionNewCodec.toValue(
-                                new ArtifactDataSourceUnionNew(ok.value(), variantIndex))));
-                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                                new ArtifactDataSourceUnionNew(result.value(), variantIndex))));
+                    case EResult.Failed<Artifact> result -> result.failedReerr();
                 };
             });
         }
@@ -119,11 +119,11 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, tuArt);
                             var parentVal =
                                     switch (parentAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
                                             throw new IllegalStateException(
                                                     "TypeSourceUnionNewDynamic::finalizer parent union: "
-                                                            + f.failedErrors());
+                                                            + result.failedErrors());
                                     };
                             var tuData = MustCast.mustCast(TypeSourceUnionDynamic.class, parentVal);
                             if (variantIndex >= 0 && variantIndex < tuData.variants.size()) {

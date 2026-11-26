@@ -17,9 +17,9 @@ public record AspectFunctionCursorGetDynamic(TypeCursorGetDynamic type) implemen
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var cursorType = type.cursorType();
@@ -27,8 +27,8 @@ public record AspectFunctionCursorGetDynamic(TypeCursorGetDynamic type) implemen
         var cursor = b.reg(selfDyn);
         var element =
                 switch (cursorType.kind()) {
-                    case TypeCursorDynamic.Kind.OfList l -> {
-                        var listType = l.list();
+                    case TypeCursorDynamic.Kind.OfList kind -> {
+                        var listType = kind.list();
                         var source = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_SOURCE, cursor);
                         var list = b.checkcast(listType.storeDescriptor(), source);
                         var position = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_POSITION, cursor);
@@ -36,15 +36,15 @@ public record AspectFunctionCursorGetDynamic(TypeCursorGetDynamic type) implemen
                                 b.invokeVirtual(listType.storeName, "get", listType.getDescriptor(xx), list, position);
                         yield listType.elementDecode(xx, b, raw);
                     }
-                    case TypeCursorDynamic.Kind.OfArray a -> {
+                    case TypeCursorDynamic.Kind.OfArray kind -> {
                         var source = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_SOURCE, cursor);
-                        var array = b.checkcast(a.array().descriptor(xx), source);
+                        var array = b.checkcast(kind.array().descriptor(xx), source);
                         var position = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_INDEXED_POSITION, cursor);
-                        yield a.array().element(xx, b, array, position);
+                        yield kind.array().element(xx, b, array, position);
                     }
-                    case TypeCursorDynamic.Kind.OfMap m -> {
+                    case TypeCursorDynamic.Kind.OfMap kind -> {
                         var raw = b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_ITERATOR_CURRENT, cursor);
-                        yield m.map().entryDecode().elementDecode(b, raw);
+                        yield kind.map().entryDecode().elementDecode(b, raw);
                     }
                 };
         return DynUtil.elementUse(xx, loc, cursorType.elementType(), element, b);

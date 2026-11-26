@@ -19,9 +19,9 @@ public record AspectFieldSourceObjectConst(TypeSourceObjectConst type) implement
         }
         var selfCodeRes = new ConvertSourceObjectConst(type).convertToDynamic(xx, loc, self);
         return switch (selfCodeRes) {
-            case EResult.Ok<CodeValue> ok ->
-                GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, ok.value(), key);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result ->
+                GenAspectField.getMaybe(xx, dynType).optUnwrap().aspectFieldField(xx, loc, result.value(), key);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 }

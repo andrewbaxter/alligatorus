@@ -130,9 +130,9 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 .optIsSome()) {
             CodeDynamicReg dynValue;
             switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> dynValue = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> dynValue = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             raw = b.reg(dynValue);
@@ -155,9 +155,9 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 .optIsSome()) return EResult.ok(cv);
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

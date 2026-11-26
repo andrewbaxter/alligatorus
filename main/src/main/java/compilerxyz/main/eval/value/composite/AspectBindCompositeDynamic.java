@@ -29,14 +29,15 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
         var codes = new TList<Code>();
         for (var entry : bound.fields()) {
             switch (entry.getValue()) {
-                case CompositeField.Slot slot -> scope.put(entry.getKey(), new CompositeScopeField.Slot(slot.type()));
-                case CompositeField.Held held -> {
+                case CompositeField.Slot compositeField ->
+                    scope.put(entry.getKey(), new CompositeScopeField.Slot(compositeField.type()));
+                case CompositeField.Held compositeField -> {
                     var heldCv =
-                            switch (held.result()) {
-                                case EResult.Ok<CodeValue> ok -> ok.value();
-                                case EResult.Failed<CodeValue> f ->
+                            switch (compositeField.result()) {
+                                case EResult.Ok<CodeValue> result -> result.value();
+                                case EResult.Failed<CodeValue> result ->
                                     throw new IllegalStateException(
-                                            "TypeCompositeDynamic::bind held: " + f.failedErrors());
+                                            "TypeCompositeDynamic::bind held: " + result.failedErrors());
                             };
                     var bindOpt = erb.mustEr(GenAspectBind.get(
                             xx, loc, heldCv.value().optUnwrap().valueType()));

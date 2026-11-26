@@ -26,10 +26,10 @@ public final class T0034ObjectConstValueNoLiftTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         TList<ExprErr> errs;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile succeeded, expected a lift error: "
-                        + ok.value().logs());
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> errs = err.error();
+                        + result.value().logs());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> errs = result.error();
         }
         var text = errs.toString();
         assertTrue(text.contains("does not implement AspectLift"), () -> "unexpected errors: " + text);

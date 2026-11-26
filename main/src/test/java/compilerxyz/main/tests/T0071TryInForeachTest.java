@@ -94,21 +94,23 @@ public final class T0071TryInForeachTest {
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {
-                case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-                case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+                case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+                case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
             }
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
             var sourceId =
                     switch (cache.sourcesGet(ImportRequest.plain(
                             new SourceSpecAbsolute.Local(src.resolve("main.at").toString())))) {
-                        case Result.Ok<Sources.SourceResolved, String> resolved ->
-                            switch (resolved.value()) {
-                                case Sources.SourceResolved.Module m -> m.id().value();
-                                case Sources.SourceResolved.Bundle b -> throw new AssertionError("main.at is a bundle");
+                        case Result.Ok<Sources.SourceResolved, String> result ->
+                            switch (result.value()) {
+                                case Sources.SourceResolved.Module sourceResolved ->
+                                    sourceResolved.id().value();
+                                case Sources.SourceResolved.Bundle sourceResolved ->
+                                    throw new AssertionError("main.at is a bundle");
                             };
-                        case Result.Err<Sources.SourceResolved, String> err ->
-                            throw new AssertionError("main.at does not resolve: " + err.error());
+                        case Result.Err<Sources.SourceResolved, String> result ->
+                            throw new AssertionError("main.at does not resolve: " + result.error());
                     };
             assertIterableEquals(
                     TList.of("ok 1", "[" + sourceId + ":" + locExpr.id().value() + "] boom"), messages);

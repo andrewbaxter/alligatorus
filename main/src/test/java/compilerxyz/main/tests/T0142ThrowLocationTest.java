@@ -18,9 +18,9 @@ public final class T0142ThrowLocationTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         var errs =
                 switch (res) {
-                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
+                    case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                         throw new AssertionError("expected evaluation to fail; got: " + res);
-                    case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> e.error();
+                    case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
                 };
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
         return errs.get(0);

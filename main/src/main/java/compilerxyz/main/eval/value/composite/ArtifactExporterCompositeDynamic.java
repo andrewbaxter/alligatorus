@@ -33,12 +33,12 @@ public record ArtifactExporterCompositeDynamic(TypeCompositeDynamic type) implem
         var slots = new TOrderedMap<ConstKey, Artifact>();
         for (var entry : type.fields()) {
             switch (entry.getValue()) {
-                case CompositeField.Held held -> {}
-                case CompositeField.Slot slot -> {
+                case CompositeField.Held compositeField -> {}
+                case CompositeField.Slot compositeField -> {
                     var slotArt = erb.mustEr(Exporters.exportData(
                             xx,
                             loc,
-                            slot.type(),
+                            compositeField.type(),
                             CompositeClassEmitter.slotGet(
                                     klass,
                                     sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(),

@@ -17,8 +17,8 @@ public final class AspectBindBundle implements AspectBind {
     @Override
     public EResult<BindResult> aspectBindBind(ExprContext xx, QExprId loc, CodeValue cv) {
         return switch (cv.value()) {
-            case Opt.Some<Value> some -> EResult.ok(new BindResult(cv.code(), new BindingValue(some.value())));
-            case Opt.None<Value> none -> EResult.err(loc, "TypeBundle::bind: CodeValue has no compile-time value");
+            case Opt.Some<Value> opt -> EResult.ok(new BindResult(cv.code(), new BindingValue(opt.value())));
+            case Opt.None<Value> opt -> EResult.err(loc, "TypeBundle::bind: CodeValue has no compile-time value");
         };
     }
 }

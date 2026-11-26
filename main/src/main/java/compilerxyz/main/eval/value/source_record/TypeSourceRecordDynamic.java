@@ -234,11 +234,11 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                                         entry.getKey(),
                                         switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                                 xx2, loc2, entry.getValue())) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
+                                            case EResult.Ok<Type> result -> result.value();
+                                            case EResult.Failed<Type> result ->
                                                 throw new IllegalStateException(
                                                         "TypeSourceRecordDynamic::finalizer field type: "
-                                                                + f.failedErrors());
+                                                                + result.failedErrors());
                                         });
                             }
                             record.composite = Opt.some(compositeOfFields(fields));

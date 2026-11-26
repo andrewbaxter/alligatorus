@@ -29,14 +29,14 @@ public final class AspectFunctionOpen implements AspectFunction {
         var abs = request.spec();
         FileHandle handle;
         switch (ix.gx.sources.sourcesGetData(request)) {
-            case Result.Ok<Sources.SourceData, String> ok -> {
-                var data = ok.value();
+            case Result.Ok<Sources.SourceData, String> result -> {
+                var data = result.value();
                 if (data.local().optIsSome()) ix.localDataAdd(data.local().optUnwrap());
                 handle = new FileHandle(data.bytes());
             }
-            case Result.Err<Sources.SourceData, String> err -> {
+            case Result.Err<Sources.SourceData, String> result -> {
                 ImportRun.localUnresolvedNote(ix, abs);
-                return EResult.err(loc, "open of " + abs.sourceSpecAbsoluteSpecKey() + " failed: " + err.error());
+                return EResult.err(loc, "open of " + abs.sourceSpecAbsoluteSpecKey() + " failed: " + result.error());
             }
         }
         var liftOpt = erb.mustEr(GenAspectLift.get(xx, loc, GenFileHandle.dynamicType()));

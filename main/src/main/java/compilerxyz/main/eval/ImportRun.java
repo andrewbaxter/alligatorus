@@ -35,28 +35,30 @@ public final class ImportRun {
         var resolvedRes = gx.sources.sourcesGet(request);
         Result.Ok<Sources.SourceResolved, String> resolvedResOk;
         switch (resolvedRes) {
-            case Result.Ok<Sources.SourceResolved, String> ok -> resolvedResOk = ok;
-            case Result.Err<Sources.SourceResolved, String> err -> {
+            case Result.Ok<Sources.SourceResolved, String> result -> resolvedResOk = result;
+            case Result.Err<Sources.SourceResolved, String> result -> {
                 localUnresolvedNote(ix, abs);
-                return EResult.ok(new SpecOutcome.Missing(abs, err.error()));
+                return EResult.ok(new SpecOutcome.Missing(abs, result.error()));
             }
         }
         var resolved = resolvedResOk.value();
         var importState = xx.importState;
         return switch (resolved) {
-            case Sources.SourceResolved.Bundle b -> EResult.ok(new SpecOutcome.BundleOut(b.base()));
-            case Sources.SourceResolved.Module m -> {
-                var compileId = new CompileId(importState, m.id());
+            case Sources.SourceResolved.Bundle sourceResolved ->
+                EResult.ok(new SpecOutcome.BundleOut(sourceResolved.base()));
+            case Sources.SourceResolved.Module sourceResolved -> {
+                var compileId = new CompileId(importState, sourceResolved.id());
                 if (ix.compilePath.contains(compileId)) {
                     yield EResult.errs(TList.of(ExprErr.importFailed(loc, abs, "import cycle")));
                 }
                 var newPath = new TList<CompileId>(ix.compilePath.size());
                 newPath.addAll(ix.compilePath);
                 var compileRes = gx.compiles.compilesGetOrCompute(compileId, abs, () -> {
-                    var module = SourceModuleToModule.sourceModuleToModule(m.id(), m.module());
+                    var module =
+                            SourceModuleToModule.sourceModuleToModule(sourceResolved.id(), sourceResolved.module());
                     var cir = CompileModule.compileModuleId(gx, importState, module, newPath, abs);
                     return new Compiles.CompileProduct(
-                            cir.res(), m.local(), cir.deps(), cir.localDeps(), cir.localData());
+                            cir.res(), sourceResolved.local(), cir.deps(), cir.localDeps(), cir.localData());
                 });
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }
@@ -65,44 +67,44 @@ public final class ImportRun {
 
     public static void localUnresolvedNote(CompileImportContext ix, SourceSpecAbsolute abs) {
         switch (abs) {
-            case SourceSpecAbsolute.Local l -> {
-                var file = Path.of(l.path());
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                var file = Path.of(sourceSpecAbsolute.path());
                 long mtime;
                 try {
                     mtime = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : Compiles.LocalMeta.ABSENT;
                 } catch (IOException e) {
                     mtime = 0;
                 }
-                ix.localDataAdd(new Compiles.LocalMeta(l.path(), mtime));
+                ix.localDataAdd(new Compiles.LocalMeta(sourceSpecAbsolute.path(), mtime));
             }
-            case SourceSpecAbsolute.Remote r -> {}
-            case SourceSpecAbsolute.Virtual v -> {}
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
         }
     }
 
     public static EResult<CodeValue> outcomeValue(ExprContext xx, QExprId loc, SpecOutcome outcome) {
         return switch (outcome) {
-            case SpecOutcome.Missing missing ->
-                EResult.errs(TList.of(ExprErr.importFailed(loc, missing.abs(), missing.reason())));
-            case SpecOutcome.BundleOut b ->
-                EResult.ok(
-                        new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ValueEmpty(new TypeBundle(b.base())))));
-            case SpecOutcome.ModuleOut m -> {
-                xx.vx.ix.dependencyAdd(m.compileId());
-                if (m.res().local()) xx.vx.ix.localDependencyAdd(m.compileId());
+            case SpecOutcome.Missing specOutcome ->
+                EResult.errs(TList.of(ExprErr.importFailed(loc, specOutcome.abs(), specOutcome.reason())));
+            case SpecOutcome.BundleOut specOutcome ->
+                EResult.ok(new CodeValue(
+                        Code.none(loc), EvalOutcome.ofValue(new ValueEmpty(new TypeBundle(specOutcome.base())))));
+            case SpecOutcome.ModuleOut specOutcome -> {
+                xx.vx.ix.dependencyAdd(specOutcome.compileId());
+                if (specOutcome.res().local()) xx.vx.ix.localDependencyAdd(specOutcome.compileId());
                 var erb = new Erb(loc);
                 Artifact artifact;
-                switch (m.res().result()) {
-                    case CompileResResult.Ok okRes -> {
-                        if (okRes.artifact().optIsNone()) {
-                            yield EResult.errs(
-                                    TList.of(ExprErr.importFailed(loc, m.abs(), "the module yields no value")));
+                switch (specOutcome.res().result()) {
+                    case CompileResResult.Ok compileResResult -> {
+                        if (compileResResult.artifact().optIsNone()) {
+                            yield EResult.errs(TList.of(
+                                    ExprErr.importFailed(loc, specOutcome.abs(), "the module yields no value")));
                         }
-                        artifact = okRes.artifact().optUnwrap();
+                        artifact = compileResResult.artifact().optUnwrap();
                     }
-                    case CompileResResult.Err errRes -> {
-                        yield EResult.errs(
-                                TList.of(ExprErr.importFailed(loc, m.abs(), "the module has compile errors")));
+                    case CompileResResult.Err compileResResult -> {
+                        yield EResult.errs(TList.of(
+                                ExprErr.importFailed(loc, specOutcome.abs(), "the module has compile errors")));
                     }
                 }
                 var exporterRes = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, artifact));

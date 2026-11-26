@@ -32,9 +32,9 @@ public final class T0050IntsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok0 -> resOk = ok0;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                assertTrue(false, () -> "compile failed: " + err);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + result);
                 return;
             }
         }
@@ -112,9 +112,9 @@ public final class T0050IntsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok0 -> resOk = ok0;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                assertTrue(false, () -> "compile failed: " + err);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + result);
                 return;
             }
         }

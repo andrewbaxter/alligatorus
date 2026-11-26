@@ -33,8 +33,8 @@ public final class T0100ImportTest {
         var res = Helpers.compile(gxa.gx(), new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         @SuppressWarnings("unchecked")
@@ -262,8 +262,8 @@ public final class T0100ImportTest {
         var res = Helpers.compile(gxa.gx(), new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         @SuppressWarnings("unchecked")
@@ -547,8 +547,8 @@ public final class T0100ImportTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         @SuppressWarnings("unchecked")
@@ -568,8 +568,8 @@ public final class T0100ImportTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> false;
-                    case Result.Err<?, ?> e -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "expected import cycle error, got: " + res);
     }

@@ -33,22 +33,22 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
             abs = new SourceSpecAbsolute.Local(path.normalize().toString());
         } else {
             switch (xx.vx.ix.currentSpec) {
-                case SourceSpecAbsolute.Virtual cv -> {
+                case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {
                     return EResult.err(loc, "source.local: relative path is not allowed from a virtual module");
                 }
-                case SourceSpecAbsolute.Local cl -> {
-                    var dir = Path.of(cl.path()).getParent();
+                case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                    var dir = Path.of(sourceSpecAbsolute.path()).getParent();
                     var baseDir = dir == null ? Path.of("") : dir;
                     abs = new SourceSpecAbsolute.Local(
                             baseDir.resolve(path).normalize().toString());
                 }
-                case SourceSpecAbsolute.Remote cr -> {
-                    if (cr.subpath().isEmpty()) {
+                case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
+                    if (sourceSpecAbsolute.subpath().isEmpty()) {
                         return EResult.err(
                                 loc,
                                 "source.local: relative path is only allowed from a bundle, not a single remote file");
                     }
-                    var subpath = cr.subpath();
+                    var subpath = sourceSpecAbsolute.subpath();
                     var slashIdx = subpath.lastIndexOf('/');
                     var baseDir = slashIdx < 0 ? "" : subpath.substring(0, slashIdx);
                     var segs = new ArrayList<String>();
@@ -68,7 +68,7 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
                             segs.add(s);
                         }
                     }
-                    abs = new SourceSpecAbsolute.Remote(cr.origin(), String.join("/", segs));
+                    abs = new SourceSpecAbsolute.Remote(sourceSpecAbsolute.origin(), String.join("/", segs));
                 }
             }
         }

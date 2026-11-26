@@ -45,9 +45,9 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
             CodeValue selfLifted = self;
             if (!DynUtil.dynamicHasCode(self)) {
                 switch (new ConvertObjectConst(type).convertToDynamic(xx, loc, self)) {
-                    case EResult.Ok<CodeValue> ok -> selfLifted = ok.value();
-                    case EResult.Failed<CodeValue> failed -> {
-                        return failed.failedReerr();
+                    case EResult.Ok<CodeValue> result -> selfLifted = result.value();
+                    case EResult.Failed<CodeValue> result -> {
+                        return result.failedReerr();
                     }
                 }
             }

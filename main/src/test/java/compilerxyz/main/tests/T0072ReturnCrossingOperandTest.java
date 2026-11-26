@@ -67,8 +67,8 @@ public final class T0072ReturnCrossingOperandTest {
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {
-                case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-                case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+                case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+                case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
             }
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());

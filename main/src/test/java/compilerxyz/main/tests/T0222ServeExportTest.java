@@ -61,9 +61,9 @@ public final class T0222ServeExportTest {
             var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
             Compile.CompileResult out =
                     switch (res) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                            throw new AssertionError("compile failed: " + err.error());
+                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                        case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                            throw new AssertionError("compile failed: " + result.error());
                     };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             Artifact artifact = out.artifact().optUnwrap();
@@ -75,14 +75,15 @@ public final class T0222ServeExportTest {
                     export.optUnwrap().typeSource().optUnwrap());
             var read = ServeExport.exportRead(cache, artifact, TList.of("files", "main.wasm"));
             switch (read) {
-                case Result.Ok<byte[], String> ok ->
-                    assertArrayEquals(WASM.getBytes(StandardCharsets.UTF_8), ok.value());
-                case Result.Err<byte[], String> err -> throw new AssertionError("read failed: " + err.error());
+                case Result.Ok<byte[], String> result ->
+                    assertArrayEquals(WASM.getBytes(StandardCharsets.UTF_8), result.value());
+                case Result.Err<byte[], String> result -> throw new AssertionError("read failed: " + result.error());
             }
             var missing = ServeExport.exportRead(cache, artifact, TList.of("files", "nope"));
             switch (missing) {
-                case Result.Ok<byte[], String> ok -> throw new AssertionError("read a missing entry");
-                case Result.Err<byte[], String> err -> assertEquals("the dir at /files has no entry nope", err.error());
+                case Result.Ok<byte[], String> result -> throw new AssertionError("read a missing entry");
+                case Result.Err<byte[], String> result ->
+                    assertEquals("the dir at /files has no entry nope", result.error());
             }
         }
     }

@@ -96,8 +96,8 @@ public record TypeSourceRecordConst(TypeSourceRecordDynamic dynamic) implements 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         return switch (new ConvertSourceRecordConst(this).convertToDynamic(xx, loc, cv)) {
-            case EResult.Ok<CodeValue> ok -> dynamic.typeCastTo(xx, loc, ok.value(), destType);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> dynamic.typeCastTo(xx, loc, result.value(), destType);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
@@ -112,10 +112,10 @@ public record TypeSourceRecordConst(TypeSourceRecordDynamic dynamic) implements 
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var type = MustCast.mustCast(TypeSourceRecordConst.class, self);
             return switch (Exporters.exportType(xx, loc, type.dynamic)) {
-                case EResult.Ok<Artifact> ok ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactSourceRecordConstTypeCodec.toValue(
-                            new ArtifactSourceRecordConstType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                            new ArtifactSourceRecordConstType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -130,9 +130,10 @@ public record TypeSourceRecordConst(TypeSourceRecordDynamic dynamic) implements 
                         "TypeSourceRecordConst data: failed to parse ArtifactSourceRecordConstType: " + e.getMessage());
             }
             return switch (ArtifactSupport.importArtifact(xx, loc, body.record())) {
-                case EResult.Ok<Object> ok ->
-                    EResult.ok(new TypeSourceRecordConst(MustCast.mustCast(TypeSourceRecordDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new TypeSourceRecordConst(
+                            MustCast.mustCast(TypeSourceRecordDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };

@@ -17,9 +17,10 @@ public record AspectLiftSourceRecordDynamic(TypeSourceRecordDynamic type, TypeCo
     @Override
     public EResult<Value> aspectLiftLift(ExprContext xx, QExprId loc, Object externalHostValue) {
         return switch (AspectLiftCompositeDynamic.liftSlots(xx, loc, composite, externalHostValue)) {
-            case EResult.Ok<TOrderedMap<ConstKey, Value>> ok ->
-                EResult.ok(new ValueSourceRecordConst(new TypeSourceRecordConst(type), IOrderedMap.from(ok.value())));
-            case EResult.Failed<TOrderedMap<ConstKey, Value>> f -> f.failedReerr();
+            case EResult.Ok<TOrderedMap<ConstKey, Value>> result ->
+                EResult.ok(
+                        new ValueSourceRecordConst(new TypeSourceRecordConst(type), IOrderedMap.from(result.value())));
+            case EResult.Failed<TOrderedMap<ConstKey, Value>> result -> result.failedReerr();
         };
     }
 }

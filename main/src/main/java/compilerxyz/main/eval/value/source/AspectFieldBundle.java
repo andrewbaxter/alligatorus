@@ -28,36 +28,41 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
         for (var name : new String[] {s.value(), s.value() + ".at", s.value() + ".atz"}) {
             var entry =
                     switch (type.base()) {
-                        case SourceSpecAbsolute.Local l ->
-                            new SourceSpecAbsolute.Local(Path.of(l.path(), name).toString());
-                        case SourceSpecAbsolute.Remote r ->
+                        case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                            new SourceSpecAbsolute.Local(
+                                    Path.of(sourceSpecAbsolute.path(), name).toString());
+                        case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
                             new SourceSpecAbsolute.Remote(
-                                    r.origin(), r.subpath().isEmpty() ? name : r.subpath() + "/" + name);
-                        case SourceSpecAbsolute.Virtual v -> throw new IllegalStateException("virtual bundle");
+                                    sourceSpecAbsolute.origin(),
+                                    sourceSpecAbsolute.subpath().isEmpty()
+                                            ? name
+                                            : sourceSpecAbsolute.subpath() + "/" + name);
+                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
+                            throw new IllegalStateException("virtual bundle");
                     };
             var requestRes = ImportOverrides.apply(xx, loc, entry);
             ImportRequest request;
             switch (requestRes) {
-                case EResult.Ok<ImportRequest> ok -> request = ok.value();
-                case EResult.Failed<ImportRequest> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<ImportRequest> result -> request = result.value();
+                case EResult.Failed<ImportRequest> result -> {
+                    return result.failedReerr();
                 }
             }
             var res = ImportRun.compileRequest(xx, loc, request);
             ImportRun.SpecOutcome outcome;
             switch (res) {
-                case EResult.Ok<ImportRun.SpecOutcome> ok -> outcome = ok.value();
-                case EResult.Failed<ImportRun.SpecOutcome> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<ImportRun.SpecOutcome> result -> outcome = result.value();
+                case EResult.Failed<ImportRun.SpecOutcome> result -> {
+                    return result.failedReerr();
                 }
             }
             switch (outcome) {
-                case ImportRun.SpecOutcome.Missing missing -> {
-                    reasons.add(missing.reason());
+                case ImportRun.SpecOutcome.Missing specOutcome -> {
+                    reasons.add(specOutcome.reason());
                     continue;
                 }
-                case ImportRun.SpecOutcome.BundleOut b -> {}
-                case ImportRun.SpecOutcome.ModuleOut m -> {}
+                case ImportRun.SpecOutcome.BundleOut specOutcome -> {}
+                case ImportRun.SpecOutcome.ModuleOut specOutcome -> {}
             }
             return ImportRun.outcomeValue(xx, loc, outcome);
         }

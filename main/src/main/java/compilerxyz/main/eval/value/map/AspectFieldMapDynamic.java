@@ -19,29 +19,29 @@ public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynam
         if (specOpt.optIsSome()) {
             var spec = specOpt.optUnwrap();
             return switch (spec) {
-                case FieldSpec.GetFn g -> {
+                case FieldSpec.GetFn fieldSpec -> {
                     if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
-                    yield EResult.ok(DynUtil.methodRefOn(self, g.type()));
+                    yield EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
                 }
-                case FieldSpec.HasFn h -> {
+                case FieldSpec.HasFn fieldSpec -> {
                     if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
-                    yield EResult.ok(DynUtil.methodRefOn(self, h.type()));
+                    yield EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
                 }
-                case FieldSpec.PutFn p -> {
+                case FieldSpec.PutFn fieldSpec -> {
                     if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
-                    yield EResult.ok(DynUtil.methodRefOn(self, p.type()));
+                    yield EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
                 }
-                case FieldSpec.IterFn it -> {
+                case FieldSpec.IterFn fieldSpec -> {
                     if (DynUtil.runtimeValue(self).optIsNone()) {
                         yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
                     }
-                    yield EResult.ok(DynUtil.methodRefOn(self, it.type()));
+                    yield EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
                 }
             };
         }

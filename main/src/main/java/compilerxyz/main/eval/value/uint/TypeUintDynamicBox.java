@@ -128,16 +128,16 @@ public record TypeUintDynamicBox() implements Aspect, Type {
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         CodeValue unboxedCast;
         switch (Numerics.castTo(xx, loc, cv, NumericKind.UINT, new TypeUintDynamic())) {
-            case EResult.Ok<CodeValue> ok -> unboxedCast = ok.value();
-            case EResult.Failed<CodeValue> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeValue> result -> unboxedCast = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         CodeDynamicReg castDyn;
         switch (DynUtil.valueReg(xx, loc, unboxedCast)) {
-            case EResult.Ok<CodeDynamicReg> ok -> castDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> castDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -151,9 +151,9 @@ public record TypeUintDynamicBox() implements Aspect, Type {
                 .optIsSome()) return EResult.ok(cv);
         CodeDynamicReg self;
         switch (DynUtil.valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> self = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> self = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

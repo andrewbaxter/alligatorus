@@ -34,9 +34,9 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         CodeDynamicReg baseDyn;
         switch (DynUtil.materialize(xx, loc, type, base)) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -56,9 +56,9 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         CodeDynamicReg baseDyn;
         switch (DynUtil.materialize(xx, loc, type, base)) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);

@@ -40,9 +40,9 @@ public record AspectFunctionSourceObjectNewDynamic(TypeSourceObjectNewDynamic ty
         var underlyingRes = DynUtil.materialize(xx, loc, converted);
         CodeDynamicReg underlying;
         switch (underlyingRes) {
-            case EResult.Ok<CodeDynamicReg> ok -> underlying = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> underlying = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         Type resultType = type.type();

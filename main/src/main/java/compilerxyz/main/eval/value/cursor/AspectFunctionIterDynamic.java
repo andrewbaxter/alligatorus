@@ -40,9 +40,9 @@ public record AspectFunctionIterDynamic(TypeIterDynamic type) implements AspectF
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var cursorType = type.cursorType();
@@ -50,9 +50,9 @@ public record AspectFunctionIterDynamic(TypeIterDynamic type) implements AspectF
         var container = b.reg(selfDyn);
         var cursor =
                 switch (cursorType.kind()) {
-                    case TypeCursorDynamic.Kind.OfList l -> b.newInstance(INDEXED, INDEXED_CTOR, container);
-                    case TypeCursorDynamic.Kind.OfArray a -> b.newInstance(INDEXED, INDEXED_CTOR, container);
-                    case TypeCursorDynamic.Kind.OfMap m -> {
+                    case TypeCursorDynamic.Kind.OfList kind -> b.newInstance(INDEXED, INDEXED_CTOR, container);
+                    case TypeCursorDynamic.Kind.OfArray kind -> b.newInstance(INDEXED, INDEXED_CTOR, container);
+                    case TypeCursorDynamic.Kind.OfMap kind -> {
                         var entries = b.invokeVirtual(MAP, "entrySet", ENTRY_SET, container);
                         var iterator = b.invokeInterface(SET, "iterator", ITER, entries);
                         yield b.newInstance(ITERATOR_CURSOR, ITERATOR_CTOR, iterator);

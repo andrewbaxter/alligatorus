@@ -124,8 +124,8 @@ public final class T0230ImportOverrideTest {
     private static Compile.CompileResult expectOk(Result<Compile.CompileResult, TList<ExprErr>> res) {
         Result.Ok<Compile.CompileResult, TList<ExprErr>> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> ok = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> ok = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile failed: " + res);
         }
         return ok.value();
@@ -134,8 +134,9 @@ public final class T0230ImportOverrideTest {
     private static TList<ExprErr> expectErr(Result<Compile.CompileResult, TList<ExprErr>> res) {
         Result.Err<Compile.CompileResult, TList<ExprErr>> err;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> throw new AssertionError("compile succeeded");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> err = e;
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile succeeded");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> err = result;
         }
         return err.error();
     }

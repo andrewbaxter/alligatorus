@@ -20,16 +20,16 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
         var slotsRes = liftSlots(xx, loc, type, externalHostValue);
         TOrderedMap<ConstKey, Value> slots;
         switch (slotsRes) {
-            case EResult.Ok<TOrderedMap<ConstKey, Value>> ok -> slots = ok.value();
-            case EResult.Failed<TOrderedMap<ConstKey, Value>> f -> {
-                return f.failedReerr();
+            case EResult.Ok<TOrderedMap<ConstKey, Value>> result -> slots = result.value();
+            case EResult.Failed<TOrderedMap<ConstKey, Value>> result -> {
+                return result.failedReerr();
             }
         }
         var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
         for (var entry : type.fields()) {
             switch (entry.getValue()) {
-                case CompositeField.Held held -> parts.put(entry.getKey(), held.result());
-                case CompositeField.Slot slot ->
+                case CompositeField.Held compositeField -> parts.put(entry.getKey(), compositeField.result());
+                case CompositeField.Slot compositeField ->
                     parts.put(
                             entry.getKey(),
                             EResult.ok(new CodeValue(
@@ -55,17 +55,19 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
         var erb = new Erb(loc);
         for (var entry : type.fields()) {
             switch (entry.getValue()) {
-                case CompositeField.Held held -> {}
-                case CompositeField.Slot slot -> {
+                case CompositeField.Held compositeField -> {}
+                case CompositeField.Slot compositeField -> {
                     var raw = CompositeClassEmitter.slotGet(
                             expected, sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(), externalHostValue);
-                    switch (GenAspectLift.getMaybe(xx, slot.type()).optUnwrap().aspectLiftLift(xx, loc, raw)) {
-                        case EResult.Ok<Value> liftedOk -> out.put(entry.getKey(), liftedOk.value());
-                        case EResult.Failed<Value> f -> {
+                    switch (GenAspectLift.getMaybe(xx, compositeField.type())
+                            .optUnwrap()
+                            .aspectLiftLift(xx, loc, raw)) {
+                        case EResult.Ok<Value> result -> out.put(entry.getKey(), result.value());
+                        case EResult.Failed<Value> result -> {
                             erb.errPush("lift " + type.typeDesc() + ": field '"
                                     + entry.getKey().constKeyToCanonical() + "' of type "
-                                    + slot.type().typeDesc() + " did not lift");
-                            erb.errors().addAll(f.failedErrors());
+                                    + compositeField.type().typeDesc() + " did not lift");
+                            erb.errors().addAll(result.failedErrors());
                         }
                     }
                 }

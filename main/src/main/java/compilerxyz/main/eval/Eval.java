@@ -67,16 +67,16 @@ public final class Eval {
             for (var field : record.fields()) {
                 var fieldKey = field.getKey();
                 switch (field.getValue()) {
-                    case RecordField.Dynamic d ->
+                    case RecordField.Dynamic recordField ->
                         problems.add("field " + fieldKey.constKeyToCanonical()
                                 + " of a record key has no compile-time value");
-                    case RecordField.EvalRes er -> {
-                        switch (er.result()) {
-                            case EResult.Failed<CodeValue> f ->
+                    case RecordField.EvalRes recordField -> {
+                        switch (recordField.result()) {
+                            case EResult.Failed<CodeValue> result ->
                                 problems.add("field " + fieldKey.constKeyToCanonical()
                                         + " of a record key has no compile-time value");
-                            case EResult.Ok<CodeValue> cvOk -> {
-                                var cv = cvOk.value();
+                            case EResult.Ok<CodeValue> result -> {
+                                var cv = result.value();
                                 if (cv.value().optIsNone()) {
                                     problems.add("field " + fieldKey.constKeyToCanonical()
                                             + " of a record key has no compile-time value");
@@ -85,10 +85,11 @@ public final class Eval {
                                             + " of a record key runs code; key fields are constants");
                                 } else {
                                     switch (extractConstKey(xx, cv.value().optUnwrap())) {
-                                        case Result.Ok<ConstKey, String> ok -> entries.put(fieldKey, ok.value());
-                                        case Result.Err<ConstKey, String> err ->
+                                        case Result.Ok<ConstKey, String> resultVariant ->
+                                            entries.put(fieldKey, resultVariant.value());
+                                        case Result.Err<ConstKey, String> resultVariant ->
                                             problems.add("field " + fieldKey.constKeyToCanonical()
-                                                    + " of a record key: " + err.error());
+                                                    + " of a record key: " + resultVariant.error());
                                     }
                                 }
                             }
@@ -105,16 +106,17 @@ public final class Eval {
 
     public static Value constKeyValue(QExprId loc, ConstKey key) {
         return switch (key) {
-            case ConstKey.Str s -> new ValueObjectConst(new TypeStringConst(), s.value());
-            case ConstKey.Int i ->
-                i.value().bitLength() < 64
-                        ? Numerics.constValue(NumericKind.LONG, i.value().longValue())
-                        : Numerics.constValue(NumericKind.ULONG, i.value().longValue());
-            case ConstKey.Bool x -> new ValueObjectConst(new TypeBoolConst(), x.value());
-            case ConstKey.Uniq u -> new ValueObjectConst(new TypeUniqueConst(), u.value());
-            case ConstKey.Record r -> {
+            case ConstKey.Str constKey -> new ValueObjectConst(new TypeStringConst(), constKey.value());
+            case ConstKey.Int constKey ->
+                constKey.value().bitLength() < 64
+                        ? Numerics.constValue(NumericKind.LONG, constKey.value().longValue())
+                        : Numerics.constValue(
+                                NumericKind.ULONG, constKey.value().longValue());
+            case ConstKey.Bool constKey -> new ValueObjectConst(new TypeBoolConst(), constKey.value());
+            case ConstKey.Uniq constKey -> new ValueObjectConst(new TypeUniqueConst(), constKey.value());
+            case ConstKey.Record constKey -> {
                 var fields = new TOrderedMap<ConstKey, RecordField>();
-                for (var e : r.entries()) {
+                for (var e : constKey.entries()) {
                     fields.put(
                             e.key(),
                             new RecordField.EvalRes(EResult.ok(new CodeValue(
@@ -150,9 +152,9 @@ public final class Eval {
             ExprContext xx, QExprId loc, Value value, int count, String what) {
         TList<EResult<CodeValue>> elements;
         switch (recordElements(xx, loc, value, what)) {
-            case EResult.Ok<TList<EResult<CodeValue>>> ok -> elements = ok.value();
-            case EResult.Failed<TList<EResult<CodeValue>>> f -> {
-                return f.failedReerr();
+            case EResult.Ok<TList<EResult<CodeValue>>> result -> elements = result.value();
+            case EResult.Failed<TList<EResult<CodeValue>>> result -> {
+                return result.failedReerr();
             }
         }
         if (elements.size() != count) {
@@ -192,16 +194,16 @@ public final class Eval {
         if (record.optIsNone()) return false;
         for (var field : record.optUnwrap().fields()) {
             switch (field.getValue()) {
-                case RecordField.Dynamic d -> {
+                case RecordField.Dynamic recordField -> {
                     return false;
                 }
-                case RecordField.EvalRes er -> {
-                    switch (er.result()) {
-                        case EResult.Failed<CodeValue> f -> {
+                case RecordField.EvalRes recordField -> {
+                    switch (recordField.result()) {
+                        case EResult.Failed<CodeValue> result -> {
                             return false;
                         }
-                        case EResult.Ok<CodeValue> cvOk -> {
-                            var cv = cvOk.value();
+                        case EResult.Ok<CodeValue> result -> {
+                            var cv = result.value();
                             if (cv.value().optIsNone()) return false;
                             if (!constKeyType(xx, cv.value().optUnwrap().valueType())) return false;
                         }
@@ -243,12 +245,12 @@ public final class Eval {
 
     public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
         switch (cv.value()) {
-            case Opt.Some<Value> v -> {
-                if (isEResult(xx, v.value().valueType())) {
+            case Opt.Some<Value> opt -> {
+                if (isEResult(xx, opt.value().valueType())) {
                     return EResult.err(loc, "An eresult is discarded: match it (ok, errs, mixed)");
                 }
             }
-            case Opt.None<Value> none -> {}
+            case Opt.None<Value> opt -> {}
         }
         return dropValue(xx, loc, cv);
     }

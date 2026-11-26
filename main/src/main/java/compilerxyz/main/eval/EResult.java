@@ -64,8 +64,8 @@ public sealed interface EResult<T> permits EResult.Ok, EResult.Failed {
         var errs = new TList<ExprErr>();
         for (var r : results) {
             switch (r) {
-                case Ok<T> ok -> values.add(ok.value());
-                case Failed<T> failed -> errs.addAll(failed.failedErrors());
+                case Ok<T> result -> values.add(result.value());
+                case Failed<T> result -> errs.addAll(result.failedErrors());
             }
         }
         if (!errs.isEmpty()) return errs(errs);

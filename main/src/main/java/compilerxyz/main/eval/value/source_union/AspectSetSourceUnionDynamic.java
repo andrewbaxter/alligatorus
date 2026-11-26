@@ -29,23 +29,23 @@ public record AspectSetSourceUnionDynamic(TypeSourceUnionDynamic type) implement
             return erb.failed();
         }
         switch (out) {
-            case EResult.Ok<CodeValue> ok -> {}
-            case EResult.Failed<CodeValue> f -> {
+            case EResult.Ok<CodeValue> result -> {}
+            case EResult.Failed<CodeValue> result -> {
                 return out;
             }
         }
         var selfDyn = MustCast.mustCast(ValueDynamic.class, base.value().optUnwrap());
         switch (selfDyn.source()) {
-            case ValueDynamicSource.Slot slot -> {
-                var replacement =
-                        new BindingDynamicBinding(slot.slot(), type.withActiveVariants(newOpt.optUnwrap().active));
-                if (!slot.setter().bindingSetterSet(xx, loc, replacement, false)) {
+            case ValueDynamicSource.Slot valueDynamicSource -> {
+                var replacement = new BindingDynamicBinding(
+                        valueDynamicSource.slot(), type.withActiveVariants(newOpt.optUnwrap().active));
+                if (!valueDynamicSource.setter().bindingSetterSet(xx, loc, replacement, false)) {
                     return EResult.err(loc, "set: union binding is no longer in scope");
                 }
             }
-            case ValueDynamicSource.Field field -> {}
-            case ValueDynamicSource.Reg r -> {}
-            case ValueDynamicSource.Constant c -> {}
+            case ValueDynamicSource.Field valueDynamicSource -> {}
+            case ValueDynamicSource.Reg valueDynamicSource -> {}
+            case ValueDynamicSource.Constant valueDynamicSource -> {}
         }
         return out;
     }

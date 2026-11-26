@@ -33,9 +33,9 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
             var childCv = DynUtil.regToValue(access.code(), child, spec.type());
             Code childDrop;
             switch (dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv)) {
-                case EResult.Ok<Code> ok -> childDrop = ok.value();
-                case EResult.Failed<Code> f -> {
-                    dropErrors.addAll(f.failedErrors());
+                case EResult.Ok<Code> result -> childDrop = result.value();
+                case EResult.Failed<Code> result -> {
+                    dropErrors.addAll(result.failedErrors());
                     continue;
                 }
             }

@@ -44,8 +44,8 @@ public final class InterfaceData {
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static st -> staticSrc = st;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(type.typeDesc() + "::ofBuiltinType: missing static aspect source");
         }
         var methods = new TList<InterfaceMethodData>();

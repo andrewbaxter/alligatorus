@@ -19,16 +19,16 @@ public record AspectTypeRecord(IOrderedMap<ConstKey, AspectType> fieldAspects) i
         for (var entry : record.fields()) {
             RecordField.EvalRes er;
             switch (entry.getValue()) {
-                case RecordField.EvalRes erVal -> er = erVal;
-                case RecordField.Dynamic d ->
+                case RecordField.EvalRes recordField -> er = recordField;
+                case RecordField.Dynamic recordField ->
                     throw new IllegalArgumentException("Record::type_: field '"
                             + entry.getKey().constKeyToCanonical() + "' has no compile-time value");
             }
             var fieldCv =
                     switch (er.result()) {
-                        case EResult.Ok<CodeValue> ok -> ok.value();
-                        case EResult.Failed<CodeValue> f ->
-                            throw new IllegalStateException("Record::type_ field: " + f.failedErrors());
+                        case EResult.Ok<CodeValue> result -> result.value();
+                        case EResult.Failed<CodeValue> result ->
+                            throw new IllegalStateException("Record::type_ field: " + result.failedErrors());
                     };
             var fieldValue = fieldCv.value().optUnwrap();
             var fieldType = fieldAspects.getOpt(entry.getKey()).optUnwrap().aspectTypeType(fieldValue);

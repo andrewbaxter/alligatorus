@@ -161,13 +161,14 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
             Opt<Object> constant =
                     switch (sourceOpt) {
-                        case Opt.None<ValueDynamicSource> none -> Opt.none();
-                        case Opt.Some<ValueDynamicSource> some ->
-                            switch (some.value()) {
-                                case ValueDynamicSource.Constant c -> Opt.some(c.value());
-                                case ValueDynamicSource.Reg r -> Opt.none();
-                                case ValueDynamicSource.Slot slot -> Opt.none();
-                                case ValueDynamicSource.Field field -> Opt.none();
+                        case Opt.None<ValueDynamicSource> opt -> Opt.none();
+                        case Opt.Some<ValueDynamicSource> opt ->
+                            switch (opt.value()) {
+                                case ValueDynamicSource.Constant valueDynamicSource ->
+                                    Opt.some(valueDynamicSource.value());
+                                case ValueDynamicSource.Reg valueDynamicSource -> Opt.none();
+                                case ValueDynamicSource.Slot valueDynamicSource -> Opt.none();
+                                case ValueDynamicSource.Field valueDynamicSource -> Opt.none();
                             };
                     };
             if (constant.optIsNone()) {
@@ -254,8 +255,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftListDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftListDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
@@ -359,9 +360,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var storeDesc = storeDescriptor();
         CodeDynamicReg base;
         switch (DynUtil.materialize(xx, loc, TypeForms.dynamicForm(xx, sourceType), cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> base = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var baseSlot = new BindingId();
@@ -386,9 +387,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         CodeDynamicReg element;
         switch (DynUtil.materialize(
                 xx, loc, elementType, DynUtil.regToValue(eb.code(), sourceElement, sourceElementType))) {
-            case EResult.Ok<CodeDynamicReg> ok -> element = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> element = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var list = b.load(listSlot, storeDesc);
@@ -451,9 +452,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var storeDesc = storeDescriptor();
         CodeDynamicReg base;
         switch (DynUtil.materialize(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> base = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var listSlot = new BindingId();
@@ -489,9 +490,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         CodeDynamicReg element;
         switch (DynUtil.materialize(
                 xx, loc, destElementType, DynUtil.regToValue(eb.code(), sourceElement, elementType))) {
-            case EResult.Ok<CodeDynamicReg> ok -> element = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> element = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         b.insnVoid(
@@ -524,9 +525,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, list.artifactIdCell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, list.elementType)) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactListType(elementArt);
@@ -563,10 +564,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                             var elementT =
                                     switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeListDynamic::finalizer element type: " + f.failedErrors());
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException("TypeListDynamic::finalizer element type: "
+                                                    + result.failedErrors());
                                     };
                             var out = GenLists.listDynamic(xx2, elementT);
                             out.artifactIdCell.set(idValue);

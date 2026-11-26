@@ -128,10 +128,10 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
             return ArtifactSupport.implExportIndependentArtifact(xx, dt.newArtifactIdCell, () -> {
                 var objectArtRes = Exporters.exportType(xx, loc, dt);
                 return switch (objectArtRes) {
-                    case EResult.Ok<Artifact> ok ->
-                        EResult.ok(makeBody.apply(
-                                ArtifactDataSourceObjectNewCodec.toValue(new ArtifactDataSourceObjectNew(ok.value()))));
-                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                    case EResult.Ok<Artifact> result ->
+                        EResult.ok(makeBody.apply(ArtifactDataSourceObjectNewCodec.toValue(
+                                new ArtifactDataSourceObjectNew(result.value()))));
+                    case EResult.Failed<Artifact> result -> result.failedReerr();
                 };
             });
         }
@@ -166,11 +166,11 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, objectArt);
                             var parentVal =
                                     switch (parentAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
                                             throw new IllegalStateException(
                                                     "TypeSourceObjectNewDynamic::finalizer parent object: "
-                                                            + f.failedErrors());
+                                                            + result.failedErrors());
                                     };
                             var dtData = MustCast.mustCast(TypeSourceObjectDynamic.class, parentVal);
                             dtData.newArtifactIdCell.set(idValue);

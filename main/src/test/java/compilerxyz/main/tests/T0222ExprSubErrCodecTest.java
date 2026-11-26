@@ -32,11 +32,12 @@ public final class T0222ExprSubErrCodecTest {
         assertEquals(err.loc(), back.loc());
         assertEquals(2, back.errors().size());
         switch (back.errors().get(0)) {
-            case ExprSubErr.ImportFailed f -> {
-                assertEquals(spec.sourceSpecAbsoluteSpecKey(), f.spec().sourceSpecAbsoluteSpecKey());
-                assertEquals("the module has compile errors", f.reason());
+            case ExprSubErr.ImportFailed exprSubErr -> {
+                assertEquals(spec.sourceSpecAbsoluteSpecKey(), exprSubErr.spec().sourceSpecAbsoluteSpecKey());
+                assertEquals("the module has compile errors", exprSubErr.reason());
             }
-            case ExprSubErr.Opaque o -> throw new AssertionError("expected an import failure, got " + o);
+            case ExprSubErr.Opaque exprSubErr ->
+                throw new AssertionError("expected an import failure, got " + exprSubErr);
         }
         assertEquals("x", back.errors().get(1).exprSubErrMessage());
         assertEquals(

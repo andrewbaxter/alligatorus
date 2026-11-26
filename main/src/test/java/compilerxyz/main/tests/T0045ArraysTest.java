@@ -53,8 +53,8 @@ public final class T0045ArraysTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> resOk = ok;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("compile failed: " + res);
         }
         var logs = resOk.value().logs();
@@ -84,9 +84,9 @@ public final class T0045ArraysTest {
 
     private static Compile.CompileResult compileModules(TMap<String, SourceModule> modules) {
         return switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                throw new AssertionError("compile failed: " + err.error());
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
         };
     }
 
@@ -162,8 +162,8 @@ public final class T0045ArraysTest {
                         e.let("a", e.mb.as(e.v("l"), byteArrayType(e))),
                         logStr(e, e.fld(e.v("a"), "len")))));
         switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compiled");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {}
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> throw new AssertionError("compiled");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {}
         }
     }
 
@@ -187,15 +187,15 @@ public final class T0045ArraysTest {
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
             var out =
                     switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()))) {
-                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> ok.value();
-                        case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                            throw new AssertionError("compile failed: " + err.error());
+                        case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                        case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                            throw new AssertionError("compile failed: " + result.error());
                     };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             dir = switch (ArtifactResolve.artifactResolveDir(
                     cache, out.artifact().optUnwrap())) {
-                case Result.Ok<Dir, String> ok -> ok.value();
-                case Result.Err<Dir, String> err -> throw new AssertionError("not a dir: " + err.error());
+                case Result.Ok<Dir, String> result -> result.value();
+                case Result.Err<Dir, String> result -> throw new AssertionError("not a dir: " + result.error());
             };
         }
         assertArrayEquals(
@@ -310,8 +310,8 @@ public final class T0045ArraysTest {
                         e.let("a", mb.as(e.v("l"), e.call(mb.typesArray(), e.v("canary")))),
                         logStr(e, e.fld(e.v("a"), "len")))));
         switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compiled");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {}
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> throw new AssertionError("compiled");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {}
         }
     }
 }

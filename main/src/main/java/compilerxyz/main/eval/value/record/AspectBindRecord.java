@@ -26,16 +26,16 @@ public record AspectBindRecord(Record type) implements AspectBind {
             var key = entry.getKey();
             var result =
                     switch (entry.getValue()) {
-                        case RecordField.EvalRes er -> er.result();
-                        case RecordField.Dynamic d ->
+                        case RecordField.EvalRes recordField -> recordField.result();
+                        case RecordField.Dynamic recordField ->
                             throw new IllegalStateException("Record::bind: field '" + key.constKeyToCanonical()
                                     + "' of a record value has no value");
                     };
             var fieldCv =
                     switch (result) {
-                        case EResult.Ok<CodeValue> ok -> ok.value();
-                        case EResult.Failed<CodeValue> f ->
-                            throw new IllegalStateException("Record::bind field: " + f.failedErrors());
+                        case EResult.Ok<CodeValue> resultVariant -> resultVariant.value();
+                        case EResult.Failed<CodeValue> resultVariant ->
+                            throw new IllegalStateException("Record::bind field: " + resultVariant.failedErrors());
                     };
             var bindOpt = erb.mustEr(
                     GenAspectBind.get(xx, loc, fieldCv.value().optUnwrap().valueType()));
