@@ -1,0 +1,19 @@
+#!/bin/sh
+# merman-tool from the merman checkout inside the compiler checkout containing the working directory (or
+# $MERMAN_CHECKOUT), rebuilt on demand into <compiler checkout>/.work-merman-target.
+set -e
+root=${MERMAN_CHECKOUT:-}
+if [ -z "$root" ]; then
+  dir=$(pwd -P)
+  while [ "$dir" != / ]; do
+    if [ -f "$dir/merman/tool/Cargo.toml" ]; then root=$dir/merman; break; fi
+    if [ -f "$dir/tool/Cargo.toml" ] && [ -f "$dir/syntaxes/alligatorus.json" ]; then root=$dir; break; fi
+    dir=$(dirname "$dir")
+  done
+fi
+if [ -z "$root" ]; then echo "merman-tool: no merman checkout above $(pwd); set MERMAN_CHECKOUT" >&2; exit 2; fi
+target=$(dirname "$root")/.work-merman-target
+for f in merman_web.js merman_web_bg.wasm; do [ -e "$root/server/static/$f" ] || : > "$root/server/static/$f"; done
+TMPDIR=${TMPDIR:-/mnt/home-dev/r/alligs/allig3/.work/tmp} CARGO_TARGET_DIR=$target \
+  cargo build -q --release -p merman_tool --manifest-path "$root/Cargo.toml" >&2
+exec "$target/release/merman-tool" "$@"
