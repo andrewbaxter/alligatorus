@@ -20,9 +20,7 @@ public final class SourceUnionBuilder {
     }
 
     public Value variant(ConstKey tag, Type typeRef) {
-        if (this.union.set.finished) {
-            throw new IllegalStateException("Cannot add a union variant after its definition set is finished");
-        }
+        this.union.set.requireOpen("add the union variant " + tag.constKeyToCanonical());
         var variantIndex = this.union.variants.size();
         this.union.variants.add(new SourceUnionVariant(tag, typeRef));
         this.union.active.add(variantIndex);

@@ -333,7 +333,7 @@ public final class T0085UnionVariantSetTest {
                 err.loc().expr().optUnwrap(),
                 () -> "error should point at the late variant call; got: " + err);
         assertTrue(
-                err.message().contains("Cannot add a union variant after its definition set is finished"),
+                err.message().contains("Cannot add the union variant \"b\": its definition set is already finished"),
                 () -> "unexpected message: " + err.message());
     }
 }

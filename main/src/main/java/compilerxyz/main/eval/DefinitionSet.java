@@ -16,6 +16,7 @@ import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.CodeLoc;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -96,6 +97,12 @@ public final class DefinitionSet {
         this.objects = new TList<>();
         this.unions = new TList<>();
         this.records = new TList<>();
+    }
+
+    public void requireOpen(String what) {
+        if (finished) {
+            throw new DynPanic("Cannot " + what + ": its definition set is already finished");
+        }
     }
 
     public EResult<DefinitionSetClassLoader> install(ExprContext xx, QExprId loc) {
