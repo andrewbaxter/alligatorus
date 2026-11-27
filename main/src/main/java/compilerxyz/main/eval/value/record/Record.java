@@ -40,6 +40,7 @@ import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -254,6 +255,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldRecord(this));
+        }
+        if (key.equals(GenAspectSet.AspectId)) {
+            return Opt.some(new AspectSetRecord(this));
         }
         if (key.equals(GenAspectDropDynamic.AspectId)) {
             return Opt.some(new AspectDropDynamicRecord(this));

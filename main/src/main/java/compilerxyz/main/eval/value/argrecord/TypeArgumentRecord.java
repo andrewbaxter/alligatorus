@@ -16,6 +16,7 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
@@ -51,6 +52,9 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
         }
         if (key.equals(GenAspectRecord.AspectId)) {
             return Opt.some(new AspectRecordArgumentRecord(this));
+        }
+        if (key.equals(GenAspectSet.AspectId)) {
+            return Opt.some(new AspectSetArgumentRecord(this));
         }
         return Opt.none();
     }
