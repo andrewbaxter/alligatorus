@@ -25,6 +25,7 @@ import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
@@ -216,10 +217,14 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            for (var v : variants) {
-                if (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, v.type))
-                        .optIsNone()) return Opt.none();
-            }
+            var liftable = AspectLiftLookup.nominalLiftable(xx, identity, () -> {
+                for (var v : variants) {
+                    if (AspectLiftLookup.component(xx, TypeForms.registerForm(xx, v.type))
+                            .optIsNone()) return false;
+                }
+                return true;
+            });
+            if (!liftable) return Opt.none();
             return Opt.some(new AspectLiftSourceUnionDynamic(this));
         }
         if (key.equals(identity) || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY)) {

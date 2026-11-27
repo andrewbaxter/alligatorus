@@ -17,6 +17,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
@@ -115,8 +116,8 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            var elementLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType));
-            var errLift = GenAspectLift.getMaybe(xx, GenExprErr.dynamicType());
+            var elementLift = AspectLiftLookup.component(xx, TypeForms.registerForm(xx, elementType));
+            var errLift = AspectLiftLookup.component(xx, GenExprErr.dynamicType());
             if (elementLift.optIsNone() || errLift.optIsNone()) return Opt.none();
             return Opt.some(new AspectLiftEResultDynamic<>(this));
         }

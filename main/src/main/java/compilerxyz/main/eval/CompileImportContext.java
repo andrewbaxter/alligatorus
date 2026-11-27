@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.ArtifactImportScope;
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.aspect.AspectLiftScope;
 import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
 import compilerxyz.main.gen.Binding;
@@ -25,6 +26,7 @@ public final class CompileImportContext {
     private final Counter uniqueCounter = new Counter();
     public final Artifacts artifacts;
     public final ArtifactImportScope artifactImportScope = new ArtifactImportScope();
+    public final AspectLiftScope aspectLiftScope = new AspectLiftScope();
     public final ExecSandboxes execSandboxes;
     final GlobalContext gx;
     public final ImportStateId importState;

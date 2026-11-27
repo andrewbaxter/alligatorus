@@ -17,6 +17,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
@@ -133,7 +134,7 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
+            return switch (AspectLiftLookup.component(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftOptionDynamic<>(this));
                 case Opt.None<AspectLift> opt -> Opt.none();
             };

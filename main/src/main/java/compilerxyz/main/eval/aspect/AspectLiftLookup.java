@@ -4,20 +4,23 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.Unique;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectLift;
-import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.prelude.util.Opt;
+import java.util.function.BooleanSupplier;
 
 public final class AspectLiftLookup {
     private AspectLiftLookup() {}
 
     public static EResult<AspectLift> get(ExprContext xx, QExprId loc, Type type) {
+        var scope = xx.vx.ix.aspectLiftScope;
+        scope.culprit = Opt.none();
         var maybe = GenAspectLift.getMaybe(xx, type);
+        var culprit = scope.culprit;
+        scope.culprit = Opt.none();
         if (maybe.optIsSome()) return EResult.ok(maybe.optUnwrap());
-        return switch (innerCulprit(xx, type)) {
+        return switch (culprit) {
             case Opt.Some<Type> opt ->
                 EResult.err(
                         loc,
@@ -27,25 +30,27 @@ public final class AspectLiftLookup {
         };
     }
 
-    private static Opt<Type> innerCulprit(ExprContext xx, Type type) {
-        var record = GenAspectRecord.getMaybe(xx, type);
-        if (record.optIsSome()) {
-            for (var fieldType : record.optUnwrap().aspectRecordFieldTypes().values()) {
-                var inner = TypeForms.registerForm(xx, fieldType);
-                if (GenAspectLift.getMaybe(xx, inner).optIsNone()) return Opt.some(deepest(xx, inner));
-            }
+    public static Opt<AspectLift> component(ExprContext xx, Type component) {
+        var scope = xx.vx.ix.aspectLiftScope;
+        var outer = scope.culprit;
+        scope.culprit = Opt.none();
+        var lift = GenAspectLift.getMaybe(xx, component);
+        if (lift.optIsSome()) {
+            scope.culprit = outer;
+        } else if (scope.culprit.optIsNone()) {
+            scope.culprit = Opt.some(component);
         }
-        var union = GenAspectUnion.getMaybe(xx, type);
-        if (union.optIsSome()) {
-            for (var variant : union.optUnwrap().aspectUnionVariants()) {
-                var inner = TypeForms.registerForm(xx, variant.type());
-                if (GenAspectLift.getMaybe(xx, inner).optIsNone()) return Opt.some(deepest(xx, inner));
-            }
-        }
-        return Opt.none();
+        return lift;
     }
 
-    private static Type deepest(ExprContext xx, Type type) {
-        return innerCulprit(xx, type).optUnwrapOr(type);
+    public static boolean nominalLiftable(ExprContext xx, Unique identity, BooleanSupplier components) {
+        var inProgress = xx.vx.ix.aspectLiftScope.inProgress;
+        if (inProgress.contains(identity)) return true;
+        inProgress.add(identity);
+        try {
+            return components.getAsBoolean();
+        } finally {
+            inProgress.removeLast();
+        }
     }
 }

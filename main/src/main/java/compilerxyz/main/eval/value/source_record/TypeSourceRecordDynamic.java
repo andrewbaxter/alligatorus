@@ -23,6 +23,7 @@ import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -137,7 +138,9 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         if (key.equals(GenAspectLift.AspectId)) {
             if (composite.optIsNone()) return Opt.none();
             var fields = composite.optUnwrap();
-            if (GenAspectLift.getMaybe(xx, fields).optIsNone()) return Opt.none();
+            var liftable = AspectLiftLookup.nominalLiftable(
+                    xx, identity, () -> AspectLiftLookup.component(xx, fields).optIsSome());
+            if (!liftable) return Opt.none();
             return Opt.some(new AspectLiftSourceRecordDynamic(this, fields));
         }
         return Opt.none();
