@@ -10,7 +10,6 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
-import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -95,32 +94,35 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
         @Override
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
-                ArtifactArrayValue body;
-                try {
-                    body = ArtifactArrayValueCodec.fromValue(data);
-                } catch (Json.DeserializationException e) {
-                    throw new CacheDamaged(
-                            "TypeArrayConst data: failed to parse ArtifactArrayValue: " + e.getMessage());
-                }
-                var erb = new Erb(loc);
-                var elementTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
-                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
-                var hosts = new TList<Object>(body.elements().size());
-                for (var elementArt : body.elements()) {
-                    var element = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, elementArt));
-                    if (element.optIsSome()) hosts.add(element.optUnwrap());
-                }
-                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                var array = Array.newInstance(
-                        JvmSort.hostClass(
-                                JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)),
-                                DynUtil.classLoaderOrCreate(xx.vx.ix, new TList<>())),
-                        hosts.size());
-                for (int i = 0; i < hosts.size(); i++) Array.set(array, i, hosts.get(i));
-                return EResult.ok(array);
-            });
+            ArtifactArrayValue body;
+            try {
+                body = ArtifactArrayValueCodec.fromValue(data);
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeArrayConst data: failed to parse ArtifactArrayValue: " + e.getMessage());
+            }
+            return ArtifactSupport.implImportIndependentData(
+                    xx,
+                    loc,
+                    id,
+                    () -> switch (ArtifactSupport.importArtifact(xx, loc, body.elementType())) {
+                        case EResult.Ok<Object> result ->
+                            EResult.ok(Array.newInstance(
+                                    JvmSort.hostClass(
+                                            JvmSort.descriptor(
+                                                    xx,
+                                                    TypeForms.dynamicForm(
+                                                            xx, MustCast.mustCast(Type.class, result.value()))),
+                                            DynUtil.classLoaderOrCreate(xx.vx.ix, new TList<>())),
+                                    body.elements().size()));
+                        case EResult.Failed<Object> result -> result.failedReerr();
+                    },
+                    (array, erb) -> {
+                        for (int i = 0; i < body.elements().size(); i++) {
+                            var element = erb.mustEr(ArtifactSupport.importArtifact(
+                                    xx, loc, body.elements().get(i)));
+                            if (element.optIsSome()) Array.set(array, i, element.optUnwrap());
+                        }
+                    });
         }
     };
 
@@ -134,23 +136,28 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
         @Override
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
-                ArtifactArrayValuePacked body;
-                try {
-                    body = ArtifactArrayValuePackedCodec.fromValue(data);
-                } catch (Json.DeserializationException e) {
-                    throw new CacheDamaged(
-                            "TypeArrayConst data: failed to parse ArtifactArrayValuePacked: " + e.getMessage());
-                }
-                return switch (ArtifactSupport.importArtifact(xx, loc, body.elementType())) {
-                    case EResult.Ok<Object> result -> {
-                        var elementType = MustCast.mustCast(Type.class, result.value());
-                        yield EResult.ok(JavaDataPack.unpackArray(
-                                JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)), body.data()));
-                    }
-                    case EResult.Failed<Object> result -> result.failedReerr();
-                };
-            });
+            return ArtifactSupport.implImportIndependentData(
+                    xx,
+                    loc,
+                    id,
+                    () -> {
+                        ArtifactArrayValuePacked body;
+                        try {
+                            body = ArtifactArrayValuePackedCodec.fromValue(data);
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
+                                    "TypeArrayConst data: failed to parse ArtifactArrayValuePacked: " + e.getMessage());
+                        }
+                        return switch (ArtifactSupport.importArtifact(xx, loc, body.elementType())) {
+                            case EResult.Ok<Object> result -> {
+                                var elementType = MustCast.mustCast(Type.class, result.value());
+                                yield EResult.ok(JavaDataPack.unpackArray(
+                                        JvmSort.descriptor(xx, TypeForms.dynamicForm(xx, elementType)), body.data()));
+                            }
+                            case EResult.Failed<Object> result -> result.failedReerr();
+                        };
+                    },
+                    (array, erb) -> {});
         }
     };
 

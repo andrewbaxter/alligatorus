@@ -34,9 +34,13 @@ public final class ConstHost {
     private ConstHost() {}
 
     public static <K, V> TOrderedMap<K, V> hostMap(TList<K> keys, TList<V> values) {
-        var out = new TOrderedMap<K, V>(keys.size());
+        var out = ConstHost.<K, V>hostMap(keys.size());
         for (int i = 0; i < keys.size(); i++) out.put(keys.get(i), values.get(i));
         return out;
+    }
+
+    public static <K, V> TOrderedMap<K, V> hostMap(int capacity) {
+        return new TOrderedMap<>(capacity);
     }
 
     public static Opt<JavaDataDescriptor> packedDescriptor(ExprContext xx, Type elementType) {

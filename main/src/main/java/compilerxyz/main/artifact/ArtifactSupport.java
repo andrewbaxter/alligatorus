@@ -13,6 +13,7 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -157,15 +158,31 @@ public final class ArtifactSupport {
         };
     }
 
-    public static EResult<Object> implImportIndependentData(
-            ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, Supplier<EResult<Object>> create) {
+    public static <H> EResult<Object> implImportIndependentData(
+            ExprContext xx,
+            QExprId loc,
+            Opt<ArtifactIdSource> id,
+            Supplier<EResult<H>> create,
+            BiConsumer<H, Erb> fill) {
         if (id.optIsNone()) return EResult.err(loc, "constant container data requires an artifact id to deserialize");
-        var created = create.get();
-        switch (created) {
-            case EResult.Ok<Object> result -> xx.vx.ix.artifactImportScope.dataIds.put(result.value(), id.optUnwrap());
-            case EResult.Failed<Object> result -> {}
+        H host;
+        switch (create.get()) {
+            case EResult.Ok<H> result -> host = result.value();
+            case EResult.Failed<H> result -> {
+                return result.failedReerr();
+            }
         }
-        return created;
+        var scope = xx.vx.ix.artifactImportScope;
+        scope.imported.put(id.optUnwrap(), host);
+        scope.dataIds.put(host, id.optUnwrap());
+        var erb = new Erb(loc);
+        fill.accept(host, erb);
+        if (!erb.errors().isEmpty()) {
+            scope.imported.remove(id.optUnwrap());
+            scope.dataIds.remove(host);
+            return EResult.errs(erb.errors());
+        }
+        return EResult.ok(host);
     }
 
     public static <T> EResult<Object> implImportIndependentArtifact(
