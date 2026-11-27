@@ -681,6 +681,7 @@ public final class Main {
                     return;
                 }
                 Result<Opt<Artifact>, TList<MainError>> built;
+                var out = new StringWriter();
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
                     built = switch (compileRoot(cache, path, importCredentials)) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
@@ -704,36 +705,36 @@ public final class Main {
                             };
                         }
                     };
-                }
-                var out = new StringWriter();
-                try (var w = new JsonWriter(out)) {
-                    w.beginObject();
-                    switch (built) {
-                        case Result.Ok<Opt<Artifact>, TList<MainError>> result -> {
-                            if (result.value().optIsSome()) {
-                                w.name("artifact");
-                                JsonValues.encode(
-                                        w,
-                                        ArtifactJson.encodeArtifact(
-                                                result.value().optUnwrap()));
+                    try (var w = new JsonWriter(out)) {
+                        w.beginObject();
+                        switch (built) {
+                            case Result.Ok<Opt<Artifact>, TList<MainError>> result -> {
+                                if (result.value().optIsSome()) {
+                                    w.name("artifact");
+                                    JsonValues.encode(
+                                            w,
+                                            ArtifactJson.encodeArtifact(
+                                                    result.value().optUnwrap()));
+                                }
                             }
-                        }
-                        case Result.Err<Opt<Artifact>, TList<MainError>> result -> {
-                            w.name("errors").beginArray();
-                            for (var e : result.error()) {
-                                w.beginObject();
-                                if (e.loc().optIsSome()) writeLoc(w, e.loc().optUnwrap());
-                                w.name("messages").beginArray();
-                                for (var m : e.messages()) w.value(m);
+                            case Result.Err<Opt<Artifact>, TList<MainError>> result -> {
+                                w.name("errors").beginArray();
+                                for (var e : result.error()) {
+                                    w.beginObject();
+                                    if (e.loc().optIsSome())
+                                        writeLoc(w, cache, e.loc().optUnwrap());
+                                    w.name("messages").beginArray();
+                                    for (var m : e.messages()) w.value(m);
+                                    w.endArray();
+                                    w.endObject();
+                                }
                                 w.endArray();
-                                w.endObject();
                             }
-                            w.endArray();
                         }
+                        w.endObject();
+                    } catch (IOException e) {
+                        throw new AssertionError("In-memory IO failed", e);
                     }
-                    w.endObject();
-                } catch (IOException e) {
-                    throw new AssertionError("In-memory IO failed", e);
                 }
                 System.out.println(out);
                 switch (built) {
@@ -773,12 +774,22 @@ public final class Main {
         }
     }
 
-    private static void writeLoc(JsonWriter w, QExprId loc) throws IOException {
-        w.name("source").value(loc.source().value());
+    private static void writeLoc(JsonWriter w, CacheReal cache, QExprId loc) throws IOException {
+        var spec = cache.sourcesSpecOf(loc.source());
+        if (spec.optIsNone()) throw new IllegalStateException("error names an unknown source id: " + loc.source());
+        w.name("source")
+                .value(
+                        switch (spec.optUnwrap()) {
+                            case SourceSpecAbsolute.Local sourceSpecAbsolute -> sourceSpecAbsolute.path();
+                            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                                sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
+                            case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
+                                sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
+                        });
         if (loc.expr().optIsSome()) w.name("expr").value(loc.expr().optUnwrap());
         if (loc.site().optIsSome()) {
             w.name("site").beginObject();
-            writeLoc(w, loc.site().optUnwrap());
+            writeLoc(w, cache, loc.site().optUnwrap());
             w.endObject();
         }
     }
