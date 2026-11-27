@@ -61,8 +61,10 @@ public record AspectSetRecord(Record type) implements AspectSet {
             if (outOpt.optIsNone()) continue;
             var out = outOpt.optUnwrap();
             if (out.value().optIsSome()) {
-                erb.errPush("set: assigning field '" + key.constKeyToCanonical() + "' must not yield a value");
-                continue;
+                throw new IllegalStateException("AspectSetRecord: the set aspect of field '"
+                        + key.constKeyToCanonical() + "' ("
+                        + baseField.value().optUnwrap().valueType().typeDesc()
+                        + ") yielded a value");
             }
             codes.add(out.code());
         }
