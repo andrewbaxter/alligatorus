@@ -3,6 +3,8 @@ package compilerxyz.main.eval.value.source_interface;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
+import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.object.ObjectAspectSource;
@@ -75,6 +77,17 @@ public final class InterfaceCell {
             case State.Building stateVariant ->
                 throw new IllegalStateException("InterfaceCell::frozen: interface definition set is not finished");
             case State.Frozen stateVariant -> stateVariant.data();
+        };
+    }
+
+    public EResult<InterfaceData> frozenAt(QExprId loc) {
+        return switch (state) {
+            case State.Building stateVariant ->
+                EResult.err(
+                        loc,
+                        "Interface '" + stateVariant.building().description.optUnwrapOr("(unnamed)")
+                                + "' is used before its definition set is finished: finish that set first");
+            case State.Frozen stateVariant -> EResult.ok(stateVariant.data());
         };
     }
 

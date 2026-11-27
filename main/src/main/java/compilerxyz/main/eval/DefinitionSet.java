@@ -16,6 +16,7 @@ import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.CodeLoc;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -65,6 +66,14 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class DefinitionSet {
+    public sealed interface FinishOutcome {
+        record Done() implements FinishOutcome {}
+
+        record Incomplete(TList<String> problems) implements FinishOutcome {}
+
+        record Failed(TList<ExprErr> errors) implements FinishOutcome {}
+    }
+
     public static Type dynamicType() {
         return GenType.dynamicType();
     }
@@ -88,6 +97,12 @@ public final class DefinitionSet {
         this.objects = new TList<>();
         this.unions = new TList<>();
         this.records = new TList<>();
+    }
+
+    public void requireOpen(String what) {
+        if (finished) {
+            throw new DynPanic("Cannot " + what + ": its definition set is already finished");
+        }
     }
 
     public EResult<DefinitionSetClassLoader> install(ExprContext xx, QExprId loc) {
@@ -245,6 +260,16 @@ public final class DefinitionSet {
                 var r = method.incomplete(objName);
                 if (r.optIsSome()) out.add(r.optUnwrap());
             }
+            for (var impl : obj.interfaceImpls) {
+                var iface = impl.interface_;
+                if (iface.frozenOpt().optIsNone()
+                        && (iface.set.optIsNone()
+                                || !iface.set.optUnwrap().defSetId.equals(defSetId))) {
+                    out.add("Object '" + objName + "' implements interface '"
+                            + iface.description().optUnwrapOr("(unnamed)")
+                            + "' whose definition set is not finished: finish that set first");
+                }
+            }
             if (objectImplements(obj, Value.class) && objectImplements(obj, Type.class)) {
                 out.add("Object '" + objName
                         + "' implements both eval.value and eval.type: a value's type must be distinct from the value");
@@ -291,9 +316,13 @@ public final class DefinitionSet {
         throw new IllegalStateException("DefinitionSet::finish: no unbox for object host descriptor " + dataFieldDesc);
     }
 
-    public Opt<TList<ExprErr>> finish(ExprContext xx) {
+    public FinishOutcome finish(ExprContext xx) {
         if (finished) {
-            return Opt.none();
+            return new FinishOutcome.Done();
+        }
+        var problems = incomplete();
+        if (!problems.isEmpty()) {
+            return new FinishOutcome.Incomplete(problems);
         }
         for (var iface : interfaces) {
             var building = iface.building();
@@ -356,7 +385,7 @@ public final class DefinitionSet {
                 }
             }
         }
-        if (!bodyErrors.isEmpty()) return Opt.some(bodyErrors);
+        if (!bodyErrors.isEmpty()) return new FinishOutcome.Failed(bodyErrors);
         for (var obj : objects) {
             var underlyingType = obj.underlyingType.optUnwrap();
             if (obj.compiledClass.optIsNone()) {
@@ -1107,12 +1136,19 @@ public final class DefinitionSet {
         finished = true;
         var depErrors = new TList<ExprErr>();
         for (var dep : dependencies.values()) {
-            var incompleteDep = dep.incomplete();
-            if (!incompleteDep.isEmpty()) throw new IllegalStateException(String.join("\n", incompleteDep));
-            var r = dep.finish(xx);
-            if (r.optIsSome()) depErrors.addAll(r.optUnwrap());
+            switch (dep.finish(xx)) {
+                case FinishOutcome.Done outcome -> {}
+                case FinishOutcome.Incomplete outcome -> {
+                    var depProblems = new TList<String>();
+                    for (var problem : outcome.problems()) {
+                        depProblems.add("A definition set this one uses, finished with it, is incomplete: " + problem);
+                    }
+                    return new FinishOutcome.Incomplete(depProblems);
+                }
+                case FinishOutcome.Failed outcome -> depErrors.addAll(outcome.errors());
+            }
         }
-        return depErrors.isEmpty() ? Opt.none() : Opt.some(depErrors);
+        return depErrors.isEmpty() ? new FinishOutcome.Done() : new FinishOutcome.Failed(depErrors);
     }
 
     public Opt<DefSetFunctionsEmitter.EmittedFunctions> finishFunctions() {

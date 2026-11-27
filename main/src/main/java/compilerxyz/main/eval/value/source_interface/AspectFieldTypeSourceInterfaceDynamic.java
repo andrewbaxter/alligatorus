@@ -14,8 +14,15 @@ public record AspectFieldTypeSourceInterfaceDynamic(TypeSourceInterfaceDynamic i
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
+        InterfaceData frozen;
+        switch (iface.cell().frozenAt(loc)) {
+            case EResult.Ok<InterfaceData> result -> frozen = result.value();
+            case EResult.Failed<InterfaceData> result -> {
+                return result.failedReerr();
+            }
+        }
         InterfaceMethodData match = null;
-        for (var m : iface.cell().frozen().methods) {
+        for (var m : frozen.methods) {
             if (key.equals(m.key)) {
                 match = m;
                 break;

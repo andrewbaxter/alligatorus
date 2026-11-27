@@ -37,6 +37,7 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.code.TypeCodeDynamic;
 import compilerxyz.main.eval.value.jvm_object.TypeJvmObjectDynamic;
 import compilerxyz.main.eval.value.source_function.ExternalCodec;
+import compilerxyz.main.eval.value.source_interface.InterfaceData;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.gen.GenAspect;
@@ -293,7 +294,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         for (var impl : interfaceImpls) {
             if (destType.typeAspect(xx, impl.interface_.identity).optIsSome()) {
-                var frozen = impl.interface_.frozen();
+                InterfaceData frozen;
+                switch (impl.interface_.frozenAt(loc)) {
+                    case EResult.Ok<InterfaceData> result -> frozen = result.value();
+                    case EResult.Failed<InterfaceData> result -> {
+                        return result.failedReerr();
+                    }
+                }
                 Type resultType = null;
                 if (frozen.builtinType.optIsSome() && !frozen.isAspect) {
                     resultType = frozen.builtinType.optUnwrap();

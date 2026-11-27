@@ -33,8 +33,9 @@ public final class SourceObjectBuilder {
     }
 
     public void impl(Type inner, Opt<String> description) {
+        this.object.set.requireOpen("implement the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         if (this.object.underlyingType.optIsSome()) {
-            throw new IllegalStateException("Object already has an impl");
+            throw new DynPanic("Object already has an impl");
         }
         this.object.underlyingType = Opt.some(inner);
         this.object.description = description;
@@ -42,12 +43,16 @@ public final class SourceObjectBuilder {
 
     public SourceObjectMethodResult func(ConstKey name) {
         var dtData = this.object;
+        dtData.set.requireOpen("add the method " + name.constKeyToCanonical() + " to the object '"
+                + dtData.name.optUnwrapOr("(unnamed)") + "'");
         var method = new SourceDataMethodData(name, "_" + dtData.methods.size());
         dtData.methods.add(method);
-        return new SourceObjectMethodResult(method);
+        return new SourceObjectMethodResult(method, dtData.set);
     }
 
     public void implInterface(InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
+        this.object.set.requireOpen(
+                "implement an interface on the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         var impls = new TOrderedMap<ConstKey, Expr>();
         for (var entry : record.entrySet()) {
             impls.put(entry.getKey(), mustCast(Expr.class, entry.getValue().value()));

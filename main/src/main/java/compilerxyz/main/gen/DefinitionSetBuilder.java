@@ -33,6 +33,7 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public SourceFuncResult func(EvalContext vx, String name) {
+        this.inner.requireOpen("define the function '" + name + "'");
         var data =
                 new SourceFunctionData(name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size());
         this.inner.functions.add(data);
@@ -41,6 +42,7 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public SourceMacroResult constFunc(EvalContext vx, String name) {
+        this.inner.requireOpen("define the const function '" + name + "'");
         var function =
                 new SourceFunctionData(name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size());
         this.inner.functions.add(function);
@@ -50,6 +52,7 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public SourceObjectBuilder object(EvalContext vx, String name) {
+        this.inner.requireOpen("define the object '" + name + "'");
         var identity = DynRuntime.freshUnique(vx);
         var data = new TypeSourceObjectDynamic(
                 this.inner.defSetId,
@@ -63,6 +66,7 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public SourceRecordBuilder record(EvalContext vx, String name) {
+        this.inner.requireOpen("define the record '" + name + "'");
         var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx), name);
         this.inner.records.add(data);
         return new SourceRecordBuilder(data, this.inner);
@@ -70,6 +74,7 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public SourceUnionBuilder union(EvalContext vx) {
+        this.inner.requireOpen("define a union");
         var identity = DynRuntime.freshUnique(vx);
         var data = new TypeSourceUnionDynamic(
                 this.inner, identity, "SourceUnion$" + setNameSuffix() + this.inner.unions.size());
@@ -79,6 +84,7 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public SourceInterfaceResult interface_(EvalContext vx) {
+        this.inner.requireOpen("define an interface");
         var identity = DynRuntime.freshUnique(vx);
         var iface = new InterfaceCell(
                 Opt.some(this.inner),
@@ -86,7 +92,7 @@ public final class DefinitionSetBuilder {
                 "compilerxyz.main.eval.gen.Interface$" + setNameSuffix() + this.inner.interfaces.size(),
                 new InterfaceCell.State.Building(new InterfaceBuilding()));
         this.inner.interfaces.add(iface);
-        return new SourceInterfaceResult(new TypeSourceInterfaceDynamic(iface));
+        return new SourceInterfaceResult(new TypeSourceInterfaceDynamic(iface), this.inner);
     }
 
     private String setNameSuffix() {
@@ -97,13 +103,11 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public void finish(EvalContext vx) throws DynException {
-        var incomplete = this.inner.incomplete();
-        if (!incomplete.isEmpty()) {
-            throw new DynPanic(String.join("\n", incomplete));
-        }
-        var r = this.inner.finish(builderContext(vx));
-        if (r.optIsSome()) {
-            throw new DynException(r.optUnwrap());
+        switch (this.inner.finish(builderContext(vx))) {
+            case DefinitionSet.FinishOutcome.Done outcome -> {}
+            case DefinitionSet.FinishOutcome.Incomplete outcome ->
+                throw new DynPanic(String.join("\n", outcome.problems()));
+            case DefinitionSet.FinishOutcome.Failed outcome -> throw new DynException(outcome.errors());
         }
     }
 
@@ -123,14 +127,14 @@ public final class DefinitionSetBuilder {
         if (recordOpt.optIsSome()) {
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
                 if (GenAspectInitialBind.getMaybe(xx, entry.getValue()).optIsNone()) {
-                    throw new IllegalStateException(what + ": arg record field '"
+                    throw new DynPanic(what + ": arg record field '"
                             + entry.getKey().constKeyToCanonical() + "' type "
                             + entry.getValue().typeDesc()
                             + " cannot be bound dynamically");
                 }
             }
         } else if (GenAspectInitialBind.getMaybe(xx, arg).optIsNone()) {
-            throw new IllegalStateException(what + ": arg type " + arg.typeDesc() + " cannot be bound dynamically");
+            throw new DynPanic(what + ": arg type " + arg.typeDesc() + " cannot be bound dynamically");
         }
     }
 }

@@ -2,9 +2,11 @@ package compilerxyz.main.gen;
 
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.value.source_interface.InterfaceMethodBuilding;
 import compilerxyz.main.eval.value.source_interface.InterfaceMethodData;
@@ -17,15 +19,19 @@ import compilerxyz.prelude.util.Opt;
 public final class SourceInterfaceResult {
     public final TypeSourceInterfaceDynamic type;
 
-    public SourceInterfaceResult(TypeSourceInterfaceDynamic type) {
+    private final DefinitionSet set;
+
+    public SourceInterfaceResult(TypeSourceInterfaceDynamic type, DefinitionSet set) {
         this.type = type;
+        this.set = set;
     }
 
     @BuiltinEvalContext
     public void impl(EvalContext vx, boolean isAspect, Opt<String> description) {
+        this.set.requireOpen("implement an interface");
         var building = this.type.cell().building();
         if (building.implProvided) {
-            throw new IllegalStateException("Interface already has an impl");
+            throw new DynPanic("Interface already has an impl");
         }
         building.implProvided = true;
         building.isAspect = isAspect;
@@ -37,9 +43,10 @@ public final class SourceInterfaceResult {
 
     @BuiltinEvalContext
     public void func(EvalContext vx, ConstKey name, Type arg, Opt<Type> ret, Opt<Type> exceptionType) {
+        this.set.requireOpen("add the method " + name.constKeyToCanonical() + " to an interface");
         var building = this.type.cell().building();
         if (building.implemented) {
-            throw new IllegalStateException("Cannot add method " + name.constKeyToCanonical()
+            throw new DynPanic("Cannot add method " + name.constKeyToCanonical()
                     + " to an interface that has already been implemented");
         }
         var what = "Interface method " + name.constKeyToCanonical();
@@ -52,8 +59,7 @@ public final class SourceInterfaceResult {
                         .aspectRecordFieldTypes()
                         .getOpt(ConstEval.PIPE_SELF_KEY)
                         .optIsSome()) {
-            throw new IllegalStateException(
-                    what + ": arg record field 'self' is reserved for the receiver of a method ref call");
+            throw new DynPanic(what + ": arg record field 'self' is reserved for the receiver of a method ref call");
         }
         building.methods.add(new InterfaceMethodBuilding(
                 name, arg, ret, exceptionType, InterfaceMethodData.deriveDescriptor(builderXx, arg, ret)));
@@ -62,7 +68,7 @@ public final class SourceInterfaceResult {
     public Unique aspectId() {
         var aspectId = this.type.cell().aspectId();
         if (aspectId.optIsNone()) {
-            throw new IllegalStateException("Interface is not an aspect (impl was called with is_aspect false)");
+            throw new DynPanic("Interface is not an aspect (impl was called with is_aspect false)");
         }
         return aspectId.optUnwrap();
     }

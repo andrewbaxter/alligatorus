@@ -4,6 +4,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
@@ -26,16 +27,14 @@ public final class SourceRecordBuilder {
 
     @BuiltinEvalContext
     public void impl(EvalContext vx, Type fields) {
-        if (this.set.finished) {
-            throw new IllegalStateException("Cannot give a record's fields after its definition set is finished");
-        }
+        this.set.requireOpen("give the record '" + this.record.name + "' its fields");
         if (this.record.composite.optIsSome()) {
-            throw new IllegalStateException("Record '" + this.record.name + "' already has its fields");
+            throw new DynPanic("Record '" + this.record.name + "' already has its fields");
         }
         var xx = DefinitionSetBuilder.builderContext(vx);
         var recordAspect = GenAspectRecord.getMaybe(xx, fields);
         if (recordAspect.optIsNone()) {
-            throw new IllegalStateException(
+            throw new DynPanic(
                     "Record '" + this.record.name + "': fields must be a record of types, got " + fields.typeDesc());
         }
         var types = new TOrderedMap<ConstKey, Type>();
