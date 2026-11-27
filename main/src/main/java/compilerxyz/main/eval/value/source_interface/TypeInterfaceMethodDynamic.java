@@ -150,7 +150,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                         + artifactDataDefSetInterfaceMethod.iface());
                     }
                     var cell = InterfaceCell.ofBuiltin(builtinData.optUnwrap());
-                    for (var m : cell.frozen().methods) {
+                    for (var m : builtinData.optUnwrap().methods) {
                         if (m.key.equals(artifactDataDefSetInterfaceMethod.key())) {
                             yield EResult.ok(new TypeInterfaceMethodDynamic(cell, m));
                         }

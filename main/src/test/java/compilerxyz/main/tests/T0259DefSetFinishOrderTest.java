@@ -1,0 +1,132 @@
+package compilerxyz.main.tests;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import compilerxyz.main.langhelp.Compile;
+import compilerxyz.main.syntax.SourceExpr;
+import compilerxyz.main.syntax.SourceModule;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Result;
+import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
+import org.junit.jupiter.api.Test;
+
+public final class T0259DefSetFinishOrderTest {
+    private static TList<SourceExpr> openInterface(TestMbShorthand e) {
+        return TList.of(
+                e.let("da", e.define()),
+                e.let("iface", e.callM0(e.v("da"), "interface")),
+                e.interfaceImpl(e.v("iface")),
+                e.callM(
+                        e.v("iface"),
+                        "func",
+                        e.rec(
+                                e.p("name", e.s("to_string")),
+                                e.p("arg", e.mb.tupleOf()),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))));
+    }
+
+    private static TList<SourceExpr> upper(TestMbShorthand e, String definer) {
+        return TList.of(
+                e.let("upper", e.defObject(e.v(definer), "upper")),
+                e.objectImpl(e.v("upper"), e.mb.typesString()),
+                e.implInterface(
+                        e.v("upper"),
+                        e.fld(e.v("iface"), "type"),
+                        e.p("to_string", e.call(e.fld(e.v("inner"), "toUpperCase"), e.tup()))));
+    }
+
+    private static SourceExpr makeUpper(TestMbShorthand e) {
+        return e.funcImpl(
+                e.v("mk"),
+                e.mb.typesString(),
+                e.retSome(e.fld(e.v("iface"), "type")),
+                e.mb.optNoneType(),
+                e.stage(e.call(e.lower(e.fld(e.v("upper"), "new")), e.v("arg"))));
+    }
+
+    private static Result<Compile.CompileResult, ?> compile(TList<SourceExpr> module) {
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(module));
+        return Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+    }
+
+    private static void assertReported(TList<SourceExpr> module) {
+        var res = compile(module);
+        switch (res) {
+            case Result.Ok<?, ?> result -> throw new AssertionError("expected a compile error; got: " + res);
+            case Result.Err<?, ?> result ->
+                assertFalse(res.toString().contains("uncaught java"), () -> "expected a reported error; got: " + res);
+        }
+    }
+
+    @Test
+    public void test00000ObjectImplementsInterfaceOfOpenSet() {
+        var e = new TestMbShorthand();
+        var module = new TList<SourceExpr>();
+        module.addAll(openInterface(e));
+        module.add(e.let("db", e.define()));
+        module.addAll(upper(e, "db"));
+        module.add(e.finish(e.v("db")));
+        module.add(e.finish(e.v("da")));
+        assertReported(module);
+    }
+
+    @Test
+    public void test00100FunctionCastsToInterfaceOfOpenSet() {
+        var e = new TestMbShorthand();
+        var module = new TList<SourceExpr>();
+        module.addAll(openInterface(e));
+        module.addAll(upper(e, "da"));
+        module.add(e.let("db", e.define()));
+        module.add(e.let("mk", e.defFunc(e.v("db"), "make_upper")));
+        module.add(makeUpper(e));
+        module.add(e.finish(e.v("db")));
+        module.add(e.finish(e.v("da")));
+        assertReported(module);
+    }
+
+    @Test
+    public void test00200FunctionUsesMethodOfInterfaceOfOpenSet() {
+        var e = new TestMbShorthand();
+        var module = new TList<SourceExpr>();
+        module.addAll(openInterface(e));
+        module.add(e.let("db", e.define()));
+        module.add(e.let("show", e.defFunc(e.v("db"), "show")));
+        module.add(e.funcImpl(
+                e.v("show"),
+                e.fld(e.v("iface"), "type"),
+                e.retSome(e.mb.typesString()),
+                e.mb.optNoneType(),
+                e.stage(e.call(e.fld(e.lower(e.fld(e.v("iface"), "type")), "to_string"), e.tup(e.v("arg"))))));
+        module.add(e.finish(e.v("db")));
+        module.add(e.finish(e.v("da")));
+        assertReported(module);
+    }
+
+    @Test
+    public void test00300FunctionJoinsOpenSet() {
+        var e = new TestMbShorthand();
+        var lib = new TList<SourceExpr>();
+        lib.addAll(openInterface(e));
+        lib.addAll(upper(e, "da"));
+        lib.add(e.let("mk", e.defFunc(e.v("da"), "make_upper")));
+        lib.add(makeUpper(e));
+        lib.add(e.finish(e.v("da")));
+        lib.add(e.ret(e.rec(e.p("make_upper", e.fld(e.v("mk"), "func")), e.p("iface_t", e.fld(e.v("iface"), "type")))));
+        var res = compile(TList.of(
+                e.let("lib", e.lower(e.seq(lib.toArray(SourceExpr[]::new)))),
+                e.call(
+                        e.mb.log(),
+                        e.call(
+                                e.fld(e.v("lib"), "iface_t", "to_string"),
+                                e.tup(e.call(e.fld(e.v("lib"), "make_upper"), e.s("hello")))))));
+        switch (res) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals("HELLO", result.value().logs().get(0).message());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
+        }
+    }
+}
