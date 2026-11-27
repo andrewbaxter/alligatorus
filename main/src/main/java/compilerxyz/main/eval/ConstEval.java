@@ -1753,10 +1753,18 @@ public final class ConstEval {
                         parentState,
                         Opt.some(new TypeStringConst()),
                         Opt.some(overrideLoc));
-                var finishErrors = overrideSet.finish(builderXx);
-                if (finishErrors.optIsSome()) {
-                    erb.errors().addAll(finishErrors.optUnwrap());
-                    return EResult.errs(erb.errors());
+                switch (overrideSet.finish(builderXx)) {
+                    case DefinitionSet.FinishOutcome.Done outcome -> {}
+                    case DefinitionSet.FinishOutcome.Incomplete outcome -> {
+                        for (var problem : outcome.problems()) {
+                            erb.errors().add(ExprErr.opaque(overrideLoc, problem));
+                        }
+                        return EResult.errs(erb.errors());
+                    }
+                    case DefinitionSet.FinishOutcome.Failed outcome -> {
+                        erb.errors().addAll(outcome.errors());
+                        return EResult.errs(erb.errors());
+                    }
                 }
                 declaringIx.gx.importOverrides.importOverridesRegister(
                         nextState, new ImportOverride(parentState, overrideSet, overrideFunction));

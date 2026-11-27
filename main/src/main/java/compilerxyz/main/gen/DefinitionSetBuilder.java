@@ -97,13 +97,11 @@ public final class DefinitionSetBuilder {
 
     @BuiltinEvalContext
     public void finish(EvalContext vx) throws DynException {
-        var incomplete = this.inner.incomplete();
-        if (!incomplete.isEmpty()) {
-            throw new DynPanic(String.join("\n", incomplete));
-        }
-        var r = this.inner.finish(builderContext(vx));
-        if (r.optIsSome()) {
-            throw new DynException(r.optUnwrap());
+        switch (this.inner.finish(builderContext(vx))) {
+            case DefinitionSet.FinishOutcome.Done outcome -> {}
+            case DefinitionSet.FinishOutcome.Incomplete outcome ->
+                throw new DynPanic(String.join("\n", outcome.problems()));
+            case DefinitionSet.FinishOutcome.Failed outcome -> throw new DynException(outcome.errors());
         }
     }
 

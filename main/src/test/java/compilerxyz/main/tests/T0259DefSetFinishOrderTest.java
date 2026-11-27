@@ -107,6 +107,33 @@ public final class T0259DefSetFinishOrderTest {
     }
 
     @Test
+    public void test00250FunctionUsesObjectOfIncompleteOpenSet() {
+        var e = new TestMbShorthand();
+        var module = new TList<SourceExpr>();
+        module.add(e.let("da", e.define()));
+        module.add(e.let("box", e.defObject(e.v("da"), "box")));
+        module.add(e.objectImpl(e.v("box"), e.mb.typesString()));
+        module.add(e.let("later", e.defFunc(e.v("da"), "later")));
+        module.add(e.let("db", e.define()));
+        module.add(e.let("mk", e.defFunc(e.v("db"), "make_box")));
+        module.add(e.funcImpl(
+                e.v("mk"),
+                e.mb.typesString(),
+                e.retSome(e.fld(e.v("box"), "type")),
+                e.mb.optNoneType(),
+                e.stage(e.call(e.lower(e.fld(e.v("box"), "new")), e.v("arg")))));
+        module.add(e.finish(e.v("db")));
+        module.add(e.funcImpl(
+                e.v("later"),
+                e.mb.typesString(),
+                e.retSome(e.mb.typesString()),
+                e.mb.optNoneType(),
+                e.stage(e.v("arg"))));
+        module.add(e.finish(e.v("da")));
+        assertReported(module);
+    }
+
+    @Test
     public void test00300FunctionJoinsOpenSet() {
         var e = new TestMbShorthand();
         var lib = new TList<SourceExpr>();
