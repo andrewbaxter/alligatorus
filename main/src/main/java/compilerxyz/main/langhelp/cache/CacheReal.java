@@ -51,7 +51,6 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -68,9 +67,10 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 128;
+    private static final int SCHEMA_VERSION = 129;
 
     private final Connection conn;
     private final Path remoteDir;
@@ -161,9 +161,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         remoteDir = dir.resolve("remote");
         partialDir = dir.resolve("partial");
         try {
-            Class.forName("org.sqlite.JDBC");
             Files.createDirectories(dir);
-            conn = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("cache.sqlite"));
+            var config = new SQLiteConfig();
+            config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+            conn = config.createConnection("jdbc:sqlite:" + dir.resolve("cache.sqlite"));
             conn.setAutoCommit(true);
             try (var st = conn.createStatement()) {
                 st.execute("PRAGMA journal_mode=WAL");
@@ -178,7 +179,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             createTablesLocked();
             Files.createDirectories(remoteDir);
             Files.createDirectories(partialDir);
-        } catch (ClassNotFoundException | SQLException | IOException e) {
+        } catch (SQLException | IOException e) {
             throw new RuntimeException("CacheReal: failed to open cache database", e);
         }
     }
@@ -1149,8 +1150,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     + " -> "
                     + logTime(product.res().endMs())
                     + " (" + (product.res().endMs() - product.res().startMs()) + " ms)");
-            slot.value = Opt.some(product.res());
-            slot.deps = product.deps();
             TMap<ArtifactIdSource, String> artifacts;
             synchronized (this) {
                 artifacts = pendingArtifacts.getOpt(id).optUnwrapOr(new TMap<>());
@@ -1160,6 +1159,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 try {
                     conn.setAutoCommit(false);
                     try {
+                        var stored = compilesGetStored(id);
+                        if (stored.optIsSome()) {
+                            conn.commit();
+                            slot.value = stored;
+                            return stored.optUnwrap();
+                        }
                         switch (product.res().result()) {
                             case CompileResResult.Err compileResResult -> {}
                             case CompileResResult.Ok compileResResult -> {
@@ -1261,6 +1266,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                     throw new RuntimeException("CacheReal.flush", e);
                 }
             }
+            slot.value = Opt.some(product.res());
+            slot.deps = product.deps();
             return slot.value.optUnwrap();
         } finally {
             slot.lock.unlock();
