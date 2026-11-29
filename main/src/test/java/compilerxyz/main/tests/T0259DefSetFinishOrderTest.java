@@ -133,7 +133,9 @@ public final class T0259DefSetFinishOrderTest {
         assertReported(module);
     }
 
-    private static TList<SourceExpr> secondSetOpen(TestMbShorthand e) {
+    @Test
+    public void test00260SecondOpenSetIsReported() {
+        var e = new TestMbShorthand();
         var module = new TList<SourceExpr>();
         module.addAll(openInterface(e));
         module.add(e.let("box", e.defObject(e.v("da"), "box")));
@@ -147,13 +149,6 @@ public final class T0259DefSetFinishOrderTest {
                 e.mb.optNoneType(),
                 e.stage(e.call(e.lower(e.fld(e.v("box"), "new")), e.v("arg")))));
         module.add(e.finish(e.v("db")));
-        return module;
-    }
-
-    @Test
-    public void test00260SecondOpenSetIsReported() {
-        var e = new TestMbShorthand();
-        var module = secondSetOpen(e);
         module.add(e.finish(e.v("da")));
         assertReported(module);
     }
@@ -183,10 +178,31 @@ public final class T0259DefSetFinishOrderTest {
         }
     }
 
+    private static TList<SourceExpr> finishedSet(TestMbShorthand e) {
+        var module = new TList<SourceExpr>();
+        module.addAll(openInterface(e));
+        module.add(e.let("box", e.defObject(e.v("da"), "box")));
+        module.add(e.objectImpl(e.v("box"), e.mb.typesString()));
+        module.add(e.finish(e.v("da")));
+        return module;
+    }
+
     @Test
-    public void test00270InterfaceMethodAfterImplicitFinish() {
+    public void test00268FinishedSetCompiles() {
         var e = new TestMbShorthand();
-        var module = secondSetOpen(e);
+        var module = finishedSet(e);
+        module.add(e.call(e.mb.log(), e.s("done")));
+        switch (compile(module)) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals("done", result.value().logs().get(0).message());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
+        }
+    }
+
+    @Test
+    public void test00270InterfaceMethodAfterFinish() {
+        var e = new TestMbShorthand();
+        var module = finishedSet(e);
         module.add(e.callM(
                 e.v("iface"),
                 "func",
@@ -199,9 +215,9 @@ public final class T0259DefSetFinishOrderTest {
     }
 
     @Test
-    public void test00280FunctionAfterImplicitFinish() {
+    public void test00280FunctionAfterFinish() {
         var e = new TestMbShorthand();
-        var module = secondSetOpen(e);
+        var module = finishedSet(e);
         module.add(e.let("late", e.defFunc(e.v("da"), "late")));
         module.add(e.funcImpl(
                 e.v("late"),
@@ -213,9 +229,9 @@ public final class T0259DefSetFinishOrderTest {
     }
 
     @Test
-    public void test00290ObjectMethodAfterImplicitFinish() {
+    public void test00290ObjectMethodAfterFinish() {
         var e = new TestMbShorthand();
-        var module = secondSetOpen(e);
+        var module = finishedSet(e);
         module.add(e.callM(e.v("box"), "func", e.s("late")));
         assertReported(module);
     }
