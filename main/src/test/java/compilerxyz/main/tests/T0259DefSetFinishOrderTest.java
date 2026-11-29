@@ -324,4 +324,43 @@ public final class T0259DefSetFinishOrderTest {
                         e.ret(e.rec(e.p("new_box", e.fld(e.v("box"), "new"))))),
                 e.let("b", e.call(e.fld(e.v("lib"), "new_box"), e.s("a"))));
     }
+
+    @Test
+    public void test00500DefinitionBuilderTypesAreNamed() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var functions = e.listNew(mb.builtin("types", "definition_function"));
+        var records = e.listNew(mb.builtin("types", "definition_record"));
+        var unions = e.listNew(mb.builtin("types", "definition_union"));
+        var module = TList.of(
+                e.let(
+                        "lib",
+                        e.lower(e.seq(
+                                e.let("da", e.define()),
+                                e.let("functions", functions),
+                                e.let("records", records),
+                                e.let("unions", unions),
+                                e.push(e.v("functions"), e.defFunc(e.v("da"), "echo")),
+                                e.push(e.v("records"), e.callM(e.v("da"), "record", e.s("r"))),
+                                e.push(e.v("unions"), e.callM0(e.v("da"), "union")),
+                                e.let("echo", e.callM(e.v("functions"), "get", e.n(0))),
+                                e.funcImpl(
+                                        e.v("echo"),
+                                        mb.typesString(),
+                                        e.retSome(mb.typesString()),
+                                        mb.optNoneType(),
+                                        e.stage(e.v("arg"))),
+                                e.callM(
+                                        e.callM(e.v("records"), "get", e.n(0)),
+                                        "impl",
+                                        e.rec(e.p("x", mb.typesString()))),
+                                e.finish(e.v("da")),
+                                e.ret(e.rec(e.p("echo", e.fld(e.v("echo"), "func"))))))),
+                e.call(mb.log(), e.call(e.fld(e.v("lib"), "echo"), e.s("hello"))));
+        switch (compile(module)) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals("hello", result.value().logs().get(0).message());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
+        }
+    }
 }

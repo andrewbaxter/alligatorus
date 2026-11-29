@@ -8,9 +8,11 @@ import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source_function.TypeSourceFunctionConst;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinFull(uniqueId = 6344L)
+@BuiltinPath("types.definition_function")
 public final class SourceFuncResult {
     private final TypeSourceFunctionConst function;
 

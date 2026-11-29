@@ -9,10 +9,12 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TOrderedMap;
 
 @BuiltinFull(uniqueId = 6564L)
+@BuiltinPath("types.definition_record")
 public final class SourceRecordBuilder {
     private final TypeSourceRecordDynamic record;
     private final DefinitionSet set;

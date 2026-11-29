@@ -7,8 +7,10 @@ import compilerxyz.main.eval.value.source_union.SourceUnionVariant;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.source_union_new.TypeSourceUnionNewDynamic;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinPath;
 
 @BuiltinFull(uniqueId = 6349L)
+@BuiltinPath("types.definition_union")
 public final class SourceUnionBuilder {
     private final TypeSourceUnionDynamic union;
 
