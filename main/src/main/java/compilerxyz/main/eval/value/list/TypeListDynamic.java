@@ -72,6 +72,8 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import java.nio.ByteBuffer;
+import java.util.Base64;
 import java.util.function.Function;
 import org.objectweb.asm.Opcodes;
 
@@ -196,12 +198,45 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     }
 
     public boolean elementsEncodable(ExprContext xx) {
-        return JavaConstArray.encodable(elementDescriptor(xx));
+        var element = elementDescriptor(xx);
+        if (element.equals(JvmConstants.DESC_STRING)) return true;
+        return switch (element.value()) {
+            case "Z", "B", "S", "I", "J", "F", "D" -> true;
+            default -> false;
+        };
     }
 
     public JavaBytecodeReg emitNewConst(ExprContext xx, JavaBytecodeBuilder b, TList<Object> values) {
         var elementDesc = elementDescriptor(xx);
-        var array = b.constArray(elementDesc, JavaConstArray.encode(elementDesc, values));
+        var encoder = Base64.getEncoder();
+        int n = values.size();
+        String encoded;
+        if (elementDesc.equals(JvmConstants.DESC_STRING)) {
+            var lengths = ByteBuffer.allocate(n * Integer.BYTES);
+            var text = new StringBuilder();
+            for (var v : values) {
+                var str = MustCast.mustCast(String.class, v);
+                lengths.putInt(str.length());
+                text.append(str);
+            }
+            encoded = encoder.encodeToString(lengths.array()) + JavaConstArray.STRING_SEPARATOR + text;
+        } else {
+            var buf = ByteBuffer.allocate(n * elementDesc.packedWidth());
+            for (var v : values) {
+                switch (elementDesc.value()) {
+                    case "Z" -> buf.put((byte) (MustCast.mustCast(Boolean.class, v) ? 1 : 0));
+                    case "B" -> buf.put(MustCast.mustCast(Number.class, v).byteValue());
+                    case "S" -> buf.putShort(MustCast.mustCast(Number.class, v).shortValue());
+                    case "I" -> buf.putInt(MustCast.mustCast(Number.class, v).intValue());
+                    case "J" -> buf.putLong(MustCast.mustCast(Number.class, v).longValue());
+                    case "F" -> buf.putFloat(MustCast.mustCast(Number.class, v).floatValue());
+                    case "D" -> buf.putDouble(MustCast.mustCast(Number.class, v).doubleValue());
+                    default -> throw new IllegalStateException("no constant array encoding for " + elementDesc);
+                }
+            }
+            encoded = encoder.encodeToString(buf.array());
+        }
+        var array = b.constArray(elementDesc, encoded);
         if (boxedStore) {
             return b.invokeStatic(
                     storeName,
@@ -216,10 +251,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 b.arrayClone(array));
     }
 
-    public JavaBytecodeReg emitStoreCopy(JavaBytecodeBuilder b, JavaBytecodeReg store) {
-        return b.invokeVirtual(storeName, "copy", JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of()), store);
-    }
-
     TMap<ConstKey, Type> methodTypes(ExprContext xx) {
         var m = new TMap<ConstKey, Type>();
         m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
@@ -230,10 +261,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             m.put(new ConstKey.Str("join"), new TypeListJoinDynamic(elementType));
         }
         return m;
-    }
-
-    boolean fieldIsReading(ConstKey key) {
-        return key.equals(LEN_KEY) || key.equals(GET_KEY) || key.equals(ITER_KEY);
     }
 
     static final ConstKey GET_KEY = new ConstKey.Str("get");

@@ -7,7 +7,6 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.main.gen.GenAspectField;
@@ -19,11 +18,7 @@ public record AspectFieldListConst<T extends Type>(TypeListConst<T> type) implem
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var erb = new Erb(loc);
         var dynamic = GenLists.listDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
-        var shared = ConstHost.packedDescriptor(xx, type.elementType).optIsSome() && dynamic.fieldIsReading(key);
-        var dynOpt = erb.mustEr(
-                shared
-                        ? new ConvertListConst<>(type).convertToDynamicShared(xx, loc, self)
-                        : type.dynamicCv(xx, loc, self));
+        var dynOpt = erb.mustEr(type.dynamicCv(xx, loc, self));
         if (dynOpt.optIsNone()) return erb.failed();
         var fieldOpt = erb.mustEr(GenAspectField.get(xx, loc, dynamic));
         if (fieldOpt.optIsNone()) return erb.failed();

@@ -187,7 +187,7 @@ public record JavaDataDescriptor(String value) {
         };
     }
 
-    int packedWidth() {
+    public int packedWidth() {
         return switch (sortChar()) {
             case 'D', 'J' -> 8;
             case 'F', 'I' -> 4;

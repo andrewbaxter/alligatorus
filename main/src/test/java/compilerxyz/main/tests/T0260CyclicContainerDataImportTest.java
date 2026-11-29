@@ -52,6 +52,17 @@ public final class T0260CyclicContainerDataImportTest {
         return e.lower(mb.seq(body));
     }
 
+    private static SourceExpr lib(TestMbShorthand e, SourceExpr result) {
+        var nodeType = e.fld(e.v("defs"), "node");
+        return e.lower(e.seq(
+                e.let("defs", e.mb.importExpr(e.s("defs"))),
+                e.let("members", e.mb.as(e.listNew(nodeType), e.listType(nodeType))),
+                e.let("g", e.mb.as(e.rec(e.p("members", e.v("members"))), e.fld(e.v("defs"), "group"))),
+                e.push(e.v("members"), e.mb.as(e.rec(e.p("name", e.dstr("a")), e.p("group", e.v("g"))), nodeType)),
+                e.push(e.v("members"), e.mb.as(e.rec(e.p("name", e.dstr("b")), e.p("group", e.v("g"))), nodeType)),
+                e.ret(result)));
+    }
+
     private static TMap<String, SourceModule> modules(
             TestMbShorthand e, SourceExpr defs, SourceExpr lib, SourceExpr group) {
         var modules = new TMap<String, SourceModule>();
@@ -75,17 +86,23 @@ public final class T0260CyclicContainerDataImportTest {
     @Test
     public void test00000ListReachableFromItsOwnElementsImports() {
         var e = new TestMbShorthand();
-        var nodeType = e.fld(e.v("defs"), "node");
-        var lib = e.lower(e.seq(
-                e.let("defs", e.mb.importExpr(e.s("defs"))),
-                e.let("members", e.mb.as(e.listNew(nodeType), e.listType(nodeType))),
-                e.let("g", e.mb.as(e.rec(e.p("members", e.v("members"))), e.fld(e.v("defs"), "group"))),
-                e.push(e.v("members"), e.mb.as(e.rec(e.p("name", e.dstr("a")), e.p("group", e.v("g"))), nodeType)),
-                e.push(e.v("members"), e.mb.as(e.rec(e.p("name", e.dstr("b")), e.p("group", e.v("g"))), nodeType)),
-                e.ret(e.call(e.fld(e.v("defs"), "holder_new"), e.rec(e.p("g", e.v("g")))))));
         var group = e.callM(e.v("lib"), "group", e.tup());
         assertIterableEquals(
-                TList.of("2", "a", "2", "b", "2"), messages(compileOk(modules(e, defs(e, TList.of()), lib, group))));
+                TList.of("2", "a", "2", "b", "2"),
+                messages(compileOk(modules(
+                        e,
+                        defs(e, TList.of()),
+                        lib(e, e.call(e.fld(e.v("defs"), "holder_new"), e.rec(e.p("g", e.v("g"))))),
+                        group))));
+    }
+
+    @Test
+    public void test00100MutuallyRecursiveRecordsLiftAtTheModuleRoot() {
+        var e = new TestMbShorthand();
+        var group = e.fld(e.v("lib"), "g");
+        assertIterableEquals(
+                TList.of("2", "a", "2", "b", "2"),
+                messages(compileOk(modules(e, defs(e, TList.of()), lib(e, e.rec(e.p("g", e.v("g")))), group))));
     }
 
     @Test
