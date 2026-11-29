@@ -117,7 +117,12 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "define", scopeId = 5002L)
     @BuiltinEvalContext
     public static DefinitionSetBuilder define(EvalContext vx) {
-        return new DefinitionSetBuilder(new DefinitionSet(vx.ix.defSetIdNext()));
+        if (vx.ix.definitionSetOpen.optIsSome() && !vx.ix.definitionSetOpen.optUnwrap().finished) {
+            throw new DynPanic("Cannot open a definition set while another one is open: finish that one first");
+        }
+        var set = new DefinitionSet(vx.ix.defSetIdNext());
+        vx.ix.definitionSetOpen = Opt.some(set);
+        return new DefinitionSetBuilder(set);
     }
 
     @BuiltinPath(value = "types.record", scopeId = 5042L)

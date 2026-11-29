@@ -94,23 +94,18 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                 + data.name.optUnwrapOr("(unnamed)")
                                 + "' is not attached to a definition set");
             }
-            if (!set.finished) {
-                return EResult.err(
-                        loc,
-                        "Function '" + data.name.optUnwrapOr("(unnamed)")
-                                + "' cannot be exported: its definition set has not been finished (d.finish())");
-            }
-            if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
-                throw new AssertionError(
-                        "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
-            }
-            var argType = data.argType.optUnwrap();
-            var retType = data.retType;
-            var exceptionType = data.exceptionType;
-            var compiledClass = data.compiledClass.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
+                    throw new AssertionError(
+                            "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
+                }
+                var argType = data.argType.optUnwrap();
+                var retType = data.retType;
+                var exceptionType = data.exceptionType;
+                var compiledClass = data.compiledClass.optUnwrap();
                 var classArt =
                         erb.mustEr(ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
                 var argArt = erb.mustEr(Exporters.exportType(xx, loc, argType));

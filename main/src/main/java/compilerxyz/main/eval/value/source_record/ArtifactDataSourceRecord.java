@@ -6,5 +6,6 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.safejson.SafeJsonSerializable;
 import compilerxyz.prelude.util.TOrderedMap;
 
-public record ArtifactDataSourceRecord(Unique identity, String name, TOrderedMap<ConstKey, Artifact> fields)
+public record ArtifactDataSourceRecord(
+        Artifact defSet, Unique identity, String name, TOrderedMap<ConstKey, Artifact> fields)
         implements SafeJsonSerializable {}

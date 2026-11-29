@@ -31,6 +31,7 @@ public final class CompileImportContext {
     final GlobalContext gx;
     public final ImportStateId importState;
     final TSet<DefSetId> installedDefSets = new TSet<>();
+    public Opt<DefinitionSet> definitionSetOpen = Opt.none();
 
     public final SourceId sourceId;
     public final SourceSpecAbsolute currentSpec;

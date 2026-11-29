@@ -128,17 +128,11 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                 return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataDefSetInterfaceCodec.toValue(body))));
             }
             var set = cell.set.optUnwrap();
-            var frozenOpt = cell.frozenOpt();
-            if (frozenOpt.optIsNone()) {
-                return EResult.err(
-                        loc,
-                        "TypeSourceInterfaceDynamic::export: interface '"
-                                + cell.description().optUnwrapOr("(unnamed)") + "' definition set is not finished");
-            }
-            var frozen = frozenOpt.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                var frozen = cell.frozen();
                 var methodsOut = new TList<Artifact>();
                 for (var m : frozen.methods) {
                     var mArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeInterfaceMethodDynamic(cell, m)));

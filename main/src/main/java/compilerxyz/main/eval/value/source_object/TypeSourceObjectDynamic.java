@@ -370,20 +370,15 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 + dt.name.optUnwrapOr("(unnamed)")
                                 + "' is not attached to a definition set");
             }
-            if (!set.finished) {
-                return EResult.err(
-                        loc,
-                        "Object '" + dt.name.optUnwrapOr("(unnamed)")
-                                + "' cannot be exported: its definition set has not been finished (d.finish())");
-            }
-            if (dt.underlyingType.optIsNone() || dt.compiledClass.optIsNone()) {
-                throw new AssertionError(
-                        "object '" + dt.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
-            }
-            var underlyingFinal = dt.underlyingType.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, dt.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                if (dt.underlyingType.optIsNone() || dt.compiledClass.optIsNone()) {
+                    throw new AssertionError(
+                            "object '" + dt.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
+                }
+                var underlyingFinal = dt.underlyingType.optUnwrap();
                 var underlyingArt = erb.mustEr(Exporters.exportType(xx, loc, underlyingFinal));
                 var methods = new TList<ArtifactDataDefSetMethod>();
                 for (var m : dt.methods) {

@@ -11,6 +11,7 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
@@ -68,12 +69,11 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
     public final String name;
     public Opt<TypeCompositeDynamic> composite = Opt.none();
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
-    public boolean definitionSetFinished;
+    public Opt<DefinitionSet> set = Opt.none();
 
-    public TypeSourceRecordDynamic(Unique identity, String name, boolean definitionSetFinished) {
+    public TypeSourceRecordDynamic(Unique identity, String name) {
         this.identity = identity;
         this.name = name;
-        this.definitionSetFinished = definitionSetFinished;
     }
 
     public static TypeCompositeDynamic compositeOfFields(TOrderedMap<ConstKey, Type> fields) {
@@ -188,17 +188,14 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var record = MustCast.mustCast(TypeSourceRecordDynamic.class, self);
-            if (!record.definitionSetFinished) {
-                return EResult.err(
-                        loc,
-                        "Record '" + record.name
-                                + "' cannot be exported: its definition set has not been finished (d.finish())");
-            }
             if (record.composite.optIsNone()) {
                 return EResult.err(loc, "record '" + record.name + "' cannot be exported: its fields were never given");
             }
             return ArtifactSupport.implExportIndependentArtifact(xx, record.artifactIdCell, () -> {
                 var erb = new Erb(loc);
+                var defSetArt =
+                        erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, record.set.optUnwrap()));
+                if (defSetArt.optIsNone()) return erb.failed();
                 var fields = new TOrderedMap<ConstKey, Artifact>();
                 for (var entry : record.composite.optUnwrap().fields()) {
                     var art =
@@ -206,7 +203,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                     if (art.optIsSome()) fields.put(entry.getKey(), art.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                var body = new ArtifactDataSourceRecord(record.identity, record.name, fields);
+                var body = new ArtifactDataSourceRecord(defSetArt.optUnwrap(), record.identity, record.name, fields);
                 return EResult.ok(makeBody.apply(ArtifactDataSourceRecordCodec.toValue(body)));
             });
         }
@@ -234,11 +231,22 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                         return new Result.Ok<>(body);
                     },
                     (body) -> {
-                        var record = new TypeSourceRecordDynamic(body.identity(), body.name(), true);
+                        var record = new TypeSourceRecordDynamic(body.identity(), body.name());
                         record.artifactIdCell.set(idValue);
                         var deps = new TList<Artifact>();
+                        deps.add(body.defSet());
                         deps.addAll(body.fields().values());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
+                            record.set = Opt.some(MustCast.mustCast(
+                                    DefinitionSet.class,
+                                    switch (ArtifactSupport.independentFinalizeImportArtifact(
+                                            xx2, loc2, body.defSet())) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceRecordDynamic::finalizer defSet artifact: "
+                                                            + result.failedErrors());
+                                    }));
                             var fields = new TOrderedMap<ConstKey, Type>();
                             for (var entry : body.fields().entrySet()) {
                                 fields.put(

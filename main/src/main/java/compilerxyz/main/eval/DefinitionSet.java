@@ -1134,22 +1134,7 @@ public final class DefinitionSet {
         }
         finishFunctions();
         finished = true;
-        for (var record : records) record.definitionSetFinished = true;
-        var depErrors = new TList<ExprErr>();
-        for (var dep : dependencies.values()) {
-            switch (dep.finish(xx)) {
-                case FinishOutcome.Done outcome -> {}
-                case FinishOutcome.Incomplete outcome -> {
-                    var depProblems = new TList<String>();
-                    for (var problem : outcome.problems()) {
-                        depProblems.add("A definition set this one uses, finished with it, is incomplete: " + problem);
-                    }
-                    return new FinishOutcome.Incomplete(depProblems);
-                }
-                case FinishOutcome.Failed outcome -> depErrors.addAll(outcome.errors());
-            }
-        }
-        return depErrors.isEmpty() ? new FinishOutcome.Done() : new FinishOutcome.Failed(depErrors);
+        return new FinishOutcome.Done();
     }
 
     public Opt<DefSetFunctionsEmitter.EmittedFunctions> finishFunctions() {
@@ -1234,6 +1219,10 @@ public final class DefinitionSet {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var set = mustCast(DefinitionSet.class, self);
+            if (!set.finished) {
+                return EResult.err(
+                        loc, "A definition set must be finished (d.finish()) before any of its members is exported");
+            }
             return ArtifactSupport.implExportIndependentArtifact(xx, set.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var objects = new TList<Artifact>(set.objects.size());

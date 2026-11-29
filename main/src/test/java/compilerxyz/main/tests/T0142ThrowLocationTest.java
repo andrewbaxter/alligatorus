@@ -133,30 +133,4 @@ public final class T0142ThrowLocationTest {
                 err.message().contains("has no implementation"),
                 () -> "expected missing-implementation error; got: " + err.message());
     }
-
-    @Test
-    public void test00040ExportOfUnfinishedSetRejected() {
-        var mb = new TestMb();
-        var module = mb.lower(mb.seqOf(
-                mb.bind("d", mb.call(mb.define(), mb.tupleOf())),
-                mb.bind("nfr", mb.call(mb.field(mb.scopeUse("d"), mb.str("func")), mb.str("f"))),
-                mb.call(
-                        mb.field(mb.scopeUse("nfr"), mb.str("impl")),
-                        mb.recordOf(TList.of(
-                                new TestMb.RecordPair("arg", mb.tupleOf()),
-                                new TestMb.RecordPair("ret", mb.optNoneType()),
-                                new TestMb.RecordPair("impl_body", mb.stage(mb.tupleOf())),
-                                new TestMb.RecordPair("exception_type", mb.optNoneType()),
-                                new TestMb.RecordPair("description", mb.optNoneString())))),
-                mb.return_(mb.field(mb.scopeUse("nfr"), mb.str("func")))));
-        var modules = new TMap<String, SourceModule>();
-        modules.put("lib", new SourceModule.V1(TList.of(mb.return_(module))));
-        modules.put("main", new SourceModule.V1(TList.of(mb.importExpr(mb.str("lib")))));
-        var gx = Helpers.newGx(modules);
-        var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
-        var combined = res.toString();
-        assertTrue(
-                combined.contains("cannot be exported: its definition set has not been finished"),
-                () -> "expected unfinished-set export error; got: " + combined);
-    }
 }

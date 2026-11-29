@@ -70,7 +70,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 129;
+    private static final int SCHEMA_VERSION = 130;
 
     private final Connection conn;
     private final Path remoteDir;
