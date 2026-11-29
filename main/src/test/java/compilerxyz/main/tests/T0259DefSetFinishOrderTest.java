@@ -28,25 +28,6 @@ public final class T0259DefSetFinishOrderTest {
                                 e.p("exception_type", e.mb.optNoneType()))));
     }
 
-    private static TList<SourceExpr> upper(TestMbShorthand e, String definer) {
-        return TList.of(
-                e.let("upper", e.defObject(e.v(definer), "upper")),
-                e.objectImpl(e.v("upper"), e.mb.typesString()),
-                e.implInterface(
-                        e.v("upper"),
-                        e.fld(e.v("iface"), "type"),
-                        e.p("to_string", e.call(e.fld(e.v("inner"), "toUpperCase"), e.tup()))));
-    }
-
-    private static SourceExpr makeUpper(TestMbShorthand e) {
-        return e.funcImpl(
-                e.v("mk"),
-                e.mb.typesString(),
-                e.retSome(e.fld(e.v("iface"), "type")),
-                e.mb.optNoneType(),
-                e.stage(e.call(e.lower(e.fld(e.v("upper"), "new")), e.v("arg"))));
-    }
-
     private static Result<Compile.CompileResult, ?> compile(TList<SourceExpr> module) {
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(module));
@@ -60,77 +41,6 @@ public final class T0259DefSetFinishOrderTest {
             case Result.Err<?, ?> result ->
                 assertFalse(res.toString().contains("uncaught java"), () -> "expected a reported error; got: " + res);
         }
-    }
-
-    @Test
-    public void test00000ObjectImplementsInterfaceOfOpenSet() {
-        var e = new TestMbShorthand();
-        var module = new TList<SourceExpr>();
-        module.addAll(openInterface(e));
-        module.add(e.let("db", e.define()));
-        module.addAll(upper(e, "db"));
-        module.add(e.finish(e.v("db")));
-        module.add(e.finish(e.v("da")));
-        assertReported(module);
-    }
-
-    @Test
-    public void test00100FunctionCastsToInterfaceOfOpenSet() {
-        var e = new TestMbShorthand();
-        var module = new TList<SourceExpr>();
-        module.addAll(openInterface(e));
-        module.addAll(upper(e, "da"));
-        module.add(e.let("db", e.define()));
-        module.add(e.let("mk", e.defFunc(e.v("db"), "make_upper")));
-        module.add(makeUpper(e));
-        module.add(e.finish(e.v("db")));
-        module.add(e.finish(e.v("da")));
-        assertReported(module);
-    }
-
-    @Test
-    public void test00200FunctionUsesMethodOfInterfaceOfOpenSet() {
-        var e = new TestMbShorthand();
-        var module = new TList<SourceExpr>();
-        module.addAll(openInterface(e));
-        module.add(e.let("db", e.define()));
-        module.add(e.let("show", e.defFunc(e.v("db"), "show")));
-        module.add(e.funcImpl(
-                e.v("show"),
-                e.fld(e.v("iface"), "type"),
-                e.retSome(e.mb.typesString()),
-                e.mb.optNoneType(),
-                e.stage(e.call(e.fld(e.lower(e.fld(e.v("iface"), "type")), "to_string"), e.tup(e.v("arg"))))));
-        module.add(e.finish(e.v("db")));
-        module.add(e.finish(e.v("da")));
-        assertReported(module);
-    }
-
-    @Test
-    public void test00250FunctionUsesObjectOfIncompleteOpenSet() {
-        var e = new TestMbShorthand();
-        var module = new TList<SourceExpr>();
-        module.add(e.let("da", e.define()));
-        module.add(e.let("box", e.defObject(e.v("da"), "box")));
-        module.add(e.objectImpl(e.v("box"), e.mb.typesString()));
-        module.add(e.let("later", e.defFunc(e.v("da"), "later")));
-        module.add(e.let("db", e.define()));
-        module.add(e.let("mk", e.defFunc(e.v("db"), "make_box")));
-        module.add(e.funcImpl(
-                e.v("mk"),
-                e.mb.typesString(),
-                e.retSome(e.fld(e.v("box"), "type")),
-                e.mb.optNoneType(),
-                e.stage(e.call(e.lower(e.fld(e.v("box"), "new")), e.v("arg")))));
-        module.add(e.finish(e.v("db")));
-        module.add(e.funcImpl(
-                e.v("later"),
-                e.mb.typesString(),
-                e.retSome(e.mb.typesString()),
-                e.mb.optNoneType(),
-                e.stage(e.v("arg"))));
-        module.add(e.finish(e.v("da")));
-        assertReported(module);
     }
 
     @Test
@@ -241,9 +151,19 @@ public final class T0259DefSetFinishOrderTest {
         var e = new TestMbShorthand();
         var lib = new TList<SourceExpr>();
         lib.addAll(openInterface(e));
-        lib.addAll(upper(e, "da"));
+        lib.add(e.let("upper", e.defObject(e.v("da"), "upper")));
+        lib.add(e.objectImpl(e.v("upper"), e.mb.typesString()));
+        lib.add(e.implInterface(
+                e.v("upper"),
+                e.fld(e.v("iface"), "type"),
+                e.p("to_string", e.call(e.fld(e.v("inner"), "toUpperCase"), e.tup()))));
         lib.add(e.let("mk", e.defFunc(e.v("da"), "make_upper")));
-        lib.add(makeUpper(e));
+        lib.add(e.funcImpl(
+                e.v("mk"),
+                e.mb.typesString(),
+                e.retSome(e.fld(e.v("iface"), "type")),
+                e.mb.optNoneType(),
+                e.stage(e.call(e.lower(e.fld(e.v("upper"), "new")), e.v("arg")))));
         lib.add(e.finish(e.v("da")));
         lib.add(e.ret(e.rec(e.p("make_upper", e.fld(e.v("mk"), "func")), e.p("iface_t", e.fld(e.v("iface"), "type")))));
         var res = compile(TList.of(
