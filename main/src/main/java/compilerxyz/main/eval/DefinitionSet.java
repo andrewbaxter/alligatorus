@@ -260,16 +260,6 @@ public final class DefinitionSet {
                 var r = method.incomplete(objName);
                 if (r.optIsSome()) out.add(r.optUnwrap());
             }
-            for (var impl : obj.interfaceImpls) {
-                var iface = impl.interface_;
-                if (iface.frozenOpt().optIsNone()
-                        && (iface.set.optIsNone()
-                                || !iface.set.optUnwrap().defSetId.equals(defSetId))) {
-                    out.add("Object '" + objName + "' implements interface '"
-                            + iface.description().optUnwrapOr("(unnamed)")
-                            + "' whose definition set is not finished: finish that set first");
-                }
-            }
             if (objectImplements(obj, Value.class) && objectImplements(obj, Type.class)) {
                 out.add("Object '" + objName
                         + "' implements both eval.value and eval.type: a value's type must be distinct from the value");
@@ -285,9 +275,6 @@ public final class DefinitionSet {
                 out.add("Interface '" + iface.description().optUnwrapOr("(unnamed)")
                         + "' has no impl (impl was not called)");
             }
-        }
-        for (var dep : dependencies.values()) {
-            out.addAll(dep.incomplete());
         }
         return out;
     }

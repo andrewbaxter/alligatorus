@@ -132,13 +132,6 @@ public final class InterfaceCell {
         return out;
     }
 
-    public Opt<InterfaceData> frozenOpt() {
-        return switch (state) {
-            case State.Building stateVariant -> Opt.none();
-            case State.Frozen stateVariant -> Opt.some(stateVariant.data());
-        };
-    }
-
     public Opt<String> description() {
         return switch (state) {
             case State.Building stateVariant -> stateVariant.building().description;
