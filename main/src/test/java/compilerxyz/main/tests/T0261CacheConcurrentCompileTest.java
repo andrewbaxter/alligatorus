@@ -3,6 +3,7 @@ package compilerxyz.main.tests;
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.eval.CompileId;
@@ -25,6 +26,8 @@ import compilerxyz.prelude.util.TList;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -112,5 +115,38 @@ public final class T0261CacheConcurrentCompileTest {
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString())));
             assertIterableEquals(TList.of("x"), messages(ok));
         }
+    }
+
+    @Test
+    public void test00100OpeningWaitsForAnotherProcessLock(@TempDir Path tmp)
+            throws IOException, SQLException, InterruptedException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        Helpers.writeModule(main, TList.of(e.call(e.mb.log(), e.s("x"))));
+        var cacheDir = tmp.resolve("cache");
+        Files.createDirectories(cacheDir);
+        var logs = new TList<TList<String>>();
+        var failures = new TList<Throwable>();
+        try (var holder = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
+                var st = holder.createStatement()) {
+            st.execute("BEGIN EXCLUSIVE");
+            st.execute("CREATE TABLE held (x INTEGER)");
+            var opener = new Thread(() -> {
+                try (var cache = new CacheReal(cacheDir)) {
+                    logs.add(messages(expectOk(
+                            Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString())))));
+                } catch (Throwable t) {
+                    failures.add(t);
+                }
+            });
+            opener.start();
+            opener.join(5000);
+            assertTrue(opener.isAlive(), () -> "opening did not wait for the lock: " + failures);
+            st.execute("COMMIT");
+            opener.join();
+        }
+        assertIterableEquals(TList.of(), failures);
+        assertEquals(1, logs.size());
+        assertIterableEquals(TList.of("x"), logs.get(0));
     }
 }

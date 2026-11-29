@@ -71,6 +71,7 @@ import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
     private static final int SCHEMA_VERSION = 130;
+    private static final int BUSY_TIMEOUT_MS = 60_000;
 
     private final Connection conn;
     private final Path remoteDir;
@@ -164,6 +165,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             Files.createDirectories(dir);
             var config = new SQLiteConfig();
             config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+            config.setBusyTimeout(BUSY_TIMEOUT_MS);
             conn = config.createConnection("jdbc:sqlite:" + dir.resolve("cache.sqlite"));
             conn.setAutoCommit(true);
             try (var st = conn.createStatement()) {
