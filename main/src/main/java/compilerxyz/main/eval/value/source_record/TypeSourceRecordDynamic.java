@@ -68,10 +68,12 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
     public final String name;
     public Opt<TypeCompositeDynamic> composite = Opt.none();
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
+    public boolean definitionSetFinished;
 
-    public TypeSourceRecordDynamic(Unique identity, String name) {
+    public TypeSourceRecordDynamic(Unique identity, String name, boolean definitionSetFinished) {
         this.identity = identity;
         this.name = name;
+        this.definitionSetFinished = definitionSetFinished;
     }
 
     public static TypeCompositeDynamic compositeOfFields(TOrderedMap<ConstKey, Type> fields) {
@@ -186,6 +188,12 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var record = MustCast.mustCast(TypeSourceRecordDynamic.class, self);
+            if (!record.definitionSetFinished) {
+                return EResult.err(
+                        loc,
+                        "Record '" + record.name
+                                + "' cannot be exported: its definition set has not been finished (d.finish())");
+            }
             if (record.composite.optIsNone()) {
                 return EResult.err(loc, "record '" + record.name + "' cannot be exported: its fields were never given");
             }
@@ -226,7 +234,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                         return new Result.Ok<>(body);
                     },
                     (body) -> {
-                        var record = new TypeSourceRecordDynamic(body.identity(), body.name());
+                        var record = new TypeSourceRecordDynamic(body.identity(), body.name(), true);
                         record.artifactIdCell.set(idValue);
                         var deps = new TList<Artifact>();
                         deps.addAll(body.fields().values());

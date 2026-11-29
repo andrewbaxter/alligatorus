@@ -67,7 +67,7 @@ public final class DefinitionSetBuilder {
     @BuiltinEvalContext
     public SourceRecordBuilder record(EvalContext vx, String name) {
         this.inner.requireOpen("define the record '" + name + "'");
-        var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx), name);
+        var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx), name, false);
         this.inner.records.add(data);
         return new SourceRecordBuilder(data, this.inner);
     }

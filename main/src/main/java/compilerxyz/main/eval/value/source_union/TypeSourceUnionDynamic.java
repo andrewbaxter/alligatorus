@@ -280,6 +280,10 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         "TypeSourceUnionDynamic::exporterRootDelegateSelfExport: union not attached to a"
                                 + " definition set");
             }
+            if (!set.finished) {
+                return EResult.err(
+                        loc, "Union cannot be exported: its definition set has not been finished (d.finish())");
+            }
             return ArtifactSupport.implExportIndependentArtifact(xx, tu.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));

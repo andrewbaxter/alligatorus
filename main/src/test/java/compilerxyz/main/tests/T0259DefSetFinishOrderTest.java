@@ -221,4 +221,73 @@ public final class T0259DefSetFinishOrderTest {
             case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
     }
+
+    private static void assertExportReported(TList<SourceExpr> lib, SourceExpr use) {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put("lib", new SourceModule.V1(TList.of(e.ret(e.lower(e.mb.seq(lib))))));
+        modules.put("main", new SourceModule.V1(TList.of(e.let("lib", e.mb.importExpr(e.s("lib"))), use)));
+        var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+        switch (res) {
+            case Result.Ok<?, ?> result -> throw new AssertionError("expected a compile error; got: " + res);
+            case Result.Err<?, ?> result ->
+                assertFalse(res.toString().contains("uncaught java"), () -> "expected a reported error; got: " + res);
+        }
+    }
+
+    @Test
+    public void test00400ExportingFunctionOfUnfinishedSet() {
+        var e = new TestMbShorthand();
+        assertExportReported(
+                TList.of(
+                        e.let("da", e.define()),
+                        e.let("echo", e.defFunc(e.v("da"), "echo")),
+                        e.funcImpl(
+                                e.v("echo"),
+                                e.mb.typesString(),
+                                e.retSome(e.mb.typesString()),
+                                e.mb.optNoneType(),
+                                e.stage(e.v("arg"))),
+                        e.ret(e.rec(e.p("echo", e.fld(e.v("echo"), "func"))))),
+                e.call(e.mb.log(), e.call(e.fld(e.v("lib"), "echo"), e.s("hello"))));
+    }
+
+    @Test
+    public void test00410ExportingRecordOfUnfinishedSet() {
+        var e = new TestMbShorthand();
+        assertExportReported(
+                TList.of(
+                        e.let("da", e.define()),
+                        e.let("r", e.callM(e.v("da"), "record", e.s("r"))),
+                        e.callM(e.v("r"), "impl", e.rec(e.p("x", e.mb.typesString()))),
+                        e.ret(e.rec(e.p("t", e.fld(e.v("r"), "type"))))),
+                e.call(e.mb.log(), e.fld(e.mb.as(e.rec(e.p("x", e.s("a"))), e.fld(e.v("lib"), "t")), "x")));
+    }
+
+    @Test
+    public void test00420ExportingUnionOfUnfinishedSet() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        assertExportReported(
+                TList.of(
+                        e.let("da", e.define()),
+                        e.let("u", e.callM0(e.v("da"), "union")),
+                        e.let(
+                                "num",
+                                e.callM(
+                                        e.v("u"),
+                                        "variant",
+                                        e.rec(e.p("tag", e.s("num")), e.p("type_ref", mb.typesString())))),
+                        e.ret(e.rec(e.p("t", e.fld(e.v("u"), "type")), e.p("num", e.v("num"))))),
+                e.let("x", mb.as(e.call(e.fld(e.v("lib"), "num"), e.s("a")), e.fld(e.v("lib"), "t"))));
+    }
+
+    @Test
+    public void test00430ExportingInterfaceOfUnfinishedSet() {
+        var e = new TestMbShorthand();
+        var lib = new TList<SourceExpr>();
+        lib.addAll(openInterface(e));
+        lib.add(e.ret(e.rec(e.p("t", e.fld(e.v("iface"), "type")))));
+        assertExportReported(lib, e.let("t", e.fld(e.v("lib"), "t")));
+    }
 }

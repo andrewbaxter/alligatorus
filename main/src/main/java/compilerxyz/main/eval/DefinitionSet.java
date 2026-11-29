@@ -1134,6 +1134,7 @@ public final class DefinitionSet {
         }
         finishFunctions();
         finished = true;
+        for (var record : records) record.definitionSetFinished = true;
         var depErrors = new TList<ExprErr>();
         for (var dep : dependencies.values()) {
             switch (dep.finish(xx)) {
