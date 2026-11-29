@@ -2,7 +2,8 @@
 # The alligatorus compiler of the compiler checkout containing the working directory (or $ALLIG_CHECKOUT), with the
 # toolchains package.nix puts on the installed wrapper's PATH. Build the checkout first (schemask on PATH):
 #   mvn -q -pl main -am -DskipTests -Dspotless.check.skip=true compile
-# The compile cache is per checkout (<checkout>/.work-cache) unless ALLIG_CACHE_DIR is set.
+# The compile cache and temporary files are per checkout (<checkout>/.work-cache, <checkout>/.work-tmp) unless
+# ALLIG_CACHE_DIR / TMPDIR are set.
 root=${ALLIG_CHECKOUT:-}
 if [ -z "$root" ]; then
   dir=$(pwd -P)
@@ -16,10 +17,11 @@ if [ -z "$(ls "$root/main/target/dependency" 2>/dev/null)" ]; then
   mkdir -p "$root/main/target/dependency"
   tr ':' '\n' < "$root/main/target/analysis-classpath.txt" | grep -v /allig3- | xargs -I{} ln -sf {} "$root/main/target/dependency/"
 fi
-W=/mnt/home-dev/r/alligs/allig3/.work
-export ALLIG_CACHE_DIR=${ALLIG_CACHE_DIR:-$root/.work-cache} TMPDIR=${TMPDIR:-$W/tmp}
+tools=$(dirname "$(readlink -f "$0")")
+if [ -z "${TMPDIR:-}" ]; then export TMPDIR=$root/.work-tmp; mkdir -p "$TMPDIR"; fi
+export ALLIG_CACHE_DIR=${ALLIG_CACHE_DIR:-$root/.work-cache}
 export CHROMIUM=${CHROMIUM:-/nix/store/g2hi42bh7g9x28c7ldg0y3snz09h9rjv-chromium-157.0.8103.38/bin/chromium}
-export FONTCONFIG_FILE=${FONTCONFIG_FILE:-$W/fonts/fonts.conf}
+export FONTCONFIG_FILE=${FONTCONFIG_FILE:-$tools/fonts.conf}
 export LD_LIBRARY_PATH=/nix/store/2fqsfva1pjfml1k1n99zzvqgkmycc1jk-sqlite-3.51.2/lib:/nix/store/1g70k04n1887qkfn4xn26av35jwcd8n9-libuv-1.53.0/lib:/nix/store/0490wlxa4p3k4h95kkv0wlmv7iyjgm8i-pipewire-1.4.7/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export PATH=/nix/store/wm063nf09jrvk2kxa3hp7dncy5qjxjy0-postgresql-17.11/bin:/nix/store/zwfzc2nzsi8pqxyvbg5rc42ah7m4kfny-wasm32-unknown-wasi-clang-wrapper-21.1.8/bin:/nix/store/3naz0qnnfax2pdvwlgmjd3j57axrass4-lld-21.1.8/bin:/nix/store/0vkrnbzfkjvkv70wp8dw829dhzrp16xy-llvm-22.1.8/bin:/nix/store/54azx84v9fc4lrrvs276zyj6wb6q0mcj-wasmtime-45.0.2/bin:/nix/store/cfnlnb0yvr7cxzgsjiwa7w3pg52kynak-wabt-1.0.41/bin:/nix/store/asxs61pi4xihivracd8ywdhw2acj5iwl-binaryen-132/bin:$PATH
 export LIBRARY_PATH=/run/current-system/sw/lib:/nix/store/2fqsfva1pjfml1k1n99zzvqgkmycc1jk-sqlite-3.51.2/lib:/nix/store/1g70k04n1887qkfn4xn26av35jwcd8n9-libuv-1.53.0/lib:/nix/store/0490wlxa4p3k4h95kkv0wlmv7iyjgm8i-pipewire-1.4.7/lib:/nix/store/4lk837phlbm8ic2vqsmdnxag0knn153g-compiler-rt-static-wasm32-unknown-wasi-21.1.8/lib/wasi
