@@ -15,7 +15,6 @@ fi
 if [ -z "$root" ]; then echo "merman-tool: no merman checkout above $(pwd); set MERMAN_CHECKOUT" >&2; exit 2; fi
 target=$(dirname "$root")/.work-merman-target
 if [ -z "${TMPDIR:-}" ]; then export TMPDIR=$(dirname "$root")/.work-tmp; mkdir -p "$TMPDIR"; fi
-for f in merman_web.js merman_web_bg.wasm; do [ -e "$root/server/static/$f" ] || : > "$root/server/static/$f"; done
 CARGO_TARGET_DIR=$target \
   cargo build -q --release -p merman_tool --manifest-path "$root/Cargo.toml" >&2
 exec "$target/release/merman-tool" "$@"
