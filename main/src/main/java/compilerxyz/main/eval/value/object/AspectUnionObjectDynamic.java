@@ -51,6 +51,11 @@ public record AspectUnionObjectDynamic(TypeObjectDynamic type) implements Aspect
     }
 
     @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
     public boolean aspectUnionActive(int variantIndex) {
         return true;
     }

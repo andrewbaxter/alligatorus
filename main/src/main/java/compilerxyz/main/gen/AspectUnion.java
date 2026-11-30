@@ -26,5 +26,7 @@ public interface AspectUnion extends Aspect {
 
     boolean aspectUnionActive(int variantIndex);
 
+    boolean aspectUnionFallbackAllowed();
+
     EResult<CodeValue> aspectUnionNarrow(ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices);
 }

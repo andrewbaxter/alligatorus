@@ -75,6 +75,11 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
     }
 
     @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
     public boolean aspectUnionActive(int variantIndex) {
         return true;
     }

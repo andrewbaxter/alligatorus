@@ -1,19 +1,17 @@
 package compilerxyz.main.eval;
 
-import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
-import compilerxyz.main.eval.value.eresult.TypeEResultConst;
-import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.eval.value.unique.TypeUniqueConst;
+import compilerxyz.main.gen.AspectDiscard;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectConstKey;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.Opt;
@@ -130,26 +128,14 @@ public final class Eval {
         return xx.target.targetDrop(dropContext(xx, dropLevel), loc, cv);
     }
 
-    public static boolean isEResult(ExprContext xx, Type type) {
-        return AspectLookup.getMaybe(
-                                xx,
-                                type,
-                                GenTrivialIdentityAspects.TYPE_E_RESULT_DYNAMIC_IDENTITY,
-                                TypeEResultDynamic.class)
-                        .optIsSome()
-                || AspectLookup.getMaybe(
-                                xx,
-                                type,
-                                GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY,
-                                TypeEResultConst.class)
-                        .optIsSome();
-    }
-
     public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
         switch (cv.value()) {
             case Opt.Some<Value> opt -> {
-                if (isEResult(xx, opt.value().valueType())) {
-                    return EResult.err(loc, "An eresult is discarded: match it (ok, errs, mixed)");
+                switch (GenAspectDiscard.getMaybe(xx, opt.value().valueType())) {
+                    case Opt.Some<AspectDiscard> aspect -> {
+                        return aspect.value().aspectDiscardDiscard(xx, loc, cv);
+                    }
+                    case Opt.None<AspectDiscard> aspect -> {}
                 }
             }
             case Opt.None<Value> opt -> {}

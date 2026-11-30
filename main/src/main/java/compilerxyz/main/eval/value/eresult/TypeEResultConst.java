@@ -22,6 +22,7 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -59,6 +60,9 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectDiscard.AspectId)) {
+            return Opt.some(AspectDiscardEResult.INSTANCE);
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(

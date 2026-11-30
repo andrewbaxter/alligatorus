@@ -28,6 +28,7 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
@@ -80,6 +81,9 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindEResultDynamic<>(this));
+        }
+        if (key.equals(GenAspectDiscard.AspectId)) {
+            return Opt.some(AspectDiscardEResult.INSTANCE);
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(new AspectUnionEResultDynamic<>(this));

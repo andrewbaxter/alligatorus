@@ -73,6 +73,11 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
     }
 
     @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
     public boolean aspectUnionActive(int variantIndex) {
         return true;
     }

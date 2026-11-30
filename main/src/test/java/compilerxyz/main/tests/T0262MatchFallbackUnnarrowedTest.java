@@ -118,6 +118,7 @@ public final class T0262MatchFallbackUnnarrowedTest {
                         e.p("test", optionUnion(e, "test")),
                         e.p("extract", optionUnion(e, "extract")),
                         e.p("active", active),
+                        e.p("fallback_allowed", e.b(true)),
                         e.p("narrow", narrow)),
                 e.implInterface(e.v("o_view"), mb.evalAspectBind(), e.p("bind", bind)),
                 e.implInterface(

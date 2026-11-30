@@ -63,6 +63,11 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
     }
 
     @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
     public boolean aspectUnionActive(int variantIndex) {
         return type.active.contains(variantIndex);
     }

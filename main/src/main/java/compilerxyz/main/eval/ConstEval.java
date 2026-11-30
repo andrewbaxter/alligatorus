@@ -808,7 +808,7 @@ public final class ConstEval {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
                     }
-                    if (variant.fallback().optIsSome() && Eval.isEResult(xx, baseType)) {
+                    if (variant.fallback().optIsSome() && !union.aspectUnionFallbackAllowed()) {
                         erb.errPush("A match on an eresult names every variant (ok, errs, mixed): no fallback");
                         res = EResult.errs(erb.errors());
                         break matchCompute;
