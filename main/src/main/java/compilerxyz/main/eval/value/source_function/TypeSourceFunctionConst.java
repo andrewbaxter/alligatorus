@@ -181,7 +181,6 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                     deps.add(artifactExternal.artifact());
                                     deps.add(artifactExternal.type());
                                 }
-                                case ArtifactExternal.StagedExpr artifactExternal -> {}
                                 case ArtifactExternal.UniqueRef artifactExternal -> {}
                                 case ArtifactExternal.Loc artifactExternal -> {}
                             }

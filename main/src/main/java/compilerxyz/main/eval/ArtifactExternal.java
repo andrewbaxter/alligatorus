@@ -4,8 +4,6 @@ import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.safejson.SafeJsonSerializable;
 
 public sealed interface ArtifactExternal extends SafeJsonSerializable {
-    record StagedExpr(ArtifactExpr expr) implements ArtifactExternal {}
-
     record StageLift(Artifact sourceTypeArtifact) implements ArtifactExternal {}
 
     record Lowered(Artifact artifact) implements ArtifactExternal {}

@@ -8,8 +8,6 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalContext;
-import compilerxyz.main.eval.Expr;
-import compilerxyz.main.eval.ExprArtifacts;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
@@ -21,7 +19,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.unique.TypeUniqueDynamic;
 import compilerxyz.main.gen.GenQExprId;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -37,19 +34,10 @@ public final class ExternalCodec {
         for (var entry : entries) {
             switch (entry.external().host()) {
                 case ExternalHost.Staged externalHost -> {
-                    var value = externalHost.cell().value();
-                    if (value.valueType()
-                            .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
-                            .optIsSome()) {
-                        var exprArt =
-                                erb.mustEr(ExprArtifacts.exprToArtifact(xx, MustCast.mustCast(Expr.class, value)));
-                        if (exprArt.optIsNone()) continue;
-                        out.add(new ArtifactExternal.StagedExpr(exprArt.optUnwrap()));
-                    } else {
-                        var art = erb.mustEr(Exporters.exportValue(xx, loc, value));
-                        if (art.optIsNone()) continue;
-                        out.add(new ArtifactExternal.Lowered(art.optUnwrap()));
-                    }
+                    var art = erb.mustEr(
+                            Exporters.exportValue(xx, loc, externalHost.cell().value()));
+                    if (art.optIsNone()) continue;
+                    out.add(new ArtifactExternal.Lowered(art.optUnwrap()));
                 }
                 case ExternalHost.Lift externalHost -> {
                     var art = erb.mustEr(
@@ -101,13 +89,6 @@ public final class ExternalCodec {
         var out = new TList<EvalContext.ExternalEntry>(entries.size());
         for (var entry : entries) {
             switch (entry) {
-                case ArtifactExternal.StagedExpr artifactExternal -> {
-                    var expr = erb.mustEr(ExprArtifacts.exprFromArtifact(xx, artifactExternal.expr()));
-                    if (expr.optIsNone()) continue;
-                    var cell = new StagedExprCell(expr.optUnwrap());
-                    out.add(EvalContext.ExternalEntry.of(
-                            xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell))));
-                }
                 case ArtifactExternal.StageLift artifactExternal -> {
                     var sourceTypeOpt = erb.mustEr(ArtifactSupport.independentFinalizeImportTypeArtifact(
                             xx, loc, artifactExternal.sourceTypeArtifact()));
