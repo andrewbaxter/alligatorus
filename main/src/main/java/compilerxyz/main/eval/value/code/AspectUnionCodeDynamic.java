@@ -71,4 +71,15 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
         var target = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET_IMPL, baseReg);
         return EResult.ok(DynUtil.regToValue(b.code(), target, new TypeCodeTargetDynamic()));
     }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
+    }
 }

@@ -11,7 +11,6 @@ import compilerxyz.main.eval.value.record.BindingRecord;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
-import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.Binding;
@@ -772,12 +771,9 @@ public final class ConstEval {
                     var union = unionOpt.optUnwrap();
                     var variants = union.aspectUnionVariants();
                     var baseValue = new CodeValue(Code.none(loc), base.outcome());
-                    var unionInst = TypeSourceUnionDynamic.unionOf(xx, baseType);
                     var active = new TList<Integer>();
-                    if (unionInst.optIsSome()) {
-                        active.addAll(unionInst.optUnwrap().active);
-                    } else {
-                        for (int i = 0; i < variants.size(); i++) active.add(i);
+                    for (int i = 0; i < variants.size(); i++) {
+                        if (union.aspectUnionActive(i)) active.add(i);
                     }
                     var caseTags = new TList<ConstKey>();
                     var caseIndices = new TList<Integer>();
@@ -925,18 +921,12 @@ public final class ConstEval {
                             var fallbackScope = initialScope.fork();
                             var fallbackXx = new ExprContext(
                                     fallbackScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                            Opt<CodeValue> fallbackValueResOk;
-                            switch (unionInst) {
-                                case Opt.Some<TypeSourceUnionDynamic> inst -> {
-                                    var remaining = new TList<Integer>();
-                                    for (var idx : active) {
-                                        if (!caseIndices.contains(idx)) remaining.add(idx);
-                                    }
-                                    fallbackValueResOk = erb.mustEr(Eval.typecheckConvert(
-                                            fallbackXx, loc, inst.value().withActiveVariants(remaining), baseValue));
-                                }
-                                case Opt.None<TypeSourceUnionDynamic> inst -> fallbackValueResOk = Opt.some(baseValue);
+                            var remaining = new TList<Integer>();
+                            for (var idx : active) {
+                                if (!caseIndices.contains(idx)) remaining.add(idx);
                             }
+                            var fallbackValueResOk =
+                                    erb.mustEr(union.aspectUnionNarrow(fallbackXx, loc, baseValue, remaining));
                             if (fallbackValueResOk.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;

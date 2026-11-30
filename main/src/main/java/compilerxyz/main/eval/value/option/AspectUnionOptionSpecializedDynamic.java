@@ -73,4 +73,15 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
                 baseReg);
         return EResult.ok(DynUtil.regToValue(b.code(), value, type.elementType));
     }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
+    }
 }

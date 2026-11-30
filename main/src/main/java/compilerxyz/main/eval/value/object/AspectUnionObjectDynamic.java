@@ -49,4 +49,15 @@ public record AspectUnionObjectDynamic(TypeObjectDynamic type) implements Aspect
         var baseReg = b.reg(baseDyn);
         return EResult.ok(DynUtil.regToValue(b.code(), b.checkcast(v.klassDesc(), baseReg), v.type()));
     }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
+    }
 }

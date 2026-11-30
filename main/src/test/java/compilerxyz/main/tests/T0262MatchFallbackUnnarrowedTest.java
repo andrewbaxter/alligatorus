@@ -10,23 +10,23 @@ import compilerxyz.prelude.util.TMap;
 import org.junit.jupiter.api.Test;
 
 public final class T0262MatchFallbackUnnarrowedTest {
-    private static SourceExpr argField(TestMbShorthand e, String... keys) {
+    static SourceExpr argField(TestMbShorthand e, String... keys) {
         return e.fld(e.v("arg"), keys);
     }
 
-    private static SourceExpr optionType(TestMbShorthand e) {
+    static SourceExpr optionType(TestMbShorthand e) {
         return e.mb.call(e.mb.typesOption(), e.mb.typesString());
     }
 
-    private static SourceExpr aspectUnion(TestMbShorthand e) {
+    static SourceExpr aspectUnion(TestMbShorthand e) {
         return e.evalBuiltin("aspect_union");
     }
 
-    private static SourceExpr aspectSome(TestMbShorthand e, SourceExpr aspect) {
+    static SourceExpr aspectSome(TestMbShorthand e, SourceExpr aspect) {
         return e.mb.call(e.fld(e.mb.call(e.mb.typesOption(), e.mb.typesAspect()), "some"), aspect);
     }
 
-    private static SourceExpr optionUnion(TestMbShorthand e, String method) {
+    static SourceExpr optionUnion(TestMbShorthand e, String method) {
         var receiver = e.fld(
                 e.mb.call(e.mb.evalAspectLookup(), e.tup(optionType(e), aspectUnion(e), argField(e, "xx"))), "value");
         return e.pipe(
@@ -39,11 +39,11 @@ public final class T0262MatchFallbackUnnarrowedTest {
                         e.p("variant_index", argField(e, "variant_index"))));
     }
 
-    private static SourceExpr variant(TestMbShorthand e, String key, SourceExpr type) {
+    static SourceExpr variant(TestMbShorthand e, String key, SourceExpr type) {
         return e.call(e.evalBuiltin("aspect_union_variant"), e.rec(e.p("key", e.s(key)), e.p("type", type)));
     }
 
-    private static SourceExpr matchSome(TestMbShorthand e, SourceExpr option) {
+    static SourceExpr matchSome(TestMbShorthand e, SourceExpr option) {
         return e.mb.matchOf(
                 e.mb.as(option, e.v("view")),
                 e.s("o"),
@@ -51,9 +51,7 @@ public final class T0262MatchFallbackUnnarrowedTest {
                 Opt.some(e.call(e.mb.log(), e.dstr("fallback"))));
     }
 
-    @Test
-    public void test00000FallbackOfAnUnnarrowableUnionBindsTheValue() {
-        var e = new TestMbShorthand();
+    static SourceExpr optionView(TestMbShorthand e, SourceExpr active, SourceExpr narrow, SourceExpr bind) {
         var mb = e.mb;
         var aspect = mb.ifOf(
                 TList.of(
@@ -118,11 +116,10 @@ public final class T0262MatchFallbackUnnarrowedTest {
                                         e.push(e.v("variants"), variant(e, "none", emptyRecord)),
                                         e.ret(e.v("variants")))),
                         e.p("test", optionUnion(e, "test")),
-                        e.p("extract", optionUnion(e, "extract"))),
-                e.implInterface(
-                        e.v("o_view"),
-                        mb.evalAspectBind(),
-                        e.p("bind", mb.delegateAspect(optionType(e), mb.evalAspectBind(), "bind", "xx", "loc", "cv"))),
+                        e.p("extract", optionUnion(e, "extract")),
+                        e.p("active", active),
+                        e.p("narrow", narrow)),
+                e.implInterface(e.v("o_view"), mb.evalAspectBind(), e.p("bind", bind)),
                 e.implInterface(
                         e.v("o_view"),
                         mb.evalAspectBindDynamic(),
@@ -132,8 +129,19 @@ public final class T0262MatchFallbackUnnarrowedTest {
                                         optionType(e), mb.evalAspectBindDynamic(), "bind_dynamic", "xx", "loc", "cv"))),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("view", e.fld(e.v("o_view"), "new"))))));
-        var view = e.lower(e.seq(
+        return e.lower(e.seq(
                 e.let("ns", constructor), e.ret(e.call(e.fld(e.v("ns"), "view"), e.rec(e.p("name", e.s("view")))))));
+    }
+
+    @Test
+    public void test00000FallbackOfAnUnnarrowableUnionBindsTheValue() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var view = optionView(
+                e,
+                e.b(true),
+                e.eresultOk(mb.typesCodeValue(), argField(e, "base")),
+                mb.delegateAspect(optionType(e), mb.evalAspectBind(), "bind", "xx", "loc", "cv"));
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "main",

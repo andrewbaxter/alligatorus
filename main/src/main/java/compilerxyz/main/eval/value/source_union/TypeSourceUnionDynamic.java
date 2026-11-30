@@ -21,12 +21,10 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
-import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLiftLookup;
-import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -140,12 +138,6 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         return new TypeSourceUnionDynamic(this, normalized);
     }
 
-    public static Opt<TypeSourceUnionDynamic> unionOf(ExprContext xx, Type t) {
-        var dynOpt = AspectLookup.getMaybe(
-                xx, t, GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY, TypeSourceUnionDynamic.class);
-        return dynOpt;
-    }
-
     public void initSetReflectively(DefinitionSet set) {
         try {
             var f = TypeSourceUnionDynamic.class.getDeclaredField("set");
@@ -202,7 +194,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
-            return Opt.some(AspectBindViaTarget.INSTANCE);
+            return Opt.some(new AspectBindSourceUnionDynamic(this));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicSourceUnionDynamic(this));

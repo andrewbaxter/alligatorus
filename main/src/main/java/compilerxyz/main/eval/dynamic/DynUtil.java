@@ -41,6 +41,7 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
+import java.util.function.Function;
 import org.objectweb.asm.Opcodes;
 
 public final class DynUtil {
@@ -104,6 +105,15 @@ public final class DynUtil {
     }
 
     public static EResult<AspectBind.BindResult> bindViaTarget(ExprContext xx, QExprId loc, CodeValue cv) {
+        return bindViaTargetAs(
+                xx,
+                loc,
+                cv,
+                id -> new BindingDynamicBinding(id, cv.value().optUnwrap().valueType()));
+    }
+
+    public static EResult<AspectBind.BindResult> bindViaTargetAs(
+            ExprContext xx, QExprId loc, CodeValue cv, Function<BindingId, Binding> slotBinding) {
         var valueOpt = cv.value();
         if (valueOpt.optIsNone()) {
             throw new IllegalStateException("bind_via_target called with absent value in CodeValue");
@@ -128,8 +138,7 @@ public final class DynUtil {
         if (targetOpt.optIsNone()) return erb.failed();
         var bound = targetOpt.optUnwrap().bindSlot(loc, subOpt.optUnwrap());
         Code wrappingCode = Code.target(bound.code);
-        Binding binding = new BindingDynamicBinding(bound.id, vtype);
-        return EResult.ok(new AspectBind.BindResult(wrappingCode, binding));
+        return EResult.ok(new AspectBind.BindResult(wrappingCode, slotBinding.apply(bound.id)));
     }
 
     public static EResult<Opt<BindSubDynamic>> bindDynamicDefault(ExprContext xx, QExprId loc, CodeValue cv) {
