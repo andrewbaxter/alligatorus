@@ -83,7 +83,7 @@ public record TypeUintConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeUintDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeUintDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_UINT_CONST_IDENTITY)) {
             return Opt.some(this);

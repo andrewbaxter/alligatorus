@@ -32,7 +32,7 @@ public record TypeCodeConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeCodeDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeCodeDynamic()));
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(AspectUnionCodeConst.INSTANCE);

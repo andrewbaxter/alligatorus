@@ -26,7 +26,6 @@ import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.composite.CompositeField;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
@@ -266,7 +265,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             return Opt.some(new AspectBindRecord(this));
         }
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(dynamicForm(xx)));
+            return Opt.some(new AspectConstDynamicRecord(this));
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return GenAspectInitialBind.getMaybe(xx, dynamicForm(xx)).optMap(a -> a);

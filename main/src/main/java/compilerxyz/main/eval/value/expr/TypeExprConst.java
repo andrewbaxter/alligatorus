@@ -35,7 +35,7 @@ public record TypeExprConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeExpr()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeExpr()));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);

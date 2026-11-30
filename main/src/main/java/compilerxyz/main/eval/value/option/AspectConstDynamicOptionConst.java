@@ -12,4 +12,9 @@ public record AspectConstDynamicOptionConst<T extends Type>(TypeOptionConst<T> t
     public Type aspectConstDynamicDynamicForm(ExprContext xx) {
         return GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, type.elementType));
     }
+
+    @Override
+    public Type aspectConstDynamicRegisterForm(ExprContext xx) {
+        return type;
+    }
 }

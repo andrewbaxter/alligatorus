@@ -83,7 +83,7 @@ public record TypeShortConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeShortDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeShortDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_SHORT_CONST_IDENTITY)) {
             return Opt.some(this);

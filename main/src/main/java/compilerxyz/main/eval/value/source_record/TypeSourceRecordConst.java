@@ -47,7 +47,7 @@ public record TypeSourceRecordConst(TypeSourceRecordDynamic dynamic) implements 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(dynamic));
+            return Opt.some(new AspectConstDynamicOf(this, dynamic));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_RECORD_CONST_IDENTITY)) {
             return Opt.some(this);

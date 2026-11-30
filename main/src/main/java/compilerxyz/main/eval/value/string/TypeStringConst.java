@@ -44,7 +44,7 @@ public record TypeStringConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeStringDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeStringDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_STRING_CONST_IDENTITY)) {
             return Opt.some(this);

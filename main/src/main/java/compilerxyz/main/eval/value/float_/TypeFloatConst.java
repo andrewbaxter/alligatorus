@@ -83,7 +83,7 @@ public record TypeFloatConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeFloatDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeFloatDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_FLOAT_CONST_IDENTITY)) {
             return Opt.some(this);

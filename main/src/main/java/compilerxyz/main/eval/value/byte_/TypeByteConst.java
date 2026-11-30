@@ -83,7 +83,7 @@ public record TypeByteConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeByteDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeByteDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_BYTE_CONST_IDENTITY)) {
             return Opt.some(this);

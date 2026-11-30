@@ -57,7 +57,7 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeTypeSourceInterfaceDynamic(Opt.some(type))));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeTypeSourceInterfaceDynamic(Opt.some(type))));
         }
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);

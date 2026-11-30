@@ -83,7 +83,7 @@ public record TypeUlongConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeUlongDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeUlongDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_ULONG_CONST_IDENTITY)) {
             return Opt.some(this);

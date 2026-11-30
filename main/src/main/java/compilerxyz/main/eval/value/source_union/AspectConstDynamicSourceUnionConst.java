@@ -10,4 +10,9 @@ public record AspectConstDynamicSourceUnionConst(TypeSourceUnionConst type) impl
     public Type aspectConstDynamicDynamicForm(ExprContext xx) {
         return type.union;
     }
+
+    @Override
+    public Type aspectConstDynamicRegisterForm(ExprContext xx) {
+        return type;
+    }
 }

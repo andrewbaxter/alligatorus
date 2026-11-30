@@ -83,7 +83,7 @@ public record TypeLongConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeLongDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeLongDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_LONG_CONST_IDENTITY)) {
             return Opt.some(this);

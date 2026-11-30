@@ -83,7 +83,7 @@ public record TypeUbyteConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeUbyteDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeUbyteDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_UBYTE_CONST_IDENTITY)) {
             return Opt.some(this);

@@ -62,7 +62,7 @@ public record TypeConstkeyConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeConstkeyDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeConstkeyDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_CONSTKEY_CONST_IDENTITY)) {
             return Opt.some(this);
