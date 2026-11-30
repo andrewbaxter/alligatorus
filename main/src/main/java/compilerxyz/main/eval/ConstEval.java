@@ -922,18 +922,21 @@ public final class ConstEval {
                     if (variant.fallback().optIsSome()) {
                         fallbackBody:
                         {
-                            var remaining = new TList<Integer>();
-                            for (var idx : active) {
-                                if (!caseIndices.contains(idx)) remaining.add(idx);
-                            }
-                            Type fallbackType = unionInst.optIsSome()
-                                    ? unionInst.optUnwrap().withActiveVariants(remaining)
-                                    : baseType;
                             var fallbackScope = initialScope.fork();
                             var fallbackXx = new ExprContext(
                                     fallbackScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-                            var fallbackValueResOk =
-                                    erb.mustEr(Eval.typecheckConvert(fallbackXx, loc, fallbackType, baseValue));
+                            Opt<CodeValue> fallbackValueResOk;
+                            switch (unionInst) {
+                                case Opt.Some<TypeSourceUnionDynamic> inst -> {
+                                    var remaining = new TList<Integer>();
+                                    for (var idx : active) {
+                                        if (!caseIndices.contains(idx)) remaining.add(idx);
+                                    }
+                                    fallbackValueResOk = erb.mustEr(Eval.typecheckConvert(
+                                            fallbackXx, loc, inst.value().withActiveVariants(remaining), baseValue));
+                                }
+                                case Opt.None<TypeSourceUnionDynamic> inst -> fallbackValueResOk = Opt.some(baseValue);
+                            }
                             if (fallbackValueResOk.optIsNone()) {
                                 casesFailed = true;
                                 break fallbackBody;
