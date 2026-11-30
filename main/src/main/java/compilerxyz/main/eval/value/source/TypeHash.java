@@ -10,6 +10,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.gen.GenAspectBind;
+import compilerxyz.main.gen.GenAspectHashConst;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
@@ -31,8 +32,8 @@ public record TypeHash() implements Aspect, Type {
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);
         }
-        if (key.equals(GenAspectBind.AspectId)) {
-            return Opt.some(this);
+        if (key.equals(GenAspectHashConst.AspectId)) {
+            return Opt.some(AspectHashConstHash.INSTANCE);
         }
         return Opt.none();
     }
