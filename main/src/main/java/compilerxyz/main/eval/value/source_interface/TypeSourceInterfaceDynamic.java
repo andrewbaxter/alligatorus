@@ -20,6 +20,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicDependencyDefinitionSet;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
@@ -32,6 +33,7 @@ import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
@@ -97,6 +99,9 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicSourceInterfaceDynamic(this));
+        }
+        if (key.equals(GenAspectDynamicDependency.AspectId) && cell.set.optIsSome()) {
+            return Opt.some(new AspectDynamicDependencyDefinitionSet(cell.set.optUnwrap()));
         }
         if (key.equals(GenAspectAspect.AspectId) && cell.isAspect()) {
             return Opt.some(new AspectAspectSourceInterfaceDynamic(this));

@@ -571,6 +571,66 @@ public final class T0170NodejsTest {
     }
 
     @Test
+    public void test00006NodejsCodeCastToInterfaceIsCapturedError() {
+        var mb = new TestMb();
+        var modules = new TMap<String, SourceModule>();
+        var dynStr = (java.util.function.Function<String, SourceExpr>) v -> mb.as(mb.str(v), mb.typesString());
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        mb.bind("code", mb.lower(buildNodejsCode(mb))),
+                        mb.bind(
+                                "other_t",
+                                mb.lower(mb.seqOf(
+                                        mb.bind("d2", mb.call(mb.define(), mb.tupleOf())),
+                                        mb.bind(
+                                                "other",
+                                                mb.call(
+                                                        mb.field(mb.scopeUse("d2"), mb.str("interface")),
+                                                        mb.tupleOf())),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("other"), mb.str("impl")),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("is_aspect", mb.bool(false)),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
+                                        mb.call(mb.field(mb.scopeUse("d2"), mb.str("finish")), mb.tupleOf()),
+                                        mb.return_(mb.field(mb.scopeUse("other"), mb.str("type")))))),
+                        mb.call(
+                                mb.log(),
+                                mb.matchOf(
+                                        mb.as(codeOp(mb, "lit_str", mb.str("x")), mb.typesCode()),
+                                        mb.str("c"),
+                                        TList.of(
+                                                new TestMb.Branch(
+                                                        mb.str("target"),
+                                                        mb.matchEr(
+                                                                mb.call(
+                                                                        mb.field(mb.scopeUse("c"), mb.str("cast")),
+                                                                        mb.scopeUse("other_t")),
+                                                                "r",
+                                                                dynStr.apply("ok"),
+                                                                errs -> dynStr.apply("errs"))),
+                                                new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
+                                        Opt.none())))));
+        var gx = Helpers.newGx(modules);
+        var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
+        Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
+        switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + res);
+                return;
+            }
+        }
+        var ok = resOk.value();
+        assertEquals(1, ok.logs().size());
+        assertEquals(
+                "errs",
+                ok.logs().get(0).message(),
+                "casting nodejs code to an interface it does not implement is an error value");
+    }
+
+    @Test
     public void test00010NodejsHelloworld() {
         var mb = new TestMb();
         var modules = new TMap<String, SourceModule>();
