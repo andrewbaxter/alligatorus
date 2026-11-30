@@ -33,6 +33,7 @@ import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
@@ -252,6 +253,30 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         }
         if (key.equals(GenAspectLower.AspectId)) {
             return Opt.some(AspectLowerRecord.INSTANCE);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            for (var field : fields()) {
+                switch (field.getValue()) {
+                    case RecordField.Dynamic recordField -> {
+                        return Opt.none();
+                    }
+                    case RecordField.EvalRes recordField -> {
+                        switch (recordField.result()) {
+                            case EResult.Failed<CodeValue> result -> {
+                                return Opt.none();
+                            }
+                            case EResult.Ok<CodeValue> result -> {
+                                var cv = result.value();
+                                if (cv.value().optIsNone()) return Opt.none();
+                                if (GenAspectConstKey.getMaybe(
+                                                xx, cv.value().optUnwrap().valueType())
+                                        .optIsNone()) return Opt.none();
+                            }
+                        }
+                    }
+                }
+            }
+            return Opt.some(AspectConstKeyRecord.INSTANCE);
         }
         if (key.equals(GenAspectRecord.AspectId)) {
             return Opt.some(new AspectRecordRecord(this));

@@ -20,6 +20,7 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBoolConst;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectOperatorBitNot;
 import compilerxyz.main.gen.GenAspectOperatorEq;
@@ -57,6 +58,9 @@ public record TypeBoolConst() implements Aspect, Type {
         }
         if (key.equals(GenAspectBoolConst.AspectId)) {
             return Opt.some(AspectBoolConstBoolConst.INSTANCE);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(AspectConstKeyBoolConst.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);

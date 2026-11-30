@@ -32,6 +32,7 @@ import compilerxyz.main.eval.value.unique.TypeUniqueDynamic;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
@@ -48,7 +49,6 @@ import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6015L)
@@ -114,7 +114,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
         if (GenAspectStringDynamic.getMaybe(xx, sourceType).optIsSome()
                 || isUniqueDynamic(xx, sourceType)
-                || Eval.constKeyType(xx, sourceType)) return true;
+                || GenAspectConstKey.getMaybe(xx, sourceType).optIsSome()) return true;
         var recordOpt = GenAspectRecord.getMaybe(xx, sourceType);
         if (recordOpt.optIsNone()) return false;
         for (var part : recordOpt.optUnwrap().aspectRecordFieldTypes().values()) {
@@ -155,7 +155,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_UNIQ, unique);
             return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
         }
-        if (!Eval.constKeyType(xx, sourceType)) {
+        if (GenAspectConstKey.getMaybe(xx, sourceType).optIsNone()) {
             var recordOpt = GenAspectRecord.getMaybe(xx, sourceType);
             if (recordOpt.optIsSome()) {
                 var carryRes = b.addCode(loc, cv.code());
@@ -181,11 +181,11 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
                 return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
             }
         }
-        switch (Eval.extractConstKey(xx, sourceValue)) {
-            case Result.Err<ConstKey, String> result -> {
-                return EResult.err(loc, "Cannot convert to constkey: " + result.error());
+        switch (Eval.extractConstKey(xx, loc, sourceValue)) {
+            case EResult.Failed<ConstKey> result -> {
+                return result.failedReerr();
             }
-            case Result.Ok<ConstKey, String> result -> {
+            case EResult.Ok<ConstKey> result -> {
                 var carryRes = b.addCode(loc, cv.code());
                 if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
                 return switch (emitKey(xx, loc, b, result.value())) {

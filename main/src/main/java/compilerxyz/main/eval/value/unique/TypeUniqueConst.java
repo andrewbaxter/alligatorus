@@ -19,6 +19,7 @@ import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.safejson.JsonValue;
@@ -80,6 +81,9 @@ public record TypeUniqueConst() implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(AspectConstKeyUniqueConst.INSTANCE);
         }
         if (key.equals(GenAspectOperatorEq.AspectId)) {
             return Opt.some(AspectOperatorEqUniqueConst.INSTANCE);

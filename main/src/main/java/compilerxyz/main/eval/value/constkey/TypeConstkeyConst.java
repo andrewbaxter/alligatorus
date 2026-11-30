@@ -19,6 +19,7 @@ import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenAspectOperatorNe;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -66,6 +67,9 @@ public record TypeConstkeyConst() implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_CONSTKEY_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(AspectConstKeyConstkeyConst.INSTANCE);
         }
         if (key.equals(GenAspectOperatorEq.AspectId)) {
             return Opt.some(AspectOperatorEqConstkey.INSTANCE);

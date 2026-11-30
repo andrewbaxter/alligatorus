@@ -275,4 +275,26 @@ public final class T0231ConstKeyTest {
                 e.call(e.mb.log(), e.mb.field(e.v("t"), e.n(1))));
         assertIterableEquals(TList.of("a", "b", "d"), logsOfMain(main));
     }
+
+    private static void assertNotAKey(SourceExpr key) {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(e.seq(
+                        e.let("r", recordOfKeys(e, e.s("name"), e.dstr("string"))),
+                        e.call(e.mb.log(), e.mb.field(e.v("r"), key))))));
+        switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {}
+        }
+    }
+
+    @Test
+    public void test00800NonConstantsAreNotKeys() {
+        var e = new TestMbShorthand();
+        assertNotAKey(e.tup(e.n(1), e.dstr("a")));
+        assertNotAKey(e.mb.num(1.5));
+        assertNotAKey(e.tup(e.n(1), e.mb.num(1.5)));
+    }
 }

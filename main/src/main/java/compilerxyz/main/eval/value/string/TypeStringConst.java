@@ -19,6 +19,7 @@ import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectOperatorEq;
@@ -51,6 +52,9 @@ public record TypeStringConst() implements Aspect, Type {
         }
         if (key.equals(GenAspectStringConst.AspectId)) {
             return Opt.some(AspectStringConstStringConst.INSTANCE);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(AspectConstKeyStringConst.INSTANCE);
         }
         if (key.equals(GenAspectOperatorEq.AspectId)) {
             return Opt.some(AspectOperatorEqStringConst.INSTANCE);

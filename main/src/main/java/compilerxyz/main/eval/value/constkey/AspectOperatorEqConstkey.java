@@ -19,7 +19,6 @@ import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectOperatorEq;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 
 public final class AspectOperatorEqConstkey implements AspectOperatorEq {
@@ -27,18 +26,18 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
 
     private AspectOperatorEqConstkey() {}
 
-    private static Opt<ConstKey> constOf(ExprContext xx, CodeValue cv) {
+    private static Opt<ConstKey> constOf(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone() || DynUtil.runtimeValue(cv).optIsSome()) return Opt.none();
-        return switch (Eval.extractConstKey(xx, cv.value().optUnwrap())) {
-            case Result.Ok<ConstKey, String> result -> Opt.some(result.value());
-            case Result.Err<ConstKey, String> result -> Opt.none();
+        return switch (Eval.extractConstKey(xx, loc, cv.value().optUnwrap())) {
+            case EResult.Ok<ConstKey> result -> Opt.some(result.value());
+            case EResult.Failed<ConstKey> result -> Opt.none();
         };
     }
 
     @Override
     public EResult<CodeValue> aspectOperatorEqEq(ExprContext xx, QExprId loc, CodeValue base, CodeValue reference) {
-        var bk = constOf(xx, base);
-        var rk = constOf(xx, reference);
+        var bk = constOf(xx, loc, base);
+        var rk = constOf(xx, loc, reference);
         if (bk.optIsSome() && rk.optIsSome()) {
             Code concat;
             switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {

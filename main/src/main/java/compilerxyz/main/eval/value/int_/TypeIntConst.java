@@ -16,6 +16,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.numeric.AspectConstKeyNumericConst;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAddNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAndNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorBitNotNumeric;
@@ -39,6 +40,7 @@ import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectInt;
 import compilerxyz.main.gen.GenAspectLift;
@@ -150,6 +152,9 @@ public record TypeIntConst() implements Aspect, Type {
         }
         if (key.equals(GenAspectNumericConst.AspectId)) {
             return Opt.some(AspectNumericConstIntConst.INSTANCE);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(new AspectConstKeyNumericConst(AspectNumericConstIntConst.INSTANCE));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(AspectFieldIntConst.INSTANCE);

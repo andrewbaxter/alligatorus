@@ -61,7 +61,6 @@ import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.nio.charset.StandardCharsets;
@@ -235,7 +234,7 @@ public final class ConstEval {
                         erb.errPush("Field: the key is a constant; it runs no code");
                         yield EResult.errs(erb.errors());
                     }
-                    var keyOpt = erb.mustRes(Eval.extractConstKey(xx, ((Opt.Some<Value>) field.value()).value()));
+                    var keyOpt = erb.mustEr(Eval.extractConstKey(xx, loc, ((Opt.Some<Value>) field.value()).value()));
                     if (keyOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var foundOpt = scopeUseEntry(xx, erb, su);
                     if (foundOpt.optIsNone()) yield EResult.errs(erb.errors());
@@ -262,7 +261,7 @@ public final class ConstEval {
                     erb.errPush("Field: the key is a constant; it runs no code");
                     yield EResult.errs(erb.errors());
                 }
-                var keyOpt = erb.mustRes(Eval.extractConstKey(xx, ((Opt.Some<Value>) field.value()).value()));
+                var keyOpt = erb.mustEr(Eval.extractConstKey(xx, loc, ((Opt.Some<Value>) field.value()).value()));
                 if (keyOpt.optIsNone()) yield EResult.errs(erb.errors());
                 var bv = (Opt.Some<Value>) base.value();
                 var baseType = bv.value().valueType();
@@ -472,10 +471,9 @@ public final class ConstEval {
                             errors.add(new ExprErr(
                                     loc, TList.of(new ExprSubErr.Opaque("Record: key has no compile-time value"))));
                         } else {
-                            switch (Eval.extractConstKey(xx, kCv.value().optUnwrap())) {
-                                case Result.Ok<ConstKey, String> result -> keyOpt = Opt.some(result.value());
-                                case Result.Err<ConstKey, String> result ->
-                                    errors.add(new ExprErr(loc, TList.of(new ExprSubErr.Opaque(result.error()))));
+                            switch (Eval.extractConstKey(xx, loc, kCv.value().optUnwrap())) {
+                                case EResult.Ok<ConstKey> result -> keyOpt = Opt.some(result.value());
+                                case EResult.Failed<ConstKey> result -> errors.addAll(result.failedErrors());
                             }
                         }
                     }
@@ -728,7 +726,7 @@ public final class ConstEval {
                     var base = bopt.optUnwrap();
                     var ekCv = ekopt.optUnwrap();
                     var ekv = (Opt.Some<Value>) ekCv.value();
-                    var ekOpt = erb.mustRes(Eval.extractConstKey(xx, ekv.value()));
+                    var ekOpt = erb.mustEr(Eval.extractConstKey(xx, loc, ekv.value()));
                     if (ekOpt.optIsNone()) {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
@@ -758,7 +756,7 @@ public final class ConstEval {
                             continue;
                         }
                         var cv = (Opt.Some<Value>) condOpt.optUnwrap().value();
-                        var tagOpt = erb.mustRes(Eval.extractConstKey(xx, cv.value()));
+                        var tagOpt = erb.mustEr(Eval.extractConstKey(xx, loc, cv.value()));
                         if (tagOpt.optIsNone()) {
                             tagsFailed = true;
                             continue;
@@ -1778,7 +1776,8 @@ public final class ConstEval {
                     erb.errPush("Bind: base has no compile-time value");
                     return EResult.errs(erb.errors());
                 }
-                var ckOpt = erb.mustRes(Eval.extractConstKey(xx, base.value().optUnwrap()));
+                var ckOpt =
+                        erb.mustEr(Eval.extractConstKey(xx, loc, base.value().optUnwrap()));
                 if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
                 codes.add(base.code());
                 if (value.value().optIsNone()) {
@@ -1949,7 +1948,7 @@ public final class ConstEval {
         if (keyOpt.optIsNone()) return Opt.none();
         var key = keyOpt.optUnwrap();
         var keyVal = (Opt.Some<Value>) key.value();
-        var keyConstOpt = erb.mustRes(Eval.extractConstKey(xx, keyVal.value()));
+        var keyConstOpt = erb.mustEr(Eval.extractConstKey(xx, exprLoc(xx, p.key()), keyVal.value()));
         if (keyConstOpt.optIsNone()) return Opt.none();
         var ck = keyConstOpt.optUnwrap();
         var found = xx.scope.entryNamed(ck);
@@ -2059,7 +2058,7 @@ public final class ConstEval {
         var nameCvOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
         if (nameCvOpt.optIsNone()) return Opt.none();
         var nameValue = (Opt.Some<Value>) nameCvOpt.optUnwrap().value();
-        var nameKeyOpt = erb.mustRes(Eval.extractConstKey(xx, nameValue.value()));
+        var nameKeyOpt = erb.mustEr(Eval.extractConstKey(xx, loc, nameValue.value()));
         if (nameKeyOpt.optIsNone()) return Opt.none();
         var bindOpt = erb.mustEr(xx.target.targetInitialBind(xx, loc, excType));
         if (bindOpt.optIsNone()) return Opt.none();

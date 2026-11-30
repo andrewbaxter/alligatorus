@@ -75,7 +75,6 @@ import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.ProcessSpawn;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
@@ -445,10 +444,10 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.constkey_extract", scopeId = 5089L)
-    public static Opt<ConstKey> constkeyExtract(ExprContext xx, Value value) {
-        return switch (Eval.extractConstKey(xx, value)) {
-            case Result.Ok<ConstKey, String> result -> Opt.some(result.value());
-            case Result.Err<ConstKey, String> result -> Opt.none();
+    public static Opt<ConstKey> constkeyExtract(ExprContext xx, QExprId loc, Value value) {
+        return switch (Eval.extractConstKey(xx, loc, value)) {
+            case EResult.Ok<ConstKey> result -> Opt.some(result.value());
+            case EResult.Failed<ConstKey> result -> Opt.none();
         };
     }
 
