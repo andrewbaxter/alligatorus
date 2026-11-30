@@ -206,6 +206,34 @@ public final class T0032InterfaceMethodArgsTest {
         }
     }
 
+    private static Result<Compile.CompileResult, ?> builtinInterfaceMethodRef(String method) {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.mb.field(e.mb.builtin("eval", "aspect_function"), e.s(method)),
+                        e.call(e.mb.log(), e.s("bound")))));
+        return Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+    }
+
+    @Test
+    public void test00500BuiltinInterfaceMethodRef() {
+        switch (builtinInterfaceMethodRef("call")) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals(1, result.value().logs().size());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
+        }
+    }
+
+    @Test
+    public void test00510BuiltinInterfaceUnknownMethodIsAnError() {
+        switch (builtinInterfaceMethodRef("nope")) {
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {}
+        }
+    }
+
     @Test
     public void test00100RecordAndTupleMethodArgsThroughImport(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();

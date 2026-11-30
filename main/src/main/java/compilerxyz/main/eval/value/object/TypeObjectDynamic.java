@@ -38,6 +38,7 @@ import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
+import compilerxyz.main.gen.GenAspectFieldTypeValue;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -275,6 +276,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicObjectDynamic(this));
+        }
+        if (interfaceRepresented.optIsSome() && key.equals(GenAspectFieldTypeValue.AspectId)) {
+            return Opt.some(new AspectFieldTypeValueObjectDynamic(this));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicObjectDynamic(this));
