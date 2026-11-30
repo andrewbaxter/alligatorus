@@ -22,7 +22,6 @@ import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
-import compilerxyz.main.eval.value.composite.ValueCompositeDynamic;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
 import compilerxyz.main.gen.AspectDynamic;
@@ -31,6 +30,7 @@ import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
+import compilerxyz.main.gen.GenAspectInstantiateDynamic;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
@@ -103,10 +103,10 @@ public final class TargetDynamic implements Target {
     @Override
     public EResult<CodeValue> targetSourceValue(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) return EResult.ok(cv);
-        return switch (cv.value().optUnwrap()) {
-            case ValueCompositeDynamic components -> components.type().instantiate(xx, loc, cv);
-            default -> EResult.ok(cv);
-        };
+        var instantiate =
+                GenAspectInstantiateDynamic.getMaybe(xx, cv.value().optUnwrap().valueType());
+        if (instantiate.optIsNone()) return EResult.ok(cv);
+        return instantiate.optUnwrap().aspectInstantiateDynamicInstantiate(xx, loc, cv);
     }
 
     @Override

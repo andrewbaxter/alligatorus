@@ -51,6 +51,7 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectInstantiateDynamic;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectReference;
@@ -565,6 +566,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicCompositeDynamic(this));
+        }
+        if (key.equals(GenAspectInstantiateDynamic.AspectId)) {
+            return Opt.some(new AspectInstantiateDynamicCompositeDynamic(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindCompositeDynamic(this));
