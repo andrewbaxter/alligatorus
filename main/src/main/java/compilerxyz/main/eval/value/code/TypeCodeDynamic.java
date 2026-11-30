@@ -31,6 +31,7 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
+import compilerxyz.main.gen.GenAspectGraftDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectUnion;
@@ -75,6 +76,9 @@ public record TypeCodeDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromClass(Code.class)));
+        }
+        if (key.equals(GenAspectGraftDynamic.AspectId)) {
+            return Opt.some(AspectGraftDynamicCodeDynamic.INSTANCE);
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);

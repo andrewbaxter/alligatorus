@@ -30,9 +30,10 @@ import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
+import compilerxyz.main.gen.GenAspectGraftDynamic;
 import compilerxyz.main.gen.GenAspectInstantiateDynamic;
+import compilerxyz.main.gen.GenCodeValue;
 import compilerxyz.main.gen.GenCodegenDescriptors;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.Target.InitialBindResult;
@@ -636,17 +637,16 @@ public final class TargetDynamic implements Target {
                     stageErb.errPush("TargetDynamic::stage: dynamic graft CodeValue has no value");
                     continue;
                 }
-                var innerOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, cv));
+                var graftAspect = GenAspectGraftDynamic.getMaybe(
+                        xx, cv.value().optUnwrap().valueType());
+                var codeValueOpt = stageErb.mustEr(
+                        graftAspect.optIsSome()
+                                ? graftAspect.optUnwrap().aspectGraftDynamicCodeValue(xx, loc, cv)
+                                : Eval.typecheckConvert(xx, loc, GenCodeValue.dynamicType(), cv));
+                if (codeValueOpt.optIsNone()) continue;
+                var innerOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, codeValueOpt.optUnwrap()));
                 if (innerOpt.optIsNone()) continue;
-                var graftReg = b.reg(innerOpt.optUnwrap());
-                var graftType = cv.value().optUnwrap().valueType();
-                if (graftType
-                        .typeAspect(xx, GenTrivialIdentityAspects.CODE_VALUE_IDENTITY)
-                        .optIsSome()) {
-                    restElements.add(graftReg);
-                } else {
-                    restElements.add(b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_GRAFT_CODE, graftReg));
-                }
+                restElements.add(b.reg(innerOpt.optUnwrap()));
             }
         }
         if (!stageErb.errors().isEmpty()) return EResult.errs(stageErb.errors());
