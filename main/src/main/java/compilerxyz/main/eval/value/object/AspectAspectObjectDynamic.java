@@ -33,4 +33,9 @@ public record AspectAspectObjectDynamic(TypeObjectDynamic type) implements Aspec
             case ObjectAspectSource.FromInterfaceData objectAspectSource -> value.identity;
         };
     }
+
+    @Override
+    public Unique aspectAspectId() {
+        return type.typeAspectId();
+    }
 }
