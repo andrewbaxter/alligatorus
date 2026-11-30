@@ -37,6 +37,7 @@ import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectLower;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
@@ -248,6 +249,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                 fieldAspects.put(entry.getKey(), fieldAspect.optUnwrap());
             }
             return Opt.some(new AspectTypeRecord(IOrderedMap.from(fieldAspects)));
+        }
+        if (key.equals(GenAspectLower.AspectId)) {
+            return Opt.some(AspectLowerRecord.INSTANCE);
         }
         if (key.equals(GenAspectRecord.AspectId)) {
             return Opt.some(new AspectRecordRecord(this));

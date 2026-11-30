@@ -19,6 +19,7 @@ import compilerxyz.main.gen.GenAspectBoolConst;
 import compilerxyz.main.gen.GenAspectBoolDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFunction;
+import compilerxyz.main.gen.GenAspectLower;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectNumericDynamic;
 import compilerxyz.main.gen.GenAspectOperatorAdd;
@@ -91,38 +92,10 @@ public final class ConstEval {
         return expr.loc().withSite(xx.site);
     }
 
-    private static EResult<CodeValue> lowerValue(ExprContext xx, QExprId loc, Value value) {
-        switch (value) {
-            case Record record -> {
-                var fields = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-                var erb = new Erb(loc);
-                for (var entry : record.fields()) {
-                    switch (entry.getValue()) {
-                        case RecordField.Dynamic recordField -> {
-                            if (!erb.errors().isEmpty()) return erb.failed();
-                            return xx.target.targetLower(xx, loc, value);
-                        }
-                        case RecordField.EvalRes recordField -> {
-                            var cvOpt = erb.mustEr(recordField.result());
-                            if (cvOpt.optIsNone()) continue;
-                            if (cvOpt.optUnwrap().value().optIsNone()) {
-                                fields.put(entry.getKey(), recordField.result());
-                                continue;
-                            }
-                            var innerOpt = erb.mustEr(lowerValue(
-                                    xx, loc, cvOpt.optUnwrap().value().optUnwrap()));
-                            if (innerOpt.optIsNone()) continue;
-                            fields.put(entry.getKey(), EResult.ok(innerOpt.optUnwrap()));
-                        }
-                    }
-                }
-                if (!erb.errors().isEmpty()) return erb.failed();
-                return EResult.ok(xx.target.targetRecord(xx, loc, Code.none(loc), fields));
-            }
-            default -> {
-                return xx.target.targetLower(xx, loc, value);
-            }
-        }
+    public static EResult<CodeValue> lowerValue(ExprContext xx, QExprId loc, Value value) {
+        var lower = GenAspectLower.getMaybe(xx, value.valueType());
+        if (lower.optIsSome()) return lower.optUnwrap().aspectLowerLower(xx, loc, value);
+        return xx.target.targetLower(xx, loc, value);
     }
 
     public static EResult<EvalRes> constEvalAt(ExprContext xx, QExprId loc, Expr expr) {
