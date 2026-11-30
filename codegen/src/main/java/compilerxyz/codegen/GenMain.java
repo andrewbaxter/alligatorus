@@ -1808,20 +1808,6 @@ public final class GenMain {
                         "eval.aspect_union_id",
                         CodeBlock.of("$T.AspectId", ClassName.get("compilerxyz.main.gen", "GenAspectUnion")),
                         BuiltinTreeGen.TUC_TYPE_EXPR);
-                BuiltinTreeGen.addSpecial(
-                        pathToLeaf,
-                        "eval.type_int_dynamic_identity",
-                        CodeBlock.of(
-                                "$T.TYPE_INT_DYNAMIC_IDENTITY",
-                                ClassName.get("compilerxyz.main.gen", "GenTrivialIdentityAspects")),
-                        BuiltinTreeGen.TUC_TYPE_EXPR);
-                BuiltinTreeGen.addSpecial(
-                        pathToLeaf,
-                        "eval.type_long_dynamic_identity",
-                        CodeBlock.of(
-                                "$T.TYPE_LONG_DYNAMIC_IDENTITY",
-                                ClassName.get("compilerxyz.main.gen", "GenTrivialIdentityAspects")),
-                        BuiltinTreeGen.TUC_TYPE_EXPR);
 
                 var root = new BuiltinTreeGen.TreeNode();
                 for (var e : pathToLeaf.entrySet()) {

@@ -388,8 +388,8 @@ public final class TestMb {
         return builtin("eval", "str_utf8");
     }
 
-    public SourceExpr evalTypeLongDynamicIdentity() {
-        return builtin("eval", "type_long_dynamic_identity");
+    public SourceExpr evalOperatorBitNot() {
+        return builtin("eval", "operator_bit_not");
     }
 
     public SourceExpr evalAspectBindId() {
