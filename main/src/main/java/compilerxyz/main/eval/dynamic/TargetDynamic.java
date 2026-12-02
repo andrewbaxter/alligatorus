@@ -34,6 +34,7 @@ import compilerxyz.main.gen.GenAspectGraftDynamic;
 import compilerxyz.main.gen.GenAspectInstantiateDynamic;
 import compilerxyz.main.gen.GenCodeValue;
 import compilerxyz.main.gen.GenCodegenDescriptors;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.Target.InitialBindResult;
@@ -566,7 +567,7 @@ public final class TargetDynamic implements Target {
                 constLowers.add(cv.value().optUnwrap());
             }
             if (constLowers.size() == lowerValues.size()) {
-                return EResult.<CodeValue>ok(DynRuntime.stageConst(loc, treeCell, constLowers));
+                return EResult.<CodeValue>ok(DynRuntime.stageConst(xx, loc, treeCell, constLowers));
             }
         }
         var treeEntry = EvalContext.ExternalEntry.of(
@@ -574,7 +575,7 @@ public final class TargetDynamic implements Target {
         var b = new JavaBytecodeBuilder(loc);
         var treeReg = b.external(treeEntry);
         var stageErb = new Erb(loc);
-        var restElements = new TList<JavaBytecodeReg>();
+        var lowersReg = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE_LOWERS, b.constInt(lowerValues.size()));
         for (var lowerCv : lowerValues) {
             if (lowerCv.value().optIsNone()) {
                 stageErb.errPush("TargetDynamic::stage: lower CodeValue has no value");
@@ -590,11 +591,17 @@ public final class TargetDynamic implements Target {
                     stageErb.errors().addAll(carryRes.optUnwrap());
                     continue;
                 }
-                var cell = new StagedExprCell(cv.value().optUnwrap());
+                var lowerValue = cv.value().optUnwrap();
+                var cell = new StagedExprCell(lowerValue);
                 var entry = EvalContext.ExternalEntry.of(
                         xx, new BindingId(), new TypeExpr(), new External(new ExternalHost.Staged(cell)));
-                restElements.add(b.constNull());
-                restElements.add(b.external(entry));
+                var lowerRef = lowerValue
+                                .valueType()
+                                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
+                                .optIsSome()
+                        ? GenCodegenDescriptors.DYN_RUNTIME_STAGE_SPLICE
+                        : GenCodegenDescriptors.DYN_RUNTIME_STAGE_EMBED;
+                lowersReg = b.invokeStatic(lowerRef, lowersReg, b.external(entry));
             } else {
                 var vtype = cv.value().optUnwrap().valueType();
                 var liftCell =
@@ -613,10 +620,14 @@ public final class TargetDynamic implements Target {
                 }
                 var innerOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, hostCv));
                 if (innerOpt.optIsNone()) continue;
-                restElements.add(b.external(liftEntry));
-                restElements.add(b.reg(innerOpt.optUnwrap()));
+                lowersReg = b.invokeStatic(
+                        GenCodegenDescriptors.DYN_RUNTIME_STAGE_LIFT,
+                        lowersReg,
+                        b.external(liftEntry),
+                        b.reg(innerOpt.optUnwrap()));
             }
         }
+        var restElements = new TList<JavaBytecodeReg>();
         for (var cv : graftValues) {
             if (!DynUtil.dynamicHasCode(cv)) {
                 var graftCv = new CodeValue(Code.none(loc), cv.outcome());
@@ -642,9 +653,8 @@ public final class TargetDynamic implements Target {
             }
         }
         if (!stageErb.errors().isEmpty()) return EResult.errs(stageErb.errors());
-        var countReg = b.constInt(lowerValues.size());
         var arrayReg = b.newObjectArray(restElements);
-        var staged = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE, treeReg, countReg, arrayReg);
+        var staged = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE, treeReg, lowersReg, arrayReg);
         return EResult.ok(DynUtil.regToValue(b.code(), staged, new TypeExprStagedPlaceholder()));
     }
 
