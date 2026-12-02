@@ -25,8 +25,8 @@ public final class AspectOperatorEqUniqueDynamic implements AspectOperatorEq {
 
     @Override
     public EResult<CodeValue> aspectOperatorEqEq(ExprContext xx, QExprId loc, CodeValue base, CodeValue reference) {
-        var bu = TypeUniqueDynamic.extractUnique(base);
-        var ru = TypeUniqueDynamic.extractUnique(reference);
+        var bu = TypeUniqueDynamic.extractUnique(xx, base);
+        var ru = TypeUniqueDynamic.extractUnique(xx, reference);
         if (bu.optIsSome() && ru.optIsSome()) {
             return EResult.ok(new CodeValue(
                     Code.none(loc),

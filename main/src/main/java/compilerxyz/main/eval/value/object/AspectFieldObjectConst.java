@@ -5,7 +5,6 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.gen.AspectField;
 import compilerxyz.main.gen.GenAspectFieldTypeValue;
 import compilerxyz.main.gen.GenAspectType;
@@ -38,7 +37,7 @@ public record AspectFieldObjectConst(TypeObjectConst type) implements AspectFiel
         }
         if (holderHasField) {
             CodeValue selfLifted = self;
-            if (!DynUtil.dynamicHasCode(self)) {
+            if (self.code().codeIsNone()) {
                 switch (new ConvertObjectConst(type).convertToDynamic(xx, loc, self)) {
                     case EResult.Ok<CodeValue> result -> selfLifted = result.value();
                     case EResult.Failed<CodeValue> result -> {

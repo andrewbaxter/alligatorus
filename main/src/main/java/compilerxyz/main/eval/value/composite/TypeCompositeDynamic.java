@@ -98,10 +98,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
             }
             return switch (ArtifactSupport.importArtifact(xx, loc, artifact)) {
                 case EResult.Ok<Object> result ->
-                    switch (result.value()) {
-                        case Record r -> EResult.ok(r.dynamicForm(xx));
-                        default -> EResult.err(loc, "composite type: description is not a record type");
-                    };
+                    EResult.ok(MustCast.mustCast(Record.class, result.value()).dynamicForm(xx));
                 case EResult.Failed<Object> result -> result.failedReerr();
             };
         }

@@ -12,6 +12,7 @@ import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements AspectLift {
@@ -45,12 +46,7 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
             ExprContext xx, QExprId loc, TypeCompositeDynamic type, Object externalHostValue) {
         var sort = type.slotSort(xx);
         var expected = CompositeClassEmitter.getOrEmit(xx, sort.sortedTypes());
-        if (!expected.isInstance(externalHostValue)) {
-            return EResult.err(
-                    loc,
-                    "lift " + type.typeDesc() + ": expected " + expected.getName() + ", got "
-                            + externalHostValue.getClass().getName());
-        }
+        var host = MustCast.mustCast(expected, externalHostValue);
         var out = new TOrderedMap<ConstKey, Value>();
         var erb = new Erb(loc);
         for (var entry : type.fields()) {
@@ -58,7 +54,7 @@ public record AspectLiftCompositeDynamic(TypeCompositeDynamic type) implements A
                 case CompositeField.Held compositeField -> {}
                 case CompositeField.Slot compositeField -> {
                     var raw = CompositeClassEmitter.slotGet(
-                            expected, sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(), externalHostValue);
+                            expected, sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(), host);
                     switch (GenAspectLift.getMaybe(xx, compositeField.type())
                             .optUnwrap()
                             .aspectLiftLift(xx, loc, raw)) {

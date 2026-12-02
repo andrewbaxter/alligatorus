@@ -18,11 +18,9 @@ import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
-import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
@@ -47,7 +45,6 @@ import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
-import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -272,12 +269,14 @@ public record TypeUniqueDynamic() implements Aspect, Type {
         };
     }
 
-    static Opt<Unique> extractUnique(CodeValue cv) {
-        if (cv.value().optIsNone() || DynUtil.runtimeValue(cv).optIsSome()) return Opt.none();
-        return Opt.some(MustCast.mustCast(
-                Unique.class,
-                MustCast.mustCast(ValueObjectConst.class, cv.value().optUnwrap())
-                        .data()));
+    static Opt<Unique> extractUnique(ExprContext xx, CodeValue cv) {
+        if (cv.value().optIsNone()
+                || cv.value()
+                        .optUnwrap()
+                        .valueType()
+                        .typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)
+                        .optIsNone()) return Opt.none();
+        return TypeUniqueConst.extractUnique(cv);
     }
 
     @Override

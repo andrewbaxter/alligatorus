@@ -27,7 +27,7 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
     private AspectOperatorEqConstkey() {}
 
     private static Opt<ConstKey> constOf(ExprContext xx, QExprId loc, CodeValue cv) {
-        if (cv.value().optIsNone() || DynUtil.runtimeValue(cv).optIsSome()) return Opt.none();
+        if (cv.value().optIsNone()) return Opt.none();
         return switch (Eval.extractConstKey(xx, loc, cv.value().optUnwrap())) {
             case EResult.Ok<ConstKey> result -> Opt.some(result.value());
             case EResult.Failed<ConstKey> result -> Opt.none();

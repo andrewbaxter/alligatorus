@@ -11,8 +11,10 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingIteratorIndexed;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.prelude.util.MustCast;
 
 public record AspectDropDynamicArrayDynamic<T extends Type>(TypeArrayDynamic<T> type) implements AspectDropDynamic {
 
@@ -22,11 +24,7 @@ public record AspectDropDynamicArrayDynamic<T extends Type>(TypeArrayDynamic<T> 
         var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
         if (elemDropOpt.optIsNone()) return erb.failed();
         var elemDrop = elemDropOpt.optUnwrap();
-        var vdOpt = DynUtil.runtimeValue(cv);
-        if (vdOpt.optIsNone()) {
-            return EResult.ok(Code.none(loc));
-        }
-        var vd = vdOpt.optUnwrap();
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
         var slots = new BindingIteratorIndexed(new BindingId(), new BindingId());
         var elementLoad = new JavaBytecodeBuilder(loc);
         var element = type.loopElement(xx, elementLoad, slots);

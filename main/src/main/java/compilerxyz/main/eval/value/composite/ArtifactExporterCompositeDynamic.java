@@ -13,6 +13,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.gen.codec.ArtifactCompositeDataCodec;
 import compilerxyz.main.safejson.JsonValue;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -22,12 +23,7 @@ public record ArtifactExporterCompositeDynamic(TypeCompositeDynamic type) implem
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         var sort = type.slotSort(xx);
         var klass = CompositeClassEmitter.getOrEmit(xx, sort.sortedTypes());
-        if (!klass.isInstance(self)) {
-            return EResult.err(
-                    loc,
-                    "export " + type.typeDesc() + ": expected " + klass.getName() + ", got "
-                            + self.getClass().getName());
-        }
+        var host = MustCast.mustCast(klass, self);
         var erb = new Erb(loc);
         var typeArt = erb.mustEr(Exporters.exportType(xx, loc, type.description()));
         var slots = new TOrderedMap<ConstKey, Artifact>();
@@ -42,7 +38,7 @@ public record ArtifactExporterCompositeDynamic(TypeCompositeDynamic type) implem
                             CompositeClassEmitter.slotGet(
                                     klass,
                                     sort.slotOfKey().getOpt(entry.getKey()).optUnwrap(),
-                                    self)));
+                                    host)));
                     if (slotArt.optIsSome()) slots.put(entry.getKey(), slotArt.optUnwrap());
                 }
             }

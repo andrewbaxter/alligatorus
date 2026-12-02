@@ -153,14 +153,6 @@ public final class TargetDynamic implements Target {
         return EResult.ok(DynUtil.regToValue(b.code(), param, type));
     }
 
-    public BindResultSlot bindSlot(QExprId loc, BindSubDynamic sub) {
-        var key = new BindingId();
-        var b = new JavaBytecodeBuilder(loc);
-        b.add(sub.value().code());
-        b.store(key, sub.value().reg());
-        return new BindResultSlot(b.code(), key);
-    }
-
     @Override
     public EResult<CodeValue> targetTryCatchFinally(
             ExprContext xx,

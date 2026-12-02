@@ -97,19 +97,20 @@ public final class DynUtil {
         return ix.dynamic.classLoaderOrCreate(dependencies);
     }
 
-    public static EResult<TargetDynamic> jvmTarget(ExprContext xx, QExprId loc) {
-        return switch (xx.target) {
-            case TargetDynamic t -> EResult.ok(t);
-            default -> EResult.err(loc, "Value with a JVM representation is being bound under a non-JVM target");
-        };
-    }
-
     public static EResult<AspectBind.BindResult> bindViaTarget(ExprContext xx, QExprId loc, CodeValue cv) {
         return bindViaTargetAs(
                 xx,
                 loc,
                 cv,
                 id -> new BindingDynamicBinding(id, cv.value().optUnwrap().valueType()));
+    }
+
+    public static BindResultSlot bindSlot(QExprId loc, BindSubDynamic sub) {
+        var key = new BindingId();
+        var b = new JavaBytecodeBuilder(loc);
+        b.add(sub.value().code());
+        b.store(key, sub.value().reg());
+        return new BindResultSlot(b.code(), key);
     }
 
     public static EResult<AspectBind.BindResult> bindViaTargetAs(
@@ -134,9 +135,7 @@ public final class DynUtil {
         if (subOpt.optIsNone()) {
             return EResult.err(loc, "Type (" + vtype.typeDesc() + ") returned None from AspectBindDynamic");
         }
-        var targetOpt = erb.mustEr(jvmTarget(xx, loc));
-        if (targetOpt.optIsNone()) return erb.failed();
-        var bound = targetOpt.optUnwrap().bindSlot(loc, subOpt.optUnwrap());
+        var bound = bindSlot(loc, subOpt.optUnwrap());
         Code wrappingCode = Code.target(bound.code);
         return EResult.ok(new AspectBind.BindResult(wrappingCode, slotBinding.apply(bound.id)));
     }
@@ -286,11 +285,9 @@ public final class DynUtil {
     }
 
     public static CodeValue methodRefOn(CodeValue receiver, Type methodType) {
-        var source = sourceOf(receiver.value().optUnwrap());
-        if (source.optIsNone()) {
-            throw new IllegalStateException("DynUtil::methodRefOn: receiver has no JVM source");
-        }
-        return new CodeValue(receiver.code(), EvalOutcome.ofValue(new ValueDynamic(source.optUnwrap(), methodType)));
+        var source = MustCast.mustCast(ValueDynamic.class, receiver.value().optUnwrap())
+                .source();
+        return new CodeValue(receiver.code(), EvalOutcome.ofValue(new ValueDynamic(source, methodType)));
     }
 
     public static EResult<CodeValue> consumeThenRestamp(ExprContext xx, QExprId loc, CodeValue cv, Type type) {
