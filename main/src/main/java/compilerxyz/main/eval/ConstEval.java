@@ -1,15 +1,13 @@
 package compilerxyz.main.eval;
 
-import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.builtin.BuiltinBodies;
 import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.StagedExprCell;
-import compilerxyz.main.eval.value.object.TypeObjectConst;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.BindingRecord;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
+import compilerxyz.main.eval.value.source.SourceSpecs;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.gen.AspectBind;
@@ -46,8 +44,6 @@ import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenImportRequest;
-import compilerxyz.main.gen.GenSourceSpecAbsolute;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.IfBranch;
 import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.TargetCase;
@@ -56,7 +52,6 @@ import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactExprCodec;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.BinaryOperator;
-import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
@@ -307,29 +302,14 @@ public final class ConstEval {
                     var fieldOpt = erb.mustEr(entry.getValue());
                     if (fieldOpt.optIsNone()) continue;
                     var fieldCv = fieldOpt.optUnwrap();
-                    var fieldConstOpt = fieldCv.value().optIsNone()
-                            ? Opt.<TypeObjectConst>none()
-                            : AspectLookup.getMaybe(
-                                    xx,
-                                    fieldCv.value().optUnwrap().valueType(),
-                                    GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY,
-                                    TypeObjectConst.class);
-                    if (fieldConstOpt.optIsNone()
-                            || !fieldConstOpt
-                                    .optUnwrap()
-                                    .typeAspectId()
-                                    .equals(GenSourceSpecAbsolute.dynamicType()
-                                            .pairedConst()
-                                            .typeAspectId())) {
-                        erb.errPush("import: entry '" + key.constKeyToCanonical() + "' is not a source spec");
+                    if (fieldCv.value().optIsNone()) {
+                        erb.errPush("import: entry '" + key.constKeyToCanonical() + "' has no value");
                         continue;
                     }
-                    var spec = MustCast.mustCast(
-                            SourceSpecAbsolute.class,
-                            MustCast.mustCast(
-                                            ValueObjectConst.class,
-                                            fieldCv.value().optUnwrap())
-                                    .data());
+                    var specOpt = erb.mustEr(SourceSpecs.constSpec(
+                            xx, loc, fieldCv.value().optUnwrap(), "import: entry '" + key.constKeyToCanonical() + "'"));
+                    if (specOpt.optIsNone()) continue;
+                    var spec = specOpt.optUnwrap();
                     var requestOpt = erb.mustEr(ImportOverrides.apply(xx, loc, spec));
                     if (requestOpt.optIsNone()) continue;
                     requests.put(key, requestOpt.optUnwrap());
