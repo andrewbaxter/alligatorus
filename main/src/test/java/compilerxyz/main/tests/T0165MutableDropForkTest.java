@@ -294,55 +294,6 @@ public final class T0165MutableDropForkTest {
                                                                                                                                 mb
                                                                                                                                         .str(
                                                                                                                                                 "type"))))))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "iface_ref", mb.evalAspectConsumeDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                ifaceMethods(
-                                                                        mb,
-                                                                        TList.of(new TestMb.RecordPair(
-                                                                                "to_dynamic",
-                                                                                delegateNull(
-                                                                                        mb,
-                                                                                        mb.typesLong(),
-                                                                                        mb.evalAspectConsumeDynamic(),
-                                                                                        "to_dynamic")))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("vb"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                ifaceMethods(
-                                                                        mb,
-                                                                        TList.of(
-                                                                                new TestMb.RecordPair(
-                                                                                        "jvm_class",
-                                                                                        delegateNullXxOnly(
-                                                                                                mb,
-                                                                                                mb.typesLong(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "jvm_class")),
-                                                                                new TestMb.RecordPair(
-                                                                                        "value",
-                                                                                        mb.delegateAspect(
-                                                                                                mb.typesLong(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "value",
-                                                                                                "xx",
-                                                                                                "type",
-                                                                                                "source")),
-                                                                                new TestMb.RecordPair(
-                                                                                        "source",
-                                                                                        mb.delegateAspect(
-                                                                                                mb.typesLong(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "source",
-                                                                                                "xx",
-                                                                                                "value")))))))),
                                         mb.bind(
                                                 "bb",
                                                 mb.call(
@@ -412,55 +363,6 @@ public final class T0165MutableDropForkTest {
                                                                                                                 .evalBinding()),
                                                                                                 mb.str("ok")),
                                                                                         mb.scopeUse("outer"))))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "iface_ref", mb.evalAspectConsumeDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                ifaceMethods(
-                                                                        mb,
-                                                                        TList.of(new TestMb.RecordPair(
-                                                                                "to_dynamic",
-                                                                                delegateNull(
-                                                                                        mb,
-                                                                                        mb.typesLong(),
-                                                                                        mb.evalAspectConsumeDynamic(),
-                                                                                        "to_dynamic")))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("bb"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                ifaceMethods(
-                                                                        mb,
-                                                                        TList.of(
-                                                                                new TestMb.RecordPair(
-                                                                                        "jvm_class",
-                                                                                        delegateNullXxOnly(
-                                                                                                mb,
-                                                                                                mb.typesLong(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "jvm_class")),
-                                                                                new TestMb.RecordPair(
-                                                                                        "value",
-                                                                                        mb.delegateAspect(
-                                                                                                mb.typesLong(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "value",
-                                                                                                "xx",
-                                                                                                "type",
-                                                                                                "source")),
-                                                                                new TestMb.RecordPair(
-                                                                                        "source",
-                                                                                        mb.delegateAspect(
-                                                                                                mb.typesLong(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "source",
-                                                                                                "xx",
-                                                                                                "value")))))))),
                                         mb.bind("even_binding_new", mb.field(mb.scopeUse("bb"), mb.str("new"))),
                                         mb.bind(
                                                 "iset",
