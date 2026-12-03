@@ -5,3 +5,5 @@ __pycache__/
 .work-cache/
 .work-merman-target/
 .work-tmp/
+.work-toolchain
+.work-toolchain.nix

@@ -141,7 +141,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
             if (composite.optIsNone()) return Opt.none();
             var fields = composite.optUnwrap();
             var liftable = AspectLiftLookup.nominalLiftable(
-                    xx, identity, () -> AspectLiftLookup.component(xx, fields).optIsSome());
+                    xx, identity, () -> GenAspectLift.getMaybe(xx, fields).optIsSome());
             if (!liftable) return Opt.none();
             return Opt.some(new AspectLiftSourceRecordDynamic(this, fields));
         }

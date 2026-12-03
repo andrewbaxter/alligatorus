@@ -22,7 +22,6 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
-import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
@@ -132,8 +131,8 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            var keyLift = AspectLiftLookup.component(xx, TypeForms.registerForm(xx, keyType));
-            var valueLift = AspectLiftLookup.component(xx, TypeForms.registerForm(xx, valueType));
+            var keyLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, keyType));
+            var valueLift = GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, valueType));
             if (keyLift.optIsNone() || valueLift.optIsNone()) return Opt.none();
             return Opt.some(new AspectLiftMapDynamic<>(this));
         }

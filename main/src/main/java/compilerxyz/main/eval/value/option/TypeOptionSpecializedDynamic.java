@@ -11,7 +11,6 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
-import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
@@ -142,7 +141,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
             return Opt.some(new AspectArtifactOptionSpecializedDynamic<>(this));
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            return switch (AspectLiftLookup.component(xx, TypeForms.registerForm(xx, elementType))) {
+            return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
                 case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftOptionSpecializedDynamic<>(this));
                 case Opt.None<AspectLift> opt -> Opt.none();
             };

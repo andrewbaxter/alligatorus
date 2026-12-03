@@ -30,7 +30,6 @@ import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
-import compilerxyz.main.gen.GenAspectGraftDynamic;
 import compilerxyz.main.gen.GenAspectInstantiateDynamic;
 import compilerxyz.main.gen.GenCodeValue;
 import compilerxyz.main.gen.GenCodegenDescriptors;
@@ -641,12 +640,7 @@ public final class TargetDynamic implements Target {
                     stageErb.errPush("TargetDynamic::stage: dynamic graft CodeValue has no value");
                     continue;
                 }
-                var graftAspect = GenAspectGraftDynamic.getMaybe(
-                        xx, cv.value().optUnwrap().valueType());
-                var codeValueOpt = stageErb.mustEr(
-                        graftAspect.optIsSome()
-                                ? graftAspect.optUnwrap().aspectGraftDynamicCodeValue(xx, loc, cv)
-                                : Eval.typecheckConvert(xx, loc, GenCodeValue.dynamicType(), cv));
+                var codeValueOpt = stageErb.mustEr(Eval.typecheckConvert(xx, loc, GenCodeValue.dynamicType(), cv));
                 if (codeValueOpt.optIsNone()) continue;
                 var innerOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, codeValueOpt.optUnwrap()));
                 if (innerOpt.optIsNone()) continue;

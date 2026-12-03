@@ -508,19 +508,12 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var fieldResults = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-        switch (cv.value().optUnwrap()) {
-            case Record record -> {
-                for (var entry : record.fields()) {
-                    switch (entry.getValue()) {
-                        case RecordField.EvalRes recordField -> fieldResults.put(entry.getKey(), recordField.result());
-                        case RecordField.Dynamic recordField ->
-                            throw new IllegalStateException("Record::typeCastTo: record value has a Dynamic field");
-                    }
-                }
+        for (var entry : MustCast.mustCast(Record.class, cv.value().optUnwrap()).fields()) {
+            switch (entry.getValue()) {
+                case RecordField.EvalRes recordField -> fieldResults.put(entry.getKey(), recordField.result());
+                case RecordField.Dynamic recordField ->
+                    throw new IllegalStateException("Record::typeCastTo: record value has a Dynamic field");
             }
-            default ->
-                throw new IllegalStateException("Record::typeCastTo: expected a record value, got "
-                        + cv.value().optUnwrap().getClass());
         }
         var elems = new TList<JavaBytecodeReg>();
         var erb = new Erb(loc);

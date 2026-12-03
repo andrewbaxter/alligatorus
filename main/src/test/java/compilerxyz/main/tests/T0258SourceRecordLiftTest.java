@@ -154,7 +154,7 @@ public final class T0258SourceRecordLiftTest {
     }
 
     @Test
-    public void test00300FieldWithoutLiftIsACapturedErrorNamingTheFieldType() {
+    public void test00300FieldWithoutLiftIsACapturedErrorNamingTheLiftedType() {
         var e = new TestMbShorthand();
         var mb = e.mb;
         var defs = TList.of(
@@ -189,7 +189,9 @@ public final class T0258SourceRecordLiftTest {
             case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> errs = result.error();
         }
         var text = errs.toString();
-        assertTrue(text.contains("Type interface does not implement AspectLift"), () -> "unexpected errors: " + text);
+        assertTrue(
+                text.contains("Type record(\"rec\": record(holder)) does not implement AspectLift"),
+                () -> "unexpected errors: " + text);
         assertFalse(text.contains("uncaught"), () -> "lift failure escaped as an exception: " + text);
     }
 }

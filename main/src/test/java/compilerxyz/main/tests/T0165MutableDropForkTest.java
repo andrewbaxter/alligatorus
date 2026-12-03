@@ -55,30 +55,6 @@ public final class T0165MutableDropForkTest {
                                         mb.tupleOf())))));
     }
 
-    private static SourceExpr delegateNull(TestMb mb, SourceExpr underlying, SourceExpr aspectRef, String methodName) {
-        return mb.pipe(
-                mb.field(
-                        mb.call(
-                                mb.evalAspectLookup(),
-                                mb.tupleOf(underlying, aspectRef, mb.field(mb.scopeUse("arg"), mb.str("xx")))),
-                        mb.str("value")),
-                mb.field(aspectRef, mb.str(methodName)),
-                mb.recordOf(TList.of(
-                        new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
-                        new TestMb.RecordPair("loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
-                        new TestMb.RecordPair("cv", mb.field(mb.scopeUse("arg"), mb.str("cv"))))));
-    }
-
-    private static SourceExpr delegateNullXxOnly(
-            TestMb mb, SourceExpr underlying, SourceExpr aspectRef, String methodName) {
-        return mb.pipe(
-                mb.field(
-                        mb.call(mb.evalAspectLookup(), mb.tupleOf(underlying, aspectRef, mb.scopeUse("arg"))),
-                        mb.str("value")),
-                mb.field(aspectRef, mb.str(methodName)),
-                mb.scopeUse("arg"));
-    }
-
     private static SourceExpr castFromPassthrough(TestMb mb) {
         return mb.call(
                 mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("ok")),
@@ -2262,12 +2238,29 @@ public final class T0165MutableDropForkTest {
                                                                                 TList.of(
                                                                                         new TestMb.RecordPair(
                                                                                                 "jvm_class",
-                                                                                                delegateNullXxOnly(
-                                                                                                        mb,
-                                                                                                        mb.typesLong(),
-                                                                                                        mb
-                                                                                                                .evalAspectDynamic(),
-                                                                                                        "jvm_class")),
+                                                                                                mb.pipe(
+                                                                                                        mb.field(
+                                                                                                                mb.call(
+                                                                                                                        mb
+                                                                                                                                .evalAspectLookup(),
+                                                                                                                        mb
+                                                                                                                                .tupleOf(
+                                                                                                                                        mb
+                                                                                                                                                .typesLong(),
+                                                                                                                                        mb
+                                                                                                                                                .evalAspectDynamic(),
+                                                                                                                                        mb
+                                                                                                                                                .scopeUse(
+                                                                                                                                                        "arg"))),
+                                                                                                                mb.str(
+                                                                                                                        "value")),
+                                                                                                        mb.field(
+                                                                                                                mb
+                                                                                                                        .evalAspectDynamic(),
+                                                                                                                mb.str(
+                                                                                                                        "jvm_class")),
+                                                                                                        mb.scopeUse(
+                                                                                                                "arg"))),
                                                                                         new TestMb.RecordPair(
                                                                                                 "value",
                                                                                                 mb.call(

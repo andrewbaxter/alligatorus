@@ -211,7 +211,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         if (key.equals(GenAspectLift.AspectId)) {
             var liftable = AspectLiftLookup.nominalLiftable(xx, identity, () -> {
                 for (var v : variants) {
-                    if (AspectLiftLookup.component(xx, TypeForms.registerForm(xx, v.type))
+                    if (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, v.type))
                             .optIsNone()) return false;
                 }
                 return true;

@@ -138,11 +138,6 @@ public final class DynRuntime {
     }
 
     @CodegenDescriptor
-    public static CodeValue graftCode(Code code) {
-        return new CodeValue(code, EvalOutcome.NO_VALUE);
-    }
-
-    @CodegenDescriptor
     public static <K, V> V mapGet(TOrderedMap<K, V> map, K key) {
         var found = map.getOpt(key);
         if (found.optIsNone()) {

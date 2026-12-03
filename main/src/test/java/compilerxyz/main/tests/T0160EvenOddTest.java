@@ -44,20 +44,6 @@ public final class T0160EvenOddTest {
         return mb.field(mb.call(mb.field(cv, mb.str("value")), mb.tupleOf()), mb.str("value"));
     }
 
-    private static SourceExpr delegateNull(TestMb mb, SourceExpr underlying, SourceExpr aspectRef, String methodName) {
-        return mb.pipe(
-                mb.field(
-                        mb.call(
-                                mb.evalAspectLookup(),
-                                mb.tupleOf(underlying, aspectRef, mb.field(mb.scopeUse("arg"), mb.str("xx")))),
-                        mb.str("value")),
-                mb.field(aspectRef, mb.str(methodName)),
-                mb.recordOf(TList.of(
-                        new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
-                        new TestMb.RecordPair("loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
-                        new TestMb.RecordPair("cv", mb.field(mb.scopeUse("arg"), mb.str("cv"))))));
-    }
-
     private static SourceExpr delegateNullXxOnly(
             TestMb mb, SourceExpr underlying, SourceExpr aspectRef, String methodName) {
         return mb.pipe(

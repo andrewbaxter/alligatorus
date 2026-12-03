@@ -23,7 +23,6 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
-import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
@@ -583,7 +582,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         }
         if (key.equals(GenAspectLift.AspectId)) {
             for (var slot : slotTypes().values()) {
-                if (AspectLiftLookup.component(xx, slot).optIsNone()) return Opt.none();
+                if (GenAspectLift.getMaybe(xx, slot).optIsNone()) return Opt.none();
             }
             return Opt.some(new AspectLiftCompositeDynamic(this));
         }
