@@ -505,6 +505,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                         deps.add(artifactExternal.artifact());
                                         deps.add(artifactExternal.type());
                                     }
+                                    case ArtifactExternal.Graft artifactExternal ->
+                                        deps.add(artifactExternal.artifact());
                                     case ArtifactExternal.UniqueRef artifactExternal -> {}
                                     case ArtifactExternal.Loc artifactExternal -> {}
                                 }
@@ -528,6 +530,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                             deps.add(artifactExternal.artifact());
                                             deps.add(artifactExternal.type());
                                         }
+                                        case ArtifactExternal.Graft artifactExternal ->
+                                            deps.add(artifactExternal.artifact());
                                         case ArtifactExternal.UniqueRef artifactExternal -> {}
                                         case ArtifactExternal.Loc artifactExternal -> {}
                                     }

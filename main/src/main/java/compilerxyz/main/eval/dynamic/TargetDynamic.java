@@ -23,7 +23,6 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.bool.TypeBoolDynamic;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
 import compilerxyz.main.eval.value.expr.TypeExpr;
-import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
 import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.AspectDynamicBoxed;
 import compilerxyz.main.gen.Binding;
@@ -602,6 +601,15 @@ public final class TargetDynamic implements Target {
                         ? GenCodegenDescriptors.DYN_RUNTIME_STAGE_SPLICE
                         : GenCodegenDescriptors.DYN_RUNTIME_STAGE_EMBED;
                 lowersReg = b.invokeStatic(lowerRef, lowersReg, b.external(entry));
+            } else if (cv.value()
+                    .optUnwrap()
+                    .valueType()
+                    .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
+                    .optIsSome()) {
+                var exprOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, cv));
+                if (exprOpt.optIsNone()) continue;
+                lowersReg = b.invokeStatic(
+                        GenCodegenDescriptors.DYN_RUNTIME_STAGE_SPLICE, lowersReg, b.reg(exprOpt.optUnwrap()));
             } else {
                 var vtype = cv.value().optUnwrap().valueType();
                 var liftCell =
@@ -630,10 +638,12 @@ public final class TargetDynamic implements Target {
         var restElements = new TList<JavaBytecodeReg>();
         for (var cv : graftValues) {
             if (!DynUtil.dynamicHasCode(xx, cv)) {
-                var graftCv = new CodeValue(Code.none(loc), cv.outcome());
-                var graftType = cv.value().optUnwrap().valueType();
+                var graftValue = cv.value().optUnwrap();
                 var entry = EvalContext.ExternalEntry.of(
-                        xx, new BindingId(), graftType, new External(new ExternalHost.Graft(graftCv)));
+                        xx,
+                        new BindingId(),
+                        graftValue.valueType(),
+                        new External(new ExternalHost.Graft(loc, graftValue)));
                 restElements.add(b.external(entry));
             } else {
                 if (cv.value().optIsNone()) {
@@ -650,7 +660,7 @@ public final class TargetDynamic implements Target {
         if (!stageErb.errors().isEmpty()) return EResult.errs(stageErb.errors());
         var arrayReg = b.newObjectArray(restElements);
         var staged = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_STAGE, treeReg, lowersReg, arrayReg);
-        return EResult.ok(DynUtil.regToValue(xx, b.code(), staged, new TypeExprStagedPlaceholder()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), staged, new TypeExpr()));
     }
 
     @Override

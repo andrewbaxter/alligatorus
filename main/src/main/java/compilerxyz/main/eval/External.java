@@ -11,7 +11,8 @@ public record External(ExternalHost host) {
         return switch (host) {
             case ExternalHost.Staged externalHost -> externalHost.cell();
             case ExternalHost.Lift externalHost -> externalHost.cell();
-            case ExternalHost.Graft externalHost -> externalHost.cv();
+            case ExternalHost.Graft externalHost ->
+                new CodeValue(Code.none(externalHost.loc()), EvalOutcome.ofValue(externalHost.value()));
             case ExternalHost.HostType externalHost -> externalHost.type();
             case ExternalHost.HostValue externalHost -> externalHost.value();
             case ExternalHost.Id externalHost -> externalHost.unique();

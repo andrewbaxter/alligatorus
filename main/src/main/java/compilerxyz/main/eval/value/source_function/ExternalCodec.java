@@ -12,7 +12,6 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.StageLiftCell;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
@@ -21,7 +20,6 @@ import compilerxyz.main.eval.value.unique.TypeUniqueDynamic;
 import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
-import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 public final class ExternalCodec {
@@ -61,26 +59,22 @@ public final class ExternalCodec {
                 case ExternalHost.Loc externalHost ->
                     out.add(new ArtifactExternal.Loc(ArtifactExpr.ArtifactQExprId.fromQExprId(externalHost.loc())));
                 case ExternalHost.Graft externalHost -> {
-                    var data = exportData(xx, loc, entry.type(), externalHost.cv(), erb);
-                    if (data.optIsNone()) continue;
-                    out.add(data.optUnwrap());
+                    var art = erb.mustEr(Exporters.exportValue(xx, loc, externalHost.value()));
+                    if (art.optIsNone()) continue;
+                    out.add(new ArtifactExternal.Graft(
+                            art.optUnwrap(), ArtifactExpr.ArtifactQExprId.fromQExprId(externalHost.loc())));
                 }
                 case ExternalHost.Data externalHost -> {
-                    var data = exportData(xx, loc, entry.type(), externalHost.data(), erb);
-                    if (data.optIsNone()) continue;
-                    out.add(data.optUnwrap());
+                    var art = erb.mustEr(
+                            Exporters.exportData(xx, loc, TypeForms.constForm(xx, entry.type()), externalHost.data()));
+                    var typeArt = erb.mustEr(Exporters.exportType(xx, loc, entry.type()));
+                    if (art.optIsNone() || typeArt.optIsNone()) continue;
+                    out.add(new ArtifactExternal.ExportedData(art.optUnwrap(), typeArt.optUnwrap()));
                 }
             }
         }
         if (!erb.errors().isEmpty()) return erb.failed();
         return EResult.ok(out);
-    }
-
-    private static Opt<ArtifactExternal> exportData(ExprContext xx, QExprId loc, Type type, Object host, Erb erb) {
-        var art = erb.mustEr(Exporters.exportData(xx, loc, TypeForms.constForm(xx, type), host));
-        var typeArt = erb.mustEr(Exporters.exportType(xx, loc, type));
-        if (art.optIsNone() || typeArt.optIsNone()) return Opt.none();
-        return Opt.some(new ArtifactExternal.ExportedData(art.optUnwrap(), typeArt.optUnwrap()));
     }
 
     public static EResult<TList<EvalContext.ExternalEntry>> importExternals(
@@ -146,6 +140,18 @@ public final class ExternalCodec {
                             new BindingId(),
                             type.optUnwrap(),
                             new External(new ExternalHost.Data(imported.optUnwrap()))));
+                }
+                case ArtifactExternal.Graft artifactExternal -> {
+                    var imported = erb.mustEr(
+                            ArtifactSupport.independentFinalizeImportArtifact(xx, loc, artifactExternal.artifact()));
+                    if (imported.optIsNone()) continue;
+                    var value = MustCast.mustCast(Value.class, imported.optUnwrap());
+                    out.add(EvalContext.ExternalEntry.of(
+                            xx,
+                            new BindingId(),
+                            value.valueType(),
+                            new External(new ExternalHost.Graft(
+                                    artifactExternal.loc().toQExprId(), value))));
                 }
                 case ArtifactExternal.UniqueRef artifactExternal -> {
                     out.add(EvalContext.ExternalEntry.of(

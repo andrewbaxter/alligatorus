@@ -20,7 +20,6 @@ import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
-import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.expr.StagedExprCell;
@@ -164,9 +163,6 @@ public record TypeExpr() implements Aspect, Type, Value {
                         .optIsSome()
                 || sourceType
                         .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
-                        .optIsSome()
-                || sourceType
-                        .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_STAGED_PLACEHOLDER_IDENTITY)
                         .optIsSome();
     }
 
@@ -186,11 +182,6 @@ public record TypeExpr() implements Aspect, Type, Value {
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
                 .optIsSome()) {
             return new ConvertExprConst(new TypeExprConst()).convertToDynamic(xx, loc, cv);
-        }
-        if (sourceType
-                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_STAGED_PLACEHOLDER_IDENTITY)
-                .optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         throw new UnsupportedOperationException(
                 getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
