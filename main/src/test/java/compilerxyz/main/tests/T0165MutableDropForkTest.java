@@ -318,13 +318,31 @@ public final class T0165MutableDropForkTest {
                                                                 "record",
                                                                 ifaceMethods(
                                                                         mb,
-                                                                        TList.of(new TestMb.RecordPair(
-                                                                                "jvm_class",
-                                                                                delegateNullXxOnly(
-                                                                                        mb,
-                                                                                        mb.typesLong(),
-                                                                                        mb.evalAspectDynamic(),
-                                                                                        "jvm_class")))))))),
+                                                                        TList.of(
+                                                                                new TestMb.RecordPair(
+                                                                                        "jvm_class",
+                                                                                        delegateNullXxOnly(
+                                                                                                mb,
+                                                                                                mb.typesLong(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "jvm_class")),
+                                                                                new TestMb.RecordPair(
+                                                                                        "value",
+                                                                                        mb.delegateAspect(
+                                                                                                mb.typesLong(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "value",
+                                                                                                "xx",
+                                                                                                "type",
+                                                                                                "source")),
+                                                                                new TestMb.RecordPair(
+                                                                                        "source",
+                                                                                        mb.delegateAspect(
+                                                                                                mb.typesLong(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "source",
+                                                                                                "xx",
+                                                                                                "value")))))))),
                                         mb.bind(
                                                 "bb",
                                                 mb.call(
@@ -418,13 +436,31 @@ public final class T0165MutableDropForkTest {
                                                                 "record",
                                                                 ifaceMethods(
                                                                         mb,
-                                                                        TList.of(new TestMb.RecordPair(
-                                                                                "jvm_class",
-                                                                                delegateNullXxOnly(
-                                                                                        mb,
-                                                                                        mb.typesLong(),
-                                                                                        mb.evalAspectDynamic(),
-                                                                                        "jvm_class")))))))),
+                                                                        TList.of(
+                                                                                new TestMb.RecordPair(
+                                                                                        "jvm_class",
+                                                                                        delegateNullXxOnly(
+                                                                                                mb,
+                                                                                                mb.typesLong(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "jvm_class")),
+                                                                                new TestMb.RecordPair(
+                                                                                        "value",
+                                                                                        mb.delegateAspect(
+                                                                                                mb.typesLong(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "value",
+                                                                                                "xx",
+                                                                                                "type",
+                                                                                                "source")),
+                                                                                new TestMb.RecordPair(
+                                                                                        "source",
+                                                                                        mb.delegateAspect(
+                                                                                                mb.typesLong(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "source",
+                                                                                                "xx",
+                                                                                                "value")))))))),
                                         mb.bind("even_binding_new", mb.field(mb.scopeUse("bb"), mb.str("new"))),
                                         mb.bind(
                                                 "iset",
@@ -2313,19 +2349,190 @@ public final class T0165MutableDropForkTest {
                                                                                                                                                                                                                         .tupleOf())))))))))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                ifaceMethods(
-                                                                        mb,
-                                                                        TList.of(new TestMb.RecordPair(
-                                                                                "jvm_class",
-                                                                                delegateNullXxOnly(
-                                                                                        mb,
-                                                                                        mb.typesLong(),
-                                                                                        mb.evalAspectDynamic(),
-                                                                                        "jvm_class")))))))),
+                                                mb.recordOf(
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
+                                                                        "iface_ref", mb.evalAspectDynamic()),
+                                                                new TestMb.RecordPair(
+                                                                        "record",
+                                                                        ifaceMethods(
+                                                                                mb,
+                                                                                TList.of(
+                                                                                        new TestMb.RecordPair(
+                                                                                                "jvm_class",
+                                                                                                delegateNullXxOnly(
+                                                                                                        mb,
+                                                                                                        mb.typesLong(),
+                                                                                                        mb
+                                                                                                                .evalAspectDynamic(),
+                                                                                                        "jvm_class")),
+                                                                                        new TestMb.RecordPair(
+                                                                                                "value",
+                                                                                                mb.call(
+                                                                                                        mb.lower(
+                                                                                                                mb
+                                                                                                                        .scopeUse(
+                                                                                                                                "even_value_new")),
+                                                                                                        mb.recordOf(
+                                                                                                                TList
+                                                                                                                        .of(
+                                                                                                                                new TestMb
+                                                                                                                                        .RecordPair(
+                                                                                                                                        "type",
+                                                                                                                                        mb
+                                                                                                                                                .scopeUse(
+                                                                                                                                                        "outer")),
+                                                                                                                                new TestMb
+                                                                                                                                        .RecordPair(
+                                                                                                                                        "source",
+                                                                                                                                        mb
+                                                                                                                                                .call(
+                                                                                                                                                        mb
+                                                                                                                                                                .lower(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .scopeUse(
+                                                                                                                                                                                        "vs_expr")),
+                                                                                                                                                        mb
+                                                                                                                                                                .tupleOf())),
+                                                                                                                                new TestMb
+                                                                                                                                        .RecordPair(
+                                                                                                                                        "wrapped",
+                                                                                                                                        mb
+                                                                                                                                                .pipe(
+                                                                                                                                                        mb
+                                                                                                                                                                .field(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .call(
+                                                                                                                                                                                        mb
+                                                                                                                                                                                                .evalAspectLookup(),
+                                                                                                                                                                                        mb
+                                                                                                                                                                                                .tupleOf(
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .typesLong(),
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .evalAspectDynamic(),
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .field(
+                                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                                .scopeUse(
+                                                                                                                                                                                                                                        "arg"),
+                                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                                .str(
+                                                                                                                                                                                                                                        "xx")))),
+                                                                                                                                                                        mb
+                                                                                                                                                                                .str(
+                                                                                                                                                                                        "value")),
+                                                                                                                                                        mb
+                                                                                                                                                                .field(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .evalAspectDynamic(),
+                                                                                                                                                                        mb
+                                                                                                                                                                                .str(
+                                                                                                                                                                                        "value")),
+                                                                                                                                                        mb
+                                                                                                                                                                .recordOf(
+                                                                                                                                                                        TList
+                                                                                                                                                                                .of(
+                                                                                                                                                                                        new TestMb
+                                                                                                                                                                                                .RecordPair(
+                                                                                                                                                                                                "xx",
+                                                                                                                                                                                                mb
+                                                                                                                                                                                                        .field(
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .scopeUse(
+                                                                                                                                                                                                                                "arg"),
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .str(
+                                                                                                                                                                                                                                "xx"))),
+                                                                                                                                                                                        new TestMb
+                                                                                                                                                                                                .RecordPair(
+                                                                                                                                                                                                "type",
+                                                                                                                                                                                                mb
+                                                                                                                                                                                                        .typesLong()),
+                                                                                                                                                                                        new TestMb
+                                                                                                                                                                                                .RecordPair(
+                                                                                                                                                                                                "source",
+                                                                                                                                                                                                mb
+                                                                                                                                                                                                        .field(
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .scopeUse(
+                                                                                                                                                                                                                                "arg"),
+                                                                                                                                                                                                                mb
+                                                                                                                                                                                                                        .str(
+                                                                                                                                                                                                                                "source"))))))))))),
+                                                                                        new TestMb.RecordPair(
+                                                                                                "source",
+                                                                                                mb.pipe(
+                                                                                                        mb.field(
+                                                                                                                mb.call(
+                                                                                                                        mb
+                                                                                                                                .evalAspectLookup(),
+                                                                                                                        mb
+                                                                                                                                .tupleOf(
+                                                                                                                                        mb
+                                                                                                                                                .typesLong(),
+                                                                                                                                        mb
+                                                                                                                                                .evalAspectDynamic(),
+                                                                                                                                        mb
+                                                                                                                                                .field(
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "arg"),
+                                                                                                                                                        mb
+                                                                                                                                                                .str(
+                                                                                                                                                                        "xx")))),
+                                                                                                                mb.str(
+                                                                                                                        "value")),
+                                                                                                        mb.field(
+                                                                                                                mb
+                                                                                                                        .evalAspectDynamic(),
+                                                                                                                mb.str(
+                                                                                                                        "source")),
+                                                                                                        mb.recordOf(
+                                                                                                                TList
+                                                                                                                        .of(
+                                                                                                                                new TestMb
+                                                                                                                                        .RecordPair(
+                                                                                                                                        "xx",
+                                                                                                                                        mb
+                                                                                                                                                .field(
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "arg"),
+                                                                                                                                                        mb
+                                                                                                                                                                .str(
+                                                                                                                                                                        "xx"))),
+                                                                                                                                new TestMb
+                                                                                                                                        .RecordPair(
+                                                                                                                                        "value",
+                                                                                                                                        mb
+                                                                                                                                                .call(
+                                                                                                                                                        mb
+                                                                                                                                                                .field(
+                                                                                                                                                                        mb
+                                                                                                                                                                                .call(
+                                                                                                                                                                                        mb
+                                                                                                                                                                                                .mustReinterpret(),
+                                                                                                                                                                                        mb
+                                                                                                                                                                                                .tupleOf(
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .field(
+                                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                                .scopeUse(
+                                                                                                                                                                                                                                        "arg"),
+                                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                                .str(
+                                                                                                                                                                                                                                        "value")),
+                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                .lower(
+                                                                                                                                                                                                                        mb
+                                                                                                                                                                                                                                .scopeUse(
+                                                                                                                                                                                                                                        "vb_type")))),
+                                                                                                                                                                        mb
+                                                                                                                                                                                .str(
+                                                                                                                                                                                        "get_wrapped")),
+                                                                                                                                                        mb
+                                                                                                                                                                .tupleOf())))))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                                 mb.recordOf(

@@ -12,7 +12,6 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
-import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.gen.AspectFieldUseDynamic;
 import compilerxyz.main.gen.Binding;
@@ -53,7 +52,10 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var type = new TypeCompositeDynamic(IOrderedMap.from(typeFields));
-        if (!heldRuntime) return EResult.ok(new CodeValue(code, EvalOutcome.ofValue(new ValueDynamic(base, type))));
+        if (!heldRuntime) {
+            return EResult.ok(new CodeValue(
+                    code, EvalOutcome.ofValue(new ValueCompositeDynamic(type, new CompositeSource.Whole(base)))));
+        }
         var sort = type.slotSort(xx);
         var klass = type.klass(xx);
         var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();

@@ -76,7 +76,7 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
                 JavaDataDescriptor.fromClass(Class.class));
         var out = b.invokeStatic(GenCodegenDescriptors.CODE_CAST_TARGET_CODE, selfReg, locReg, classReg);
         Type resultType = new TypeEResultDynamic<>(destType);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 
     @Override

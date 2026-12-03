@@ -31,6 +31,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynRuntime;
+import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.ExprMatchBranch;
 import compilerxyz.main.eval.expr.ExprRecordEntry;
@@ -100,6 +101,20 @@ public final class BuiltinBodies {
                     + " has no runtime form; a register is typed by a dynamic type");
         }
         return new ValueDynamic(source, type);
+    }
+
+    @BuiltinPath(value = "eval.value_from_source", scopeId = 5139L)
+    public static Value valueFromSource(ExprContext xx, ValueDynamicSource source, Type type) {
+        if (GenAspectDynamic.getMaybe(xx, type).optIsNone()) {
+            throw new DynPanic("eval.value_from_source: type " + type.typeDesc()
+                    + " has no runtime form; a register is typed by a dynamic type");
+        }
+        return DynUtil.valueFromSource(xx, type, source);
+    }
+
+    @BuiltinPath(value = "eval.value_source_of", scopeId = 5140L)
+    public static Opt<ValueDynamicSource> valueSourceOf(ExprContext xx, Value value) {
+        return DynUtil.sourceOf(xx, value);
     }
 
     @BuiltinPath(value = "eval.exporter_object_const", scopeId = 5041L)

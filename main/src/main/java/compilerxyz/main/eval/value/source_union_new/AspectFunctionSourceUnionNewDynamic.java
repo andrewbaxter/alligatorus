@@ -47,7 +47,7 @@ public record AspectFunctionSourceUnionNewDynamic(TypeSourceUnionNewDynamic type
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(type.type().set);
         var out = b.newInstance(variantInternal, ctorDesc, b.reg(underlying));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 
     @Override

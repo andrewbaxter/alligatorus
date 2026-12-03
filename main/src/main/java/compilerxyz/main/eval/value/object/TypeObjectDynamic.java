@@ -362,12 +362,12 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
             }
             var b = new JavaBytecodeBuilder(loc);
             var out = b.invokeVirtual(GenCodegenDescriptors.TYPE_OBJECT_DYNAMIC_GET_INTERFACE_CELL, b.reg(source));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
         }
         for (var idAspect : trivialIdentityAspects()) {
             if (destType.typeAspect(xx, idAspect).optIsSome()) {
                 if (typeIsEqual(xx, destType)) return EResult.ok(cv);
-                return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+                return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, destType));
             }
         }
         for (var rule : castRules()) {

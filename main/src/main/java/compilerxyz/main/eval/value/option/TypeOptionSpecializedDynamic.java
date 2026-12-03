@@ -193,7 +193,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
                 "fromOpt",
                 JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JavaDataDescriptor.fromClass(Opt.class))),
                 b.reg(sourceDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, this));
     }
 
     @Override
@@ -220,7 +220,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
                 "toOpt",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Opt.class), TList.of()),
                 b.reg(sourceDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, twin.optUnwrap()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, twin.optUnwrap()));
     }
 
     @Override

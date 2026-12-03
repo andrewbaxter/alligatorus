@@ -162,9 +162,9 @@ public record TypeBoolDynamic() implements Aspect, Type {
         if (boolConstOpt.optIsSome()) {
             boolean boolVal =
                     boolConstOpt.optUnwrap().aspectBoolConstGet(cv.value().optUnwrap());
-            return EResult.ok(DynUtil.constValue(cv.code(), this, boolVal));
+            return EResult.ok(DynUtil.constValue(xx, cv.code(), this, boolVal));
         }
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
     }
 
     @Override

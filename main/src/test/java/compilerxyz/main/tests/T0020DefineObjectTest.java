@@ -70,13 +70,31 @@ public final class T0020DefineObjectTest {
                                                                                                 mb.typesConstkey(),
                                                                                                 mb.typesExpr())),
                                                                                 mb.str("new")),
-                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
-                                                                                "jvm_class",
-                                                                                mb.stage(mb.delegateAspect(
-                                                                                        mb.typesString(),
-                                                                                        mb.evalAspectDynamic(),
+                                                                        mb.recordOf(TList.of(
+                                                                                new TestMb.RecordPair(
                                                                                         "jvm_class",
-                                                                                        "xx")))))))))),
+                                                                                        mb.stage(mb.delegateAspect(
+                                                                                                mb.typesString(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "jvm_class",
+                                                                                                "xx"))),
+                                                                                new TestMb.RecordPair(
+                                                                                        "value",
+                                                                                        mb.stage(mb.delegateAspect(
+                                                                                                mb.typesString(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "value",
+                                                                                                "xx",
+                                                                                                "type",
+                                                                                                "source"))),
+                                                                                new TestMb.RecordPair(
+                                                                                        "source",
+                                                                                        mb.stage(mb.delegateAspect(
+                                                                                                mb.typesString(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "source",
+                                                                                                "xx",
+                                                                                                "value")))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
                                                 mb.recordOf(TList.of(

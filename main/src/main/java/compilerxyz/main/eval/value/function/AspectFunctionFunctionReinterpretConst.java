@@ -56,7 +56,7 @@ public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretCons
         b.jump(doneKey, err);
         var out = new JavaBytecodeReg(eresultDesc);
         b.land(doneKey, out);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeEResultDynamic<>(args.targetType())));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeEResultDynamic<>(args.targetType())));
     }
 
     @Override

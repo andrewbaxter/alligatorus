@@ -162,7 +162,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optUnwrap().valueType().typeAspect(xx, identity).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         var fields = composite.optUnwrap();
         var erb = new Erb(loc);
@@ -170,7 +170,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         if (convertedOpt.optIsNone()) return erb.failed();
         var instanceOpt = erb.mustEr(fields.instantiate(xx, loc, convertedOpt.optUnwrap()));
         if (instanceOpt.optIsNone()) return erb.failed();
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(instanceOpt.optUnwrap(), this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, instanceOpt.optUnwrap(), this));
     }
 
     @Override
@@ -180,7 +180,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, destType));
     }
 
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {

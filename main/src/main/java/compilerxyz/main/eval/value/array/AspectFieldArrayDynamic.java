@@ -28,7 +28,7 @@ public record AspectFieldArrayDynamic<T extends Type>(TypeArrayDynamic<T> type) 
                     case EResult.Ok<CodeDynamicReg> result -> {
                         var b = new JavaBytecodeBuilder(loc);
                         var out = type.length(b, b.reg(result.value()));
-                        yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+                        yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeIntDynamic()));
                     }
                     case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                 };

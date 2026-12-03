@@ -101,13 +101,31 @@ public final class T0100ImportTest {
                                                                                                 mb.typesConstkey(),
                                                                                                 mb.typesExpr())),
                                                                                 mb.str("new")),
-                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
-                                                                                "jvm_class",
-                                                                                mb.stage(mb.delegateAspect(
-                                                                                        mb.typesString(),
-                                                                                        mb.evalAspectDynamic(),
+                                                                        mb.recordOf(TList.of(
+                                                                                new TestMb.RecordPair(
                                                                                         "jvm_class",
-                                                                                        "xx")))))))))),
+                                                                                        mb.stage(mb.delegateAspect(
+                                                                                                mb.typesString(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "jvm_class",
+                                                                                                "xx"))),
+                                                                                new TestMb.RecordPair(
+                                                                                        "value",
+                                                                                        mb.stage(mb.delegateAspect(
+                                                                                                mb.typesString(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "value",
+                                                                                                "xx",
+                                                                                                "type",
+                                                                                                "source"))),
+                                                                                new TestMb.RecordPair(
+                                                                                        "source",
+                                                                                        mb.stage(mb.delegateAspect(
+                                                                                                mb.typesString(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                "source",
+                                                                                                "xx",
+                                                                                                "value")))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
                                                 mb.recordOf(TList.of(
@@ -271,6 +289,18 @@ public final class T0100ImportTest {
                                                         4068,
                                                         "jvm_class",
                                                         "_iface1_method0",
+                                                        externalType(),
+                                                        externalUnique(1068)),
+                                                methodImpl(
+                                                        4068,
+                                                        "value",
+                                                        "_iface1_method1",
+                                                        externalType(),
+                                                        externalUnique(1068)),
+                                                methodImpl(
+                                                        4068,
+                                                        "source",
+                                                        "_iface1_method2",
                                                         externalType(),
                                                         externalUnique(1068))),
                                         interfaceImpl(

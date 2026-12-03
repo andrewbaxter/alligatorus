@@ -33,6 +33,7 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var slots = new BindingIteratorIndexed(new BindingId(), new BindingId());
         var elementLoad = new JavaBytecodeBuilder(loc);
         var elementCv = DynUtil.regToValue(
+                xx,
                 elementLoad.code(),
                 elementLoad.load(elementSlot, JvmSort.descriptor(xx, type.elementType)),
                 type.elementType);

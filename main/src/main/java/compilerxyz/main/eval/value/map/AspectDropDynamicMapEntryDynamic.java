@@ -30,7 +30,7 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
             if (dropOpt.optIsNone()) continue;
             var access = new JavaBytecodeBuilder(loc);
             var child = TypeMapEntryDynamic.fieldReg(xx, access, DynUtil.sourceReg(xx, access, vd), spec);
-            var childCv = DynUtil.regToValue(access.code(), child, spec.type());
+            var childCv = DynUtil.regToValue(xx, access.code(), child, spec.type());
             Code childDrop;
             switch (dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv)) {
                 case EResult.Ok<Code> result -> childDrop = result.value();

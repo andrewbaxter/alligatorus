@@ -66,7 +66,7 @@ public final class AspectFunctionZbase32Decode implements AspectFunction {
             var b = new JavaBytecodeBuilder(loc);
             var out = b.invokeStatic(GenCodegenDescriptors.ZBASE32_DECODE_TO_STORE, b.reg(argDyn));
             var listType = GenLists.listDynamic(xx, new TypeByteDynamic());
-            return EResult.ok(DynUtil.regToValue(b.code(), out, listType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, listType));
         }
         return EResult.err(loc, "zbase32.decode: argument must be a string, got " + argType.typeDesc());
     }

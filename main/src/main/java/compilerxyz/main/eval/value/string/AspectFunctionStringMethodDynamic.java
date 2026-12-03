@@ -30,7 +30,7 @@ public record AspectFunctionStringMethodDynamic(TypeStringMethodDynamic type) im
                 type.methodName(),
                 JavaMethodDescriptor.fromParts(JvmConstants.DESC_STRING),
                 b.reg(selfDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeStringDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeStringDynamic()));
     }
 
     @Override

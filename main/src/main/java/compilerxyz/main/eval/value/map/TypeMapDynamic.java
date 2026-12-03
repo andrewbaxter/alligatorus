@@ -225,7 +225,7 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
             b.invokeVirtualVoid(torderedMapIntname, "put", putDesc, map, k, v);
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        return EResult.ok(DynUtil.regToValue(b.code(), map, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), map, this));
     }
 
     @Override

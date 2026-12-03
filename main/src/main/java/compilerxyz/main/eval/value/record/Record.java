@@ -80,102 +80,93 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         if (selfCv.value().optIsNone()) {
             throw new IllegalStateException("Record::accessOrDrop: CodeValue has no value");
         }
-        return switch (selfCv.value().optUnwrap()) {
-            case Record record -> {
-                var b = new JavaBytecodeBuilder(loc);
-                var carryRes = b.addCode(loc, selfCv.code());
-                if (carryRes.optIsSome()) yield EResult.errs(carryRes.optUnwrap());
-                EvalOutcome accessedOutcome = null;
-                var held = new TList<CodeValue>();
-                var fieldErrors = new TList<ExprErr>();
-                for (var entry : record.fields()) {
-                    var k = entry.getKey();
-                    var f = entry.getValue();
-                    boolean isAccessed =
-                            accessKey.optIsSome() && accessKey.optUnwrap().equals(k);
-                    RecordField.EvalRes er;
-                    switch (f) {
-                        case RecordField.EvalRes recordField -> er = recordField;
-                        case RecordField.Dynamic recordField ->
-                            throw new IllegalStateException("Record::accessOrDropSourceless: field '"
-                                    + k.constKeyToCanonical()
-                                    + "' is not EvalRes; sourceless value record cannot carry a"
-                                    + " RecordField.Dynamic entry");
-                    }
-                    CodeValue fieldCv;
-                    switch (er.result()) {
-                        case EResult.Ok<CodeValue> result -> fieldCv = result.value();
+        var record = MustCast.mustCast(Record.class, selfCv.value().optUnwrap());
+        var b = new JavaBytecodeBuilder(loc);
+        var carryRes = b.addCode(loc, selfCv.code());
+        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+        EvalOutcome accessedOutcome = null;
+        var held = new TList<CodeValue>();
+        var fieldErrors = new TList<ExprErr>();
+        for (var entry : record.fields()) {
+            var k = entry.getKey();
+            var f = entry.getValue();
+            boolean isAccessed = accessKey.optIsSome() && accessKey.optUnwrap().equals(k);
+            RecordField.EvalRes er;
+            switch (f) {
+                case RecordField.EvalRes recordField -> er = recordField;
+                case RecordField.Dynamic recordField ->
+                    throw new IllegalStateException("Record::accessOrDropSourceless: field '"
+                            + k.constKeyToCanonical()
+                            + "' is not EvalRes; sourceless value record cannot carry a"
+                            + " RecordField.Dynamic entry");
+            }
+            CodeValue fieldCv;
+            switch (er.result()) {
+                case EResult.Ok<CodeValue> result -> fieldCv = result.value();
+                case EResult.Failed<CodeValue> result -> {
+                    fieldErrors.addAll(result.failedErrors());
+                    continue;
+                }
+            }
+            if (fieldCv.value().optIsNone()) {
+                return EResult.err(
+                        loc,
+                        "Field '" + k.constKeyToCanonical()
+                                + "' yields no value (a statement, a block falling through without a return, or"
+                                + " one never falling through: throw/panic); this expression is not valid in a"
+                                + " record field position");
+            }
+            Type fieldType = fieldCv.value().optUnwrap().valueType();
+            if (isAccessed) {
+                var useCv = fieldCv;
+                var useConstOpt = GenAspectFieldUseConst.getMaybe(xx, fieldType);
+                if (useConstOpt.optIsSome()) {
+                    switch (useConstOpt.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, fieldCv)) {
+                        case EResult.Ok<CodeValue> result -> useCv = result.value();
                         case EResult.Failed<CodeValue> result -> {
-                            fieldErrors.addAll(result.failedErrors());
-                            continue;
+                            return result.failedReerr();
                         }
                     }
-                    if (fieldCv.value().optIsNone()) {
-                        yield EResult.err(
-                                loc,
-                                "Field '" + k.constKeyToCanonical()
-                                        + "' yields no value (a statement, a block falling through without a return, or"
-                                        + " one never falling through: throw/panic); this expression is not valid in a"
-                                        + " record field position");
-                    }
-                    Type fieldType = fieldCv.value().optUnwrap().valueType();
-                    if (isAccessed) {
-                        var useCv = fieldCv;
-                        var useConstOpt = GenAspectFieldUseConst.getMaybe(xx, fieldType);
-                        if (useConstOpt.optIsSome()) {
-                            switch (useConstOpt.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, fieldCv)) {
-                                case EResult.Ok<CodeValue> result -> useCv = result.value();
-                                case EResult.Failed<CodeValue> result -> {
-                                    yield result.failedReerr();
-                                }
-                            }
-                        }
-                        var useAdd = b.addCode(loc, useCv.code());
-                        if (useAdd.optIsSome()) yield EResult.errs(useAdd.optUnwrap());
-                        accessedOutcome = useCv.outcome();
+                }
+                var useAdd = b.addCode(loc, useCv.code());
+                if (useAdd.optIsSome()) return EResult.errs(useAdd.optUnwrap());
+                accessedOutcome = useCv.outcome();
+                continue;
+            }
+            var fieldAdd = b.addCode(loc, fieldCv.code());
+            if (fieldAdd.optIsSome()) return EResult.errs(fieldAdd.optUnwrap());
+            held.add(fieldCv);
+        }
+        if (!fieldErrors.isEmpty()) return EResult.errs(fieldErrors);
+        var dropErrors = new TList<ExprErr>();
+        for (int hi = held.size() - 1; hi >= 0; hi--) {
+            var heldCv = held.get(hi);
+            var fullDropOpt =
+                    GenAspectDropDynamic.getMaybe(xx, heldCv.value().optUnwrap().valueType());
+            if (fullDropOpt.optIsSome()) {
+                Code dropCode;
+                switch (fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv)) {
+                    case EResult.Ok<Code> result -> dropCode = result.value();
+                    case EResult.Failed<Code> result -> {
+                        dropErrors.addAll(result.failedErrors());
                         continue;
                     }
-                    var fieldAdd = b.addCode(loc, fieldCv.code());
-                    if (fieldAdd.optIsSome()) yield EResult.errs(fieldAdd.optUnwrap());
-                    held.add(fieldCv);
                 }
-                if (!fieldErrors.isEmpty()) yield EResult.errs(fieldErrors);
-                var dropErrors = new TList<ExprErr>();
-                for (int hi = held.size() - 1; hi >= 0; hi--) {
-                    var heldCv = held.get(hi);
-                    var fullDropOpt = GenAspectDropDynamic.getMaybe(
-                            xx, heldCv.value().optUnwrap().valueType());
-                    if (fullDropOpt.optIsSome()) {
-                        Code dropCode;
-                        switch (fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv)) {
-                            case EResult.Ok<Code> result -> dropCode = result.value();
-                            case EResult.Failed<Code> result -> {
-                                dropErrors.addAll(result.failedErrors());
-                                continue;
-                            }
-                        }
-                        var dropAdd = b.addCode(loc, dropCode);
-                        if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
-                    }
-                }
-                if (!dropErrors.isEmpty()) yield EResult.errs(dropErrors);
-                if (accessKey.optIsSome()) {
-                    if (accessedOutcome == null) {
-                        yield EResult.err(
-                                loc,
-                                "Field '" + accessKey.optUnwrap().constKeyToCanonical()
-                                        + "' not found on record value");
-                    }
-                    if (b.isEmpty()) yield EResult.ok(new CodeValue(Code.none(loc), accessedOutcome));
-                    yield EResult.ok(new CodeValue(Code.target(b.code()), accessedOutcome));
-                }
-                if (b.isEmpty()) yield EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
-                yield EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+                var dropAdd = b.addCode(loc, dropCode);
+                if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
             }
-            default ->
-                throw new IllegalStateException("Record::accessOrDrop: expected a record value, got "
-                        + selfCv.value().optUnwrap().getClass());
-        };
+        }
+        if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
+        if (accessKey.optIsSome()) {
+            if (accessedOutcome == null) {
+                return EResult.err(
+                        loc, "Field '" + accessKey.optUnwrap().constKeyToCanonical() + "' not found on record value");
+            }
+            if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), accessedOutcome));
+            return EResult.ok(new CodeValue(Code.target(b.code()), accessedOutcome));
+        }
+        if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }
 
     @Override
@@ -553,7 +544,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var array = b.newObjectArray(elems);
         var out = b.invokeStatic(GenCodegenDescriptors.RECORD_NEW_DYNAMIC, array);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
     }
 
     @CodegenDescriptor

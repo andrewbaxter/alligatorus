@@ -256,13 +256,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, identity).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
                 case EResult.Ok<CodeDynamicReg> result ->
-                    EResult.ok(DynUtil.regToValue(result.value(), new TypeJvmObjectDynamic()));
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), new TypeJvmObjectDynamic()));
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
@@ -277,7 +277,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             if (hasTypeImpl) {
                 return switch (DynUtil.valueReg(xx, loc, cv)) {
                     case EResult.Ok<CodeDynamicReg> result ->
-                        EResult.ok(DynUtil.regToValue(result.value(), GenType.dynamicType()));
+                        EResult.ok(DynUtil.regToValue(xx, result.value(), GenType.dynamicType()));
                     case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                 };
             }
@@ -289,7 +289,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         case EResult.Ok<CodeDynamicReg> result -> {
                             var b = new JavaBytecodeBuilder(loc);
                             var out = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET, b.reg(result.value()));
-                            yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeCodeDynamic()));
+                            yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeCodeDynamic()));
                         }
                         case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                     };
@@ -313,18 +313,18 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                 if (resultType != null) {
                     return switch (DynUtil.valueReg(xx, loc, cv)) {
                         case EResult.Ok<CodeDynamicReg> result ->
-                            EResult.ok(DynUtil.regToValue(result.value(), resultType));
+                            EResult.ok(DynUtil.regToValue(xx, result.value(), resultType));
                         case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                     };
                 }
                 return EResult.ok(
-                        DynUtil.dynamicCastKeepingSource(cv, new TypeSourceInterfaceDynamic(impl.interface_)));
+                        DynUtil.dynamicCastKeepingSource(xx, cv, new TypeSourceInterfaceDynamic(impl.interface_)));
             }
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.ASPECT_IDENTITY).optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
                 case EResult.Ok<CodeDynamicReg> result ->
-                    EResult.ok(DynUtil.regToValue(result.value(), GenAspect.dynamicType()));
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), GenAspect.dynamicType()));
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }

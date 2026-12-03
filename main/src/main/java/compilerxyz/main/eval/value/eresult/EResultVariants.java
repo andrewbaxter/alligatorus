@@ -39,11 +39,11 @@ final class EResultVariants {
         if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
             value = b.checkcast(elemDesc, value);
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), value, registerType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), value, registerType));
     }
 
-    static CodeValue errorList(JavaBytecodeBuilder b, JavaBytecodeReg errors) {
+    static CodeValue errorList(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg errors) {
         var casted = b.checkcast(desc(TList.class), errors);
-        return DynUtil.regToValue(b.code(), casted, TypeListDynamic.ofObject(GenExprErr.dynamicType()));
+        return DynUtil.regToValue(xx, b.code(), casted, TypeListDynamic.ofObject(GenExprErr.dynamicType()));
     }
 }

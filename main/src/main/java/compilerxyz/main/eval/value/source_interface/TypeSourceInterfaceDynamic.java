@@ -260,10 +260,10 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, cell.identity).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IDENTITY).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, destType));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.INTERFACE_CELL_IDENTITY)
                 .optIsSome()) {
@@ -274,7 +274,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                     var out = b.invokeVirtual(
                             GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
                             b.reg(result.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
                 }
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };

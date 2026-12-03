@@ -84,7 +84,7 @@ public record AspectFunctionFunctionAspectConst(TypeFunctionAspectConst type) im
                 subject,
                 xxReg,
                 uniqueLoad);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeOptionDynamic(aspectType)));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeOptionDynamic(aspectType)));
     }
 
     @Override

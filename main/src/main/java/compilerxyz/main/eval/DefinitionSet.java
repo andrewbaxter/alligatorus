@@ -721,7 +721,10 @@ public final class DefinitionSet {
                                             raw = eb.checkcast(hostArgDesc, raw);
                                         }
                                         var hostArgCv = DynUtil.regToValue(
-                                                new CodeDynamic(ehaLoc, new JavaBytecodeSequence()), raw, hostArgType);
+                                                xx,
+                                                new CodeDynamic(ehaLoc, new JavaBytecodeSequence()),
+                                                raw,
+                                                hostArgType);
                                         CodeDynamicReg argDyn;
                                         switch (DynUtil.materialize(
                                                 xx, ehiM.compiledBodyLoc.optUnwrap(), ehaArgType, hostArgCv)) {
@@ -758,6 +761,7 @@ public final class DefinitionSet {
                                     var calleeRetType = ehiIfaceMethod.retType.optUnwrap();
                                     var hostRetType = DynUtil.substituteBoxed(xx, calleeRetType);
                                     var calleeCv = DynUtil.regToValue(
+                                            xx,
                                             new CodeDynamic(ehaLoc, new JavaBytecodeSequence()),
                                             calleeRet.optUnwrap(),
                                             TypeForms.registerForm(xx, calleeRetType));

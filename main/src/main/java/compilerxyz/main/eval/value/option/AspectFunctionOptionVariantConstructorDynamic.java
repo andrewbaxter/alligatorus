@@ -36,7 +36,7 @@ public record AspectFunctionOptionVariantConstructorDynamic(TypeOptionVariantCon
         var resultType = GenOptions.optionDynamic(xx, type.elementType());
         var newOpt = b.reg(resultType.optionDynamicConstruct(
                 xx, loc, type.isSome() ? Opt.some(underlying) : Opt.<JavaBytecodeReg>none()));
-        return EResult.ok(DynUtil.regToValue(b.code(), newOpt, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), newOpt, resultType));
     }
 
     @Override

@@ -42,7 +42,7 @@ public final class AspectFunctionListJoinDynamic implements AspectFunction {
         var sep = b.reg(argOpt.optUnwrap());
         var list = b.reg(selfOpt.optUnwrap());
         var out = b.invokeStatic(stringName, "join", joinDesc, sep, list);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, sepType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, sepType));
     }
 
     @Override

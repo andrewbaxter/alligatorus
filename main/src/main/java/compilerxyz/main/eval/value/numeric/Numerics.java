@@ -685,7 +685,7 @@ public final class Numerics {
             out = convert(jb, compute, kind, jb.op(opcode, primDesc(compute), baseReg, refReg));
             resultType = dynamicType(kind);
         }
-        return EResult.ok(DynUtil.regToValue(jb.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, jb.code(), out, resultType));
     }
 
     public static EResult<CodeValue> unary(ExprContext xx, QExprId loc, CodeValue base, Unary op) {
@@ -751,7 +751,8 @@ public final class Numerics {
             var minusOne = jb.op(Opcodes.ICONST_M1, JavaDataDescriptor.DESC_INT);
             out = jb.op(Opcodes.IXOR, JavaDataDescriptor.DESC_INT, baseReg, minusOne);
         }
-        return EResult.ok(DynUtil.regToValue(jb.code(), convert(jb, compute, b.kind(), out), dynamicType(b.kind())));
+        return EResult.ok(
+                DynUtil.regToValue(xx, jb.code(), convert(jb, compute, b.kind(), out), dynamicType(b.kind())));
     }
 
     public static IMap<ConstKey, TypeImmutable> methodFields(NumericKind kind, TypeImmutable toString) {
@@ -875,22 +876,22 @@ public final class Numerics {
                 }
                 if (to.wide())
                     return EResult.ok(DynUtil.constValue(
-                            cv.code(), dest, exact.optUnwrap().longValue()));
-                return EResult.ok(
-                        DynUtil.constValue(cv.code(), dest, exact.optUnwrap().intValue()));
+                            xx, cv.code(), dest, exact.optUnwrap().longValue()));
+                return EResult.ok(DynUtil.constValue(
+                        xx, cv.code(), dest, exact.optUnwrap().intValue()));
             }
             var d = constDouble(src.kind(), n);
-            if (to == NumericKind.FLOAT) return EResult.ok(DynUtil.constValue(cv.code(), dest, (float) d));
-            return EResult.ok(DynUtil.constValue(cv.code(), dest, d));
+            if (to == NumericKind.FLOAT) return EResult.ok(DynUtil.constValue(xx, cv.code(), dest, (float) d));
+            return EResult.ok(DynUtil.constValue(xx, cv.code(), dest, d));
         }
         if (!lossless(src.kind(), to)) {
             throw new IllegalStateException("Numerics::castTo: lossy " + src.kind() + " -> " + to
                     + " unreachable (castableTo/castableFrom returned false)");
         }
         if (src.kind() == to) {
-            switch (DynUtil.sourceOf(src.value())) {
+            switch (DynUtil.sourceOf(xx, src.value())) {
                 case Opt.Some<ValueDynamicSource> opt -> {
-                    return EResult.ok(DynUtil.dynamicCastWithSource(cv, opt.value(), dest));
+                    return EResult.ok(DynUtil.dynamicCastWithSource(xx, cv, opt.value(), dest));
                 }
                 case Opt.None<ValueDynamicSource> opt -> {}
             }
@@ -902,7 +903,7 @@ public final class Numerics {
                 return result.failedReerr();
             }
         }
-        return EResult.ok(DynUtil.regToValue(jb.code(), convert(jb, src.kind(), to, jb.reg(consumed)), dest));
+        return EResult.ok(DynUtil.regToValue(xx, jb.code(), convert(jb, src.kind(), to, jb.reg(consumed)), dest));
     }
 
     private static boolean lossless(NumericKind from, NumericKind to) {

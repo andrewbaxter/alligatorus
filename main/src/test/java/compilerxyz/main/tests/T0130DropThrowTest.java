@@ -729,19 +729,39 @@ public final class T0130DropThrowTest {
                                         "record",
                                         ifaceMethods(
                                                 mb,
-                                                TList.of(new TestMb.RecordPair(
-                                                        "jvm_class",
-                                                        mb.pipe(
-                                                                mb.field(
-                                                                        mb.call(
-                                                                                mb.evalAspectLookup(),
-                                                                                mb.tupleOf(
-                                                                                        mb.typesObject(),
-                                                                                        mb.evalAspectDynamic(),
-                                                                                        mb.scopeUse("arg"))),
-                                                                        mb.str("value")),
-                                                                mb.field(mb.evalAspectDynamic(), mb.str("jvm_class")),
-                                                                mb.scopeUse("arg")))))))))));
+                                                TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "value",
+                                                                mb.delegateAspect(
+                                                                        mb.typesObject(),
+                                                                        mb.evalAspectDynamic(),
+                                                                        "value",
+                                                                        "xx",
+                                                                        "type",
+                                                                        "source")),
+                                                        new TestMb.RecordPair(
+                                                                "source",
+                                                                mb.delegateAspect(
+                                                                        mb.typesObject(),
+                                                                        mb.evalAspectDynamic(),
+                                                                        "source",
+                                                                        "xx",
+                                                                        "value")),
+                                                        new TestMb.RecordPair(
+                                                                "jvm_class",
+                                                                mb.pipe(
+                                                                        mb.field(
+                                                                                mb.call(
+                                                                                        mb.evalAspectLookup(),
+                                                                                        mb.tupleOf(
+                                                                                                mb.typesObject(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                mb.scopeUse("arg"))),
+                                                                                mb.str("value")),
+                                                                        mb.field(
+                                                                                mb.evalAspectDynamic(),
+                                                                                mb.str("jvm_class")),
+                                                                        mb.scopeUse("arg")))))))))));
         if (defSet.optIsNone()) body.add(mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()));
         body.add(mb.return_(mb.field(mb.scopeUse("u"), mb.str("new"))));
         return mb.seq(body);

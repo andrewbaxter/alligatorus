@@ -52,7 +52,7 @@ public sealed interface TypeObjectCastRule {
             if (retDesc.value().charAt(0) == 'L' && !retDesc.value().equals("Ljava/lang/Object;")) {
                 out = b.checkcast(retDesc, out);
             }
-            return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
         }
     }
 }

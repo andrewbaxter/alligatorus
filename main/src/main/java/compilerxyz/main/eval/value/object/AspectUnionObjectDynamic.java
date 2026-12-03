@@ -32,7 +32,7 @@ public record AspectUnionObjectDynamic(TypeObjectDynamic type) implements Aspect
         var v = type.unionVariants().get(variantIndex);
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseDyn);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.instanceOf(v.klass(), baseReg), new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.instanceOf(v.klass(), baseReg), new TypeBoolDynamic()));
     }
 
     @Override
@@ -47,7 +47,7 @@ public record AspectUnionObjectDynamic(TypeObjectDynamic type) implements Aspect
         var v = type.unionVariants().get(variantIndex);
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseDyn);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.checkcast(v.klassDesc(), baseReg), v.type()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.checkcast(v.klassDesc(), baseReg), v.type()));
     }
 
     @Override

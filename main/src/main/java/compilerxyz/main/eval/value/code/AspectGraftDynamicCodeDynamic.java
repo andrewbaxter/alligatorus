@@ -27,6 +27,6 @@ public final class AspectGraftDynamicCodeDynamic implements AspectGraftDynamic {
         }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_GRAFT_CODE, b.reg(codeReg));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, GenCodeValue.dynamicType()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, GenCodeValue.dynamicType()));
     }
 }

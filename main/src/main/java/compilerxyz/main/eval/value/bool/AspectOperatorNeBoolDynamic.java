@@ -25,6 +25,6 @@ public final class AspectOperatorNeBoolDynamic implements AspectOperatorNe {
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseDynOpt.optUnwrap());
         var out = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, baseReg, b.reg(refDynOpt.optUnwrap()));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
     }
 }

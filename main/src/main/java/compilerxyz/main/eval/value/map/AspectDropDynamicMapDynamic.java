@@ -49,7 +49,7 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                     type.entryType().keySpec());
             switch (keyDropOpt
                     .optUnwrap()
-                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), key, type.keyType))) {
+                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(xx, access.code(), key, type.keyType))) {
                 case EResult.Ok<Code> result -> {
                     body.add(access.code());
                     var r = body.addCode(loc, result.value());
@@ -67,7 +67,7 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                     type.entryType().valueSpec());
             switch (valDropOpt
                     .optUnwrap()
-                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(access.code(), val, type.valueType))) {
+                    .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(xx, access.code(), val, type.valueType))) {
                 case EResult.Ok<Code> result -> {
                     body.add(access.code());
                     var r = body.addCode(loc, result.value());

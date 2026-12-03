@@ -29,7 +29,7 @@ public record AspectDropDynamicArrayDynamic<T extends Type>(TypeArrayDynamic<T> 
         var elementLoad = new JavaBytecodeBuilder(loc);
         var element = type.loopElement(xx, elementLoad, slots);
         var elementLoadCode = elementLoad.code();
-        var elementCv = DynUtil.regToValue(new JavaBytecodeBuilder(loc).code(), element, type.elementType);
+        var elementCv = DynUtil.regToValue(xx, new JavaBytecodeBuilder(loc).code(), element, type.elementType);
         var elemDropCodeOpt = erb.mustEr(elemDrop.aspectDropDynamicDrop(xx, loc, elementCv));
         if (elemDropCodeOpt.optIsNone()) return erb.failed();
         var b = new JavaBytecodeBuilder(loc);

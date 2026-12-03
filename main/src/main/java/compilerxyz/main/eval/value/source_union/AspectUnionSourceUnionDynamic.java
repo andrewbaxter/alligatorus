@@ -39,7 +39,7 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var baseReg = b.reg(baseDyn);
         b.defSet(type.set);
         var test = b.instanceOf(type.variantInternal(variantIndex), baseReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), test, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), test, new TypeBoolDynamic()));
     }
 
     @Override

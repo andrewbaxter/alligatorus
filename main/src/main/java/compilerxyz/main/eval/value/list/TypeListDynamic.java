@@ -161,7 +161,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         boolean allConstant = true;
         var constants = new TList<Object>(elements.size());
         for (var element : elements) {
-            var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
+            var sourceOpt = DynUtil.sourceOf(xx, element.value().optUnwrap());
             Opt<Object> constant = switch (sourceOpt) {
                 case Opt.None<ValueDynamicSource> opt -> Opt.none();
                 case Opt.Some<ValueDynamicSource> opt ->
@@ -377,7 +377,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            return EResult.ok(DynUtil.regToValue(b.code(), b.reg(madeOpt.optUnwrap()), this));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), b.reg(madeOpt.optUnwrap()), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
         if (elementsDrop(xx)) return elementsMoveRefused(loc, sourceType, this);
@@ -412,7 +412,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 eb.load(indexSlot, JavaDataDescriptor.DESC_INT));
         CodeDynamicReg element;
         switch (DynUtil.materialize(
-                xx, loc, elementType, DynUtil.regToValue(eb.code(), sourceElement, sourceElementType))) {
+                xx, loc, elementType, DynUtil.regToValue(xx, eb.code(), sourceElement, sourceElementType))) {
             case EResult.Ok<CodeDynamicReg> result -> element = result.value();
             case EResult.Failed<CodeDynamicReg> result -> {
                 return result.failedReerr();
@@ -429,7 +429,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         b.constInt(1)));
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.load(listSlot, storeDesc), this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.load(listSlot, storeDesc), this));
     }
 
     static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
@@ -515,7 +515,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var sourceElement = elementDecode(xx, eb, raw);
         CodeDynamicReg element;
         switch (DynUtil.materialize(
-                xx, loc, destElementType, DynUtil.regToValue(eb.code(), sourceElement, elementType))) {
+                xx, loc, destElementType, DynUtil.regToValue(xx, eb.code(), sourceElement, elementType))) {
             case EResult.Ok<CodeDynamicReg> result -> element = result.value();
             case EResult.Failed<CodeDynamicReg> result -> {
                 return result.failedReerr();
@@ -535,7 +535,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         b.constInt(1)));
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.load(arraySlot, arrayDesc), destType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.load(arraySlot, arrayDesc), destType));
     }
 
     @Override

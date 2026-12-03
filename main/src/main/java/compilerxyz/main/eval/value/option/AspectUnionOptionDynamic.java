@@ -49,7 +49,7 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         if (variantIndex == 1) {
             isSome = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, isSome, b.constBool(true));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), isSome, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), isSome, new TypeBoolDynamic()));
     }
 
     @Override
@@ -71,7 +71,7 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
             value = b.checkcast(elemDesc, value);
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType)));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), value, TypeForms.registerForm(xx, type.elementType)));
     }
 
     @Override

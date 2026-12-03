@@ -68,6 +68,6 @@ public final class AspectOperatorEqConstkey implements AspectOperatorEq {
                         JavaDataDescriptor.DESC_BOOL, TList.of(JavaDataDescriptor.fromClass(Object.class))),
                 baseReg,
                 refReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
     }
 }

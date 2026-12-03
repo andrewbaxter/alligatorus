@@ -44,6 +44,6 @@ final class StringCastBytes {
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(byte[].class), TList.of(stringDesc)),
                 string);
         return destType.typeCastFrom(
-                xx, loc, DynUtil.regToValue(b.code(), bytes, new TypeArrayDynamic<>(new TypeByteDynamic())));
+                xx, loc, DynUtil.regToValue(xx, b.code(), bytes, new TypeArrayDynamic<>(new TypeByteDynamic())));
     }
 }

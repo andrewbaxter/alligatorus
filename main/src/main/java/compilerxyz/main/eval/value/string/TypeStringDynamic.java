@@ -157,9 +157,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (stringConstOpt.optIsSome()) {
             String strVal =
                     stringConstOpt.optUnwrap().aspectStringConstGet(cv.value().optUnwrap());
-            return EResult.ok(DynUtil.constValue(cv.code(), this, strVal));
+            return EResult.ok(DynUtil.constValue(xx, cv.code(), this, strVal));
         }
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
     }
 
     @Override
@@ -171,7 +171,7 @@ public record TypeStringDynamic() implements Aspect, Type {
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
                 case EResult.Ok<CodeDynamicReg> result ->
-                    EResult.ok(DynUtil.regToValue(result.value(), new TypeJvmObjectDynamic()));
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), new TypeJvmObjectDynamic()));
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }

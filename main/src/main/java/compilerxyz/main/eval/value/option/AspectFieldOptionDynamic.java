@@ -41,14 +41,14 @@ public record AspectFieldOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
             if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
                 value = b.checkcast(elemDesc, value);
             }
-            return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType)));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), value, TypeForms.registerForm(xx, type.elementType)));
         }
         if (key.equals(IS_SOME)) {
             return switch (DynUtil.valueReg(xx, loc, self)) {
                 case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
                     var out = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), b.reg(result.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
                 }
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };

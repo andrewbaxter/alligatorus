@@ -22,7 +22,7 @@ public record AspectFieldListDynamic<T extends Type>(TypeListDynamic<T> type) im
                     var b = new JavaBytecodeBuilder(loc);
                     var out = b.invokeVirtual(
                             type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, b.reg(result.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeIntDynamic()));
                 }
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };

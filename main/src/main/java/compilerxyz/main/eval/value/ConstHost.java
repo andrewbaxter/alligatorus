@@ -59,6 +59,6 @@ public final class ConstHost {
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var loaded = b.external(EvalContext.ExternalEntry.of(xx, new BindingId(), dynamicType, new External(host)));
-        return EResult.ok(DynUtil.regToValue(b.code(), loaded, dynamicType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), loaded, dynamicType));
     }
 }

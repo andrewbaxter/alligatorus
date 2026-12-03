@@ -6,7 +6,6 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.gen.AspectFieldUseDynamic;
 
@@ -14,6 +13,8 @@ public record AspectFieldUseDynamicCompositeDynamic(TypeCompositeDynamic type) i
     @Override
     public EResult<CodeValue> aspectFieldUseDynamicFieldUseDynamic(
             ExprContext xx, QExprId loc, ValueDynamicSource source) {
-        return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.ofValue(new ValueDynamic(source, type))));
+        return EResult.ok(new CodeValue(
+                Code.none(loc),
+                EvalOutcome.ofValue(new ValueCompositeDynamic(type, new CompositeSource.Whole(source)))));
     }
 }

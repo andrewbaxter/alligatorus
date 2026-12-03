@@ -54,7 +54,7 @@ public record AspectFunctionNumericConvertDynamic(TypeNumericConvertDynamic type
         var argCode = b.addCode(loc, argument.code());
         if (argCode.optIsSome()) return EResult.errs(argCode.optUnwrap());
         var out = Numerics.convert(b, from, to, selfReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, dest));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, dest));
     }
 
     @Override

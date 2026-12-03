@@ -146,7 +146,7 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                         JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Boolean.class)),
                         TList.of(JavaDataDescriptor.DESC_BOOL)),
                 raw);
-        return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), boxed, this));
     }
 
     @Override
@@ -166,7 +166,7 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 "booleanValue",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
                 b.reg(selfDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), raw, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), raw, new TypeBoolDynamic()));
     }
 
     @Override

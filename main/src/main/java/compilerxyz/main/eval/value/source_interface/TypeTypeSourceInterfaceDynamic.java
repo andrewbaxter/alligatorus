@@ -129,7 +129,7 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
                     var out = b.invokeVirtual(
                             GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
                             b.reg(result.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
                 }
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
@@ -152,7 +152,7 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var loaded = b.external(entry);
-        return EResult.ok(DynUtil.regToValue(b.code(), loaded, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), loaded, this));
     }
 
     @Override

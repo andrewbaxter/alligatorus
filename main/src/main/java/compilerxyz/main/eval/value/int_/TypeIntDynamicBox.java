@@ -142,7 +142,7 @@ public record TypeIntDynamicBox() implements Aspect, Type {
         }
         var b = new JavaBytecodeBuilder(loc);
         var boxed = Numerics.box(b, NumericKind.INT, b.reg(castDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), boxed, this));
     }
 
     @Override
@@ -158,7 +158,7 @@ public record TypeIntDynamicBox() implements Aspect, Type {
         }
         var b = new JavaBytecodeBuilder(loc);
         var raw = Numerics.unbox(b, NumericKind.INT, b.reg(selfDyn));
-        var unboxed = DynUtil.regToValue(b.code(), raw, new TypeIntDynamic());
+        var unboxed = DynUtil.regToValue(xx, b.code(), raw, new TypeIntDynamic());
         var kkOpt = Numerics.kindOf(xx, destType);
         if (kkOpt.optIsSome()) {
             return Numerics.castTo(xx, loc, unboxed, kkOpt.optUnwrap(), destType);

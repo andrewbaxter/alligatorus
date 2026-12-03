@@ -141,7 +141,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             }
             var str = b.reg(dynValue);
             var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_STR, str);
-            return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeConstkeyDynamic()));
         }
         if (isUniqueDynamic(xx, sourceType)) {
             CodeDynamicReg dynValue;
@@ -153,7 +153,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             }
             var unique = b.reg(dynValue);
             var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_UNIQ, unique);
-            return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeConstkeyDynamic()));
         }
         if (GenAspectConstKey.getMaybe(xx, sourceType).optIsNone()) {
             var recordOpt = GenAspectRecord.getMaybe(xx, sourceType);
@@ -178,7 +178,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var out = b.invokeStatic(GenCodegenDescriptors.CONST_KEY_NEW_DYNAMIC_RECORD, b.newObjectArray(elems));
-                return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeConstkeyDynamic()));
+                return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeConstkeyDynamic()));
             }
         }
         switch (Eval.extractConstKey(xx, loc, sourceValue)) {
@@ -190,7 +190,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
                 if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
                 return switch (emitKey(xx, loc, b, result.value())) {
                     case EResult.Ok<JavaBytecodeReg> resultVariant ->
-                        EResult.ok(DynUtil.regToValue(b.code(), resultVariant.value(), new TypeConstkeyDynamic()));
+                        EResult.ok(DynUtil.regToValue(xx, b.code(), resultVariant.value(), new TypeConstkeyDynamic()));
                     case EResult.Failed<JavaBytecodeReg> resultVariant -> resultVariant.failedReerr();
                 };
             }
