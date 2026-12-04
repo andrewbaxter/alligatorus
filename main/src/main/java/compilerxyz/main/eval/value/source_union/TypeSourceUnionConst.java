@@ -23,6 +23,7 @@ import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
+import compilerxyz.main.gen.GenAspectUnionConst;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.codec.ArtifactSourceUnionConstTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactSourceUnionValueCodec;
@@ -58,6 +59,9 @@ public final class TypeSourceUnionConst implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_UNION_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectUnionConst.AspectId)) {
+            return Opt.some(new AspectUnionConstSourceUnionConst(this));
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(GenAspectUnion.getMaybe(xx, union).optUnwrap());
