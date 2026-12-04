@@ -122,20 +122,29 @@ public final class T0264StagedValueTest {
     }
 
     @Test
-    public void test00200LoweredDynamicStageSplices() {
+    public void test00200LoweredDynamicStageEmbedsAsExprValue() {
         var e = new TestMbShorthand();
         var statements = new TList<SourceExpr>();
         statements.add(e.let("v", e.dstr("x")));
         statements.add(e.let("s", e.stage(e.lowerV("v"))));
-        statements.add(e.let("d", e.define()));
-        statements.add(e.let("f", e.defFunc(e.v("d"), "f")));
+        statements.add(e.let("functions", e.define()));
+        statements.add(e.let("take", e.defFunc(e.v("functions"), "take")));
+        statements.add(e.funcImpl(
+                e.v("take"),
+                e.rec(e.p("body", e.mb.typesExpr())),
+                e.retSome(e.mb.typesString()),
+                e.mb.optNoneType(),
+                e.stage(e.s("taken"))));
+        statements.add(e.finish(e.v("functions")));
+        statements.add(e.let("callers", e.define()));
+        statements.add(e.let("f", e.defFunc(e.v("callers"), "f")));
         statements.add(e.funcImpl(
                 e.v("f"),
                 e.mb.typesString(),
                 e.retSome(e.mb.typesString()),
                 e.mb.optNoneType(),
-                e.stage(e.lowerV("s"))));
-        statements.add(e.finish(e.v("d")));
+                e.stage(e.call(e.lower(e.fld(e.v("take"), "func")), e.rec(e.p("body", e.lowerV("s")))))));
+        statements.add(e.finish(e.v("callers")));
         statements.add(e.ret(e.fld(e.v("f"), "func")));
         var modules = new TMap<String, SourceModule>();
         modules.put(
@@ -143,6 +152,6 @@ public final class T0264StagedValueTest {
                 new SourceModule.V1(TList.of(
                         e.let("f", e.lower(e.mb.seq(statements))),
                         e.call(e.mb.log(), e.call(e.v("f"), e.dstr("arg"))))));
-        assertIterableEquals(TList.of("x"), messages(compileOk(modules)));
+        assertIterableEquals(TList.of("taken"), messages(compileOk(modules)));
     }
 }

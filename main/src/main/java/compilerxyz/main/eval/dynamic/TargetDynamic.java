@@ -601,15 +601,6 @@ public final class TargetDynamic implements Target {
                         ? GenCodegenDescriptors.DYN_RUNTIME_STAGE_SPLICE
                         : GenCodegenDescriptors.DYN_RUNTIME_STAGE_EMBED;
                 lowersReg = b.invokeStatic(lowerRef, lowersReg, b.external(entry));
-            } else if (cv.value()
-                    .optUnwrap()
-                    .valueType()
-                    .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_IDENTITY)
-                    .optIsSome()) {
-                var exprOpt = stageErb.mustEr(DynUtil.materialize(xx, loc, cv));
-                if (exprOpt.optIsNone()) continue;
-                lowersReg = b.invokeStatic(
-                        GenCodegenDescriptors.DYN_RUNTIME_STAGE_SPLICE, lowersReg, b.reg(exprOpt.optUnwrap()));
             } else {
                 var vtype = cv.value().optUnwrap().valueType();
                 var liftCell =
