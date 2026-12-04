@@ -874,11 +874,14 @@ public final class Numerics {
                 if (exact.optIsNone()) {
                     return EResult.err(loc, "constant " + n + " is not representable as " + dest.typeDesc());
                 }
-                if (to.wide())
-                    return EResult.ok(DynUtil.constValue(
-                            xx, cv.code(), dest, exact.optUnwrap().longValue()));
-                return EResult.ok(DynUtil.constValue(
-                        xx, cv.code(), dest, exact.optUnwrap().intValue()));
+                var bits = exact.optUnwrap().longValue();
+                if (to.wide()) return EResult.ok(DynUtil.constValue(xx, cv.code(), dest, bits));
+                int narrowed = switch (to.intWidth()) {
+                    case 8 -> (byte) bits;
+                    case 16 -> (short) bits;
+                    default -> (int) bits;
+                };
+                return EResult.ok(DynUtil.constValue(xx, cv.code(), dest, narrowed));
             }
             var d = constDouble(src.kind(), n);
             if (to == NumericKind.FLOAT) return EResult.ok(DynUtil.constValue(xx, cv.code(), dest, (float) d));

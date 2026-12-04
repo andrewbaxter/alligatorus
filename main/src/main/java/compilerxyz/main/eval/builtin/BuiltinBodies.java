@@ -508,7 +508,15 @@ public final class BuiltinBodies {
             throw new DynPanic("const_numeric_to_str: value type "
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
-        return aspOpt.optUnwrap().aspectNumericConstGet(value).toString();
+        var asp = aspOpt.optUnwrap();
+        var n = asp.aspectNumericConstGet(value);
+        return switch (asp.aspectNumericConstKind()) {
+            case UBYTE -> Integer.toString(Byte.toUnsignedInt(n.byteValue()));
+            case USHORT -> Integer.toString(Short.toUnsignedInt(n.shortValue()));
+            case UINT -> Integer.toUnsignedString(n.intValue());
+            case ULONG -> Long.toUnsignedString(n.longValue());
+            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.toString();
+        };
     }
 
     @BuiltinPath(value = "eval.binding_setter_consumed", scopeId = 5032L)
