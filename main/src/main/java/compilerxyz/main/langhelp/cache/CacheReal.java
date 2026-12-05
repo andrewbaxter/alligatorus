@@ -45,6 +45,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -71,7 +72,7 @@ import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
     private static final int SCHEMA_VERSION = 133;
-    private static final int BUSY_TIMEOUT_MS = 60_000;
+    private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
 
     private final Connection conn;
     private final Path remoteDir;
@@ -89,6 +90,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
     private final ReentrantLock prepareLock = new ReentrantLock();
+
+    private interface Transaction<T> {
+        T transactionRun() throws SQLException, IOException;
+    }
 
     private static final class CompileSlot {
         final ReentrantLock lock = new ReentrantLock();
@@ -166,19 +171,40 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             var config = new SQLiteConfig();
             config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
             config.setBusyTimeout(BUSY_TIMEOUT_MS);
-            conn = config.createConnection("jdbc:sqlite:" + dir.resolve("cache.sqlite"));
+            var file = dir.resolve("cache.sqlite");
+            if (!Files.exists(file)) {
+                var fresh = Files.createTempFile(dir, "cache.sqlite-", ".new");
+                try {
+                    try (var created = new SQLiteConfig().createConnection("jdbc:sqlite:" + fresh);
+                            var st = created.createStatement()) {
+                        st.execute("PRAGMA journal_mode=WAL");
+                    }
+                    Files.createLink(file, fresh);
+                } catch (FileAlreadyExistsException e) {
+                    System.err.println("cache created by another process: " + e.getFile());
+                } finally {
+                    Files.delete(fresh);
+                }
+            }
+            conn = config.createConnection("jdbc:sqlite:" + file);
             conn.setAutoCommit(true);
             try (var st = conn.createStatement()) {
                 st.execute("PRAGMA journal_mode=WAL");
                 st.execute("PRAGMA synchronous=NORMAL");
             }
-            var existing = readSchemaVersion();
-            if (existing.optIsSome() && existing.optUnwrap() != SCHEMA_VERSION) {
-                System.err.println("cache cleared: schema version " + existing.optUnwrap() + " -> " + SCHEMA_VERSION);
-                dropTablesLocked();
-                deleteTree(remoteDir);
-            }
-            createTablesLocked();
+            var cleared = transactionLocked(() -> {
+                var existing = readSchemaVersion();
+                var stale = existing.optIsSome() && existing.optUnwrap() != SCHEMA_VERSION;
+                if (stale) {
+                    System.err.println(
+                            "cache cleared: schema version " + existing.optUnwrap() + " -> " + SCHEMA_VERSION);
+                    dropTablesLocked();
+                    deleteTree(remoteDir);
+                }
+                createTablesLocked();
+                return stale;
+            });
+            if (cleared) vacuumLocked();
             Files.createDirectories(remoteDir);
             Files.createDirectories(partialDir);
         } catch (SQLException | IOException e) {
@@ -202,7 +228,26 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             st.executeUpdate("DROP TABLE IF EXISTS compile_data");
             st.executeUpdate("DROP TABLE IF EXISTS local_sources");
             st.executeUpdate("DROP TABLE IF EXISTS import_state_sources");
+        }
+    }
+
+    private void vacuumLocked() throws SQLException {
+        try (var st = conn.createStatement()) {
             st.executeUpdate("VACUUM");
+        }
+    }
+
+    private <T> T transactionLocked(Transaction<T> work) throws SQLException, IOException {
+        conn.setAutoCommit(false);
+        try {
+            var out = work.transactionRun();
+            conn.commit();
+            return out;
+        } catch (SQLException | IOException | RuntimeException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(true);
         }
     }
 
@@ -243,6 +288,9 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         + " PRIMARY KEY (import_state, source, dep_import_state, dep_source))");
                 st.executeUpdate(
                         "CREATE INDEX IF NOT EXISTS compile_deps_by_dep ON compile_deps (dep_source, dep_import_state)");
+                for (var table : IList.of("compiles", "artifacts", "artifact_ids", "compile_deps", "compile_data")) {
+                    st.executeUpdate("CREATE INDEX IF NOT EXISTS " + table + "_by_source ON " + table + " (source)");
+                }
             }
             if (readSchemaVersion().optIsNone()) {
                 try (var ins = conn.prepareStatement("INSERT INTO schema_version (version) VALUES (?)")) {
@@ -272,10 +320,13 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             artifactCache.invalidateAll();
             synchronized (dbLock) {
                 try {
-                    dropTablesLocked();
-                    createTablesLocked();
-                    deleteTree(remoteDir);
-                    Files.createDirectories(remoteDir);
+                    transactionLocked(() -> {
+                        dropTablesLocked();
+                        createTablesLocked();
+                        deleteTree(remoteDir);
+                        return Files.createDirectories(remoteDir);
+                    });
+                    vacuumLocked();
                 } catch (SQLException | IOException e) {
                     throw new RuntimeException("CacheReal.cacheClear", e);
                 }
@@ -859,33 +910,38 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     public void compilesPrepare() {
         prepareLock.lock();
         try {
-            var dirty = new TList<String>();
             synchronized (dbLock) {
-                try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
-                        var rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        var path = rs.getString(1);
-                        var recorded = rs.getLong(2);
-                        var file = Path.of(path);
-                        boolean changed;
-                        if (recorded == Compiles.LocalMeta.ABSENT) {
-                            changed = Files.exists(file);
-                        } else if (!Files.isRegularFile(file)) {
-                            changed = true;
-                        } else {
-                            try {
-                                changed = Files.getLastModifiedTime(file).toMillis() != recorded;
-                            } catch (IOException e) {
-                                changed = true;
+                try {
+                    transactionLocked(() -> {
+                        var dirty = new TList<String>();
+                        try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
+                                var rs = ps.executeQuery()) {
+                            while (rs.next()) {
+                                var path = rs.getString(1);
+                                var recorded = rs.getLong(2);
+                                var file = Path.of(path);
+                                boolean changed;
+                                if (recorded == Compiles.LocalMeta.ABSENT) {
+                                    changed = Files.exists(file);
+                                } else if (!Files.isRegularFile(file)) {
+                                    changed = true;
+                                } else {
+                                    try {
+                                        changed =
+                                                Files.getLastModifiedTime(file).toMillis() != recorded;
+                                    } catch (IOException e) {
+                                        changed = true;
+                                    }
+                                }
+                                if (changed) dirty.add(path);
                             }
                         }
-                        if (changed) dirty.add(path);
-                    }
-                } catch (SQLException e) {
+                        return invalidateLocked(dirty);
+                    });
+                } catch (SQLException | IOException e) {
                     throw new RuntimeException("CacheReal.compilesPrepare", e);
                 }
             }
-            if (!dirty.isEmpty()) compilesInvalidatePaths(dirty);
         } finally {
             prepareLock.unlock();
         }
@@ -915,96 +971,89 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     public TList<SourceId> compilesInvalidatePaths(TList<String> paths) {
         synchronized (dbLock) {
             try {
-                var affected = new TSet<Long>();
-                var affectedOrder = new TList<Long>();
-                var pending = new ArrayDeque<Long>();
-                for (var path : paths) {
-                    System.err.println("dirty: " + path);
-                    var specKey = new SourceSpecAbsolute.Local(path).sourceSpecAbsoluteSpecKey();
-                    try (var ps = conn.prepareStatement("SELECT id FROM source_ids WHERE spec_key = ?")) {
-                        ps.setString(1, specKey);
-                        try (var rs = ps.executeQuery()) {
-                            while (rs.next()) pending.add(rs.getLong(1));
-                        }
-                    }
-                    try (var ps = conn.prepareStatement("SELECT source FROM compile_data WHERE path = ?")) {
-                        ps.setString(1, path);
-                        try (var rs = ps.executeQuery()) {
-                            while (rs.next()) pending.add(rs.getLong(1));
-                        }
-                    }
-                }
-                while (!pending.isEmpty()) {
-                    var source = pending.poll();
-                    if (!affected.add(source)) continue;
-                    affectedOrder.add(source);
-                    for (var dependent : longColumn("SELECT source FROM compile_deps WHERE dep_source = ?", source)) {
-                        pending.add(dependent);
-                    }
-                }
-                var states = new TSet<Long>();
-                var statesOrder = new TList<Long>();
-                var pendingStates = new ArrayDeque<Long>();
-                for (var source : affectedOrder) {
-                    for (var state :
-                            longColumn("SELECT import_state FROM import_state_sources WHERE source = ?", source)) {
-                        pendingStates.add(state);
-                    }
-                }
-                while (!pendingStates.isEmpty()) {
-                    var state = pendingStates.poll();
-                    if (!states.add(state)) continue;
-                    statesOrder.add(state);
-                    for (var child : longColumn("SELECT id FROM import_states WHERE parent = ?", state)) {
-                        pendingStates.add(child);
-                    }
-                }
-                conn.setAutoCommit(false);
-                try {
-                    for (var path : paths) {
-                        try (var ps = conn.prepareStatement("DELETE FROM local_sources WHERE path = ?")) {
-                            ps.setString(1, path);
-                            ps.executeUpdate();
-                        }
-                    }
-                    for (var source : affectedOrder) {
-                        for (var table : COMPILE_TABLES) deleteWhere(table, "source", source);
-                    }
-                    for (var state : statesOrder) {
-                        for (var table : COMPILE_TABLES) deleteWhere(table, "import_state", state);
-                        deleteWhere("import_states", "id", state);
-                    }
-                    conn.commit();
-                } catch (SQLException e) {
-                    conn.rollback();
-                    throw e;
-                } finally {
-                    conn.setAutoCommit(true);
-                }
-                compileMapLock.lock();
-                try {
-                    var dropped = new TList<CompileId>();
-                    for (var id : compileMem.keySet()) {
-                        if (affected.contains(id.source().value())
-                                || states.contains(id.importState().value())) dropped.add(id);
-                    }
-                    for (var id : dropped) compileMem.remove(id);
-                } finally {
-                    compileMapLock.unlock();
-                }
-                artifactCache
-                        .asMap()
-                        .keySet()
-                        .removeIf(aid -> affected.contains(
-                                        aid.compileId().source().value())
-                                || states.contains(aid.compileId().importState().value()));
-                var out = new TList<SourceId>();
-                for (var source : affectedOrder) out.add(new SourceId(source));
-                return out;
-            } catch (SQLException e) {
+                return transactionLocked(() -> invalidateLocked(paths));
+            } catch (SQLException | IOException e) {
                 throw new RuntimeException("CacheReal.compilesInvalidatePaths", e);
             }
         }
+    }
+
+    private TList<SourceId> invalidateLocked(TList<String> paths) throws SQLException {
+        var affected = new TSet<Long>();
+        var affectedOrder = new TList<Long>();
+        var pending = new ArrayDeque<Long>();
+        for (var path : paths) {
+            System.err.println("dirty: " + path);
+            var specKey = new SourceSpecAbsolute.Local(path).sourceSpecAbsoluteSpecKey();
+            try (var ps = conn.prepareStatement("SELECT id FROM source_ids WHERE spec_key = ?")) {
+                ps.setString(1, specKey);
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) pending.add(rs.getLong(1));
+                }
+            }
+            try (var ps = conn.prepareStatement("SELECT source FROM compile_data WHERE path = ?")) {
+                ps.setString(1, path);
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) pending.add(rs.getLong(1));
+                }
+            }
+        }
+        while (!pending.isEmpty()) {
+            var source = pending.poll();
+            if (!affected.add(source)) continue;
+            affectedOrder.add(source);
+            for (var dependent : longColumn("SELECT source FROM compile_deps WHERE dep_source = ?", source)) {
+                pending.add(dependent);
+            }
+        }
+        var states = new TSet<Long>();
+        var statesOrder = new TList<Long>();
+        var pendingStates = new ArrayDeque<Long>();
+        for (var source : affectedOrder) {
+            for (var state : longColumn("SELECT import_state FROM import_state_sources WHERE source = ?", source)) {
+                pendingStates.add(state);
+            }
+        }
+        while (!pendingStates.isEmpty()) {
+            var state = pendingStates.poll();
+            if (!states.add(state)) continue;
+            statesOrder.add(state);
+            for (var child : longColumn("SELECT id FROM import_states WHERE parent = ?", state)) {
+                pendingStates.add(child);
+            }
+        }
+        for (var path : paths) {
+            try (var ps = conn.prepareStatement("DELETE FROM local_sources WHERE path = ?")) {
+                ps.setString(1, path);
+                ps.executeUpdate();
+            }
+        }
+        for (var source : affectedOrder) {
+            for (var table : COMPILE_TABLES) deleteWhere(table, "source", source);
+        }
+        for (var state : statesOrder) {
+            for (var table : COMPILE_TABLES) deleteWhere(table, "import_state", state);
+            deleteWhere("import_states", "id", state);
+        }
+        compileMapLock.lock();
+        try {
+            var dropped = new TList<CompileId>();
+            for (var id : compileMem.keySet()) {
+                if (affected.contains(id.source().value())
+                        || states.contains(id.importState().value())) dropped.add(id);
+            }
+            for (var id : dropped) compileMem.remove(id);
+        } finally {
+            compileMapLock.unlock();
+        }
+        artifactCache
+                .asMap()
+                .keySet()
+                .removeIf(aid -> affected.contains(aid.compileId().source().value())
+                        || states.contains(aid.compileId().importState().value()));
+        var out = new TList<SourceId>();
+        for (var source : affectedOrder) out.add(new SourceId(source));
+        return out;
     }
 
     public TList<CompileId> compilesDependencies(CompileId id) {
@@ -1157,16 +1206,12 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 artifacts = pendingArtifacts.getOpt(id).optUnwrapOr(new TMap<>());
                 pendingArtifacts.remove(id);
             }
+            Opt<CompileRes> storedMeanwhile;
             synchronized (dbLock) {
                 try {
-                    conn.setAutoCommit(false);
-                    try {
+                    storedMeanwhile = transactionLocked(() -> {
                         var stored = compilesGetStored(id);
-                        if (stored.optIsSome()) {
-                            conn.commit();
-                            slot.value = stored;
-                            return stored.optUnwrap();
-                        }
+                        if (stored.optIsSome()) return stored;
                         switch (product.res().result()) {
                             case CompileResResult.Err compileResResult -> {}
                             case CompileResResult.Ok compileResResult -> {
@@ -1257,16 +1302,15 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                             }
                             ps.executeBatch();
                         }
-                        conn.commit();
-                    } catch (SQLException e) {
-                        conn.rollback();
-                        throw e;
-                    } finally {
-                        conn.setAutoCommit(true);
-                    }
-                } catch (SQLException e) {
+                        return Opt.<CompileRes>none();
+                    });
+                } catch (SQLException | IOException e) {
                     throw new RuntimeException("CacheReal.flush", e);
                 }
+            }
+            if (storedMeanwhile.optIsSome()) {
+                slot.value = storedMeanwhile;
+                return storedMeanwhile.optUnwrap();
             }
             slot.value = Opt.some(product.res());
             slot.deps = product.deps();

@@ -2,6 +2,7 @@ package compilerxyz.main.tests;
 
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,8 +27,12 @@ import compilerxyz.prelude.util.TList;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.concurrent.CyclicBarrier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -148,5 +153,184 @@ public final class T0261CacheConcurrentCompileTest {
         assertIterableEquals(TList.of(), failures);
         assertEquals(1, logs.size());
         assertIterableEquals(TList.of("x"), logs.get(0));
+    }
+
+    private static final int WRITERS = 4;
+    private static final int MODULES = 20;
+
+    private static Connection cacheConnection(Path cacheDir) throws SQLException {
+        return DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
+    }
+
+    private static void compileAllConcurrently(Path cacheDir, Path src, String shared) throws InterruptedException {
+        var barrier = new CyclicBarrier(WRITERS);
+        var failures = new TList<Throwable>();
+        var threads = new TList<Thread>();
+        for (int w = 0; w < WRITERS; w++) {
+            var writer = w;
+            var thread = new Thread(() -> {
+                try {
+                    barrier.await();
+                    try (var cache = new CacheReal(cacheDir)) {
+                        for (int m = 0; m < MODULES; m++) {
+                            var entry = new SourceSpecAbsolute.Local(
+                                    src.resolve("w" + writer + "m" + m + ".at").toString());
+                            assertIterableEquals(
+                                    TList.of(shared, "w" + writer + "m" + m),
+                                    messages(expectOk(Helpers.compile(Helpers.newGxReal(cache), entry))));
+                        }
+                    }
+                } catch (Throwable t) {
+                    synchronized (failures) {
+                        failures.add(t);
+                    }
+                }
+            });
+            threads.add(thread);
+            thread.start();
+        }
+        for (var thread : threads) thread.join();
+        assertTrue(failures.isEmpty(), () -> {
+            var out = new StringBuilder();
+            for (var failure : failures) {
+                for (Throwable t = failure; t != null; t = t.getCause())
+                    out.append(t).append(" / ");
+                out.append("\n");
+            }
+            return out.toString();
+        });
+    }
+
+    @Test
+    public void test00200ProcessesWritingOneCacheAllSucceed(@TempDir Path tmp)
+            throws IOException, InterruptedException {
+        var e = new TestMbShorthand();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var cacheDir = tmp.resolve("cache");
+        var shared = src.resolve("shared.at");
+        Helpers.writeModule(shared, TList.of(e.ret(e.s("shared-v1"))));
+        for (int w = 0; w < WRITERS; w++) {
+            for (int m = 0; m < MODULES; m++) {
+                Helpers.writeModule(
+                        src.resolve("w" + w + "m" + m + ".at"),
+                        TList.of(
+                                e.call(e.mb.log(), importLocal(e, "shared.at")),
+                                e.call(e.mb.log(), e.s("w" + w + "m" + m))));
+            }
+        }
+        compileAllConcurrently(cacheDir, src, "shared-v1");
+        Helpers.writeModule(shared, TList.of(e.ret(e.s("shared-v2"))));
+        Files.setLastModifiedTime(
+                shared, FileTime.fromMillis(Files.getLastModifiedTime(shared).toMillis() + 100000));
+        compileAllConcurrently(cacheDir, src, "shared-v2");
+    }
+
+    @Test
+    public void test00300OpeningAStaleCacheSeesAClearCommittedMeanwhile(@TempDir Path tmp)
+            throws IOException, SQLException, InterruptedException {
+        var cacheDir = tmp.resolve("cache");
+        try (var cache = new CacheReal(cacheDir)) {
+            cache.sourcesIdFor(new SourceSpecAbsolute.Local(tmp.resolve("a.at").toString()));
+            cache.sourcesIdFor(new SourceSpecAbsolute.Local(tmp.resolve("b.at").toString()));
+        }
+        var otherSpec = new SourceSpecAbsolute.Local(tmp.resolve("other.at").toString());
+        long otherId;
+        var opened = new TList<Long>();
+        var failures = new TList<Throwable>();
+        try (var other = cacheConnection(cacheDir);
+                var st = other.createStatement()) {
+            st.executeUpdate("UPDATE schema_version SET version = version - 1");
+            st.execute("BEGIN IMMEDIATE");
+            st.executeUpdate("UPDATE schema_version SET version = version + 1");
+            try (var ps = other.prepareStatement(
+                    "INSERT INTO source_ids (spec_key) VALUES (?)", Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, otherSpec.sourceSpecAbsoluteSpecKey());
+                ps.executeUpdate();
+                try (var rs = ps.getGeneratedKeys()) {
+                    rs.next();
+                    otherId = rs.getLong(1);
+                }
+            }
+            var opener = new Thread(() -> {
+                try (var cache = new CacheReal(cacheDir)) {
+                    opened.add(cache.sourcesIdFor(otherSpec).value());
+                } catch (Throwable t) {
+                    failures.add(t);
+                }
+            });
+            opener.start();
+            opener.join(2000);
+            assertTrue(opener.isAlive(), () -> "opening did not wait for the other process: " + failures);
+            st.execute("COMMIT");
+            opener.join();
+        }
+        assertIterableEquals(TList.of(), failures);
+        assertIterableEquals(TList.of(otherId), opened);
+    }
+
+    @Test
+    public void test00400PrepareSeesAnInvalidationCommittedMeanwhile(@TempDir Path tmp)
+            throws IOException, SQLException, InterruptedException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        Helpers.writeModule(main, TList.of(e.call(e.mb.log(), e.s("x"))));
+        var cacheDir = tmp.resolve("cache");
+        var mainSpec = new SourceSpecAbsolute.Local(main.toString());
+        try (var cache = new CacheReal(cacheDir)) {
+            expectOk(Helpers.compile(Helpers.newGxReal(cache), mainSpec));
+        }
+        Files.setLastModifiedTime(
+                main, FileTime.fromMillis(Files.getLastModifiedTime(main).toMillis() + 100000));
+        var compilesOfMain =
+                "SELECT count(*) FROM compiles c JOIN source_ids s ON s.id = c.source WHERE s.spec_key = ?";
+        var failures = new TList<Throwable>();
+        try (var cache = new CacheReal(cacheDir);
+                var other = cacheConnection(cacheDir);
+                var st = other.createStatement()) {
+            st.execute("BEGIN IMMEDIATE");
+            try (var ps = other.prepareStatement("UPDATE local_sources SET mtime = ? WHERE path = ?")) {
+                ps.setLong(1, Files.getLastModifiedTime(main).toMillis());
+                ps.setString(2, main.toString());
+                assertEquals(1, ps.executeUpdate());
+            }
+            var preparer = new Thread(() -> {
+                try {
+                    cache.compilesPrepare();
+                } catch (Throwable t) {
+                    failures.add(t);
+                }
+            });
+            preparer.start();
+            preparer.join(2000);
+            assertTrue(preparer.isAlive(), () -> "prepare did not wait for the other process: " + failures);
+            st.execute("COMMIT");
+            preparer.join();
+            assertIterableEquals(TList.of(), failures);
+            try (var ps = other.prepareStatement(compilesOfMain)) {
+                ps.setString(1, mainSpec.sourceSpecAbsoluteSpecKey());
+                try (var rs = ps.executeQuery()) {
+                    rs.next();
+                    assertEquals(1, rs.getLong(1));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void test00500InvalidationDeletesBySourceUseAnIndex(@TempDir Path tmp) throws SQLException {
+        var cacheDir = tmp.resolve("cache");
+        new CacheReal(cacheDir).close();
+        try (var conn = cacheConnection(cacheDir);
+                var st = conn.createStatement()) {
+            for (var table : TList.of("compiles", "artifacts", "artifact_ids", "compile_deps", "compile_data")) {
+                try (var rs = st.executeQuery("EXPLAIN QUERY PLAN DELETE FROM " + table + " WHERE source = 1")) {
+                    while (rs.next()) {
+                        var detail = rs.getString("detail");
+                        assertFalse(detail.startsWith("SCAN"), () -> table + ": " + detail);
+                    }
+                }
+            }
+        }
     }
 }
