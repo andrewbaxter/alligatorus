@@ -68,9 +68,7 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         var elemConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType)));
         if (elemConsumeOpt.optIsNone()) return erb.failed();
         var elemDesc = elemConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
-        if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
-            value = b.checkcast(elemDesc, value);
-        }
+        value = b.checkcastNarrow(elemDesc, value);
         return EResult.ok(DynUtil.regToValue(xx, b.code(), value, TypeForms.registerForm(xx, type.elementType)));
     }
 

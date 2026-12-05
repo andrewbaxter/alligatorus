@@ -63,9 +63,7 @@ public final class TypeMethodShared {
             var pi = i + paramOffset;
             if (pi < paramDescs.size()) {
                 var expected = paramDescs.get(pi);
-                if (expected.value().startsWith("L") && !expected.value().equals("Ljava/lang/Object;")) {
-                    reg = b.checkcast(expected, reg);
-                }
+                reg = b.checkcastNarrow(expected, reg);
             }
             regs.add(reg);
         }

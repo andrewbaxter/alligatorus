@@ -36,9 +36,7 @@ final class EResultVariants {
             }
         }
         var elemDesc = elemDyn.aspectDynamicJvmClass(xx);
-        if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
-            value = b.checkcast(elemDesc, value);
-        }
+        value = b.checkcastNarrow(elemDesc, value);
         return EResult.ok(DynUtil.regToValue(xx, b.code(), value, registerType));
     }
 

@@ -352,6 +352,11 @@ public final class JavaBytecodeBuilder {
         invoke(INVOKESPECIAL, klass, method, desc, false, TList.of(args));
     }
 
+    public JavaBytecodeReg checkcastNarrow(JavaDataDescriptor to, JavaBytecodeReg value) {
+        if (!to.isReference() || to.equals(JvmConstants.DESC_OBJECT)) return value;
+        return checkcast(to, value);
+    }
+
     public JavaBytecodeReg checkcast(JavaDataDescriptor to, JavaBytecodeReg value) {
         var internal =
                 to.value().startsWith("L") ? to.value().substring(1, to.value().length() - 1) : to.value();

@@ -188,9 +188,7 @@ public final class TargetDynamic implements Target {
                     return result.failedReerr();
                 }
             }
-            if (payloadDesc.value().startsWith("L") && !payloadDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
-                payload = b.checkcast(payloadDesc, payload);
-            }
+            payload = b.checkcastNarrow(payloadDesc, payload);
             b.store(BindingSlotDynamic.idOf(clause.slot), payload);
             var catchArmRes = emitArm(xx, loc, b, clause.body, resultType, joinKey, "catch body");
             if (catchArmRes.optIsSome()) return EResult.errs(catchArmRes.optUnwrap());

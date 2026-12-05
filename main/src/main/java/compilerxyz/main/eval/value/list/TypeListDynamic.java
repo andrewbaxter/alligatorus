@@ -120,11 +120,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     public JavaBytecodeReg elementDecode(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg raw) {
         if (!boxedStore) return raw;
-        var elemDesc = elementDescriptor(xx);
-        if (elemDesc.isReference() && !elemDesc.equals(JvmConstants.DESC_OBJECT)) {
-            return b.checkcast(elemDesc, raw);
-        }
-        return raw;
+        return b.checkcastNarrow(elementDescriptor(xx), raw);
     }
 
     public JavaMethodDescriptor addDescriptor(ExprContext xx) {

@@ -63,9 +63,7 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
         for (int i = 0; i < args.size(); i++) {
             var reg = b.reg(args.get(i));
             var expected = paramDescs.get(i);
-            if (expected.isReference() && !expected.value().equals("Ljava/lang/Object;")) {
-                reg = b.checkcast(expected, reg);
-            }
+            reg = b.checkcastNarrow(expected, reg);
             regs.add(reg);
         }
         var out =
