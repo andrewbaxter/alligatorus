@@ -1,5 +1,7 @@
 package compilerxyz.main.eval.value.option;
 
+import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -39,14 +41,22 @@ public record AspectUnionConstOptionConst<T extends Type>(TypeOptionConst<T> typ
     }
 
     @Override
-    public EResult<Value> aspectUnionConstPayload(ExprContext xx, QExprId loc, Value value) {
+    public EResult<CodeValue> aspectUnionConstPayload(ExprContext xx, QExprId loc, Value value) {
         var optionDynamic = optionDynamic(xx);
         var payload = payload(optionDynamic, value);
-        if (payload.optIsNone()) return EResult.ok(Record.empty());
+        if (payload.optIsNone()) return ConstEval.lowerValue(xx, loc, Record.empty());
         var elementType = TypeForms.registerForm(xx, optionDynamic.optionDynamicElementType());
         return switch (GenAspectLift.get(xx, loc, elementType)) {
-            case EResult.Ok<AspectLift> result -> result.value().aspectLiftLift(xx, loc, payload.optUnwrap());
+            case EResult.Ok<AspectLift> result ->
+                switch (result.value().aspectLiftLift(xx, loc, payload.optUnwrap())) {
+                    case EResult.Ok<Value> lifted -> ConstEval.lowerValue(xx, loc, lifted.value());
+                    case EResult.Failed<Value> lifted -> lifted.failedReerr();
+                };
             case EResult.Failed<AspectLift> result -> result.failedReerr();
         };
+    }
+
+    public boolean optionConstIsSome(ExprContext xx, Value value) {
+        return payload(optionDynamic(xx), value).optIsSome();
     }
 }

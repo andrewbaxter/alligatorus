@@ -816,7 +816,7 @@ public final class ConstEval {
                                 res = EResult.errs(erb.errors());
                                 break matchCompute;
                             }
-                            element = new CodeValue(Code.none(loc), EvalOutcome.ofValue(payloadOpt.optUnwrap()));
+                            element = payloadOpt.optUnwrap();
                             takenBody = variant.cases().get(takenCase).body();
                         } else {
                             if (variant.fallback().optIsNone()) {

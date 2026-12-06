@@ -1,5 +1,7 @@
 package compilerxyz.main.eval.value.source_union;
 
+import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
@@ -25,12 +27,15 @@ public record AspectUnionConstSourceUnionConst(TypeSourceUnionConst type) implem
     }
 
     @Override
-    public EResult<Value> aspectUnionConstPayload(ExprContext xx, QExprId loc, Value value) {
+    public EResult<CodeValue> aspectUnionConstPayload(ExprContext xx, QExprId loc, Value value) {
         var instance = instance(value);
         var variantType = type.union.variants.get(instance.sourceUnionInstanceVariantIndex()).type;
         return switch (GenAspectLift.get(xx, loc, TypeForms.registerForm(xx, variantType))) {
             case EResult.Ok<AspectLift> result ->
-                result.value().aspectLiftLift(xx, loc, instance.sourceUnionInstancePayload());
+                switch (result.value().aspectLiftLift(xx, loc, instance.sourceUnionInstancePayload())) {
+                    case EResult.Ok<Value> lifted -> ConstEval.lowerValue(xx, loc, lifted.value());
+                    case EResult.Failed<Value> lifted -> lifted.failedReerr();
+                };
             case EResult.Failed<AspectLift> result -> result.failedReerr();
         };
     }

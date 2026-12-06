@@ -38,6 +38,7 @@ module compilerxyz.main {
     exports compilerxyz.main.eval.value.int_;
     exports compilerxyz.main.eval.value.short_;
     exports compilerxyz.main.eval.value.long_;
+    exports compilerxyz.main.eval.value.lower_empty;
     exports compilerxyz.main.eval.value.float_;
     exports compilerxyz.main.eval.value.double_;
     exports compilerxyz.main.eval.value.ubyte;
