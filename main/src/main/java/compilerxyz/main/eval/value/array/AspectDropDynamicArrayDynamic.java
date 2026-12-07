@@ -24,7 +24,7 @@ public record AspectDropDynamicArrayDynamic<T extends Type>(TypeArrayDynamic<T> 
         var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
         if (elemDropOpt.optIsNone()) return erb.failed();
         var elemDrop = elemDropOpt.optUnwrap();
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var slots = new BindingIteratorIndexed(new BindingId(), new BindingId());
         var elementLoad = new JavaBytecodeBuilder(loc);
         var element = type.loopElement(xx, elementLoad, slots);

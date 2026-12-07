@@ -73,4 +73,9 @@ public record ValueObjectConst(Type type, Object data) implements Value {
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.OBJECT_CONST);
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

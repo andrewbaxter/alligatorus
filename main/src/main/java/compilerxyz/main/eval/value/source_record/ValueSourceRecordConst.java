@@ -78,4 +78,9 @@ public record ValueSourceRecordConst(TypeSourceRecordConst type, IOrderedMap<Con
                     MustCast.mustCast(TypeSourceRecordConst.class, typeOpt.optUnwrap()), IOrderedMap.from(fields)));
         }
     };
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

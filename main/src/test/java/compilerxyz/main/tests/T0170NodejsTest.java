@@ -689,7 +689,8 @@ public final class T0170NodejsTest {
                 mb.evalValue(),
                 TList.of(
                         rp("type", mb.field(mb.scopeUse("inner"), mb.str("type"))),
-                        rp("artifact_exporter", mb.artifactExporterImpl("nvalue")))));
+                        rp("artifact_exporter", mb.artifactExporterImpl("nvalue")),
+                        rp("underlying", mb.scopeUse("outer")))));
         exprs.add(mb.bind(
                 "aspect_consume_nodejs", mb.call(mb.field(mb.scopeUse("d"), mb.str("interface")), mb.tupleOf())));
         exprs.add(mb.call(

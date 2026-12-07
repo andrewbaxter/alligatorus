@@ -32,7 +32,7 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
     public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         var keyDropOpt = GenAspectDropDynamic.getMaybe(xx, type.keyType);
         var valDropOpt = GenAspectDropDynamic.getMaybe(xx, type.valueType);
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var entrySlot = new BindingId();
         var iteratorSlot = new BindingId();
         var entryClassName = JavaInternalName.fromClass(Map.Entry.class);

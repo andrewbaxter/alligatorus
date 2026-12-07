@@ -48,7 +48,8 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         var retType = found.retType;
         var argType = found.argType.optUnwrapOr(Record.empty());
         var fieldName = found.jvmMethodName;
-        var selfMethodVd = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
+        var selfMethodVd =
+                MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap().valueUnderlying());
 
         JavaDataDescriptor retJvmDesc;
         if (retType.optIsSome()) {

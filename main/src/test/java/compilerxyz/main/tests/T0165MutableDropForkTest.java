@@ -259,6 +259,9 @@ public final class T0165MutableDropForkTest {
                                                                                                 mb.artifactExporterImpl(
                                                                                                         "vb")),
                                                                                         new TestMb.RecordPair(
+                                                                                                "underlying",
+                                                                                                mb.scopeUse("outer")),
+                                                                                        new TestMb.RecordPair(
                                                                                                 "type",
                                                                                                 mb.seqOf(
                                                                                                         mb.return_(

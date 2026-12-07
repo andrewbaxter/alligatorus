@@ -15,4 +15,9 @@ public record ValueCompositeDynamic(Type type, CompositeSource source) implement
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.none();
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

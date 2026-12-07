@@ -34,7 +34,8 @@ public record AspectSetSourceUnionDynamic(TypeSourceUnionDynamic type) implement
                 return out;
             }
         }
-        var selfDyn = MustCast.mustCast(ValueDynamic.class, base.value().optUnwrap());
+        var selfDyn =
+                MustCast.mustCast(ValueDynamic.class, base.value().optUnwrap().valueUnderlying());
         switch (selfDyn.source()) {
             case ValueDynamicSource.Slot valueDynamicSource -> {
                 var replacement = new BindingSourceUnionDynamic(

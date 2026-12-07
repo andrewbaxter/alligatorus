@@ -21,7 +21,8 @@ public final class AspectFieldCodeTargetDynamic implements AspectField {
         if (!ck.equals(TypeCodeTargetDynamic.CAST_KEY)) {
             return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on code.target");
         }
-        var selfVd = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
+        var selfVd =
+                MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap().valueUnderlying());
         return EResult.ok(new CodeValue(
                 self.code(),
                 EvalOutcome.ofValue(new ValueDynamic(selfVd.source(), new TypeCodeTargetCastFnDynamic()))));

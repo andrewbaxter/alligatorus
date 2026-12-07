@@ -92,4 +92,9 @@ public record Expr(QExprId loc, Variant variant) implements Value {
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.EXPR_VALUE);
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

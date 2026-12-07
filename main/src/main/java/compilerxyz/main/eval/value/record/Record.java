@@ -566,4 +566,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
         return Type.typeMergeDefault(xx, loc, this, others);
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }
