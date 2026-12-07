@@ -10,4 +10,9 @@ public record BindingSlotDynamic(BindingId id) implements BindingSlot {
     public static BindingId idOf(BindingSlot slot) {
         return MustCast.mustCast(BindingSlotDynamic.class, slot).id();
     }
+
+    @Override
+    public BindingSlot bindingSlotRetype(ExprContext xx, Type type) {
+        return this;
+    }
 }
