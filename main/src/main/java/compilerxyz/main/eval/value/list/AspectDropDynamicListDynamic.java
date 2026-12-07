@@ -28,7 +28,7 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
         if (elemDropOpt.optIsNone()) return erb.failed();
         var elemDrop = elemDropOpt.optUnwrap();
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var elementSlot = new BindingId();
         var slots = new BindingIteratorIndexed(new BindingId(), new BindingId());
         var elementLoad = new JavaBytecodeBuilder(loc);

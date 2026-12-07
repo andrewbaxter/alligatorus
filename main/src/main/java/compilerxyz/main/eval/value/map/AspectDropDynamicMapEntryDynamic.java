@@ -21,7 +21,7 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
         if (cv.value().optIsNone()) {
             throw new IllegalStateException("TypeMapEntryDynamic::drop: called on absent CodeValue");
         }
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var b = new JavaBytecodeBuilder(loc);
         boolean any = false;
         var dropErrors = new TList<ExprErr>();

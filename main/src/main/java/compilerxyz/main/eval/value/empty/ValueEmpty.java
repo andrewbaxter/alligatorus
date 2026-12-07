@@ -60,4 +60,9 @@ public record ValueEmpty(Type type) implements Value {
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.VALUE_EMPTY);
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

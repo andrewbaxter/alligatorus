@@ -270,6 +270,9 @@ public final class T0160EvenOddTest {
                                                                                                 mb.artifactExporterImpl(
                                                                                                         "vb")),
                                                                                         new TestMb.RecordPair(
+                                                                                                "underlying",
+                                                                                                mb.scopeUse("outer")),
+                                                                                        new TestMb.RecordPair(
                                                                                                 "type",
                                                                                                 mb.seqOf(
                                                                                                         mb.return_(

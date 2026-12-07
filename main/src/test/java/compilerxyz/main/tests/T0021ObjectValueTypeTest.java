@@ -26,7 +26,8 @@ public final class T0021ObjectValueTypeTest {
                                 e.v("o"),
                                 e.mb.evalValue(),
                                 e.p("type", e.v("outer")),
-                                e.p("artifact_exporter", e.mb.artifactExporterImpl("o"))),
+                                e.p("artifact_exporter", e.mb.artifactExporterImpl("o")),
+                                e.p("underlying", e.v("outer"))),
                         e.implInterface(
                                 e.v("o"),
                                 e.mb.evalType(),

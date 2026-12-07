@@ -24,6 +24,7 @@ public record AspectDynamicFixed(JavaDataDescriptor descriptor) implements Aspec
 
     @Override
     public Opt<ValueDynamicSource> aspectDynamicSource(ExprContext xx, Value value) {
-        return Opt.some(MustCast.mustCast(ValueDynamic.class, value).source());
+        return Opt.some(
+                MustCast.mustCast(ValueDynamic.class, value.valueUnderlying()).source());
     }
 }

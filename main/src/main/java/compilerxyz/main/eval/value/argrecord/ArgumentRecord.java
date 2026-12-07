@@ -18,4 +18,9 @@ public record ArgumentRecord(TOrderedMap<ConstKey, ArgumentEntry> fields, Bindin
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.none();
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

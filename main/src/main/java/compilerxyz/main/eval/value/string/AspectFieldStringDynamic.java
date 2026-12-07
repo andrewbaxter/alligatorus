@@ -22,7 +22,8 @@ public final class AspectFieldStringDynamic implements AspectField {
         if (fieldTypeOpt.optIsNone()) {
             return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on dynamic string");
         }
-        var strMethodVd = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
+        var strMethodVd =
+                MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap().valueUnderlying());
         return EResult.ok(new CodeValue(
                 self.code(), EvalOutcome.ofValue(new ValueDynamic(strMethodVd.source(), fieldTypeOpt.optUnwrap()))));
     }

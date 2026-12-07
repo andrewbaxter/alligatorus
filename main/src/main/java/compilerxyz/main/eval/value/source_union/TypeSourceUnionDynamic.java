@@ -256,7 +256,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     }
 
     private static CodeValue retype(CodeValue cv, Type dest) {
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         return new CodeValue(cv.code(), EvalOutcome.ofValue(new ValueDynamic(vd.source(), dest)));
     }
 

@@ -24,6 +24,7 @@ public record AspectDynamicObjectDynamic(TypeObjectDynamic type) implements Aspe
 
     @Override
     public Opt<ValueDynamicSource> aspectDynamicSource(ExprContext xx, Value value) {
-        return Opt.some(MustCast.mustCast(ValueDynamic.class, value).source());
+        return Opt.some(
+                MustCast.mustCast(ValueDynamic.class, value.valueUnderlying()).source());
     }
 }

@@ -285,7 +285,8 @@ public final class DynUtil {
     }
 
     public static CodeValue methodRefOn(CodeValue receiver, Type methodType) {
-        var source = MustCast.mustCast(ValueDynamic.class, receiver.value().optUnwrap())
+        var source = MustCast.mustCast(
+                        ValueDynamic.class, receiver.value().optUnwrap().valueUnderlying())
                 .source();
         return new CodeValue(receiver.code(), EvalOutcome.ofValue(new ValueDynamic(source, methodType)));
     }
