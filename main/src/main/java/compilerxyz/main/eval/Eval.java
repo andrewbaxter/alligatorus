@@ -131,16 +131,27 @@ public final class Eval {
     public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
         switch (cv.value()) {
             case Opt.Some<Value> opt -> {
-                switch (GenAspectDiscard.getMaybe(xx, opt.value().valueType())) {
+                var type = opt.value().valueType();
+                switch (GenAspectDiscard.getMaybe(xx, type)) {
                     case Opt.Some<AspectDiscard> aspect -> {
                         return aspect.value().aspectDiscardDiscard(xx, loc, cv);
                     }
                     case Opt.None<AspectDiscard> aspect -> {}
                 }
+                return switch (dropValue(xx, loc, cv)) {
+                    case EResult.Failed<Code> result -> result;
+                    case EResult.Ok<Code> result -> {
+                        if (result.value().codeIsNone() && !recordIsEmpty(xx, type)) {
+                            yield EResult.err(loc, "value of " + type.typeDesc() + " is unused");
+                        }
+                        yield result;
+                    }
+                };
             }
-            case Opt.None<Value> opt -> {}
+            case Opt.None<Value> opt -> {
+                return dropValue(xx, loc, cv);
+            }
         }
-        return dropValue(xx, loc, cv);
     }
 
     public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {

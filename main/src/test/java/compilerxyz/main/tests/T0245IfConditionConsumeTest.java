@@ -53,7 +53,7 @@ public final class T0245IfConditionConsumeTest {
 
     private static SourceExpr arm(TestMbShorthand e, String name) {
         return e.seq(
-                e.mb.as(e.s("mark"), e.fld(e.v("ts"), name)),
+                e.mb.bind("_", e.mb.as(e.s("mark"), e.fld(e.v("ts"), name))),
                 e.call(e.mb.log(), e.mb.as(e.s(name + " ran"), e.mb.typesString())));
     }
 

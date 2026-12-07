@@ -219,7 +219,10 @@ public final class ScopeChains {
             case ScopeLevel.Entry scopeLevel -> {
                 if (scopeLevel.stackOnly) yield EResult.ok(Opt.none());
                 yield switch (Eval.dropBinding(xx, loc, scopeLevel.binding, dropLevel)) {
-                    case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+                    case EResult.Ok<Code> result -> {
+                        scopeLevel.uses.dropObserve(result.value());
+                        yield EResult.ok(Opt.some(result.value()));
+                    }
                     case EResult.Failed<Code> result -> result.failedReerr();
                 };
             }

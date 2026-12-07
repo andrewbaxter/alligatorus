@@ -78,10 +78,7 @@ public final class T0266ConstMatchTest {
     private static TList<String> run(TestMbShorthand e, TList<SourceExpr> body) {
         var modules = new TMap<String, SourceModule>();
         modules.put("lib", lib(e));
-        var main = new TList<SourceExpr>();
-        main.add(e.let("lib", e.mb.importExpr(e.s("lib"))));
-        main.addAll(body);
-        modules.put("main", new SourceModule.V1(main));
+        modules.put("main", new SourceModule.V1(body));
         return messages(compileOk(modules));
     }
 
@@ -159,9 +156,9 @@ public final class T0266ConstMatchTest {
                 e,
                 TList.of(
                         strnum(e),
-                        match(
-                                e,
+                        e.mb.matchOf(
                                 e.fld(e.v("strnum"), "word"),
+                                e.s("_"),
                                 TList.of(arm(e, "strtag", untaken(e)), arm(e, "numtag", untaken(e))),
                                 Opt.some(logged(e, e.s("fallback")))),
                         match(
@@ -188,7 +185,7 @@ public final class T0266ConstMatchTest {
                                         "some",
                                         e.mb.matchOf(
                                                 e.v("y"),
-                                                e.s("z"),
+                                                e.s("_"),
                                                 TList.of(
                                                         arm(e, "some", untaken(e)),
                                                         arm(e, "none", logged(e, e.s("none")))),

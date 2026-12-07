@@ -63,7 +63,7 @@ public final class T0140PanicTest {
                                         mb.call(mb.scopeUse("f"), mb.tupleOf()),
                                         T0165MutableDropForkTest.maybeThrow(mb, false, "never")),
                                 Opt.some(new TestMb.Catch(
-                                        "e", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
+                                        "_", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
                                 Opt.none()))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
@@ -108,7 +108,7 @@ public final class T0140PanicTest {
                         mb.tryCatchFinally(
                                 mb.seqOf(mb.call(mb.scopeUse("f"), mb.tupleOf())),
                                 Opt.some(new TestMb.Catch(
-                                        "e",
+                                        "_",
                                         mb.builtin("types", "string"),
                                         mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                                 Opt.none()))));

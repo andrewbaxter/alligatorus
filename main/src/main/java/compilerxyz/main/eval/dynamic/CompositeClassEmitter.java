@@ -77,6 +77,7 @@ public final class CompositeClassEmitter {
     }
 
     public static Class<?> getOrEmit(ExprContext xx, TList<Type> sortedTypes) {
+        if (sortedTypes.isEmpty()) return CompositeUnit.class;
         var slotDescs = new TList<JavaDataDescriptor>(sortedTypes.size());
         for (var t : sortedTypes) slotDescs.add(slotStorage(slotDescriptor(xx, t)));
         var binaryName = binaryName(slotDescs);

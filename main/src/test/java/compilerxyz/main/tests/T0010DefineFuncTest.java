@@ -385,7 +385,7 @@ public final class T0010DefineFuncTest {
     }
 
     @Test
-    public void test00750DiscardedBindingUseEmitsNoLoad() {
+    public void test00750DiscardBinderOfABindingUseBindsACopy() {
         var mb = new TestMb();
         var modules = new TMap<String, SourceModule>();
         modules.put(
@@ -408,7 +408,7 @@ public final class T0010DefineFuncTest {
                                                                 "impl_body",
                                                                 mb.stage(mb.seqOf(
                                                                         mb.bind("v", mb.scopeUse("arg")),
-                                                                        mb.scopeUse("v"),
+                                                                        mb.bind("_", mb.scopeUse("v")),
                                                                         mb.return_(mb.scopeUse("v"))))),
                                                         new TestMb.RecordPair("exception_type", mb.optNoneType()),
                                                         new TestMb.RecordPair("description", mb.optNoneString())))),
@@ -437,16 +437,18 @@ public final class T0010DefineFuncTest {
             ISTORE 1
             ILOAD 1
             ISTORE 2
+            ILOAD 1
+            ISTORE 3
             GOTO L0
            L0
-            ILOAD 2
-            ISTORE 3
+            ILOAD 3
+            ISTORE 4
             GOTO L1
            L1
-            ILOAD 3
+            ILOAD 4
             IRETURN
             MAXSTACK = 1
-            MAXLOCALS = 4
+            MAXLOCALS = 5
         }
         """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
     }

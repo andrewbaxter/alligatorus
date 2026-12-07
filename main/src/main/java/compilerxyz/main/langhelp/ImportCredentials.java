@@ -4,7 +4,6 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TOrderedMap;
 import java.nio.file.Path;
 
 public record ImportCredentials(IOrderedMap<String, String> values, Scope scope) {
@@ -15,7 +14,7 @@ public record ImportCredentials(IOrderedMap<String, String> values, Scope scope)
     }
 
     public static ImportCredentials none() {
-        return new ImportCredentials(IOrderedMap.from(new TOrderedMap<>()), new Scope.Paths(IList.of()));
+        return new ImportCredentials(IOrderedMap.ofEntries(), new Scope.Paths(IList.of()));
     }
 
     public Opt<String> importCredentialsRefused(SourceSpecAbsolute module) {

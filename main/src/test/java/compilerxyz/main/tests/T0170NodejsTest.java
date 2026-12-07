@@ -550,7 +550,7 @@ public final class T0170NodejsTest {
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                "r",
+                                                                "_",
                                                                 dynStr.apply("ok"),
                                                                 errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
@@ -607,7 +607,7 @@ public final class T0170NodejsTest {
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                "r",
+                                                                "_",
                                                                 dynStr.apply("ok"),
                                                                 errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),

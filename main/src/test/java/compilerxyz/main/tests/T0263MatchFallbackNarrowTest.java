@@ -44,7 +44,7 @@ public final class T0263MatchFallbackNarrowTest {
     private static SourceExpr matchOnly(TestMbShorthand e, String key) {
         return e.mb.matchOf(
                 e.mb.as(e.optSome(e.mb.typesString(), e.dstr("x")), e.v("view")),
-                e.s("o"),
+                e.s("_"),
                 TList.of(new TestMb.Branch(e.s(key), e.call(e.mb.log(), e.dstr(key)))),
                 Opt.none());
     }

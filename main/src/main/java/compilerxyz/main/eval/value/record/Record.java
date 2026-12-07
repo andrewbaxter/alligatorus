@@ -73,7 +73,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     }
 
     public static Record empty() {
-        return new Record(IOrderedMap.from(new TOrderedMap<>()));
+        return new Record(IOrderedMap.ofEntries());
     }
 
     public EResult<CodeValue> accessOrDrop(ExprContext xx, QExprId loc, CodeValue selfCv, Opt<ConstKey> accessKey) {

@@ -262,6 +262,10 @@ public final class TestMb {
         return matchEr(useResult, "__use_r", scopeUse("__use_r"), errs -> panic(str("binding use failed")));
     }
 
+    public SourceExpr setDone(SourceExpr setResult) {
+        return matchEr(setResult, "__set_r", scopeUse("__set_r"), errs -> panic(str("binding set failed")));
+    }
+
     public SourceExpr bindingDropViaUse() {
         return call(
                 builtin("eval", "drop_value"),

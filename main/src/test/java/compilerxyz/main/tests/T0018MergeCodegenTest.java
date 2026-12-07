@@ -13,14 +13,20 @@ import org.junit.jupiter.api.io.TempDir;
 
 public final class T0018MergeCodegenTest {
     private static SourceExpr lib(TestMbShorthand e, SourceExpr retType, SourceExpr body) {
-        return e.lower(e.seq(
-                e.let("ta", e.mb.typesString()),
-                e.let("tb", e.mb.typesInt()),
+        return libWithTypes(e, new TList<>(), retType, body);
+    }
+
+    private static SourceExpr libWithTypes(
+            TestMbShorthand e, TList<SourceExpr> typeLets, SourceExpr retType, SourceExpr body) {
+        var stmts = new TList<SourceExpr>();
+        stmts.addAll(typeLets);
+        stmts.addAll(TList.of(
                 e.let("d", e.define()),
                 e.let("fb", e.defFunc(e.v("d"), "f")),
                 e.funcImpl(e.v("fb"), e.mb.typesInt(), e.retSome(retType), e.mb.optNoneType(), e.stage(body)),
                 e.finish(e.v("d")),
                 e.ret(e.fld(e.v("fb"), "func"))));
+        return e.lower(e.mb.seq(stmts));
     }
 
     private static String run(SourceExpr lib, SourceExpr use, Path tmp) throws IOException {
@@ -50,8 +56,9 @@ public final class T0018MergeCodegenTest {
     @Test
     public void test00000ConstTypesThroughIfIsError(@TempDir Path tmp) {
         var e = new TestMbShorthand();
-        var lib = lib(
+        var lib = libWithTypes(
                 e,
+                TList.of(e.let("ta", e.mb.typesString()), e.let("tb", e.mb.typesInt())),
                 e.mb.evalType(),
                 e.seq(e.let("t", e.ifElse(lt5(e), e.lowerV("ta"), e.lowerV("tb"))), e.ret(e.v("t"))));
         failure(lib, e.s("ok"), tmp);
@@ -60,8 +67,9 @@ public final class T0018MergeCodegenTest {
     @Test
     public void test00010SameConstThroughIfIsError(@TempDir Path tmp) {
         var e = new TestMbShorthand();
-        var lib = lib(
+        var lib = libWithTypes(
                 e,
+                TList.of(e.let("ta", e.mb.typesString())),
                 e.mb.evalType(),
                 e.seq(e.let("t", e.ifElse(lt5(e), e.lowerV("ta"), e.lowerV("ta"))), e.ret(e.v("t"))));
         failure(lib, e.s("ok"), tmp);

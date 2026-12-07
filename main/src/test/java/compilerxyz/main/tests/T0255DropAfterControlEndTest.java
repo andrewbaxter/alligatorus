@@ -52,14 +52,14 @@ public final class T0255DropAfterControlEndTest {
                             new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString())))))));
             var toggled = mb.operatorSub(one(mb), inner(mb, "flag"));
             use = mb.seqOf(
-                    mb.pipe(
+                    mb.setDone(mb.pipe(
                             arg(mb, "setter"),
                             mb.field(mb.builtin("eval", "binding_setter"), mb.str("set")),
                             mb.recordOf(TList.of(
                                     new TestMb.RecordPair("xx", arg(mb, "xx")),
                                     new TestMb.RecordPair("loc", arg(mb, "loc")),
                                     new TestMb.RecordPair("new_binding", fbNew(mb, inner(mb, "name"), toggled)),
-                                    new TestMb.RecordPair("drop_modified", mb.bool(false))))),
+                                    new TestMb.RecordPair("drop_modified", mb.bool(false)))))),
                     mb.return_(mb.eresultCveOk(mb.evalRetag(arg(mb, "loc"), emptyValue, mb.typesString()))));
         }
         SourceExpr drop;
@@ -151,11 +151,11 @@ public final class T0255DropAfterControlEndTest {
     }
 
     private static SourceExpr toggleAndReturn(TestMb mb) {
-        return mb.seqOf(mb.scopeUse("r"), mb.returnLabel("m"));
+        return mb.seqOf(mb.bind("_", mb.scopeUse("r")), mb.returnLabel("m"));
     }
 
     private static SourceExpr matchR(TestMbShorthand e, SourceExpr option, SourceExpr some, SourceExpr none) {
-        return e.matchOf(option, "p", e.p("some", some), e.p("none", none));
+        return e.matchOf(option, "_", e.p("some", some), e.p("none", none));
     }
 
     private static TMap<String, SourceModule> modules(TList<SourceExpr> body) {
@@ -175,14 +175,14 @@ public final class T0255DropAfterControlEndTest {
                         "m",
                         mb.seqOf(
                                 bindR(mb),
-                                mb.scopeUse("r"),
+                                mb.bind("_", mb.scopeUse("r")),
                                 matchR(e, e.optSome(strT, e.dstr("v")), toggleAndReturn(mb), toggleAndReturn(mb)))),
                 mb.call(mb.log(), mb.str("between")),
                 mb.labeled(
                         "m",
                         mb.seqOf(
                                 bindR(mb),
-                                mb.scopeUse("r"),
+                                mb.bind("_", mb.scopeUse("r")),
                                 matchR(e, e.optNone(strT), toggleAndReturn(mb), toggleAndReturn(mb)))),
                 mb.call(mb.log(), mb.str("after")))));
         assertEquals(
@@ -201,15 +201,23 @@ public final class T0255DropAfterControlEndTest {
                         "m",
                         mb.seqOf(
                                 bindR(mb),
-                                mb.scopeUse("r"),
-                                matchR(e, e.optSome(strT, e.dstr("v")), toggleAndReturn(mb), mb.scopeUse("r")),
+                                mb.bind("_", mb.scopeUse("r")),
+                                matchR(
+                                        e,
+                                        e.optSome(strT, e.dstr("v")),
+                                        toggleAndReturn(mb),
+                                        mb.seqOf(mb.bind("_", mb.scopeUse("r")))),
                                 mb.call(mb.log(), mb.str("end_some")))),
                 mb.labeled(
                         "m",
                         mb.seqOf(
                                 bindR(mb),
-                                mb.scopeUse("r"),
-                                matchR(e, e.optNone(strT), toggleAndReturn(mb), mb.scopeUse("r")),
+                                mb.bind("_", mb.scopeUse("r")),
+                                matchR(
+                                        e,
+                                        e.optNone(strT),
+                                        toggleAndReturn(mb),
+                                        mb.seqOf(mb.bind("_", mb.scopeUse("r")))),
                                 mb.call(mb.log(), mb.str("end_none")))),
                 mb.call(mb.log(), mb.str("after")))));
         assertEquals(
@@ -222,7 +230,7 @@ public final class T0255DropAfterControlEndTest {
         var mb = new TestMb();
         var gx = Helpers.newGx(modules(TList.of(
                 mb.bind("flagged_type", flaggedType(mb)),
-                mb.labeled("m", mb.seqOf(bindR(mb), mb.scopeUse("r"))),
+                mb.labeled("m", mb.seqOf(bindR(mb), mb.bind("_", mb.scopeUse("r")))),
                 mb.call(mb.log(), mb.str("after")))));
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         boolean flagged = false;

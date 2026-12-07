@@ -73,6 +73,10 @@ import java.util.function.Function;
 @BuiltinLight(uniqueId = 6556L)
 public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields) implements Aspect, Type {
 
+    public static TypeCompositeDynamic empty() {
+        return new TypeCompositeDynamic(IOrderedMap.ofEntries());
+    }
+
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(

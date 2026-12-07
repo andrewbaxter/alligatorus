@@ -179,7 +179,7 @@ public final class T0251DropLiveScopeTest {
                             new TestMb.RecordPair("loc", arg(mb, "loc")),
                             new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString())))))));
             rootUse = mb.seqOf(
-                    (mb.pipe(
+                    (mb.setDone(mb.pipe(
                             arg(mb, "setter"),
                             mb.field(typesBindingSetter(mb), mb.str("set")),
                             mb.recordOf(TList.of(
@@ -195,7 +195,7 @@ public final class T0251DropLiveScopeTest {
                                                     (mb.call(
                                                             mb.field(optSetterType(mb), mb.str("some")),
                                                             arg(mb, "setter"))))),
-                                    new TestMb.RecordPair("drop_modified", mb.bool(false)))))),
+                                    new TestMb.RecordPair("drop_modified", mb.bool(false))))))),
                     mb.return_(mb.eresultCveOk(mb.evalRetag(arg(mb, "loc"), emptyValue, holdType))));
         }
         SourceExpr rootDrop;
@@ -207,7 +207,7 @@ public final class T0251DropLiveScopeTest {
                     matchOpt(
                             mb,
                             setterGet(mb, mb.scopeUse("s")),
-                            "b",
+                            "_",
                             push(mb, mb.scopeUse("parts"), mb.str("self_some")),
                             push(mb, mb.scopeUse("parts"), mb.str("self_none"))),
                     push(mb, mb.scopeUse("parts"), mb.str("self_unset")));

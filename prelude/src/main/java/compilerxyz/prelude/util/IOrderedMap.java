@@ -15,6 +15,13 @@ public final class IOrderedMap<K, V> implements Iterable<Map.Entry<K, V>> {
         this.backing = backing;
     }
 
+    @SafeVarargs
+    public static <K, V> IOrderedMap<K, V> ofEntries(Pair<K, V>... entries) {
+        var staging = new LinkedHashMap<K, V>(entries.length);
+        for (var e : entries) staging.put(e.first(), e.second());
+        return new IOrderedMap<>(Collections.unmodifiableMap(staging));
+    }
+
     public static <K, V> IOrderedMap<K, V> from(TOrderedMap<K, V> source) {
         var staging = new LinkedHashMap<K, V>(source.size());
         for (var e : source.entrySet()) staging.put(e.getKey(), e.getValue());

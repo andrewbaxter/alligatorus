@@ -6,6 +6,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.CompositeUnit;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
@@ -39,8 +40,11 @@ public record AspectSetSourceUnionDynamic(TypeSourceUnionDynamic type) implement
             case ValueDynamicSource.Slot valueDynamicSource -> {
                 var replacement = new BindingSourceUnionDynamic(
                         valueDynamicSource.slot(), type.withActiveVariants(newOpt.optUnwrap().active));
-                if (!valueDynamicSource.setter().bindingSetterSet(xx, loc, replacement, false)) {
-                    return EResult.err(loc, "set: union binding is no longer in scope");
+                switch (valueDynamicSource.setter().bindingSetterSet(xx, loc, replacement, false)) {
+                    case EResult.Ok<CompositeUnit> result -> {}
+                    case EResult.Failed<CompositeUnit> result -> {
+                        return result.failedReerr();
+                    }
                 }
             }
             case ValueDynamicSource.Field valueDynamicSource -> {}

@@ -1,0 +1,125 @@
+package compilerxyz.main.tests;
+
+import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
+import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryInstance;
+import static compilerxyz.main.tests.T0130DropThrowTest.messages;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.langhelp.Compile;
+import compilerxyz.main.syntax.SourceExpr;
+import compilerxyz.main.syntax.SourceModule;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Result;
+import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
+import org.junit.jupiter.api.Test;
+
+public final class T0270UnusedValueBindingTest {
+    private static TMap<String, SourceModule> modules(SourceExpr... main) {
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(TList.of(main)));
+        return modules;
+    }
+
+    private static void assertErrorContains(TMap<String, SourceModule> modules, String fragment) {
+        var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+        var text = switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile succeeded, expected an error");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                var sb = new StringBuilder();
+                for (var e : result.error()) sb.append(e.message()).append('\n');
+                yield sb.toString();
+            }
+        };
+        assertTrue(text.contains(fragment), () -> "expected error containing [" + fragment + "], got:\n" + text);
+    }
+
+    @Test
+    public void test00000IntLiteralStatementIsUnused() {
+        var mb = new TestMb();
+        assertErrorContains(modules(mb.num(1), mb.call(mb.log(), mb.str("after"))), "is unused");
+    }
+
+    @Test
+    public void test00100ExprValueStatementIsUnused() {
+        var mb = new TestMb();
+        assertErrorContains(modules(mb.stage(mb.str("a")), mb.call(mb.log(), mb.str("after"))), "is unused");
+    }
+
+    @Test
+    public void test00150LoweredStageStatementIsUnused() {
+        var mb = new TestMb();
+        assertErrorContains(modules(mb.lower(mb.stage(mb.str("a"))), mb.call(mb.log(), mb.str("after"))), "is unused");
+    }
+
+    @Test
+    public void test00200EmptyTupleStatementIsFine() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(mb.tupleOf(), mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after"), messages);
+    }
+
+    @Test
+    public void test00300EresultStatementKeepsItsDiscardMessage() {
+        var mb = new TestMb();
+        assertErrorContains(
+                modules(
+                        mb.call(mb.field(mb.call(mb.typesEresult(), mb.typesString()), mb.str("ok")), mb.str("x")),
+                        mb.call(mb.log(), mb.str("after"))),
+                "An eresult is discarded");
+    }
+
+    @Test
+    public void test01000UnusedBindingIsAnError() {
+        var mb = new TestMb();
+        assertErrorContains(
+                modules(mb.bind("x", mb.num(1)), mb.call(mb.log(), mb.str("after"))), "binding \"x\" is unused");
+    }
+
+    @Test
+    public void test01100DiscardBinderIsExempt() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(mb.bind("_", mb.num(1)), mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after"), messages);
+    }
+
+    @Test
+    public void test01200BindingReadOnlyByALowerInsideAStageIsUsed() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(
+                mb.bind("x", mb.str("v")),
+                mb.bind("_", mb.stage(mb.lower(mb.scopeUse("x")))),
+                mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after"), messages);
+    }
+
+    @Test
+    public void test01300BindingWhoseDropEmitsCodeIsUsed() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(
+                mb.bind("canary", mb.lower(makeCanaryInstance(mb, "Canary", "dropped"))),
+                mb.bind("instance", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("canary"))),
+                mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after", "dropped"), messages);
+    }
+
+    @Test
+    public void test01400UnusedBindingBeforeAReturnIsAnError() {
+        var mb = new TestMb();
+        assertErrorContains(
+                modules(mb.seqOf(mb.bind("x", mb.num(1)), mb.return_(mb.str("r")))), "binding \"x\" is unused");
+    }
+
+    @Test
+    public void test01500ValueStatementWhoseDropEmitsCodeIsFine() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(
+                mb.bind("canary", mb.lower(makeCanaryInstance(mb, "Canary", "dropped"))),
+                mb.as(mb.as(mb.str("Y"), mb.typesString()), mb.scopeUse("canary")),
+                mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("dropped", "after"), messages);
+    }
+}

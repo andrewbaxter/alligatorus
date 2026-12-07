@@ -72,9 +72,13 @@ public final class Scope {
     }
 
     public ScopeLevel.Entry pushNamed(ConstKey name, Binding binding) {
+        return pushNamedShared(name, binding, new ScopeLevel.EntryUses());
+    }
+
+    public ScopeLevel.Entry pushNamedShared(ConstKey name, Binding binding, ScopeLevel.EntryUses uses) {
         var id = vx.nextDropState();
         var entry = new ScopeLevel.Entry(
-                Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()));
+                Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()), uses);
         entryAt.add(levels.size());
         levels.add(entry);
         return entry;
@@ -164,7 +168,8 @@ public final class Scope {
                                     scopeLevel.stackOnly,
                                     scopeLevel.state,
                                     scopeLevel.dropState,
-                                    scopeLevel.emission);
+                                    scopeLevel.emission,
+                                    scopeLevel.uses);
                         case ScopeLevel.Temp scopeLevel ->
                             new ScopeLevel.Temp(
                                     scopeLevel.value, scopeLevel.state, scopeLevel.dropState, scopeLevel.emission);

@@ -56,7 +56,7 @@ public final class T0257StageLowerExprTest {
         var e = new TestMbShorthand();
         var mb = e.mb;
         var messages = messages(compileOk(modules(
-                e, TList.of(e.let("y", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))))));
+                e, TList.of(e.let("_", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))))));
         assertIterableEquals(TList.of("hit"), messages);
     }
 

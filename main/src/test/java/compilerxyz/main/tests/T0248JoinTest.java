@@ -166,7 +166,7 @@ public final class T0248JoinTest {
                         "r",
                         mb.tryCatchFinally(
                                 e.ifElse(dynFalse(mb), mb.throw_(mb.str("x")), mb.num(1)),
-                                Opt.some(new TestMb.Catch("ex", mb.typesString(), lng(mb, 7))),
+                                Opt.some(new TestMb.Catch("_", mb.typesString(), lng(mb, 7))),
                                 Opt.none())),
                 logStr(e, e.v("r")));
         assertIterableEquals(TList.of("1"), messages);
@@ -181,7 +181,7 @@ public final class T0248JoinTest {
                         "r",
                         mb.tryCatchFinally(
                                 e.ifElse(dynTrue(mb), mb.throw_(mb.str("x")), lng(mb, 1)),
-                                Opt.some(new TestMb.Catch("ex", mb.typesString(), mb.num(7))),
+                                Opt.some(new TestMb.Catch("_", mb.typesString(), mb.num(7))),
                                 Opt.none())),
                 logStr(e, e.v("r")));
         assertIterableEquals(TList.of("7"), messages);
