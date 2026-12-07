@@ -34,6 +34,7 @@ import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -52,6 +53,16 @@ import compilerxyz.prelude.util.TOrderedMap;
 @BuiltinPath("types.unique")
 @BuiltinLight(uniqueId = 6003L)
 public record TypeUniqueDynamic() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {

@@ -27,6 +27,7 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactArrayTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactArrayValueCodec;
 import compilerxyz.main.gen.codec.ArtifactArrayValuePackedCodec;
@@ -50,6 +51,16 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
 
     public TypeArrayConst(T elementType) {
         this.elementType = elementType;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

@@ -13,6 +13,7 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -27,6 +28,16 @@ public record TypeFunctionAspectConst() implements Aspect, Type {
             JavaDataDescriptor.fromClass(compilerxyz.prelude.util.Opt.class),
             JavaDataDescriptor.fromClass(ExprContext.class),
             JavaDataDescriptor.fromClass(compilerxyz.main.eval.Unique.class));
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {

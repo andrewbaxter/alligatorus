@@ -35,6 +35,7 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.MustCast;
@@ -44,6 +45,16 @@ import compilerxyz.prelude.util.TList;
 @BuiltinPath("types.code")
 @BuiltinLight(uniqueId = 6300L)
 public record TypeCodeDynamic() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {

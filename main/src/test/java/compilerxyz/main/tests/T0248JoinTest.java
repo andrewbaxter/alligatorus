@@ -263,6 +263,8 @@ public final class T0248JoinTest {
                         e.p("can_cast_to", hasStringAspect(e, argField(e, "dest_type"))),
                         e.p("cast_to", e.seq(mark(e, " cast"), e.ret(reinterpretAs(e, argField(e, "dest_type"))))),
                         e.p("merge", mergeBody),
+                        e.p("underlying", e.v("outer")),
+                        e.p("value_of_underlying", argField(e, "underlying")),
                         e.p("is_equal", e.b(false))));
     }
 

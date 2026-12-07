@@ -38,6 +38,7 @@ import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenOptionStoreKind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -95,6 +96,16 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
                     payload.optUnwrap()));
         }
         return b.code(b.invokeStatic(storeName, "none", JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of())));
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

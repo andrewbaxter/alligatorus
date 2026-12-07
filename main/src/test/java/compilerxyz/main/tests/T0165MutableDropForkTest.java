@@ -1109,6 +1109,16 @@ public final class T0165MutableDropForkTest {
                                                                                                 "merge",
                                                                                                 mb.typeMergeDefault()),
                                                                                         new TestMb.RecordPair(
+                                                                                                "underlying",
+                                                                                                mb.scopeUse("outer")),
+                                                                                        new TestMb.RecordPair(
+                                                                                                "value_of_underlying",
+                                                                                                mb.field(
+                                                                                                        mb.scopeUse(
+                                                                                                                "arg"),
+                                                                                                        mb.str(
+                                                                                                                "underlying"))),
+                                                                                        new TestMb.RecordPair(
                                                                                                 "is_equal",
                                                                                                 mb.panic(
                                                                                                         mb.str(

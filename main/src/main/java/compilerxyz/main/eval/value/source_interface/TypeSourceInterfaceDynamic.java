@@ -43,6 +43,7 @@ import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -76,6 +77,16 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
 
     public static Type dynamicType() {
         return TypeTypeSourceInterfaceDynamic.GENERIC;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

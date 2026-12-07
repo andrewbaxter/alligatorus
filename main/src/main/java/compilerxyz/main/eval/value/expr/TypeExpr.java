@@ -103,6 +103,16 @@ public record TypeExpr() implements Aspect, Type, Value {
     };
 
     @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "expr";
     }

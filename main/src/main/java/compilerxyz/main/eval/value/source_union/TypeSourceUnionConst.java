@@ -25,6 +25,7 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenAspectUnionConst;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactSourceUnionConstTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactSourceUnionValueCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -45,6 +46,16 @@ public final class TypeSourceUnionConst implements Aspect, Type {
 
     public TypeSourceUnionConst(TypeSourceUnionDynamic union) {
         this.union = union;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

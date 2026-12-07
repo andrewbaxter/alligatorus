@@ -60,6 +60,7 @@ import compilerxyz.main.gen.GenAspectStringDynamic;
 import compilerxyz.main.gen.GenListStoreKind;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -263,6 +264,16 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     static final ConstKey ITER_KEY = new ConstKey.Str("iter");
 
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {

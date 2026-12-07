@@ -58,6 +58,7 @@ import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetObjectCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -159,6 +160,16 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             throw new AssertionError(
                     "TypeSourceObjectDynamic.initSetReflectively: failed to write final 'set' field", e);
         }
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

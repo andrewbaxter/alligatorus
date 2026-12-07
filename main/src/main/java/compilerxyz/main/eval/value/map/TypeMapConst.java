@@ -28,6 +28,7 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactMapValueCodec;
 import compilerxyz.main.gen.codec.ArtifactMapValuePackedCodec;
@@ -51,6 +52,16 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
     public TypeMapConst(K keyType, V valueType) {
         this.keyType = keyType;
         this.valueType = valueType;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

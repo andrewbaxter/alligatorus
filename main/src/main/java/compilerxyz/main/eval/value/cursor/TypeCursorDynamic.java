@@ -32,6 +32,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -69,6 +70,16 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
             case Kind.OfArray kindVariant -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
             case Kind.OfMap kindVariant -> JavaDataDescriptor.fromClass(DynCursorIterator.class);
         };
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

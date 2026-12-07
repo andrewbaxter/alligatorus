@@ -39,6 +39,8 @@ public final class T0021ObjectValueTypeTest {
                                 e.p("can_cast_to", e.mb.as(e.b(false), e.mb.typesBool())),
                                 e.p("cast_to", e.mb.panic(e.s("cast_to unreachable"))),
                                 e.p("merge", e.mb.typeMergeDefault()),
+                                e.p("underlying", e.v("outer")),
+                                e.p("value_of_underlying", e.fld(e.v("arg"), "underlying")),
                                 e.p("is_equal", e.b(false))),
                         e.finish(e.v("d")))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));

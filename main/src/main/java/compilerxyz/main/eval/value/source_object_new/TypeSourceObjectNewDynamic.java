@@ -42,6 +42,16 @@ import java.util.function.Function;
 public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return type.description.optUnwrapOr("definition_set_object_new");
     }

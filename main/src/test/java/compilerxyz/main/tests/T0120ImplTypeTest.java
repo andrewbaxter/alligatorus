@@ -214,6 +214,13 @@ public final class T0120ImplTypeTest {
                                                                                 mb.tupleOf())),
                                                                 new TestMb.RecordPair("merge", mb.typeMergeDefault()),
                                                                 new TestMb.RecordPair(
+                                                                        "underlying", mb.scopeUse("outer")),
+                                                                new TestMb.RecordPair(
+                                                                        "value_of_underlying",
+                                                                        mb.field(
+                                                                                mb.scopeUse("arg"),
+                                                                                mb.str("underlying"))),
+                                                                new TestMb.RecordPair(
                                                                         "is_equal",
                                                                         mb.seqOf(mb.return_(mb.operatorEq(
                                                                                 mb.num(0.0), mb.num(1.0))))),

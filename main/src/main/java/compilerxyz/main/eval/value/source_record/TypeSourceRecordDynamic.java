@@ -49,6 +49,7 @@ import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceRecordCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -80,6 +81,16 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         var out = new TOrderedMap<ConstKey, CompositeField>();
         for (var entry : fields.entrySet()) out.put(entry.getKey(), new CompositeField.Slot(entry.getValue()));
         return new TypeCompositeDynamic(IOrderedMap.from(out));
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

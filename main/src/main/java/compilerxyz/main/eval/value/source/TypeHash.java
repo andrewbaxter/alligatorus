@@ -12,12 +12,23 @@ import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectHashConst;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6155L)
 public record TypeHash() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {

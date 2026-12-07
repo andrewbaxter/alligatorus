@@ -484,6 +484,8 @@ public final class T0170NodejsTest {
                         rp("can_cast_to", mb.bool(false)),
                         rp("cast_to", mb.panic(mb.str(desc + ".cast_to not implemented"))),
                         rp("merge", mb.typeMergeDefault()),
+                        rp("underlying", mb.scopeUse("outer")),
+                        rp("value_of_underlying", mb.field(mb.scopeUse("arg"), mb.str("underlying"))),
                         rp("is_equal", mb.bool(false)))));
     }
 

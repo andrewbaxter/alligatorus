@@ -63,6 +63,8 @@ public final class T0272ValueUnderlyingTest {
                         e.p("can_cast_to", e.b(false)),
                         e.p("cast_to", mb.panic(e.s("WrapT.cast_to unreachable"))),
                         e.p("merge", mb.typeMergeDefault()),
+                        e.p("underlying", e.v("outer")),
+                        e.p("value_of_underlying", argField(e, "underlying")),
                         e.p("is_equal", e.b(false))),
                 e.finish(e.v("d")),
                 e.ret(e.fld(e.v("o_wt"), "new"))));

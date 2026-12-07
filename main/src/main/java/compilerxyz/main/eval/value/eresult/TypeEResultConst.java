@@ -26,6 +26,7 @@ import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactEResultTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactEResultValueCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -46,6 +47,16 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
 
     public TypeEResultConst(T elementType) {
         this.elementType = elementType;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

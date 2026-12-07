@@ -30,6 +30,7 @@ import compilerxyz.main.gen.GenAspectListConst;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactListValuePackedCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -63,6 +64,16 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
 
     public Type elementType() {
         return elementType;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

@@ -27,6 +27,7 @@ import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenAspectUnionConst;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -47,6 +48,16 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
 
     public TypeOptionConst(T elementType) {
         this.elementType = elementType;
+    }
+
+    @Override
+    public Type typeUnderlying() {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
