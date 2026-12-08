@@ -90,7 +90,7 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

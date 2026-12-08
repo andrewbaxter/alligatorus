@@ -103,7 +103,7 @@ public record TypeExpr() implements Aspect, Type, Value {
     };
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

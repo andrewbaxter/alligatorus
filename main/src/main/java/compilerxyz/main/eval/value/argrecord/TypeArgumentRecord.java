@@ -37,7 +37,7 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

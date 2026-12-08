@@ -94,7 +94,7 @@ public record TypeUshortDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.USHORT, new TypeUshortToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

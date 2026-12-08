@@ -36,7 +36,7 @@ public record TypeCodeTargetDynamic() implements Aspect, Type {
     static final ConstKey CAST_KEY = new ConstKey.Str("cast");
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

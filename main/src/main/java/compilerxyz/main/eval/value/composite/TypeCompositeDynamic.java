@@ -512,7 +512,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

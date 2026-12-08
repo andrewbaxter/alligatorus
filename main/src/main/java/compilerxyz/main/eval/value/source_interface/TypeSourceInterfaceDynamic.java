@@ -80,7 +80,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

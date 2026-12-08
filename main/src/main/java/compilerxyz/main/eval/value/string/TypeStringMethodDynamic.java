@@ -31,7 +31,7 @@ import compilerxyz.prelude.util.TList;
 public record TypeStringMethodDynamic(String methodName) implements Aspect, TypeImmutable {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

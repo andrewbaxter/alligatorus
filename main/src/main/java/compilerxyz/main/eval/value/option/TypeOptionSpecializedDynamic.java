@@ -99,7 +99,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

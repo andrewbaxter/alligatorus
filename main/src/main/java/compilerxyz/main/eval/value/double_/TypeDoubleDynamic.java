@@ -93,7 +93,7 @@ public record TypeDoubleDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.DOUBLE, new TypeDoubleToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

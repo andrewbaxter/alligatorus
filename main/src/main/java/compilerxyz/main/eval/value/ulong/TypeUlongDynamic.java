@@ -94,7 +94,7 @@ public record TypeUlongDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.ULONG, new TypeUlongToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

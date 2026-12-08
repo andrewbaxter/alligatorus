@@ -50,7 +50,7 @@ import java.util.function.Function;
 public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

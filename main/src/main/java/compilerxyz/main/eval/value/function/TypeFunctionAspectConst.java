@@ -30,7 +30,7 @@ public record TypeFunctionAspectConst() implements Aspect, Type {
             JavaDataDescriptor.fromClass(compilerxyz.main.eval.Unique.class));
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

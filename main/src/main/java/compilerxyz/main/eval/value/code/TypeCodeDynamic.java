@@ -47,7 +47,7 @@ import compilerxyz.prelude.util.TList;
 public record TypeCodeDynamic() implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

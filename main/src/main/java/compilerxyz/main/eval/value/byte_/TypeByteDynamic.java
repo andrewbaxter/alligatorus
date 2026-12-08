@@ -94,7 +94,7 @@ public record TypeByteDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.BYTE, new TypeByteToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

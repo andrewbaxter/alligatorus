@@ -30,7 +30,7 @@ import compilerxyz.prelude.util.TList;
 public record TypeByteToStringDynamic() implements Aspect, TypeImmutable {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

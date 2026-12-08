@@ -163,7 +163,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

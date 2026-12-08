@@ -30,7 +30,7 @@ import compilerxyz.prelude.util.TList;
 public record TypeListGetDynamic(TypeListDynamic<?> listType) implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

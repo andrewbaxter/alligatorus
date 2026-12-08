@@ -28,7 +28,7 @@ import compilerxyz.prelude.util.TList;
 @BuiltinLight(uniqueId = 6596L)
 public record TypeCursorStepDynamic(TypeCursorDynamic cursorType) implements Aspect, Type {
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

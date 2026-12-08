@@ -75,7 +75,7 @@ public record TypeMapEntryDynamic(Type keyType, Type valueType) implements Aspec
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

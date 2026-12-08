@@ -94,7 +94,7 @@ public record TypeIntDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.INT, new TypeIntToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

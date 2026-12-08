@@ -53,7 +53,7 @@ import compilerxyz.prelude.util.TList;
 public record TypeBoolDynamic() implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

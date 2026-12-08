@@ -55,7 +55,7 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
     }
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

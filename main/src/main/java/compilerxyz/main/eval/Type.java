@@ -29,7 +29,7 @@ public interface Type {
 
     EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others);
 
-    Type typeUnderlying();
+    Type typeUnderlying(ExprContext xx);
 
     Value typeValueOfUnderlying(ExprContext xx, Value underlying);
 

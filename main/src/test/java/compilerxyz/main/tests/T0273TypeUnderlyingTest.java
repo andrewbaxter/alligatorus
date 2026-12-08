@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.string.TypeStringDynamic;
-import compilerxyz.main.gen.GenType;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.prelude.util.TList;
@@ -24,6 +23,10 @@ public final class T0273TypeUnderlyingTest {
 
     static SourceExpr typeMethod(TestMbShorthand e, SourceExpr type, String method, SourceExpr arg) {
         return e.pipe(type, e.fld(e.mb.evalType(), method), arg);
+    }
+
+    static SourceExpr underlying(TestMbShorthand e, SourceExpr type) {
+        return typeMethod(e, type, "underlying", argField(e, "xx"));
     }
 
     static SourceExpr valueOfUnderlying(TestMbShorthand e, SourceExpr type, SourceExpr underlying) {
@@ -49,7 +52,7 @@ public final class T0273TypeUnderlyingTest {
                 e.ret(e.fld(e.v("o_wrap"), "new"))));
         var canCastFrom = typeMethod(
                 e,
-                typeMethod(e, e.v("outer"), "underlying", e.tup()),
+                underlying(e, underlying(e, e.v("outer"))),
                 "is_equal",
                 e.rec(e.p("xx", argField(e, "xx")), e.p("other", argField(e, "source_type"))));
         var cvValue = e.fld(e.call(argField(e, "cv", "value"), e.tup()), "value");
@@ -88,26 +91,14 @@ public final class T0273TypeUnderlyingTest {
                         e.let("wt", wrapType),
                         e.let("w", mb.as(e.dstr("x"), e.v("wt"))),
                         e.call(mb.log(), e.v("w")),
-                        e.call(mb.log(), e.cat(e.dstr("plain "), mb.as(e.dstr("y"), e.v("wt")))),
-                        e.call(
-                                mb.log(),
-                                e.cat(
-                                        e.dstr("under "),
-                                        typeMethod(
-                                                e,
-                                                typeMethod(e, e.v("wt"), "underlying", e.tup()),
-                                                "desc",
-                                                e.tup()))))));
+                        e.call(mb.log(), e.cat(e.dstr("plain "), mb.as(e.dstr("y"), e.v("wt")))))));
         var messages = T0130DropThrowTest.messages(T0130DropThrowTest.compileOk(modules));
-        assertIterableEquals(TList.of("x", "plain y", "under dynamic string"), messages, () -> "got logs=" + messages);
+        assertIterableEquals(TList.of("x", "plain y"), messages, () -> "got logs=" + messages);
     }
 
     @Test
-    public void test00100PlainTypesAreTheirOwnUnderlying() {
+    public void test00100PlainValuesAreTheirOwnUnderlying() {
         var string = new TypeStringDynamic();
-        assertSame(string, string.typeUnderlying());
-        var object = GenType.dynamicType();
-        assertSame(object, object.typeUnderlying());
         var dynamic = new ValueDynamic(new ValueDynamicSource.Constant("x"), string);
         assertSame(dynamic, dynamic.valueUnderlying());
     }

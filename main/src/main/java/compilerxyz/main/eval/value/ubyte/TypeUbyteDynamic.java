@@ -94,7 +94,7 @@ public record TypeUbyteDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.UBYTE, new TypeUbyteToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

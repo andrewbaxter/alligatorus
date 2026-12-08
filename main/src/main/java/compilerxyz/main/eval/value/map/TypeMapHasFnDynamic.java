@@ -29,7 +29,7 @@ import compilerxyz.prelude.util.TList;
 public record TypeMapHasFnDynamic(Type keyType, Type valueType) implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

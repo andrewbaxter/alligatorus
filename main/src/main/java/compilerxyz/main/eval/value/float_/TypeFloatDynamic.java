@@ -93,7 +93,7 @@ public record TypeFloatDynamic() implements Aspect, Type {
             Numerics.methodFields(NumericKind.FLOAT, new TypeFloatToStringDynamic());
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

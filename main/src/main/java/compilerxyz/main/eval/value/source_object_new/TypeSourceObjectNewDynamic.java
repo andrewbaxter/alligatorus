@@ -42,7 +42,7 @@ import java.util.function.Function;
 public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

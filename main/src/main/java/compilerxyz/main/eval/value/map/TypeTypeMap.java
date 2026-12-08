@@ -44,7 +44,7 @@ import java.util.function.Function;
 public record TypeTypeMap<K extends Type, V extends Type>(TypeMapDynamic<K, V> type) implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

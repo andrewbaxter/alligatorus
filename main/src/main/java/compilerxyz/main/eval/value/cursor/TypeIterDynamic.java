@@ -29,7 +29,7 @@ import compilerxyz.prelude.util.TList;
 @BuiltinLight(uniqueId = 6598L)
 public record TypeIterDynamic(TypeCursorDynamic cursorType) implements Aspect, Type {
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

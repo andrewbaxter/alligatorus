@@ -24,7 +24,7 @@ public record TypeInterfaceMethodBuiltin(TypeObjectDynamic receiverType, String 
         implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

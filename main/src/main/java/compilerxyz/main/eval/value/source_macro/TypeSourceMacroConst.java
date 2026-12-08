@@ -42,7 +42,7 @@ import java.util.function.Function;
 public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

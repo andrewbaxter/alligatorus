@@ -55,7 +55,7 @@ import compilerxyz.prelude.util.TOrderedMap;
 public record TypeUniqueDynamic() implements Aspect, Type {
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 

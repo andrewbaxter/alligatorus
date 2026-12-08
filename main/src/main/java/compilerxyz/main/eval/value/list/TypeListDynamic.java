@@ -266,7 +266,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
 
     @Override
-    public Type typeUnderlying() {
+    public Type typeUnderlying(ExprContext xx) {
         return this;
     }
 
