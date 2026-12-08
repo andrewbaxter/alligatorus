@@ -122,4 +122,36 @@ public final class T0270UnusedValueBindingTest {
                 mb.call(mb.log(), mb.str("after")))));
         assertIterableEquals(TList.of("dropped", "after"), messages);
     }
+
+    @Test
+    public void test01600BindingReadOnlyByADoubleLowerInsideNestedStagesIsUsed() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(
+                mb.bind("x", mb.str("v")),
+                mb.bind("_", mb.stage(mb.stage(mb.lower(mb.lower(mb.scopeUse("x")))))),
+                mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after"), messages);
+    }
+
+    @Test
+    public void test01700RootBindingIsNotVisibleInsideARootLowerBody() {
+        var mb = new TestMb();
+        assertErrorContains(
+                modules(
+                        mb.bind("x", mb.str("v")),
+                        mb.bind("_", mb.lower(mb.seqOf(mb.scopeUse("x")))),
+                        mb.call(mb.log(), mb.str("after"))),
+                "No bound value with id");
+    }
+
+    @Test
+    public void test01800RootBindingShadowedInsideARootLowerBodyIsUnused() {
+        var mb = new TestMb();
+        assertErrorContains(
+                modules(
+                        mb.bind("x", mb.str("v")),
+                        mb.bind("c", mb.lower(mb.seqOf(mb.bind("x", mb.str("w")), mb.return_(mb.scopeUse("x"))))),
+                        mb.call(mb.log(), mb.scopeUse("c"))),
+                "binding \"x\" is unused");
+    }
 }
