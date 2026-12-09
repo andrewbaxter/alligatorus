@@ -40,6 +40,38 @@ public final class T0270UnusedValueBindingTest {
         assertTrue(text.contains(fragment), () -> "expected error containing [" + fragment + "], got:\n" + text);
     }
 
+    private static TList<String> errorMessages(TMap<String, SourceModule> modules) {
+        var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+        return switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile succeeded, expected an error");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                var out = new TList<String>(result.error().size());
+                for (var e : result.error()) {
+                    for (var sub : e.errors()) out.add(sub.exprSubErrMessage());
+                }
+                yield out;
+            }
+        };
+    }
+
+    private static SourceExpr erroringCanary(TestMb mb, String dropMessage) {
+        return mb.lower(mb.call(
+                mb.lower(makeCanaryConstructor(
+                        mb,
+                        "Loud",
+                        dropMessage,
+                        canaryBindingDynamic(mb),
+                        TList.of(),
+                        Opt.none(),
+                        mb.tupleOf(),
+                        Opt.some(mb.call(
+                                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("err")),
+                                mb.tupleOf(mb.field(mb.scopeUse("arg"), mb.str("loc")), mb.str(dropMessage)))),
+                        Opt.none())),
+                mb.tupleOf()));
+    }
+
     @Test
     public void test00000IntLiteralStatementIsUnused() {
         var mb = new TestMb();
@@ -172,6 +204,45 @@ public final class T0270UnusedValueBindingTest {
                         mb.bind("_", mb.lower(mb.seqOf(mb.scopeUse("x")))),
                         mb.call(mb.log(), mb.str("after"))),
                 "No bound value with id");
+    }
+
+    @Test
+    public void test01850UnusedStatementKeepsTheBlockDrops() {
+        var mb = new TestMb();
+        var errors = errorMessages(modules(
+                mb.bind("loud", erroringCanary(mb, "loud dropped")),
+                mb.seqOf(
+                        mb.bind("_", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("loud"))),
+                        mb.num(1),
+                        mb.call(mb.log(), mb.str("inner"))),
+                mb.call(mb.log(), mb.str("after"))));
+        assertIterableEquals(TList.of("value of double is unused", "loud dropped"), errors);
+    }
+
+    @Test
+    public void test01860UnusedBindingKeepsTheBlockDrops() {
+        var mb = new TestMb();
+        var errors = errorMessages(modules(
+                mb.bind("loud", erroringCanary(mb, "loud dropped")),
+                mb.seqOf(
+                        mb.bind("_", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("loud"))),
+                        mb.bind("x", mb.num(1)),
+                        mb.call(mb.log(), mb.str("inner"))),
+                mb.call(mb.log(), mb.str("after"))));
+        assertIterableEquals(TList.of("binding \"x\" is unused", "loud dropped"), errors);
+    }
+
+    @Test
+    public void test01870FailedBindKeepsTheBlockDrops() {
+        var mb = new TestMb();
+        var errors = errorMessages(modules(
+                mb.bind("loud", erroringCanary(mb, "loud dropped")),
+                mb.seqOf(
+                        mb.bind("_", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("loud"))),
+                        mb.bind("y", mb.scopeUse("nope")),
+                        mb.call(mb.log(), mb.scopeUse("y"))),
+                mb.call(mb.log(), mb.str("after"))));
+        assertIterableEquals(TList.of("No bound value with id [Str[value=nope]]", "loud dropped"), errors);
     }
 
     @Test

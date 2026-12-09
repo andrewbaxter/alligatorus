@@ -1615,12 +1615,7 @@ public final class ConstEval {
                 continue;
             }
             if (pendingDiscard != null) {
-                var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
-                if (dropOpt.optIsNone()) {
-                    failed = true;
-                } else if (dropOpt.optUnwrap().optIsSome()) {
-                    codes.add(dropOpt.optUnwrap().optUnwrap());
-                }
+                if (!seqDiscard(xx, erb, codes, pendingDiscardLoc, pendingDiscard)) failed = true;
                 pendingDiscard = null;
             }
             Opt<Expr.ImportOverride> overrideOpt = switch (sub.variant()) {
@@ -1734,45 +1729,55 @@ public final class ConstEval {
                 case Expr.Try variant -> Opt.none();
                 case Expr.Tuple variant -> Opt.none();
             };
+            var statementBase = xx.scope.levelCount();
             if (bindOpt.optIsSome()) {
                 var bind = bindOpt.optUnwrap();
-                var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
-                var vevOpt = erb.mustErKeep(constEval(sx, bind.value()));
-                if (vevOpt.optIsNone()) return EResult.errs(erb.errors());
-                var vev = vevOpt.optUnwrap();
-                xx.scope.adopt(vev.scope());
-                if (bopt.optIsNone()) return EResult.errs(erb.errors());
-                var base = bopt.optUnwrap();
-                var value = vev.cv();
-                if (base.value().optIsNone()) {
-                    erb.errPush("Bind: base has no compile-time value");
-                    return EResult.errs(erb.errors());
+                boolean isBound = false;
+                bound:
+                {
+                    var bopt = erb.mustCv(xx, constEvalOperand(sx, bind.base()));
+                    var vevOpt = erb.mustErKeep(constEval(sx, bind.value()));
+                    if (vevOpt.optIsNone()) break bound;
+                    var vev = vevOpt.optUnwrap();
+                    xx.scope.adopt(vev.scope());
+                    if (bopt.optIsNone()) break bound;
+                    var base = bopt.optUnwrap();
+                    var value = vev.cv();
+                    if (base.value().optIsNone()) {
+                        erb.errPush("Bind: base has no compile-time value");
+                        break bound;
+                    }
+                    var ckOpt = erb.mustEr(
+                            Eval.extractConstKey(xx, loc, base.value().optUnwrap()));
+                    if (ckOpt.optIsNone()) break bound;
+                    codes.add(base.code());
+                    if (value.value().optIsNone()) {
+                        erb.errors()
+                                .add(new ExprErr(
+                                        exprLoc(xx, sub),
+                                        TList.of(new ExprSubErr.Opaque(
+                                                value.controlEnded()
+                                                        ? "Cannot bind result of expression that ends control flow"
+                                                        : "Cannot bind an expression that yields no value"))));
+                        break bound;
+                    }
+                    var valType = value.value().optUnwrap().valueType();
+                    var bindAspectOpt = erb.mustEr(GenAspectBind.get(sx, exprLoc(sx, sub), valType));
+                    if (bindAspectOpt.optIsNone()) break bound;
+                    var brOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(sx, exprLoc(sx, sub), value));
+                    if (brOpt.optIsNone()) break bound;
+                    var br = brOpt.optUnwrap();
+                    codes.add(br.code());
+                    entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
+                    entryLocs.add(exprLoc(xx, sub));
+                    isBound = true;
                 }
-                var ckOpt =
-                        erb.mustEr(Eval.extractConstKey(xx, loc, base.value().optUnwrap()));
-                if (ckOpt.optIsNone()) return EResult.errs(erb.errors());
-                codes.add(base.code());
-                if (value.value().optIsNone()) {
-                    erb.errors()
-                            .add(new ExprErr(
-                                    exprLoc(xx, sub),
-                                    TList.of(new ExprSubErr.Opaque(
-                                            value.controlEnded()
-                                                    ? "Cannot bind result of expression that ends control flow"
-                                                    : "Cannot bind an expression that yields no value"))));
-                    return EResult.errs(erb.errors());
+                if (!isBound) {
+                    xx.scope.popToLevelCount(statementBase);
+                    failed = true;
+                    break;
                 }
-                var valType = value.value().optUnwrap().valueType();
-                var bindAspectOpt = erb.mustEr(GenAspectBind.get(sx, exprLoc(sx, sub), valType));
-                if (bindAspectOpt.optIsNone()) return EResult.errs(erb.errors());
-                var brOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(sx, exprLoc(sx, sub), value));
-                if (brOpt.optIsNone()) return EResult.errs(erb.errors());
-                var br = brOpt.optUnwrap();
-                codes.add(br.code());
-                entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
-                entryLocs.add(exprLoc(xx, sub));
             } else {
-                var statementBase = xx.scope.levelCount();
                 var revOpt = erb.mustErKeep(constEval(sx, sub));
                 if (revOpt.optIsNone()) {
                     xx.scope.popToLevelCount(statementBase);
@@ -1796,12 +1801,8 @@ public final class ConstEval {
                 pendingDiscardLoc = exprLoc(xx, sub);
             }
         }
-        if (failed) return EResult.errs(erb.errors());
-        if (pendingDiscard != null) {
-            var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
-            if (dropOpt.optIsNone()) return EResult.errs(erb.errors());
-            if (dropOpt.optUnwrap().optIsSome()) codes.add(dropOpt.optUnwrap().optUnwrap());
-            pendingDiscard = null;
+        if (pendingDiscard != null && !seqDiscard(xx, erb, codes, pendingDiscardLoc, pendingDiscard)) {
+            failed = true;
         }
         for (int i = entries.size() - 1; i >= 0; i--) {
             var top = xx.scope.levelTop();
@@ -1837,9 +1838,8 @@ public final class ConstEval {
             codes.add(dropOpt.optUnwrap());
             codes.add(spliceOpt.optUnwrap());
         }
-        if (failed) return EResult.errs(erb.errors());
-        var seqOpt = erb.mustEr(xx.target.targetSeq(loc, codes));
-        if (seqOpt.optIsNone()) return EResult.errs(erb.errors());
+        var seqOpt = failed ? Opt.<Code>none() : erb.mustEr(xx.target.targetSeq(loc, codes));
+        if (seqOpt.optIsNone()) return labeledConsume(xx, loc, consumer, baseLevelCount, EResult.errs(erb.errors()));
         var innerCv = new CodeValue(
                 seqOpt.optUnwrap(),
                 lastVal.optIsSome()
@@ -1852,6 +1852,13 @@ public final class ConstEval {
                 consumer,
                 baseLevelCount,
                 erb.errors().isEmpty() ? EResult.ok(innerRes) : EResult.mixed(innerRes, erb.errors()));
+    }
+
+    private static boolean seqDiscard(ExprContext xx, Erb erb, TList<Code> codes, QExprId loc, CodeValue cv) {
+        var dropOpt = erb.mustEr(Eval.discardValue(xx, loc, cv));
+        if (dropOpt.optIsNone()) return false;
+        if (dropOpt.optUnwrap().optIsSome()) codes.add(dropOpt.optUnwrap().optUnwrap());
+        return true;
     }
 
     @BuiltinPath(value = "eval.scope_with", scopeId = 5128L)
