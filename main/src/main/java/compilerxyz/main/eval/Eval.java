@@ -120,28 +120,31 @@ public final class Eval {
         return xx.target.targetSeq(loc, TList.of(first, second));
     }
 
-    public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return dropValueAt(xx, loc, cv, xx.scope.levelCount());
     }
 
-    public static EResult<Code> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
+    public static EResult<Opt<Code>> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
         return xx.target.targetDrop(dropContext(xx, dropLevel), loc, cv);
     }
 
-    public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<Code>> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
         switch (cv.value()) {
             case Opt.Some<Value> opt -> {
                 var type = opt.value().valueType();
                 switch (GenAspectDiscard.getMaybe(xx, type)) {
                     case Opt.Some<AspectDiscard> aspect -> {
-                        return aspect.value().aspectDiscardDiscard(xx, loc, cv);
+                        return switch (aspect.value().aspectDiscardDiscard(xx, loc, cv)) {
+                            case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+                            case EResult.Failed<Code> result -> result.failedReerr();
+                        };
                     }
                     case Opt.None<AspectDiscard> aspect -> {}
                 }
                 return switch (dropValue(xx, loc, cv)) {
-                    case EResult.Failed<Code> result -> result;
-                    case EResult.Ok<Code> result -> {
-                        if (result.value().codeIsNone() && !recordIsEmpty(xx, type)) {
+                    case EResult.Failed<Opt<Code>> result -> result;
+                    case EResult.Ok<Opt<Code>> result -> {
+                        if (result.value().optIsNone() && !recordIsEmpty(xx, type)) {
                             yield EResult.err(loc, "value of " + type.typeDesc() + " is unused");
                         }
                         yield result;

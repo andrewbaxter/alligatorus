@@ -62,16 +62,19 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<Code> targetDrop(ExprContext xx, QExprId loc, CodeValue cv) {
+    public EResult<Opt<Code>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
-            return EResult.ok(Code.none(loc));
+            return EResult.ok(Opt.none());
         }
         var value = cv.value().optUnwrap();
         var dropAspect = GenAspectDropDynamic.getMaybe(xx, value.valueType());
-        if (dropAspect.optIsSome()) {
-            return dropAspect.optUnwrap().aspectDropDynamicDrop(xx, loc, cv);
+        if (dropAspect.optIsNone()) {
+            return EResult.ok(Opt.none());
         }
-        return EResult.ok(Code.none(loc));
+        return switch (dropAspect.optUnwrap().aspectDropDynamicDrop(xx, loc, cv)) {
+            case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+            case EResult.Failed<Code> result -> result.failedReerr();
+        };
     }
 
     @Override

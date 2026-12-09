@@ -360,17 +360,18 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                                         continue;
                                     }
                                 }
-                                Code heldDrop;
+                                Opt<Code> heldDrop;
                                 switch (Eval.dropValue(xx, loc, heldCv)) {
-                                    case EResult.Ok<Code> result -> heldDrop = result.value();
-                                    case EResult.Failed<Code> result -> {
+                                    case EResult.Ok<Opt<Code>> result -> heldDrop = result.value();
+                                    case EResult.Failed<Opt<Code>> result -> {
                                         dropErrors.addAll(result.failedErrors());
                                         continue;
                                     }
                                 }
                                 var heldAdd = out.addCode(loc, heldCv.code());
                                 if (heldAdd.optIsSome()) yield EResult.errs(heldAdd.optUnwrap());
-                                var dropAdd = out.addCode(loc, heldDrop);
+                                if (heldDrop.optIsNone()) continue;
+                                var dropAdd = out.addCode(loc, heldDrop.optUnwrap());
                                 if (dropAdd.optIsSome()) yield EResult.errs(dropAdd.optUnwrap());
                             }
                             case CompositeField.Slot compositeField -> {

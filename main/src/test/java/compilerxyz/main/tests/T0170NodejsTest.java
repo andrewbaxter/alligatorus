@@ -1090,7 +1090,14 @@ public final class T0170NodejsTest {
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
-                        rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
+                        rp(
+                                "drop",
+                                eresultOk(
+                                        mb,
+                                        mb.call(mb.typesOption(), mb.typesCode()),
+                                        mb.call(
+                                                mb.field(mb.call(mb.typesOption(), mb.typesCode()), mb.str("none")),
+                                                mb.tupleOf()))),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
                         rp("condition", targetPanic(mb, "condition")),

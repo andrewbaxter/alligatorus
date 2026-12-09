@@ -1,6 +1,8 @@
 package compilerxyz.main.tests;
 
+import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindingDynamic;
 import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
+import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryInstance;
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
@@ -11,6 +13,7 @@ import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
@@ -121,6 +124,33 @@ public final class T0270UnusedValueBindingTest {
                 mb.as(mb.as(mb.str("Y"), mb.typesString()), mb.scopeUse("canary")),
                 mb.call(mb.log(), mb.str("after")))));
         assertIterableEquals(TList.of("dropped", "after"), messages);
+    }
+
+    @Test
+    public void test01550ValueStatementWhoseDropEmitsNoCodeIsFine() {
+        var mb = new TestMb();
+        var messages = messages(compileOk(modules(
+                mb.bind(
+                        "silent",
+                        mb.lower(mb.call(
+                                mb.lower(makeCanaryConstructor(
+                                        mb,
+                                        "Silent",
+                                        "never",
+                                        canaryBindingDynamic(mb),
+                                        TList.of(),
+                                        Opt.none(),
+                                        mb.tupleOf(),
+                                        Opt.some(mb.call(
+                                                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("ok")),
+                                                mb.call(
+                                                        mb.builtin("eval", "code_none"),
+                                                        mb.field(mb.scopeUse("arg"), mb.str("loc"))))),
+                                        Opt.none())),
+                                mb.tupleOf()))),
+                mb.as(mb.as(mb.str("Y"), mb.typesString()), mb.scopeUse("silent")),
+                mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after"), messages);
     }
 
     @Test

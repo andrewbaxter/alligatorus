@@ -673,7 +673,10 @@ public final class ConstEval {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
                         }
-                        var droppedOpt = seqCode(xx, loc, erb, TList.of(bodyCv.code(), dropOpt.optUnwrap()));
+                        var bodyCodes = TList.of(bodyCv.code());
+                        if (dropOpt.optUnwrap().optIsSome())
+                            bodyCodes.add(dropOpt.optUnwrap().optUnwrap());
+                        var droppedOpt = seqCode(xx, loc, erb, bodyCodes);
                         if (droppedOpt.optIsNone()) {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
@@ -1615,8 +1618,8 @@ public final class ConstEval {
                 var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
                 if (dropOpt.optIsNone()) {
                     failed = true;
-                } else {
-                    codes.add(dropOpt.optUnwrap());
+                } else if (dropOpt.optUnwrap().optIsSome()) {
+                    codes.add(dropOpt.optUnwrap().optUnwrap());
                 }
                 pendingDiscard = null;
             }
@@ -1797,7 +1800,7 @@ public final class ConstEval {
         if (pendingDiscard != null) {
             var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
             if (dropOpt.optIsNone()) return EResult.errs(erb.errors());
-            codes.add(dropOpt.optUnwrap());
+            if (dropOpt.optUnwrap().optIsSome()) codes.add(dropOpt.optUnwrap().optUnwrap());
             pendingDiscard = null;
         }
         for (int i = entries.size() - 1; i >= 0; i--) {
@@ -1972,8 +1975,8 @@ public final class ConstEval {
         var dropOpt = erb.mustEr(Eval.discardValue(xx, loc, finCv));
         if (dropOpt.optIsNone()) return Opt.none();
         var drop = dropOpt.optUnwrap();
-        if (drop.codeIsNone()) return Opt.some(finCv.code());
-        return erb.mustEr(xx.target.targetSeq(loc, TList.of(finCv.code(), drop)));
+        if (drop.optIsNone() || drop.optUnwrap().codeIsNone()) return Opt.some(finCv.code());
+        return erb.mustEr(xx.target.targetSeq(loc, TList.of(finCv.code(), drop.optUnwrap())));
     }
 
     private static Opt<CodeValue> constEvalOperandPending(ExprContext xx, Erb erb, Expr expr) {

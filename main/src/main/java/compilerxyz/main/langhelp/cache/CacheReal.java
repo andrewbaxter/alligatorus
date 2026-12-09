@@ -71,7 +71,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 137;
+    private static final int SCHEMA_VERSION = 142;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
 
     private final Connection conn;
