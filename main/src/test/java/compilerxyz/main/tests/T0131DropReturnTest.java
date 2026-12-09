@@ -41,7 +41,7 @@ public final class T0131DropReturnTest {
         return mb.tryCatchFinally(
                 body,
                 Opt.some(new TestMb.Catch(
-                        "e",
+                        "_",
                         mb.builtin("types", "string"),
                         mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                 Opt.none());
@@ -170,7 +170,7 @@ public final class T0131DropReturnTest {
         var logs = run(TList.of(
                 mb.bind("s", dynStr(mb, "s")),
                 mb.bind(
-                        "t",
+                        "_",
                         mb.tupleOf(
                                 mb.scopeUse("s"),
                                 mb.ifOf(

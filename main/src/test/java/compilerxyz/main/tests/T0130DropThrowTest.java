@@ -993,7 +993,7 @@ public final class T0130DropThrowTest {
                 new SourceModule.V1(TList.of(mb.tryCatchFinally(
                         mb.throw_(mb.str("boom")),
                         Opt.some(new TestMb.Catch(
-                                "e",
+                                "_",
                                 mb.builtin("types", "string"),
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.some(mb.seqOf(mb.call(mb.log(), mb.str("always")), mb.tupleOf()))))));
@@ -1008,7 +1008,7 @@ public final class T0130DropThrowTest {
         var inner = mb.tryCatchFinally(
                 mb.throw_(mb.str("boom")),
                 Opt.some(new TestMb.Catch(
-                        "e",
+                        "_",
                         mb.builtin("types", "string"),
                         mb.seqOf(
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()),
@@ -1019,7 +1019,7 @@ public final class T0130DropThrowTest {
                 new SourceModule.V1(TList.of(mb.tryExpr(
                         inner,
                         Opt.some(new SourceExpr.TryCatch(
-                                mb.str("e2"),
+                                mb.str("_"),
                                 mb.builtin("types", "string"),
                                 mb.seqOf(mb.call(mb.log(), mb.str("outer")), mb.tupleOf()))),
                         Opt.none()))));
@@ -1083,7 +1083,7 @@ public final class T0130DropThrowTest {
                                                 mb.as(
                                                         mb.as(mb.str("B"), mb.typesString()),
                                                         mb.scopeUse("canary_b")))))),
-                        mb.field(mb.scopeUse("rec"), mb.str("a")),
+                        mb.bind("_", mb.field(mb.scopeUse("rec"), mb.str("a"))),
                         mb.call(mb.log(), mb.str("end")))));
         var res = compileOk(modules);
         var messages = messages(res);
@@ -1108,7 +1108,7 @@ public final class T0130DropThrowTest {
                                 mb.bind("cnry", mb.as(mb.as(mb.str("Z"), mb.typesString()), mb.scopeUse("canary"))),
                                 mb.throw_(mb.str("boom"))),
                         Opt.some(new TestMb.Catch(
-                                "e", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
+                                "_", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
                         Opt.none()))));
         var res = compileOk(modules);
         var messages = messages(res);
@@ -1166,7 +1166,7 @@ public final class T0130DropThrowTest {
                                         TList.of(new TestMb.Branch(dynTrue(mb), mb.throw_(mb.str("boom")))),
                                         Opt.some(mb.tupleOf()))),
                         Opt.some(new TestMb.Catch(
-                                "e",
+                                "_",
                                 mb.builtin("types", "string"),
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.none()))));
@@ -1194,7 +1194,7 @@ public final class T0130DropThrowTest {
                                         T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
                                         mb.tupleOf()),
                                 Opt.some(new TestMb.Catch(
-                                        "e",
+                                        "_",
                                         mb.builtin("types", "string"),
                                         mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                                 Opt.none()),

@@ -23,7 +23,6 @@ public final class T0258SourceRecordLiftTest {
         modules.put("defs", new SourceModule.V1(TList.of(e.ret(e.lower(e.mb.seq(defs))))));
         modules.put("lib", new SourceModule.V1(TList.of(e.ret(e.lower(e.seq(importDefs(e), e.ret(libResult)))))));
         var mainExprs = new TList<SourceExpr>();
-        mainExprs.add(importDefs(e));
         mainExprs.add(e.let("lib", e.mb.importExpr(e.s("lib"))));
         mainExprs.addAll(main);
         modules.put("main", new SourceModule.V1(mainExprs));
@@ -89,6 +88,7 @@ public final class T0258SourceRecordLiftTest {
     public void test00000RecordLiftedThenReadAndLoweredBack() {
         var e = new TestMbShorthand();
         var main = new TList<SourceExpr>();
+        main.add(importDefs(e));
         main.add(e.let("got", e.fld(e.v("lib"), "rec")));
         main.addAll(readFields(e, "got", "x"));
         main.add(e.let("dyn", e.mb.as(e.v("got"), recordType(e))));
@@ -111,7 +111,7 @@ public final class T0258SourceRecordLiftTest {
                                 "variant",
                                 e.rec(e.p("tag", e.s("ok")), e.p("type_ref", e.fld(e.v("rb"), "type"))))),
                 e.let(
-                        "v_err",
+                        "_",
                         e.callM(
                                 e.v("u"),
                                 "variant",
@@ -140,6 +140,7 @@ public final class T0258SourceRecordLiftTest {
         var libResult =
                 e.rec(e.p("xs", e.listNew(recordType(e), instance(e, 1, "a", 10, 11), instance(e, 2, "b", 20, 21))));
         var main = TList.of(
+                importDefs(e),
                 e.foreach(
                         e.fld(e.v("lib"), "xs"),
                         "r",

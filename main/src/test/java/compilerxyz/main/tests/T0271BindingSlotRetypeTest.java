@@ -71,7 +71,10 @@ public final class T0271BindingSlotRetypeTest {
                 e.finish(e.v("d")),
                 e.ret(e.fld(e.v("w"), "type"))));
         var modules = new TMap<String, SourceModule>();
-        modules.put("main", new SourceModule.V1(TList.of(e.let("slot", slotType), e.call(e.mb.log(), e.s("defined")))));
+        modules.put(
+                "main",
+                new SourceModule.V1(
+                        TList.of(e.let("slot", slotType), e.call(e.mb.log(), e.s("defined")), e.ret(e.v("slot")))));
         var messages = messages(compileOk(modules));
         assertIterableEquals(TList.of("defined"), messages, () -> "got logs=" + messages);
     }

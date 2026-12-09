@@ -207,7 +207,7 @@ public final class T0150ReturnTest {
                                 "outer",
                                 mb.foreach(
                                         mb.scopeUse("my_list"),
-                                        mb.str("e"),
+                                        mb.str("_"),
                                         mb.seqOf(mb.call(mb.log(), mb.str("iter")), mb.returnLabel("outer")))),
                         mb.call(mb.log(), mb.str("after")))));
         var gx = Helpers.newGx(modules);
@@ -288,7 +288,7 @@ public final class T0150ReturnTest {
                                 "outer",
                                 mb.matchOf(
                                         mb.scopeUse("x"),
-                                        mb.str("y"),
+                                        mb.str("_"),
                                         TList.of(new TestMb.Branch(
                                                 mb.str("strtag"),
                                                 mb.seqOf(

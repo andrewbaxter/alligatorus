@@ -552,7 +552,7 @@ public final class T0170NodejsTest {
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                "r",
+                                                                "_",
                                                                 dynStr.apply("ok"),
                                                                 errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
@@ -609,7 +609,7 @@ public final class T0170NodejsTest {
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                "r",
+                                                                "_",
                                                                 dynStr.apply("ok"),
                                                                 errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
@@ -1093,7 +1093,14 @@ public final class T0170NodejsTest {
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
-                        rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
+                        rp(
+                                "drop",
+                                eresultOk(
+                                        mb,
+                                        mb.call(mb.typesOption(), mb.typesCode()),
+                                        mb.call(
+                                                mb.field(mb.call(mb.typesOption(), mb.typesCode()), mb.str("none")),
+                                                mb.tupleOf()))),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
                         rp("condition", targetPanic(mb, "condition")),

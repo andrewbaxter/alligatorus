@@ -8,6 +8,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CompositeUnit;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.prelude.util.MustCast;
@@ -117,9 +118,10 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
         }
 
         @Override
-        public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+        public EResult<CompositeUnit> bindingSetterSet(
+                ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
             var recordOpt = record(xx, loc);
-            if (recordOpt.optIsNone()) return false;
+            if (recordOpt.optIsNone()) return EResult.err(loc, "set: the record is no longer in scope");
             var replaced = new TOrderedMap<ConstKey, RecordScopeField>();
             for (var entry : recordOpt.optUnwrap().fields().entrySet()) {
                 replaced.put(

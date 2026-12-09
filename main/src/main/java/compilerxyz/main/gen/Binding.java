@@ -27,8 +27,8 @@ public interface Binding {
         var dropOpt = erb.mustEr(Eval.dropValue(xx, loc, useCv));
         if (dropOpt.optIsNone()) return erb.failed();
         var drop = dropOpt.optUnwrap();
-        if (drop.codeIsNone()) return EResult.ok(drop);
-        return Eval.codeConcat(xx, loc, useCv.code(), drop);
+        if (drop.optIsNone() || drop.optUnwrap().codeIsNone()) return EResult.ok(Code.none(loc));
+        return Eval.codeConcat(xx, loc, useCv.code(), drop.optUnwrap());
     }
 
     Binding bindingFork();

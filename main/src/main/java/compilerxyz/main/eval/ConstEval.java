@@ -673,7 +673,10 @@ public final class ConstEval {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
                         }
-                        var droppedOpt = seqCode(xx, loc, erb, TList.of(bodyCv.code(), dropOpt.optUnwrap()));
+                        var bodyCodes = TList.of(bodyCv.code());
+                        if (dropOpt.optUnwrap().optIsSome())
+                            bodyCodes.add(dropOpt.optUnwrap().optUnwrap());
+                        var droppedOpt = seqCode(xx, loc, erb, bodyCodes);
                         if (droppedOpt.optIsNone()) {
                             res = EResult.errs(erb.errors());
                             break loopCompute;
@@ -712,6 +715,7 @@ public final class ConstEval {
                         break matchCompute;
                     }
                     var elementKey = ekOpt.optUnwrap();
+                    var elementUses = new ScopeLevel.EntryUses();
                     var bv = (Opt.Some<Value>) base.value();
                     var baseType = bv.value().valueType();
                     var unionOpt = erb.mustEr(GenAspectUnion.get(xx, loc, baseType));
@@ -831,8 +835,8 @@ public final class ConstEval {
                             element = narrowedOpt.optUnwrap();
                             takenBody = variant.fallback().optUnwrap();
                         }
-                        var armOpt = matchArm(xx, loc, erb, xx, elementKey, element, takenBody);
-                        if (armOpt.optIsNone()) {
+                        var armOpt = matchArm(xx, loc, erb, xx, elementKey, elementUses, element, takenBody);
+                        if (armOpt.optIsNone() || entryUnusedReport(erb, loc, elementKey, elementUses)) {
                             res = EResult.errs(erb.errors());
                             break matchCompute;
                         }
@@ -878,6 +882,7 @@ public final class ConstEval {
                                 erb,
                                 caseXx,
                                 elementKey,
+                                elementUses,
                                 payloadResOk.optUnwrap(),
                                 variant.cases().get(i).body());
                         if (armOpt.optIsNone()) {
@@ -912,6 +917,7 @@ public final class ConstEval {
                                     erb,
                                     fallbackXx,
                                     elementKey,
+                                    elementUses,
                                     fallbackValueResOk.optUnwrap(),
                                     variant.fallback().optUnwrap());
                             if (armOpt.optIsNone()) {
@@ -924,7 +930,7 @@ public final class ConstEval {
                             hasFallback = true;
                         }
                     }
-                    if (casesFailed) {
+                    if (casesFailed || entryUnusedReport(erb, loc, elementKey, elementUses)) {
                         res = EResult.errs(erb.errors());
                         break matchCompute;
                     }
@@ -1251,6 +1257,9 @@ public final class ConstEval {
                     if (payloadSpliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var payloadDropOpt = entryDrop(xx, loc, erb, catchRanScope, payloadEntry, catchCv);
                     if (payloadDropOpt.optIsNone()) yield EResult.errs(erb.errors());
+                    if (entryUnusedReport(erb, loc, payloadEntry.name.optUnwrap(), payloadEntry.uses)) {
+                        yield EResult.errs(erb.errors());
+                    }
                     popByBox(catchRanScope, payloadEntry);
                     boolean bodyFalls = !bodyCv.controlEnded();
                     boolean catchFalls = !catchCv.controlEnded();
@@ -1589,6 +1598,7 @@ public final class ConstEval {
         var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop(), function);
         var codes = new TList<Code>();
         var entries = new TList<ScopeLevel.Entry>();
+        var entryLocs = new TList<QExprId>();
         Opt<Value> lastVal = Opt.none();
         CodeValue pendingDiscard = null;
         QExprId pendingDiscardLoc = loc;
@@ -1608,8 +1618,8 @@ public final class ConstEval {
                 var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
                 if (dropOpt.optIsNone()) {
                     failed = true;
-                } else {
-                    codes.add(dropOpt.optUnwrap());
+                } else if (dropOpt.optUnwrap().optIsSome()) {
+                    codes.add(dropOpt.optUnwrap().optUnwrap());
                 }
                 pendingDiscard = null;
             }
@@ -1760,6 +1770,7 @@ public final class ConstEval {
                 var br = brOpt.optUnwrap();
                 codes.add(br.code());
                 entries.add(xx.scope.pushNamed(ckOpt.optUnwrap(), br.binding()));
+                entryLocs.add(exprLoc(xx, sub));
             } else {
                 var statementBase = xx.scope.levelCount();
                 var revOpt = erb.mustErKeep(constEval(sx, sub));
@@ -1789,7 +1800,7 @@ public final class ConstEval {
         if (pendingDiscard != null) {
             var dropOpt = erb.mustEr(Eval.discardValue(xx, pendingDiscardLoc, pendingDiscard));
             if (dropOpt.optIsNone()) return EResult.errs(erb.errors());
-            codes.add(dropOpt.optUnwrap());
+            if (dropOpt.optUnwrap().optIsSome()) codes.add(dropOpt.optUnwrap().optUnwrap());
             pendingDiscard = null;
         }
         for (int i = entries.size() - 1; i >= 0; i--) {
@@ -1815,6 +1826,11 @@ public final class ConstEval {
             var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks(), erb);
             xx.scope.pop();
             if (dropOpt.optIsNone() || spliceOpt.optIsNone()) {
+                failed = true;
+                continue;
+            }
+            current.uses.dropObserve(dropOpt.optUnwrap());
+            if (entryUnusedReport(erb, entryLocs.get(i), current.name.optUnwrap(), current.uses)) {
                 failed = true;
                 continue;
             }
@@ -1858,6 +1874,7 @@ public final class ConstEval {
             var spliceOpt = blocksSplice(xx, loc, entry.scopeLevelEmission().blocks(), erb);
             var dropOpt = entryDrop(xx, loc, erb, ran, entry, cv);
             if (spliceOpt.optIsNone() || dropOpt.optIsNone()) return erb.failed();
+            if (entryUnusedReport(erb, loc, entry.name.optUnwrap(), entry.uses)) return erb.failed();
             parts.add(dropOpt.optUnwrap());
             parts.add(spliceOpt.optUnwrap());
             popByBox(ran, entry);
@@ -1914,9 +1931,21 @@ public final class ConstEval {
         if (keyConstOpt.optIsNone()) return Opt.none();
         var ck = keyConstOpt.optUnwrap();
         var found = xx.scope.entryNamed(ck);
-        if (found.optIsSome()) return Opt.some(new ScopeUseFound(found.optUnwrap(), key.code()));
+        if (found.optIsSome()) {
+            found.optUnwrap().uses.reads += 1;
+            return Opt.some(new ScopeUseFound(found.optUnwrap(), key.code()));
+        }
         erb.errPush("No bound value with id [" + ck + "]");
         return Opt.none();
+    }
+
+    public static final ConstKey DISCARD_KEY = new ConstKey.Str("_");
+
+    private static boolean entryUnusedReport(Erb erb, QExprId loc, ConstKey name, ScopeLevel.EntryUses uses) {
+        if (!uses.unused()) return false;
+        if (name.equals(DISCARD_KEY)) return false;
+        erb.errors().add(ExprErr.opaque(loc, "binding " + name.constKeyToCanonical() + " is unused"));
+        return true;
     }
 
     private static EResult<EvalRes> constEvalOperand(ExprContext xx, Expr expr) {
@@ -1946,8 +1975,8 @@ public final class ConstEval {
         var dropOpt = erb.mustEr(Eval.discardValue(xx, loc, finCv));
         if (dropOpt.optIsNone()) return Opt.none();
         var drop = dropOpt.optUnwrap();
-        if (drop.codeIsNone()) return Opt.some(finCv.code());
-        return erb.mustEr(xx.target.targetSeq(loc, TList.of(finCv.code(), drop)));
+        if (drop.optIsNone() || drop.optUnwrap().codeIsNone()) return Opt.some(finCv.code());
+        return erb.mustEr(xx.target.targetSeq(loc, TList.of(finCv.code(), drop.optUnwrap())));
     }
 
     private static Opt<CodeValue> constEvalOperandPending(ExprContext xx, Erb erb, Expr expr) {
@@ -2049,13 +2078,19 @@ public final class ConstEval {
         if (current.scopeLevelEmission().id != entry.scopeLevelEmission().id) {
             throw new AssertionError("entry drop: top level is not the expected entry");
         }
-        if (bodyCv.controlEnded()) return Opt.some(Code.none(loc));
-        var ranXx = new ExprContext(ranScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
-        var dropResOk = erb.mustEr(Eval.dropBinding(ranXx, loc, current.binding, ranScope.levelCount() - 1));
-        if (dropResOk.optIsNone()) {
-            return Opt.none();
+        Code drop;
+        if (bodyCv.controlEnded()) {
+            drop = Code.none(loc);
+        } else {
+            var ranXx = new ExprContext(ranScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+            var dropResOk = erb.mustEr(Eval.dropBinding(ranXx, loc, current.binding, ranScope.levelCount() - 1));
+            if (dropResOk.optIsNone()) {
+                return Opt.none();
+            }
+            drop = dropResOk.optUnwrap();
         }
-        return Opt.some(dropResOk.optUnwrap());
+        current.uses.dropObserve(drop);
+        return Opt.some(drop);
     }
 
     private static void popByBox(Scope scope, ScopeLevel level) {
@@ -2103,6 +2138,7 @@ public final class ConstEval {
             Erb erb,
             ExprContext armXx,
             ConstKey elementKey,
+            ScopeLevel.EntryUses elementUses,
             CodeValue element,
             Expr body) {
         var bindAspectOpt = erb.mustEr(
@@ -2111,7 +2147,7 @@ public final class ConstEval {
         var bindOpt = erb.mustEr(bindAspectOpt.optUnwrap().aspectBindBind(armXx, loc, element));
         if (bindOpt.optIsNone()) return Opt.none();
         var bind = bindOpt.optUnwrap();
-        var entry = armXx.scope.pushNamed(elementKey, bind.binding());
+        var entry = armXx.scope.pushNamedShared(elementKey, bind.binding(), elementUses);
         var bodyOpt = erb.mustErKeep(constEval(armXx, body));
         if (bodyOpt.optIsNone()) return Opt.none();
         var bodyEv = bodyOpt.optUnwrap();

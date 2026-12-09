@@ -310,14 +310,14 @@ public final class T0085UnionVariantSetTest {
                         mb.bind("d", mb.call(mb.define(), mb.tupleOf())),
                         mb.bind("builder", mb.call(mb.field(mb.scopeUse("d"), mb.str("union")), mb.tupleOf())),
                         mb.bind(
-                                "new_a",
+                                "_",
                                 mb.call(
                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
                                         mb.recordOf(TList.of(
                                                 new TestMb.RecordPair("tag", mb.str("a")),
                                                 new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                        mb.bind("late", lateVariant),
+                        mb.bind("_", lateVariant),
                         mb.return_(mb.as(mb.str("unreached"), mb.typesString())))))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));

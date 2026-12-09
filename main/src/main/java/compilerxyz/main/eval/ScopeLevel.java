@@ -12,6 +12,20 @@ public sealed interface ScopeLevel {
 
     Emission scopeLevelEmission();
 
+    @BuiltinFull(uniqueId = 6610L)
+    final class EntryUses {
+        public int reads = 0;
+        public boolean dropEmitted = false;
+
+        public void dropObserve(Code drop) {
+            if (!drop.codeIsNone()) dropEmitted = true;
+        }
+
+        public boolean unused() {
+            return reads == 0 && !dropEmitted;
+        }
+    }
+
     @BuiltinFull(uniqueId = 6404L)
     final class Entry implements ScopeLevel {
         public final Opt<ConstKey> name;
@@ -20,15 +34,23 @@ public sealed interface ScopeLevel {
         public long state;
         public long dropState;
         final Emission emission;
+        public final EntryUses uses;
 
         public Entry(
-                Opt<ConstKey> name, Binding binding, boolean stackOnly, long state, long dropState, Emission emission) {
+                Opt<ConstKey> name,
+                Binding binding,
+                boolean stackOnly,
+                long state,
+                long dropState,
+                Emission emission,
+                EntryUses uses) {
             this.name = name;
             this.binding = binding;
             this.stackOnly = stackOnly;
             this.state = state;
             this.dropState = dropState;
             this.emission = emission;
+            this.uses = uses;
         }
 
         @Override

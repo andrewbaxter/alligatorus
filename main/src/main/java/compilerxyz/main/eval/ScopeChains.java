@@ -153,11 +153,12 @@ public final class ScopeChains {
                 continue;
             }
             emission.dests().put(key, key.next());
-            var cleanup = drops.get(i).optUnwrap();
+            var cleanupOpt = drops.get(i);
             Opt<JumpKey> resolved;
-            if (cleanup.codeIsNone()) {
+            if (cleanupOpt.optIsNone() || cleanupOpt.optUnwrap().codeIsNone()) {
                 resolved = key.next();
             } else {
+                var cleanup = cleanupOpt.optUnwrap();
                 var self = new JumpKey();
                 EResult<Code> nodeRes;
                 if (key.label().optIsSome()) {
@@ -219,15 +220,18 @@ public final class ScopeChains {
             case ScopeLevel.Entry scopeLevel -> {
                 if (scopeLevel.stackOnly) yield EResult.ok(Opt.none());
                 yield switch (Eval.dropBinding(xx, loc, scopeLevel.binding, dropLevel)) {
-                    case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+                    case EResult.Ok<Code> result -> {
+                        scopeLevel.uses.dropObserve(result.value());
+                        yield EResult.ok(Opt.some(result.value()));
+                    }
                     case EResult.Failed<Code> result -> result.failedReerr();
                 };
             }
             case ScopeLevel.Temp scopeLevel ->
                 switch (Eval.dropValueAt(
                         xx, loc, new CodeValue(Code.none(loc), EvalOutcome.ofValue(scopeLevel.value)), dropLevel)) {
-                    case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
-                    case EResult.Failed<Code> result -> result.failedReerr();
+                    case EResult.Ok<Opt<Code>> result -> result;
+                    case EResult.Failed<Opt<Code>> result -> result;
                 };
             case ScopeLevel.Labeled scopeLevel -> EResult.ok(Opt.none());
             case ScopeLevel.Catch scopeLevel -> EResult.ok(Opt.none());

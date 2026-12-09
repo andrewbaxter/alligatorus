@@ -194,6 +194,12 @@ public final class T0244AspectReferenceTest {
         return modules;
     }
 
+    private static TMap<String, SourceModule> mainOnly(Function<TestMbShorthand, TList<SourceExpr>> main) {
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(main.apply(new TestMbShorthand())));
+        return modules;
+    }
+
     private static SourceExpr libCall(TestMbShorthand e, String func, SourceExpr arg) {
         return e.call(e.fld(e.v("lib"), func), arg);
     }
@@ -226,19 +232,19 @@ public final class T0244AspectReferenceTest {
                 e.let("xd", e.mb.as(e.n(1.5), e.typesDouble())),
                 logStr(e, libCall(e, "shared_read", e.v("xd"))),
                 e.let("xb", T0130DropThrowTest.dynTrue(e.mb)),
-                e.let("yb", libCall(e, "shared_read", e.v("xb"))),
+                e.let("_", libCall(e, "shared_read", e.v("xb"))),
                 e.let("xs", e.dstr("s")),
                 e.call(e.mb.log(), libCall(e, "shared_read", e.v("xs"))),
                 e.let("xo", e.optSome(e.mb.typesInt(), dynInt(e, 8))),
-                e.let("yo", libCall(e, "shared_read", e.v("xo"))),
+                e.let("_", libCall(e, "shared_read", e.v("xo"))),
                 e.let("xe", e.eresultOk(e.mb.typesString(), e.dstr("x"))),
-                e.let("ye", libCall(e, "shared_read", e.v("xe"))),
+                e.let("_", libCall(e, "shared_read", e.v("xe"))),
                 e.let("xr", e.rec(e.p("a", dynInt(e, 3)))),
                 logStr(e, e.fld(libCall(e, "shared_read", e.v("xr")), "a")),
                 e.let("xli", e.listNew(e.mb.typesInt(), dynInt(e, 1), dynInt(e, 2))),
                 logStr(e, e.fld(libCall(e, "shared_read", e.v("xli")), "len")),
                 e.let("xm", e.mapNew(e.mb.typesString(), e.mb.typesString(), e.p("k", e.dstr("v")))),
-                e.let("ym", libCall(e, "shared_read", e.v("xm"))),
+                e.let("_", libCall(e, "shared_read", e.v("xm"))),
                 logStr(e, libCall(e, "shared_read", e.fld(e.v("xr"), "a"))))));
         assertIterableEquals(TList.of("5", "6", "1.5", "s", "3", "2", "3"), T0130DropThrowTest.messages(res));
     }
@@ -271,12 +277,12 @@ public final class T0244AspectReferenceTest {
 
     @Test
     public void test00017FieldOfATemporaryCompositeReadsButRefusesTheStore() {
-        var res = T0130DropThrowTest.compileOk(modules(e -> TList.of(
+        var res = T0130DropThrowTest.compileOk(mainOnly(e -> TList.of(
                 logStr(e, e.fld(e.rec(e.p("a", dynInt(e, 1))), "a")),
                 logStr(e, e.fld(e.fld(e.rec(e.p("inner", e.rec(e.p("b", dynInt(e, 2))))), "inner"), "b")))));
         assertIterableEquals(TList.of("1", "2"), T0130DropThrowTest.messages(res));
-        assertCompileFails(modules(e -> TList.of(e.mb.set(e.fld(e.rec(e.p("a", dynInt(e, 1))), "a"), dynInt(e, 5)))));
-        assertCompileFails(modules(e -> TList.of(e.mb.set(
+        assertCompileFails(mainOnly(e -> TList.of(e.mb.set(e.fld(e.rec(e.p("a", dynInt(e, 1))), "a"), dynInt(e, 5)))));
+        assertCompileFails(mainOnly(e -> TList.of(e.mb.set(
                 e.fld(e.fld(e.rec(e.p("inner", e.rec(e.p("b", dynInt(e, 2))))), "inner"), "b"), dynInt(e, 5)))));
     }
 

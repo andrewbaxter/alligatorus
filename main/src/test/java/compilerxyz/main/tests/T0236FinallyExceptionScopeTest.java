@@ -369,8 +369,8 @@ public final class T0236FinallyExceptionScopeTest {
     @Test
     public void test01420CatchOverBodyThrowingOnlyThroughFinallyAccepted() {
         var mb = new TestMb();
-        var messages = run(
-                mb,
+        var messages = compileAndRun(moduleSeq(
+                TList.of(),
                 mb.tryCatchFinally(
                         mb.tryCatchFinally(
                                 maybeThrow(mb, true, "boom"),
@@ -378,7 +378,7 @@ public final class T0236FinallyExceptionScopeTest {
                                 Opt.some(mb.seqOf(log(mb, "fin"), mb.tupleOf()))),
                         Opt.some(catchLog(mb)),
                         Opt.none()),
-                log(mb, "after"));
+                log(mb, "after")));
         assertIterableEquals(TList.of("fin", "boom", "after"), messages);
     }
 
@@ -469,7 +469,7 @@ public final class T0236FinallyExceptionScopeTest {
                         mb.tryCatchFinally(
                                 maybeThrow(mb, true, "b1"),
                                 Opt.some(new TestMb.Catch(
-                                        "e",
+                                        "_",
                                         mb.typesString(),
                                         mb.seqOf(
                                                 setA(mb, 3),

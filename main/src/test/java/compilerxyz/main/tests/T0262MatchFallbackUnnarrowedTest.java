@@ -46,7 +46,7 @@ public final class T0262MatchFallbackUnnarrowedTest {
     static SourceExpr matchSome(TestMbShorthand e, SourceExpr option) {
         return e.mb.matchOf(
                 e.mb.as(option, e.v("view")),
-                e.s("o"),
+                e.s("_"),
                 TList.of(new TestMb.Branch(e.s("some"), e.call(e.mb.log(), e.dstr("some")))),
                 Opt.some(e.call(e.mb.log(), e.dstr("fallback"))));
     }

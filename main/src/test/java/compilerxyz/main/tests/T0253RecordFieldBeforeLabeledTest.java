@@ -282,27 +282,30 @@ public final class T0253RecordFieldBeforeLabeledTest {
     }
 
     private static TList<String> runUnionMapType(TestMbShorthand e, SourceExpr literal, SourceExpr ref) {
+        return runUnionMapType(e, TList.of(), literal, ref);
+    }
+
+    private static TList<String> runUnionMapType(
+            TestMbShorthand e, TList<SourceExpr> defs, SourceExpr literal, SourceExpr ref) {
         var mb = e.mb;
-        var lowered = e.lower(e.seq(
-                e.let("d", e.define()),
-                e.let("u", e.callM0(e.v("d"), "union")),
-                e.let("tm", e.mapNew(mb.typesString(), mb.evalType(), e.p("t", unionType(e)))),
-                e.let(
-                        "v_str",
-                        e.callM(e.v("u"), "variant", e.rec(e.p("tag", e.s("str")), e.p("type_ref", mb.typesString())))),
-                e.let(
-                        "v_map",
-                        e.callM(
-                                e.v("u"),
-                                "variant",
-                                e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, unionType(e)))))),
-                e.let("r", literal),
-                e.finish(e.v("d")),
-                e.ret(e.rec(
-                        e.p("type", unionType(e)),
-                        e.p("str", e.v("v_str")),
-                        e.p("map", e.v("v_map")),
-                        e.p("ref", ref)))));
+        var body = new TList<SourceExpr>();
+        body.add(e.let("d", e.define()));
+        body.add(e.let("u", e.callM0(e.v("d"), "union")));
+        body.addAll(defs);
+        body.add(e.let(
+                "v_str",
+                e.callM(e.v("u"), "variant", e.rec(e.p("tag", e.s("str")), e.p("type_ref", mb.typesString())))));
+        body.add(e.let(
+                "v_map",
+                e.callM(
+                        e.v("u"),
+                        "variant",
+                        e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, unionType(e)))))));
+        body.add(e.let("r", literal));
+        body.add(e.finish(e.v("d")));
+        body.add(e.ret(
+                e.rec(e.p("type", unionType(e)), e.p("str", e.v("v_str")), e.p("map", e.v("v_map")), e.p("ref", ref))));
+        var lowered = e.lower(e.seq(body.toArray(SourceExpr[]::new)));
         return run(
                 e.let("vt", lowered),
                 e.let(
@@ -311,7 +314,7 @@ public final class T0253RecordFieldBeforeLabeledTest {
                                 mb.typesString(),
                                 e.fld(e.v("vt"), "type"),
                                 e.p("k", e.call(e.fld(e.v("vt"), "str"), e.dstr("hi"))))),
-                e.let("mv", e.call(e.fld(e.v("vt"), "map"), e.v("m"))),
+                e.let("_", e.call(e.fld(e.v("vt"), "map"), e.v("m"))),
                 e.let("m2", mb.as(e.v("m"), e.fld(e.v("vt"), "ref"))),
                 e.let("got", e.callM(e.v("m2"), "get", e.dstr("k"))),
                 e.matchOf(
@@ -333,7 +336,9 @@ public final class T0253RecordFieldBeforeLabeledTest {
         var e = new TestMbShorthand();
         var literal =
                 e.rec(e.p("tag", e.s("map")), e.p("type_ref", mapTypeOf(e, e.callM(e.v("tm"), "get", e.dstr("t")))));
-        assertIterableEquals(TList.of("hi"), runUnionMapType(e, literal, e.fld(e.v("r"), "type_ref")));
+        var defs = TList.<SourceExpr>of(
+                e.let("tm", e.mapNew(e.mb.typesString(), e.mb.evalType(), e.p("t", unionType(e)))));
+        assertIterableEquals(TList.of("hi"), runUnionMapType(e, defs, literal, e.fld(e.v("r"), "type_ref")));
     }
 
     @Test

@@ -163,11 +163,11 @@ public final class T0032InterfaceMethodArgsTest {
     public void test00400ImplBodyWithoutValueIsAnError() {
         var e = new TestMbShorthand();
         var modules = new TMap<String, SourceModule>();
-        var body = e.seq(
-                e.let("a", e.intOf(1)),
+        var body = e.seq(e.let(
+                "_",
                 e.mb.labeled(
                         "m",
-                        e.seq(e.ifOnly(e.v("arg"), e.mb.return_("m", e.intOf(3))), e.mb.return_("m", e.intOf(5)))));
+                        e.seq(e.ifOnly(e.v("arg"), e.mb.return_("m", e.intOf(3))), e.mb.return_("m", e.intOf(5))))));
         modules.put(
                 "main",
                 new SourceModule.V1(TList.of(
@@ -217,12 +217,18 @@ public final class T0032InterfaceMethodArgsTest {
         return Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
     }
 
+    private static final String METHOD_REF_UNUSED = "value of interface method call is unused";
+
     @Test
-    public void test00500BuiltinInterfaceMethodRef() {
+    public void test00500BuiltinInterfaceMethodRefResolvesToAValue() {
         switch (builtinInterfaceMethodRef("call")) {
             case Result.Ok<Compile.CompileResult, ?> result ->
-                assertEquals(1, result.value().logs().size());
-            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
+                throw new AssertionError("expected the unused-value error");
+            case Result.Err<Compile.CompileResult, ?> result -> {
+                assertTrue(
+                        result.error().toString().contains(METHOD_REF_UNUSED),
+                        result.error().toString());
+            }
         }
     }
 
@@ -230,7 +236,11 @@ public final class T0032InterfaceMethodArgsTest {
     public void test00510BuiltinInterfaceUnknownMethodIsAnError() {
         switch (builtinInterfaceMethodRef("nope")) {
             case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, ?> result -> {}
+            case Result.Err<Compile.CompileResult, ?> result -> {
+                assertTrue(
+                        !result.error().toString().contains(METHOD_REF_UNUSED),
+                        result.error().toString());
+            }
         }
     }
 

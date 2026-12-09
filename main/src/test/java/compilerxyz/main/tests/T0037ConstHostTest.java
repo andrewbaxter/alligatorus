@@ -32,13 +32,16 @@ public final class T0037ConstHostTest {
         out.add(e.call(e.mb.log(), e.call(e.fld(e.v("m"), "total"), e.fld(e.v("m"), "ints"))));
         out.add(e.foreach(e.fld(e.v("m"), "strs"), "s", e.call(e.mb.log(), e.v("s"))));
         out.add(e.foreach(e.fld(e.v("m"), "ints"), "i", e.call(e.mb.log(), e.toStr(e.v("i")))));
-        for (var name : new String[] {"o", "no"}) {
-            out.add(e.matchOf(
-                    e.fld(e.v("m"), name),
-                    "v",
-                    e.p("some", e.call(e.mb.log(), e.v("v"))),
-                    e.p("none", e.call(e.mb.log(), e.s("none")))));
-        }
+        out.add(e.matchOf(
+                e.fld(e.v("m"), "o"),
+                "v",
+                e.p("some", e.call(e.mb.log(), e.v("v"))),
+                e.p("none", e.call(e.mb.log(), e.s("none")))));
+        out.add(e.matchOf(
+                e.fld(e.v("m"), "no"),
+                "_",
+                e.p("some", e.call(e.mb.log(), e.s("some"))),
+                e.p("none", e.call(e.mb.log(), e.s("none")))));
         out.add(e.mb.matchEr(
                 e.fld(e.v("m"), "r"), "v", e.call(e.mb.log(), e.v("v")), errs -> e.call(e.mb.log(), e.s("errs"))));
         out.add(e.call(e.mb.log(), e.toStr(e.fld(e.fld(e.v("m"), "bytes"), "len"))));

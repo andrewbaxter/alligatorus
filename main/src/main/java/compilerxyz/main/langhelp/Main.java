@@ -353,7 +353,7 @@ public final class Main {
                                             break parse;
                                         }
                                         parsed = new SuiteSpec.SuiteMode.Build(
-                                                outFiles.optUnwrapOr(IOrderedMap.from(new TOrderedMap<>())),
+                                                outFiles.optUnwrapOr(IOrderedMap.ofEntries()),
                                                 log,
                                                 check.optUnwrapOr(IList.of()));
                                     }

@@ -57,10 +57,10 @@ public final class T0071TryInForeachTest {
         defs.add(e.let("gb", e.defFunc(e.v("d"), "g")));
         SourceExpr middle = inLoop
                 ? e.foreach(
-                        e.v("ones"),
-                        "__i",
+                        e.listNew(e.mb.typesString(), e.s("one")),
+                        "_",
                         e.seq(e.let("r0", tryCall(e, errsT, boxT)), e.push(e.v("out"), e.toStr(e.v("r0")))))
-                : e.let("r0", tryCall(e, errsT, boxT));
+                : e.let("_", tryCall(e, errsT, boxT));
         defs.add(e.funcImpl(
                 e.v("gb"),
                 e.mb.typesBool(),
@@ -70,7 +70,6 @@ public final class T0071TryInForeachTest {
                         "m",
                         e.seq(
                                 e.let("out", e.listNew(e.mb.typesString())),
-                                e.let("ones", e.listNew(e.mb.typesString(), e.s("one"))),
                                 middle,
                                 e.push(e.v("out"), e.s("x")),
                                 e.mb.return_("m", e.eresultOk(boxT, e.mb.as(e.n(1), intT))))))));
