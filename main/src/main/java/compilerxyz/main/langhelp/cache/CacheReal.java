@@ -71,7 +71,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 143;
+    private static final int SCHEMA_VERSION = 144;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
 
     private final Connection conn;
@@ -99,6 +99,17 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         final ReentrantLock lock = new ReentrantLock();
         Opt<CompileRes> value = Opt.none();
         TList<CompileId> deps = new TList<>();
+        volatile Opt<Long> generation = Opt.none();
+    }
+
+    private record StoredCompile(long generation, CompileRes res) {}
+
+    private sealed interface StoreOutcome {
+        record Meanwhile(StoredCompile stored) implements StoreOutcome {}
+
+        record ViewStale(TList<String> changed) implements StoreOutcome {}
+
+        record Written(Opt<Long> generation) implements StoreOutcome {}
     }
 
     private static final class Memo<V> {
@@ -269,8 +280,9 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, idx INTEGER NOT NULL,"
                         + " body TEXT NOT NULL, PRIMARY KEY (import_state, source, idx))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compiles ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
-                        + " local INTEGER NOT NULL, PRIMARY KEY (import_state, source))");
+                        + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                        + " import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
+                        + " local INTEGER NOT NULL, UNIQUE (import_state, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_data ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, path TEXT NOT NULL,"
                         + " PRIMARY KEY (import_state, source, path))");
@@ -1103,34 +1115,39 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     public Opt<CompileRes> compilesGetStored(CompileId id) {
         synchronized (dbLock) {
-            try (var ps =
-                    conn.prepareStatement("SELECT result, local FROM compiles WHERE import_state = ? AND source = ?")) {
-                ps.setLong(1, id.importState().value());
-                ps.setLong(2, id.source().value());
-                try (var rs = ps.executeQuery()) {
-                    if (!rs.next()) return Opt.none();
-                    var obj = (JsonValueObject) parseJson(rs.getString(1));
-                    var startMs = ((JsonValueNumberInt) obj.get("start").optUnwrap()).value();
-                    var endMs = ((JsonValueNumberInt) obj.get("end").optUnwrap()).value();
-                    var logsArr = (JsonValueArray) obj.get("logs").optUnwrap();
-                    var logs = new TList<LogEntry>();
-                    for (var e : logsArr.elements()) {
-                        var lo = (JsonValueObject) e;
-                        var t = ((JsonValueNumberInt) lo.get("t").optUnwrap()).value();
-                        var m = ((JsonValueString) lo.get("m").optUnwrap()).value();
-                        logs.add(new LogEntry(t, m));
-                    }
-                    var artifactJson = obj.get("artifact");
-                    Opt<Artifact> art = Opt.none();
-                    if (artifactJson.optIsSome()) {
-                        art = Opt.some(ArtifactJson.decodeArtifact(artifactJson.optUnwrap()));
-                    }
-                    return Opt.some(
-                            new CompileRes(startMs, endMs, logs, rs.getLong(2) != 0, new CompileResResult.Ok(art)));
+            return storedRowLocked(id).optMap(StoredCompile::res);
+        }
+    }
+
+    private Opt<StoredCompile> storedRowLocked(CompileId id) {
+        try (var ps =
+                conn.prepareStatement("SELECT result, local, id FROM compiles WHERE import_state = ? AND source = ?")) {
+            ps.setLong(1, id.importState().value());
+            ps.setLong(2, id.source().value());
+            try (var rs = ps.executeQuery()) {
+                if (!rs.next()) return Opt.none();
+                var obj = (JsonValueObject) parseJson(rs.getString(1));
+                var startMs = ((JsonValueNumberInt) obj.get("start").optUnwrap()).value();
+                var endMs = ((JsonValueNumberInt) obj.get("end").optUnwrap()).value();
+                var logsArr = (JsonValueArray) obj.get("logs").optUnwrap();
+                var logs = new TList<LogEntry>();
+                for (var e : logsArr.elements()) {
+                    var lo = (JsonValueObject) e;
+                    var t = ((JsonValueNumberInt) lo.get("t").optUnwrap()).value();
+                    var m = ((JsonValueString) lo.get("m").optUnwrap()).value();
+                    logs.add(new LogEntry(t, m));
                 }
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.compilesGetStored", e);
+                var artifactJson = obj.get("artifact");
+                Opt<Artifact> art = Opt.none();
+                if (artifactJson.optIsSome()) {
+                    art = Opt.some(ArtifactJson.decodeArtifact(artifactJson.optUnwrap()));
+                }
+                return Opt.some(new StoredCompile(
+                        rs.getLong(3),
+                        new CompileRes(startMs, endMs, logs, rs.getLong(2) != 0, new CompileResResult.Ok(art))));
             }
+        } catch (SQLException e) {
+            throw new RuntimeException("CacheReal.storedRowLocked", e);
         }
     }
 
@@ -1184,10 +1201,14 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         slot.lock.lock();
         try {
             if (slot.value.optIsSome()) return slot.value.optUnwrap();
-            var fromDb = compilesGetStored(id);
+            Opt<StoredCompile> fromDb;
+            synchronized (dbLock) {
+                fromDb = storedRowLocked(id);
+            }
             if (fromDb.optIsSome()) {
-                slot.value = fromDb;
-                return fromDb.optUnwrap();
+                slot.value = Opt.some(fromDb.optUnwrap().res());
+                slot.generation = Opt.some(fromDb.optUnwrap().generation());
+                return fromDb.optUnwrap().res();
             }
             var module = spec.sourceSpecAbsoluteSpecKey() + " (import state "
                     + id.importState().value() + ")";
@@ -1206,12 +1227,40 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 artifacts = pendingArtifacts.getOpt(id).optUnwrapOr(new TMap<>());
                 pendingArtifacts.remove(id);
             }
-            Opt<CompileRes> storedMeanwhile;
+            StoreOutcome outcome;
             synchronized (dbLock) {
                 try {
-                    storedMeanwhile = transactionLocked(() -> {
-                        var stored = compilesGetStored(id);
-                        if (stored.optIsSome()) return stored;
+                    outcome = transactionLocked(() -> {
+                        var stored = storedRowLocked(id);
+                        if (stored.optIsSome()) return new StoreOutcome.Meanwhile(stored.optUnwrap());
+                        var changed = new TList<String>();
+                        try (var ps = conn.prepareStatement(
+                                "SELECT id FROM compiles WHERE import_state = ? AND source = ?")) {
+                            for (var depId : product.deps()) {
+                                Opt<Long> held;
+                                compileMapLock.lock();
+                                try {
+                                    var depSlot = compileMem.getOpt(depId);
+                                    held = depSlot.optIsSome() ? depSlot.optUnwrap().generation : Opt.none();
+                                } finally {
+                                    compileMapLock.unlock();
+                                }
+                                ps.setLong(1, depId.importState().value());
+                                ps.setLong(2, depId.source().value());
+                                Opt<Long> current;
+                                try (var rs = ps.executeQuery()) {
+                                    current = rs.next() ? Opt.some(rs.getLong(1)) : Opt.none();
+                                }
+                                if (!held.equals(current)) {
+                                    changed.add(sourcesSpecOf(depId.source())
+                                                    .optUnwrap()
+                                                    .sourceSpecAbsoluteSpecKey() + " (import state "
+                                            + depId.importState().value() + ")");
+                                }
+                            }
+                        }
+                        if (!changed.isEmpty()) return new StoreOutcome.ViewStale(changed);
+                        Opt<Long> generation = Opt.none();
                         switch (product.res().result()) {
                             case CompileResResult.Err compileResResult -> {}
                             case CompileResResult.Ok compileResResult -> {
@@ -1229,8 +1278,10 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                     }
                                     ps.executeBatch();
                                 }
-                                try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compiles"
-                                        + " (import_state, source, result, local) VALUES (?, ?, ?, ?)")) {
+                                try (var ps = conn.prepareStatement(
+                                        "INSERT OR REPLACE INTO compiles"
+                                                + " (import_state, source, result, local) VALUES (?, ?, ?, ?)",
+                                        Statement.RETURN_GENERATED_KEYS)) {
                                     ps.setLong(4, product.res().local() ? 1 : 0);
                                     ps.setLong(1, id.importState().value());
                                     ps.setLong(2, id.source().value());
@@ -1257,6 +1308,11 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                         ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
                                     }
                                     ps.executeUpdate();
+                                    try (var rs = ps.getGeneratedKeys()) {
+                                        if (!rs.next())
+                                            throw new IllegalStateException("compile row insert returned no key");
+                                        generation = Opt.some(rs.getLong(1));
+                                    }
                                 }
                             }
                         }
@@ -1302,19 +1358,33 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                             }
                             ps.executeBatch();
                         }
-                        return Opt.<CompileRes>none();
+                        return new StoreOutcome.Written(generation);
                     });
                 } catch (SQLException | IOException e) {
                     throw new RuntimeException("CacheReal.flush", e);
                 }
             }
-            if (storedMeanwhile.optIsSome()) {
-                slot.value = storedMeanwhile;
-                return storedMeanwhile.optUnwrap();
+            switch (outcome) {
+                case StoreOutcome.Meanwhile storeOutcome -> {
+                    slot.value = Opt.some(storeOutcome.stored().res());
+                    slot.generation = Opt.some(storeOutcome.stored().generation());
+                    return storeOutcome.stored().res();
+                }
+                case StoreOutcome.ViewStale storeOutcome -> {
+                    System.err.println("compile not stored " + module + ": imports re-recorded by another process: "
+                            + String.join(", ", storeOutcome.changed()));
+                    for (var e : artifacts.entrySet()) artifactCache.put(e.getKey(), e.getValue());
+                    slot.value = Opt.some(product.res());
+                    slot.deps = product.deps();
+                    return slot.value.optUnwrap();
+                }
+                case StoreOutcome.Written storeOutcome -> {
+                    slot.value = Opt.some(product.res());
+                    slot.deps = product.deps();
+                    slot.generation = storeOutcome.generation();
+                    return slot.value.optUnwrap();
+                }
             }
-            slot.value = Opt.some(product.res());
-            slot.deps = product.deps();
-            return slot.value.optUnwrap();
         } finally {
             slot.lock.unlock();
         }

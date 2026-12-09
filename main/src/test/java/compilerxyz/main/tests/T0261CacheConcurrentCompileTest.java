@@ -37,12 +37,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 public final class T0261CacheConcurrentCompileTest {
-    private static SourceExpr importLocal(TestMbShorthand e, String path) {
+    static SourceExpr importLocal(TestMbShorthand e, String path) {
         var entry = new SourceExpr.RecordEntry(e.s("v"), e.mb.sourceLocal(e.s(path)));
         return e.fld(e.mb.importRecord(TList.of(entry)), "v");
     }
 
-    private static Compile.CompileResult expectOk(Result<Compile.CompileResult, ?> res) {
+    static Compile.CompileResult expectOk(Result<Compile.CompileResult, ?> res) {
         return switch (res) {
             case Result.Ok<Compile.CompileResult, ?> result -> result.value();
             case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
