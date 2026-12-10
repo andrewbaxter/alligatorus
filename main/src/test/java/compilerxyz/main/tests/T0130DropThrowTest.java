@@ -518,7 +518,7 @@ public final class T0130DropThrowTest {
                                                 TList.of(
                                                         new TestMb.RecordPair(
                                                                 "drop",
-                                                                mb.constEvalCode(
+                                                                mb.constEvalDropCode(
                                                                         mb.call(
                                                                                 mb.evalConstEval(),
                                                                                 mb.recordOf(

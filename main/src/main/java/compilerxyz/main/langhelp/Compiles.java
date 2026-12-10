@@ -1,11 +1,14 @@
 package compilerxyz.main.langhelp;
 
+import compilerxyz.main.eval.BindSite;
+import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import java.util.function.Supplier;
 
 public interface Compiles {
@@ -20,7 +23,8 @@ public interface Compiles {
             Opt<LocalMeta> local,
             TList<CompileId> deps,
             TList<CompileId> localDeps,
-            TList<LocalMeta> localData) {}
+            TList<LocalMeta> localData,
+            TMap<BindSite, BindUse> binds) {}
 
     record LocalMeta(String path, long timestampMs) {
         public static final long ABSENT = -1;

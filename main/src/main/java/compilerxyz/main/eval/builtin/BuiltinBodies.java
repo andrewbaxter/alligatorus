@@ -647,11 +647,8 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.drop_value", scopeId = 5020L)
-    public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
-        return switch (Eval.dropValue(xx, loc, cv)) {
-            case EResult.Ok<Opt<Code>> result -> EResult.ok(result.value().optUnwrapOr(Code.none(loc)));
-            case EResult.Failed<Opt<Code>> result -> result.failedReerr();
-        };
+    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+        return Eval.dropValue(xx, loc, cv);
     }
 
     @BuiltinPath(value = "eval.cast_value", scopeId = 5033L)

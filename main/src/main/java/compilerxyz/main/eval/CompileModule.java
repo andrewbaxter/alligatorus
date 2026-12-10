@@ -30,6 +30,7 @@ import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.lang.reflect.InvocationTargetException;
 import org.objectweb.asm.Opcodes;
@@ -38,7 +39,11 @@ public final class CompileModule {
     private CompileModule() {}
 
     public record CompileModuleResult(
-            CompileRes res, TList<CompileId> deps, TList<CompileId> localDeps, TList<Compiles.LocalMeta> localData) {}
+            CompileRes res,
+            TList<CompileId> deps,
+            TList<CompileId> localDeps,
+            TList<Compiles.LocalMeta> localData,
+            TMap<BindSite, BindUse> binds) {}
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
@@ -274,7 +279,8 @@ public final class CompileModule {
                                     new CompileResResult.Err(evalOutcome.errors())),
                             cix.dependencies,
                             cix.localDependencies,
-                            cix.localData);
+                            cix.localData,
+                            cix.binds);
                 }
                 case EvalOutcome.Ok evalOutcome -> {
                     allLogs.addAll(evalOutcome.logs());
@@ -294,7 +300,8 @@ public final class CompileModule {
                                             new CompileResResult.Ok(Opt.none())),
                                     cix.dependencies,
                                     cix.localDependencies,
-                                    cix.localData);
+                                    cix.localData,
+                                    cix.binds);
                         }
                         Artifact artifact;
                         switch (Exporters.exportValue(
@@ -310,7 +317,8 @@ public final class CompileModule {
                                                 new CompileResResult.Err(resultVariant.failedErrors())),
                                         cix.dependencies,
                                         cix.localDependencies,
-                                        cix.localData);
+                                        cix.localData,
+                                        cix.binds);
                             }
                         }
                         return new CompileModuleResult(
@@ -322,7 +330,8 @@ public final class CompileModule {
                                         new CompileResResult.Ok(Opt.some(artifact))),
                                 cix.dependencies,
                                 cix.localDependencies,
-                                cix.localData);
+                                cix.localData,
+                                cix.binds);
                     }
                     if (evalOutcome.value().optIsNone()) {
                         return new CompileModuleResult(
@@ -336,7 +345,8 @@ public final class CompileModule {
                                                 TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
                                 cix.dependencies,
                                 cix.localDependencies,
-                                cix.localData);
+                                cix.localData,
+                                cix.binds);
                     }
                     rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                 }

@@ -143,7 +143,7 @@ public final class Eval {
         return dropValue(xx, loc, cv);
     }
 
-    public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
+    public static EResult<Opt<Code>> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
         return binding.bindingDrop(dropContext(xx, dropLevel), loc);
     }
 

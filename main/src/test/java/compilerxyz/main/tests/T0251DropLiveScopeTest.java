@@ -74,13 +74,12 @@ public final class T0251DropLiveScopeTest {
     }
 
     private static SourceExpr logStaged(TestMb mb, String msgName) {
-        return mb.constEvalCode(mb.call(
+        return mb.call(
                 mb.evalConstEval(),
                 mb.recordOf(TList.of(
                         new TestMb.RecordPair("xx", arg(mb, "xx")),
                         new TestMb.RecordPair("loc", arg(mb, "loc")),
-                        new TestMb.RecordPair(
-                                "staged", mb.stage(mb.call(mb.log(), mb.lower(mb.scopeUse(msgName)))))))));
+                        new TestMb.RecordPair("staged", mb.stage(mb.call(mb.log(), mb.lower(mb.scopeUse(msgName))))))));
     }
 
     private static SourceExpr rootFunc(TestMb mb, String name, SourceExpr ret, String field) {
@@ -117,7 +116,7 @@ public final class T0251DropLiveScopeTest {
                     mb.bind("parts", strList(mb, mb.str("hold"), inner(mb, "tag"))),
                     matchOpt(mb, setterGet(mb, inner(mb, "setter")), "b", resolved, unresolved),
                     mb.bind("msg", join(mb, mb.scopeUse("parts"))),
-                    mb.return_(logStaged(mb, "msg")));
+                    mb.return_(mb.constEvalCode(logStaged(mb, "msg"))));
         }
         SourceExpr holdBind;
         {
@@ -215,7 +214,7 @@ public final class T0251DropLiveScopeTest {
                     mb.bind("parts", strList(mb, mb.str("root"), join(mb, inner(mb, "report")))),
                     selfState,
                     mb.bind("msg", join(mb, mb.scopeUse("parts"))),
-                    mb.return_(logStaged(mb, "msg")));
+                    mb.return_(mb.constEvalDropCode(logStaged(mb, "msg"))));
         }
         SourceExpr rootBind;
         {

@@ -58,7 +58,12 @@ public final class ImportRun {
                             SourceModuleToModule.sourceModuleToModule(sourceResolved.id(), sourceResolved.module());
                     var cir = CompileModule.compileModuleId(gx, importState, module, newPath, abs);
                     return new Compiles.CompileProduct(
-                            cir.res(), sourceResolved.local(), cir.deps(), cir.localDeps(), cir.localData());
+                            cir.res(),
+                            sourceResolved.local(),
+                            cir.deps(),
+                            cir.localDeps(),
+                            cir.localData(),
+                            cir.binds());
                 });
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }

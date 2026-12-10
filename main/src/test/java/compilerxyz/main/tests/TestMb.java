@@ -630,6 +630,21 @@ public final class TestMb {
                 errs -> call(field(call(typesEresult(), typesCode()), str("errs")), errs));
     }
 
+    public SourceExpr someCode(SourceExpr code) {
+        return call(field(call(typesOption(), typesCode()), str("some")), code);
+    }
+
+    public SourceExpr constEvalDropCode(SourceExpr constEvalCall) {
+        var optionCode = call(typesOption(), typesCode());
+        return matchEr(
+                constEvalCall,
+                "__ce_p",
+                call(
+                        field(call(typesEresult(), optionCode), str("ok")),
+                        someCode(field(scopeUse("__ce_p"), str("code")))),
+                errs -> call(field(call(typesEresult(), call(typesOption(), typesCode())), str("errs")), errs));
+    }
+
     public SourceExpr tryCatchFinally(SourceExpr body, Opt<Catch> catchClause, Opt<SourceExpr> finallyBlock) {
         return tryExpr(
                 body,

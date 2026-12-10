@@ -5,14 +5,17 @@ import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryInstance;
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -126,45 +129,95 @@ public final class T0270UnusedValueBindingTest {
                 "An eresult is discarded");
     }
 
-    @Test
-    public void test01000UnusedBindingIsAnError() {
-        var mb = new TestMb();
-        assertErrorContains(
-                modules(mb.bind("x", mb.num(1)), mb.call(mb.log(), mb.str("after"))), "binding \"x\" is unused");
+    private static BindUse bindUse(TMap<String, SourceModule> modules, SourceExpr bind) {
+        var gx = Helpers.newGx(modules);
+        switch (Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> {}
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
+        }
+        var compiles = MustCast.mustCast(Helpers.TestCompiles.class, gx.compiles);
+        for (var entry : compiles.compilesBindsMerged().entrySet()) {
+            if (entry.getKey().expr() == bind.id().value()) return entry.getValue();
+        }
+        return BindUse.NONE;
+    }
+
+    private static SourceExpr silentCanary(TestMb mb) {
+        return mb.lower(mb.call(
+                mb.lower(makeCanaryConstructor(
+                        mb,
+                        "Silent",
+                        "never",
+                        canaryBindingDynamic(mb),
+                        TList.of(),
+                        Opt.none(),
+                        mb.tupleOf(),
+                        Opt.some(mb.call(
+                                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("ok")),
+                                mb.call(mb.builtin("eval", "code_none"), mb.field(mb.scopeUse("arg"), mb.str("loc"))))),
+                        Opt.none())),
+                mb.tupleOf()));
     }
 
     @Test
-    public void test01100DiscardBinderIsExempt() {
+    public void test01000UnreadLetIsEvaluatedAndUnread() {
         var mb = new TestMb();
-        var messages = messages(compileOk(modules(mb.bind("_", mb.num(1)), mb.call(mb.log(), mb.str("after")))));
-        assertIterableEquals(TList.of("after"), messages);
+        var x = mb.bind("x", mb.num(1));
+        assertEquals(new BindUse(true, false, false), bindUse(modules(x, mb.call(mb.log(), mb.str("after"))), x));
     }
 
     @Test
-    public void test01200BindingReadOnlyByALowerInsideAStageIsUsed() {
+    public void test01100UnderscoreIsAnOrdinaryName() {
         var mb = new TestMb();
-        var messages = messages(compileOk(modules(
-                mb.bind("x", mb.str("v")),
-                mb.bind("_", mb.stage(mb.lower(mb.scopeUse("x")))),
-                mb.call(mb.log(), mb.str("after")))));
-        assertIterableEquals(TList.of("after"), messages);
+        var x = mb.bind("_", mb.num(1));
+        assertEquals(new BindUse(true, false, false), bindUse(modules(x, mb.call(mb.log(), mb.str("after"))), x));
     }
 
     @Test
-    public void test01300BindingWhoseDropEmitsCodeIsUsed() {
+    public void test01200BindingReadOnlyByALowerInsideAStageIsRead() {
         var mb = new TestMb();
-        var messages = messages(compileOk(modules(
-                mb.bind("canary", mb.lower(makeCanaryInstance(mb, "Canary", "dropped"))),
-                mb.bind("instance", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("canary"))),
-                mb.call(mb.log(), mb.str("after")))));
-        assertIterableEquals(TList.of("after", "dropped"), messages);
+        var x = mb.bind("x", mb.str("v"));
+        assertEquals(
+                new BindUse(true, true, false),
+                bindUse(
+                        modules(
+                                x,
+                                mb.bind("y", mb.stage(mb.lower(mb.scopeUse("x")))),
+                                mb.call(mb.log(), mb.str("after"))),
+                        x));
     }
 
     @Test
-    public void test01400UnusedBindingBeforeAReturnIsAnError() {
+    public void test01300BindingWhoseDropEmitsCodeIsDropped() {
         var mb = new TestMb();
-        assertErrorContains(
-                modules(mb.seqOf(mb.bind("x", mb.num(1)), mb.return_(mb.str("r")))), "binding \"x\" is unused");
+        var instance = mb.bind("instance", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("canary")));
+        assertEquals(
+                new BindUse(true, false, true),
+                bindUse(
+                        modules(
+                                mb.bind("canary", mb.lower(makeCanaryInstance(mb, "Canary", "dropped"))),
+                                instance,
+                                mb.call(mb.log(), mb.str("after"))),
+                        instance));
+    }
+
+    @Test
+    public void test01350BindingWhoseDropEmitsNoCodeIsDropped() {
+        var mb = new TestMb();
+        var instance = mb.bind("instance", mb.as(mb.as(mb.str("Y"), mb.typesString()), mb.scopeUse("silent")));
+        assertEquals(
+                new BindUse(true, false, true),
+                bindUse(
+                        modules(mb.bind("silent", silentCanary(mb)), instance, mb.call(mb.log(), mb.str("after"))),
+                        instance));
+    }
+
+    @Test
+    public void test01400UnreadLetBeforeAReturnIsUnread() {
+        var mb = new TestMb();
+        var x = mb.bind("x", mb.num(1));
+        assertEquals(new BindUse(true, false, false), bindUse(modules(mb.seqOf(x, mb.return_(mb.str("r")))), x));
     }
 
     @Test
@@ -181,37 +234,24 @@ public final class T0270UnusedValueBindingTest {
     public void test01550ValueStatementWhoseDropEmitsNoCodeIsFine() {
         var mb = new TestMb();
         var messages = messages(compileOk(modules(
-                mb.bind(
-                        "silent",
-                        mb.lower(mb.call(
-                                mb.lower(makeCanaryConstructor(
-                                        mb,
-                                        "Silent",
-                                        "never",
-                                        canaryBindingDynamic(mb),
-                                        TList.of(),
-                                        Opt.none(),
-                                        mb.tupleOf(),
-                                        Opt.some(mb.call(
-                                                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("ok")),
-                                                mb.call(
-                                                        mb.builtin("eval", "code_none"),
-                                                        mb.field(mb.scopeUse("arg"), mb.str("loc"))))),
-                                        Opt.none())),
-                                mb.tupleOf()))),
+                mb.bind("silent", silentCanary(mb)),
                 mb.as(mb.as(mb.str("Y"), mb.typesString()), mb.scopeUse("silent")),
                 mb.call(mb.log(), mb.str("after")))));
         assertIterableEquals(TList.of("after"), messages);
     }
 
     @Test
-    public void test01600BindingReadOnlyByADoubleLowerInsideNestedStagesIsUsed() {
+    public void test01600BindingReadOnlyByADoubleLowerInsideNestedStagesIsRead() {
         var mb = new TestMb();
-        var messages = messages(compileOk(modules(
-                mb.bind("x", mb.str("v")),
-                mb.bind("_", mb.stage(mb.stage(mb.lower(mb.lower(mb.scopeUse("x")))))),
-                mb.call(mb.log(), mb.str("after")))));
-        assertIterableEquals(TList.of("after"), messages);
+        var x = mb.bind("x", mb.str("v"));
+        assertEquals(
+                new BindUse(true, true, false),
+                bindUse(
+                        modules(
+                                x,
+                                mb.bind("y", mb.stage(mb.stage(mb.lower(mb.lower(mb.scopeUse("x")))))),
+                                mb.call(mb.log(), mb.str("after"))),
+                        x));
     }
 
     @Test
@@ -239,19 +279,6 @@ public final class T0270UnusedValueBindingTest {
     }
 
     @Test
-    public void test01860UnusedBindingKeepsTheBlockDrops() {
-        var mb = new TestMb();
-        var errors = errorMessages(modules(
-                mb.bind("loud", erroringCanary(mb, "loud dropped")),
-                mb.seqOf(
-                        mb.bind("_", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("loud"))),
-                        mb.bind("x", mb.num(1)),
-                        mb.call(mb.log(), mb.str("inner"))),
-                mb.call(mb.log(), mb.str("after"))));
-        assertIterableEquals(TList.of("binding \"x\" is unused", "loud dropped"), errors);
-    }
-
-    @Test
     public void test01870FailedBindKeepsTheBlockDrops() {
         var mb = new TestMb();
         var errors = errorMessages(modules(
@@ -265,13 +292,15 @@ public final class T0270UnusedValueBindingTest {
     }
 
     @Test
-    public void test01800RootBindingShadowedInsideARootLowerBodyIsUnused() {
+    public void test01800RootBindingShadowedInsideARootLowerBodyIsUnread() {
         var mb = new TestMb();
-        assertErrorContains(
-                modules(
-                        mb.bind("x", mb.str("v")),
-                        mb.bind("c", mb.lower(mb.seqOf(mb.bind("x", mb.str("w")), mb.return_(mb.scopeUse("x"))))),
-                        mb.call(mb.log(), mb.scopeUse("c"))),
-                "binding \"x\" is unused");
+        var outer = mb.bind("x", mb.str("v"));
+        var inner = mb.bind("x", mb.str("w"));
+        var modules = modules(
+                outer,
+                mb.bind("c", mb.lower(mb.seqOf(inner, mb.return_(mb.scopeUse("x"))))),
+                mb.call(mb.log(), mb.scopeUse("c")));
+        assertEquals(new BindUse(true, false, false), bindUse(modules, outer));
+        assertEquals(new BindUse(true, true, false), bindUse(modules, inner));
     }
 }

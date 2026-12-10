@@ -5,6 +5,8 @@ import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.BindSite;
+import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
@@ -300,6 +302,7 @@ public final class Helpers {
             final ReentrantLock lock = new ReentrantLock();
             Opt<CompileRes> value = Opt.none();
             TList<CompileId> deps = new TList<>();
+            TMap<BindSite, BindUse> binds = new TMap<>();
         }
 
         @Override
@@ -321,10 +324,30 @@ public final class Helpers {
                 var product = compute.get();
                 e.value = Opt.some(product.res());
                 e.deps = product.deps();
+                e.binds = product.binds();
                 return product.res();
             } finally {
                 e.lock.unlock();
             }
+        }
+
+        public TMap<BindSite, BindUse> compilesBindsMerged() {
+            var out = new TMap<BindSite, BindUse>();
+            mapLock.lock();
+            try {
+                for (var e : entries.entrySet()) {
+                    for (var bind : e.getValue().binds.entrySet()) {
+                        out.put(
+                                bind.getKey(),
+                                out.getOpt(bind.getKey())
+                                        .optUnwrapOr(BindUse.NONE)
+                                        .bindUseMerge(bind.getValue()));
+                    }
+                }
+            } finally {
+                mapLock.unlock();
+            }
+            return out;
         }
 
         @Override

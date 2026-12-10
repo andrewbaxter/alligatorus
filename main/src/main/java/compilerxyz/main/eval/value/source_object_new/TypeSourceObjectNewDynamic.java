@@ -93,7 +93,7 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
         }
 
         @Override
-        public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
             return Binding.bindingDrop(xx, loc, this);
         }
     }

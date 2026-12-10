@@ -65,7 +65,7 @@ public final class T0255DropAfterControlEndTest {
         SourceExpr drop;
         {
             var flaggedErr = mb.call(
-                    mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("err")),
+                    mb.field(mb.call(mb.typesEresult(), mb.call(mb.typesOption(), mb.typesCode())), mb.str("err")),
                     mb.tupleOf(arg(mb, "loc"), mb.str("dropped while flagged")));
             drop = mb.seqOf(
                     mb.bind(
@@ -79,7 +79,7 @@ public final class T0255DropAfterControlEndTest {
                                     mb.str(" "))),
                     mb.return_(mb.ifOf(
                             TList.of(new TestMb.Branch(mb.operatorEq(inner(mb, "flag"), one(mb)), flaggedErr)),
-                            Opt.some(mb.constEvalCode(mb.call(
+                            Opt.some(mb.constEvalDropCode(mb.call(
                                     mb.evalConstEval(),
                                     mb.recordOf(TList.of(
                                             new TestMb.RecordPair("xx", arg(mb, "xx")),

@@ -12,6 +12,7 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
 import compilerxyz.prelude.util.TSet;
 
@@ -38,6 +39,7 @@ public final class CompileImportContext {
     final TList<CompileId> dependencies = new TList<>();
     final TList<CompileId> localDependencies = new TList<>();
     final TList<Compiles.LocalMeta> localData = new TList<>();
+    final TMap<BindSite, BindUse> binds = new TMap<>();
 
     public final CompileImportContextDynamic dynamic;
 
@@ -82,6 +84,10 @@ public final class CompileImportContext {
 
     synchronized void localDependencyAdd(CompileId id) {
         localDependencies.add(id);
+    }
+
+    synchronized void bindNote(BindSite site, BindUse use) {
+        binds.put(site, binds.getOpt(site).optUnwrapOr(BindUse.NONE).bindUseMerge(use));
     }
 
     synchronized void localDataAdd(Compiles.LocalMeta meta) {

@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 public record BindingIteratorIndexed(BindingId baseSlot, BindingId indexSlot) implements Binding {
@@ -18,8 +19,8 @@ public record BindingIteratorIndexed(BindingId baseSlot, BindingId indexSlot) im
     }
 
     @Override
-    public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
-        return EResult.ok(Code.none(loc));
+    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
+        return EResult.ok(Opt.none());
     }
 
     @Override
