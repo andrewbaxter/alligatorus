@@ -302,7 +302,7 @@ public final class ServeCompiler {
                     var m = SourceModuleToModule.sourceModuleToModule(module.id(), module.module());
                     var cir = CompileModule.compileModuleId(gx, new ImportStateId(0), m, new TList<>(), spec);
                     return new Compiles.CompileProduct(
-                            cir.res(), module.local(), cir.deps(), cir.localDeps(), cir.localData(), cir.binds());
+                            cir.res(), module.local(), cir.deps(), cir.fetches(), cir.localData(), cir.binds());
                 });
             } catch (CacheDamaged e) {
                 if (!repaired.add(root)) throw e;

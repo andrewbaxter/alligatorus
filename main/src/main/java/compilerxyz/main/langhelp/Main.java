@@ -3,8 +3,10 @@ package compilerxyz.main.langhelp;
 import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactJson;
+import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
+import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
@@ -53,11 +55,18 @@ public final class Main {
     private Main() {}
 
     private static final String USAGE = """
-            usage: alligatorus [--import-credentials <file.json>] build <path.at>
-                   alligatorus [--import-credentials <file.json>] build <path.at> --dir <out>
+            usage: alligatorus [--import-credentials <file.json>] build <path.at> [--dir <out>] [--universe <name>]
                    alligatorus [--import-credentials <file.json>] run <path.at> [args...]
-                   alligatorus [--import-credentials <file.json>] test [--jobs <n>] [<file.att or dir>...]
+                   alligatorus [--import-credentials <file.json>] test [--jobs <n>] [--universe <name>]
+                                   [<file.att or dir>...]
+                   alligatorus clean --universe <name> <dir>...
                    alligatorus [--import-credentials <file.json>] serve
+
+            --universe <name> records the roots the run compiles as the newest generation of the universe <name>.
+            clean reports, for the modules under <dir>..., the let bindings no evaluation of the universe reads
+            (and whose type has no drop), the let bindings no evaluation reaches, and the modules no root of the
+            universe reaches (exit 1 when it reports anything); then it deletes the cached compiles and fetched
+            sources that no universe's newest generation and no running process uses.
 
             --import-credentials names a JSON object {scope: "local" | [paths...], values: {name: string...}};
             local modules inside the scope read the values as the record returned by import_credentials ().""";
@@ -200,8 +209,12 @@ public final class Main {
         if (args.length >= 1 && args[0].equals("test")) {
             var jobs = Runtime.getRuntime().availableProcessors();
             var roots = new TList<Path>();
+            Opt<String> universe = Opt.none();
             for (int i = 1; i < args.length; i++) {
-                if (args[i].equals("--jobs") && i + 1 < args.length) {
+                if (args[i].equals("--universe") && i + 1 < args.length && CacheReal.universeNameValid(args[i + 1])) {
+                    universe = Opt.some(args[i + 1]);
+                    i++;
+                } else if (args[i].equals("--jobs") && i + 1 < args.length) {
                     try {
                         jobs = Integer.parseInt(args[i + 1]);
                     } catch (NumberFormatException e) {
@@ -409,6 +422,7 @@ public final class Main {
                         for (var name : spec.exclusive()) locks.computeIfAbsentT(name, k -> new Semaphore(1));
                     }
                     var started = System.nanoTime();
+                    var universeRun = universe.optMap(cache::universeBegin);
                     var pool = Executors.newFixedThreadPool(jobs);
                     try {
                         var completion = new ExecutorCompletionService<SuiteOutcome>(pool);
@@ -421,7 +435,8 @@ public final class Main {
                                 } catch (IOException e) {
                                     throw new RuntimeException("test: cannot create a work directory", e);
                                 }
-                                var compiled = compileRoot(cache, spec.module().toString(), importCredentials);
+                                var compiled =
+                                        compileRoot(cache, spec.module().toString(), importCredentials, universeRun);
                                 Opt<String> failure = switch (spec.mode()) {
                                     case SuiteSpec.SuiteMode.BuildFail suiteMode ->
                                         switch (compiled) {
@@ -635,6 +650,7 @@ public final class Main {
                             System.out.flush();
                             outcomes.add(outcome);
                         }
+                        if (universeRun.optIsSome()) cache.universeComplete(universeRun.optUnwrap());
                     } finally {
                         pool.shutdown();
                     }
@@ -661,6 +677,32 @@ public final class Main {
             }
             System.exit(status);
         }
+        if (args.length >= 1 && args[0].equals("clean")) {
+            if (args.length < 4 || !args[1].equals("--universe") || !CacheReal.universeNameValid(args[2])) {
+                System.err.println(USAGE);
+                System.exit(2);
+                return;
+            }
+            var dirs = new TList<Path>();
+            for (int i = 3; i < args.length; i++) dirs.add(Path.of(args[i]));
+            int status;
+            try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
+                switch (UniverseClean.universeClean(cache, args[2], dirs)) {
+                    case Result.Err<UniverseClean.Cleaned, String> result -> {
+                        System.err.println("clean: " + result.error());
+                        status = 2;
+                    }
+                    case Result.Ok<UniverseClean.Cleaned, String> result -> {
+                        for (var finding : result.value().findings()) System.out.println(finding.findingLine());
+                        System.err.println(
+                                "clean: deleted " + result.value().collected().compiles() + " compiles and "
+                                        + result.value().collected().fetches() + " fetched sources");
+                        status = result.value().findings().isEmpty() ? 0 : 1;
+                    }
+                }
+            }
+            System.exit(status);
+        }
         if (args.length < 2) {
             System.err.println(USAGE);
             System.exit(2);
@@ -670,20 +712,29 @@ public final class Main {
         var rest = Arrays.copyOfRange(args, 2, args.length);
         switch (command) {
             case "build" -> {
-                Opt<Path> dirOut;
-                if (rest.length == 0) {
-                    dirOut = Opt.none();
-                } else if (rest.length == 2 && rest[0].equals("--dir")) {
-                    dirOut = Opt.some(Path.of(rest[1]));
-                } else {
-                    System.err.println(USAGE);
-                    System.exit(2);
-                    return;
+                Opt<Path> dirOut = Opt.none();
+                Opt<String> universe = Opt.none();
+                for (int i = 0; i < rest.length; i += 2) {
+                    if (i + 1 < rest.length && rest[i].equals("--dir") && dirOut.optIsNone()) {
+                        dirOut = Opt.some(Path.of(rest[i + 1]));
+                    } else if (i + 1 < rest.length
+                            && rest[i].equals("--universe")
+                            && universe.optIsNone()
+                            && CacheReal.universeNameValid(rest[i + 1])) {
+                        universe = Opt.some(rest[i + 1]);
+                    } else {
+                        System.err.println(USAGE);
+                        System.exit(2);
+                        return;
+                    }
                 }
                 Result<Opt<Artifact>, TList<MainError>> built;
                 var out = new StringWriter();
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
-                    built = switch (compileRoot(cache, path, importCredentials)) {
+                    var universeRun = universe.optMap(cache::universeBegin);
+                    var compiled = compileRoot(cache, path, importCredentials, universeRun);
+                    if (universeRun.optIsSome()) cache.universeComplete(universeRun.optUnwrap());
+                    built = switch (compiled) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
                             var artifact = result.value().artifact();
@@ -745,7 +796,7 @@ public final class Main {
             case "run" -> {
                 Result<App, TList<MainError>> app;
                 try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
-                    app = switch (compileRoot(cache, path, importCredentials)) {
+                    app = switch (compileRoot(cache, path, importCredentials, Opt.none())) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
                             if (result.value().artifact().optIsNone()) {
@@ -823,18 +874,18 @@ public final class Main {
     }
 
     static Result<Compile.CompileResult, TList<MainError>> compileRoot(
-            CacheReal cache, String path, ImportCredentials importCredentials) {
+            CacheReal cache, String path, ImportCredentials importCredentials, Opt<CacheReal.UniverseRun> universeRun) {
         try {
-            return compileRootOnce(cache, path, importCredentials);
+            return compileRootOnce(cache, path, importCredentials, universeRun);
         } catch (CacheDamaged e) {
             System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
             cache.cacheClear();
-            return compileRootOnce(cache, path, importCredentials);
+            return compileRootOnce(cache, path, importCredentials, universeRun);
         }
     }
 
     private static Result<Compile.CompileResult, TList<MainError>> compileRootOnce(
-            CacheReal cache, String path, ImportCredentials importCredentials) {
+            CacheReal cache, String path, ImportCredentials importCredentials, Opt<CacheReal.UniverseRun> universeRun) {
         var gx = GlobalContext.newContext(cache, cache, cache, cache, importCredentials);
         var entry = new SourceSpecAbsolute.Local(path);
         Sources.SourceResolved.Module module;
@@ -850,6 +901,9 @@ public final class Main {
                     }
                 }
             }
+        }
+        if (universeRun.optIsSome()) {
+            cache.universeRoot(universeRun.optUnwrap(), new CompileId(new ImportStateId(0), module.id()));
         }
         return switch (Compile.compile(gx, entry, module)) {
             case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> Result.ok(result.value());

@@ -27,6 +27,7 @@ import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
+import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -41,7 +42,7 @@ public final class CompileModule {
     public record CompileModuleResult(
             CompileRes res,
             TList<CompileId> deps,
-            TList<CompileId> localDeps,
+            TList<RemoteOrigin> fetches,
             TList<Compiles.LocalMeta> localData,
             TMap<BindSite, BindUse> binds) {}
 
@@ -278,7 +279,7 @@ public final class CompileModule {
                                     cix.local(),
                                     new CompileResResult.Err(evalOutcome.errors())),
                             cix.dependencies,
-                            cix.localDependencies,
+                            cix.fetches,
                             cix.localData,
                             cix.binds);
                 }
@@ -299,7 +300,7 @@ public final class CompileModule {
                                             cix.local(),
                                             new CompileResResult.Ok(Opt.none())),
                                     cix.dependencies,
-                                    cix.localDependencies,
+                                    cix.fetches,
                                     cix.localData,
                                     cix.binds);
                         }
@@ -316,7 +317,7 @@ public final class CompileModule {
                                                 cix.local(),
                                                 new CompileResResult.Err(resultVariant.failedErrors())),
                                         cix.dependencies,
-                                        cix.localDependencies,
+                                        cix.fetches,
                                         cix.localData,
                                         cix.binds);
                             }
@@ -329,7 +330,7 @@ public final class CompileModule {
                                         cix.local(),
                                         new CompileResResult.Ok(Opt.some(artifact))),
                                 cix.dependencies,
-                                cix.localDependencies,
+                                cix.fetches,
                                 cix.localData,
                                 cix.binds);
                     }
@@ -344,7 +345,7 @@ public final class CompileModule {
                                                 rootLoc,
                                                 TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
                                 cix.dependencies,
-                                cix.localDependencies,
+                                cix.fetches,
                                 cix.localData,
                                 cix.binds);
                     }

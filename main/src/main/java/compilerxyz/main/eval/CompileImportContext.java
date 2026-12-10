@@ -8,6 +8,7 @@ import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
+import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
@@ -39,6 +40,7 @@ public final class CompileImportContext {
     final TList<CompileId> dependencies = new TList<>();
     final TList<CompileId> localDependencies = new TList<>();
     final TList<Compiles.LocalMeta> localData = new TList<>();
+    final TList<RemoteOrigin> fetches = new TList<>();
     final TMap<BindSite, BindUse> binds = new TMap<>();
 
     public final CompileImportContextDynamic dynamic;
@@ -88,6 +90,14 @@ public final class CompileImportContext {
 
     synchronized void bindNote(BindSite site, BindUse use) {
         binds.put(site, binds.getOpt(site).optUnwrapOr(BindUse.NONE).bindUseMerge(use));
+    }
+
+    synchronized void fetchNote(SourceSpecAbsolute spec) {
+        switch (spec) {
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> {}
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> fetches.add(sourceSpecAbsolute.origin());
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
+        }
     }
 
     synchronized void localDataAdd(Compiles.LocalMeta meta) {

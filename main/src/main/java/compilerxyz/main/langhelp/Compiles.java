@@ -5,6 +5,7 @@ import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -22,7 +23,7 @@ public interface Compiles {
             CompileRes res,
             Opt<LocalMeta> local,
             TList<CompileId> deps,
-            TList<CompileId> localDeps,
+            TList<RemoteOrigin> fetches,
             TList<LocalMeta> localData,
             TMap<BindSite, BindUse> binds) {}
 

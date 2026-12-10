@@ -32,6 +32,7 @@ public final class ImportRun {
         var ix = xx.vx.ix;
         var gx = ix.gx;
         var abs = request.spec();
+        ix.fetchNote(abs);
         var resolvedRes = gx.sources.sourcesGet(request);
         Result.Ok<Sources.SourceResolved, String> resolvedResOk;
         switch (resolvedRes) {
@@ -58,12 +59,7 @@ public final class ImportRun {
                             SourceModuleToModule.sourceModuleToModule(sourceResolved.id(), sourceResolved.module());
                     var cir = CompileModule.compileModuleId(gx, importState, module, newPath, abs);
                     return new Compiles.CompileProduct(
-                            cir.res(),
-                            sourceResolved.local(),
-                            cir.deps(),
-                            cir.localDeps(),
-                            cir.localData(),
-                            cir.binds());
+                            cir.res(), sourceResolved.local(), cir.deps(), cir.fetches(), cir.localData(), cir.binds());
                 });
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }

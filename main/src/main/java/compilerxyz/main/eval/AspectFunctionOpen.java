@@ -27,6 +27,7 @@ public final class AspectFunctionOpen implements AspectFunction {
         var request = requestOpt.optUnwrap();
         var ix = xx.vx.ix;
         var abs = request.spec();
+        ix.fetchNote(abs);
         FileHandle handle;
         switch (ix.gx.sources.sourcesGetData(request)) {
             case Result.Ok<Sources.SourceData, String> result -> {
