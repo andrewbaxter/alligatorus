@@ -17,6 +17,7 @@ import compilerxyz.main.eval.value.ConstHost;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenValue;
@@ -53,6 +54,9 @@ public record TypeExprConst() implements Aspect, Type {
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(AspectArtifactExpr.INSTANCE);
+        }
+        if (key.equals(GenAspectDiscard.AspectId)) {
+            return Opt.some(AspectDiscardExpr.INSTANCE);
         }
         if (key.equals(GenAspectPostDeserialize.AspectId)) {
             return Opt.some(PostDeserializeIdentity.INSTANCE);

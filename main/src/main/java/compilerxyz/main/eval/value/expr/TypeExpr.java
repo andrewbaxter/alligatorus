@@ -28,6 +28,7 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -150,6 +151,9 @@ public record TypeExpr() implements Aspect, Type, Value {
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(AspectArtifactExpr.INSTANCE);
+        }
+        if (key.equals(GenAspectDiscard.AspectId)) {
+            return Opt.some(AspectDiscardExpr.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);

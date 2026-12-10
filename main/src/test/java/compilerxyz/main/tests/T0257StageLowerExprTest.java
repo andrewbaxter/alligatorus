@@ -15,7 +15,7 @@ public final class T0257StageLowerExprTest {
         return e.mb.as(e.n(0.), e.mb.typesInt());
     }
 
-    private static TMap<String, SourceModule> modules(TestMbShorthand e, TList<SourceExpr> extra) {
+    static TMap<String, SourceModule> modules(TestMbShorthand e, TList<SourceExpr> extra, SourceExpr result) {
         var mb = e.mb;
         var body = new TList<SourceExpr>();
         body.add(e.let(
@@ -29,7 +29,7 @@ public final class T0257StageLowerExprTest {
                                 e.p("exprs", e.v("xs")),
                                 e.p("return_stop", e.b(true))))));
         body.addAll(extra);
-        body.add(e.ret(e.v("x")));
+        body.add(e.ret(result));
         var defineF = e.lower(e.seq(
                 e.let("d", e.define()),
                 e.let("fb", e.defFunc(e.v("d"), "f")),
@@ -56,14 +56,14 @@ public final class T0257StageLowerExprTest {
         var e = new TestMbShorthand();
         var mb = e.mb;
         var messages = messages(compileOk(modules(
-                e, TList.of(e.let("_", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))))));
+                e, TList.of(e.let("_", mb.as(e.stage(e.lower(e.v("x"))), mb.typesExpr()))), e.v("x"))));
         assertIterableEquals(TList.of("hit"), messages);
     }
 
     @Test
     public void test00100RuntimeExprAsStagedBodyDirectly() {
         var e = new TestMbShorthand();
-        var messages = messages(compileOk(modules(e, TList.of())));
+        var messages = messages(compileOk(modules(e, TList.of(), e.v("x"))));
         assertIterableEquals(TList.of("hit"), messages);
     }
 }

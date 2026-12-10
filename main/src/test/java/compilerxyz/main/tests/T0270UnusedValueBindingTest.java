@@ -73,21 +73,40 @@ public final class T0270UnusedValueBindingTest {
     }
 
     @Test
-    public void test00000IntLiteralStatementIsUnused() {
+    public void test00000IntLiteralStatementIsFine() {
         var mb = new TestMb();
-        assertErrorContains(modules(mb.num(1), mb.call(mb.log(), mb.str("after"))), "is unused");
+        var messages = messages(compileOk(modules(mb.num(1), mb.call(mb.log(), mb.str("after")))));
+        assertIterableEquals(TList.of("after"), messages);
     }
 
     @Test
-    public void test00100ExprValueStatementIsUnused() {
+    public void test00100ConstExprStatementIsAnError() {
         var mb = new TestMb();
-        assertErrorContains(modules(mb.stage(mb.str("a")), mb.call(mb.log(), mb.str("after"))), "is unused");
+        assertErrorContains(modules(mb.stage(mb.str("a")), mb.call(mb.log(), mb.str("after"))), "An expr is discarded");
     }
 
     @Test
-    public void test00150LoweredStageStatementIsUnused() {
-        var mb = new TestMb();
-        assertErrorContains(modules(mb.lower(mb.stage(mb.str("a"))), mb.call(mb.log(), mb.str("after"))), "is unused");
+    public void test00150RunTimeStageStatementIsAnError() {
+        var e = new TestMbShorthand();
+        assertErrorContains(
+                T0257StageLowerExprTest.modules(e, TList.of(e.stage(e.lower(e.v("x")))), e.v("x")),
+                "An expr is discarded");
+    }
+
+    @Test
+    public void test00160RunTimeExprLoweredAsAStatementIsAnError() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        assertErrorContains(
+                T0257StageLowerExprTest.modules(
+                        e,
+                        TList.of(e.let(
+                                "z",
+                                mb.as(
+                                        e.stage(mb.seq(TList.of(e.lower(e.v("x")), e.call(mb.log(), e.dstr("after"))))),
+                                        mb.typesExpr()))),
+                        e.v("z")),
+                "An expr is discarded");
     }
 
     @Test
@@ -213,10 +232,10 @@ public final class T0270UnusedValueBindingTest {
                 mb.bind("loud", erroringCanary(mb, "loud dropped")),
                 mb.seqOf(
                         mb.bind("_", mb.as(mb.as(mb.str("X"), mb.typesString()), mb.scopeUse("loud"))),
-                        mb.num(1),
+                        mb.call(mb.field(mb.call(mb.typesEresult(), mb.typesString()), mb.str("ok")), mb.str("x")),
                         mb.call(mb.log(), mb.str("inner"))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertIterableEquals(TList.of("value of double is unused", "loud dropped"), errors);
+        assertIterableEquals(TList.of("An eresult is discarded: match it (ok, errs, mixed)", "loud dropped"), errors);
     }
 
     @Test

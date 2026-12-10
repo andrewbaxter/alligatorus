@@ -217,18 +217,12 @@ public final class T0032InterfaceMethodArgsTest {
         return Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
     }
 
-    private static final String METHOD_REF_UNUSED = "value of interface method call is unused";
-
     @Test
     public void test00500BuiltinInterfaceMethodRefResolvesToAValue() {
         switch (builtinInterfaceMethodRef("call")) {
             case Result.Ok<Compile.CompileResult, ?> result ->
-                throw new AssertionError("expected the unused-value error");
-            case Result.Err<Compile.CompileResult, ?> result -> {
-                assertTrue(
-                        result.error().toString().contains(METHOD_REF_UNUSED),
-                        result.error().toString());
-            }
+                assertEquals(1, result.value().logs().size());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
         }
     }
 
@@ -236,11 +230,7 @@ public final class T0032InterfaceMethodArgsTest {
     public void test00510BuiltinInterfaceUnknownMethodIsAnError() {
         switch (builtinInterfaceMethodRef("nope")) {
             case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, ?> result -> {
-                assertTrue(
-                        !result.error().toString().contains(METHOD_REF_UNUSED),
-                        result.error().toString());
-            }
+            case Result.Err<Compile.CompileResult, ?> result -> {}
         }
     }
 
