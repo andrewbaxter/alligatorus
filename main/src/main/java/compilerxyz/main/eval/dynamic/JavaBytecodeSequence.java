@@ -250,13 +250,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     int lo = Math.max(range.start(), starts.get(k));
                     int hi = Math.min(range.end(), k + 1 < starts.size() ? starts.get(k + 1) : n);
                     if (!layout.hasLiveCode(lo, hi)) continue;
-                    var key = range.item().handler();
-                    entry(layout, key);
-                    if (!excFields.containsKey(key)) {
-                        var params = mapGet(layout.landParams, key, "handler landing");
-                        excFields.put(
-                                key, frameSlot(params.size() == 1 ? params.get(0).desc : JvmConstants.DESC_OBJECT));
-                    }
+                    entry(layout, range.item().handler());
                 }
             }
             for (var e : layout.infos.entrySet()) {
@@ -292,6 +286,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             if (entries.containsKey(key)) return;
             entries.put(key, entryChunk.size());
             entryChunk.add(itemChunk[mapGet(layout.landIndex, key, "landing")]);
+            if (layout.handlerKeys.containsKey(key)) {
+                excFields.put(key, frameSlot(exceptionDesc(mapGet(layout.landParams, key, "handler landing"))));
+            }
         }
 
         private FrameSlot slot(BindingId key, JavaDataDescriptor desc) {
@@ -1434,17 +1431,20 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         throw new IllegalStateException(
                                 "jump argument count does not match the landing parameters\n" + listing(flat, i));
                     }
+                    boolean leaves = part.optIsSome()
+                            && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk;
                     for (int k = params.size() - 1; k >= 0; k--) {
                         var p = params.get(k);
-                        var field = regField(part, p);
+                        var field = leaves && handlerKeys.containsKey(key)
+                                ? Opt.some(mapGet(part.optUnwrap().plan().excFields, key, "exception field"))
+                                : regField(part, p);
                         if (field.optIsSome()) {
                             frameStoreInto(node, field.optUnwrap(), p.desc);
                         } else {
                             node.instructions.add(new VarInsnNode(p.desc.storeOpcode(), paramSlot.apply(p)));
                         }
                     }
-                    if (part.optIsSome()
-                            && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk) {
+                    if (leaves) {
                         node.instructions.add(intConst(mapGet(part.optUnwrap().plan().entries, key, "entry")));
                         node.instructions.add(new InsnNode(IRETURN));
                     } else {
