@@ -230,7 +230,8 @@ public final class Helpers {
     }
 
     public static GlobalContext newGxReal(CacheReal cache) {
-        return GlobalContext.newContext(cache, cache, cache, cache, emptyImportCredentials());
+        var session = cache.cacheSession();
+        return GlobalContext.newContext(session, cache, session, cache, emptyImportCredentials());
     }
 
     public static GxAndArtifacts newGxWithArtifacts(TMap<String, SourceModule> modules) {

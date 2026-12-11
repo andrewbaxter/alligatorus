@@ -85,16 +85,18 @@ public final class UniverseClean {
                     continue;
                 }
                 SourceModule module;
-                switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Local(path)))) {
-                    case Result.Ok<Sources.SourceResolved, String> result -> {
-                        switch (result.value()) {
-                            case Sources.SourceResolved.Module sourceResolved -> module = sourceResolved.module();
-                            case Sources.SourceResolved.Bundle sourceResolved ->
-                                throw new IllegalStateException("module file resolved to a bundle: " + path);
+                try (var session = cache.cacheSession()) {
+                    switch (session.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Local(path)))) {
+                        case Result.Ok<Sources.SourceResolved, String> result -> {
+                            switch (result.value()) {
+                                case Sources.SourceResolved.Module sourceResolved -> module = sourceResolved.module();
+                                case Sources.SourceResolved.Bundle sourceResolved ->
+                                    throw new IllegalStateException("module file resolved to a bundle: " + path);
+                            }
                         }
-                    }
-                    case Result.Err<Sources.SourceResolved, String> result -> {
-                        return Result.err(result.error());
+                        case Result.Err<Sources.SourceResolved, String> result -> {
+                            return Result.err(result.error());
+                        }
                     }
                 }
                 var binds = new TList<SourceExpr>();

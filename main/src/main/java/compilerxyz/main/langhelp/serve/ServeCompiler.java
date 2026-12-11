@@ -16,6 +16,7 @@ import compilerxyz.main.langhelp.ImportCredentials;
 import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.cache.CacheSession;
 import compilerxyz.main.langserver.AnnounceCompiled;
 import compilerxyz.main.langserver.AnnounceDirty;
 import compilerxyz.main.langserver.AnnounceRemoved;
@@ -53,6 +54,7 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -75,7 +77,8 @@ public final class ServeCompiler {
 
     private final Path dir;
     private final CacheReal cache;
-    private final GlobalContext gx;
+    private final ImportCredentials importCredentials;
+    private final TMap<Path, CacheSession> sessions = new TMap<>();
     private final ServeWatcher watcher;
     private final ServeProtocol protocol;
     private final LinkedBlockingQueue<Job> jobs = new LinkedBlockingQueue<>();
@@ -92,7 +95,7 @@ public final class ServeCompiler {
             ImportCredentials importCredentials) {
         this.dir = dir;
         this.cache = cache;
-        this.gx = GlobalContext.newContext(cache, cache, cache, cache, importCredentials);
+        this.importCredentials = importCredentials;
         this.watcher = watcher;
         this.protocol = protocol;
     }
@@ -112,6 +115,8 @@ public final class ServeCompiler {
             }
             switch (job) {
                 case Job.Stop jobVariant -> {
+                    for (var entry : sessions.entrySet()) entry.getValue().close();
+                    sessions.clear();
                     return;
                 }
                 case Job.Changes jobVariant -> {
@@ -145,6 +150,7 @@ public final class ServeCompiler {
                                 next.add(dir.resolve(root).normalize());
                             for (var root : roots) {
                                 if (next.contains(root)) continue;
+                                rootSessionClose(root);
                                 dirty.remove(root);
                                 queued.remove(root);
                                 protocol.protocolWrite(new ServerMessageEv(new AnnounceRemoved(root.toString())));
@@ -248,6 +254,7 @@ public final class ServeCompiler {
         for (var p : paths) {
             if (!roots.contains(p)) continue;
             if (p.equals(path) && deleted) {
+                rootSessionClose(p);
                 dirty.remove(p);
                 queued.remove(p);
                 protocol.protocolWrite(new ServerMessageEv(new AnnounceRemoved(p.toString())));
@@ -274,9 +281,12 @@ public final class ServeCompiler {
             var root = wave.get(rootIndex);
             if (!Files.isRegularFile(root)) continue;
             var spec = new SourceSpecAbsolute.Local(root.toString());
+            var session = cache.cacheSession();
             Sources.SourceResolved.Module module;
-            switch (cache.sourcesGet(ImportRequest.plain(spec))) {
+            switch (session.sourcesGet(ImportRequest.plain(spec))) {
                 case Result.Err<Sources.SourceResolved, String> result -> {
+                    session.close();
+                    rootSessionClose(root);
                     var now = System.currentTimeMillis();
                     var error = new CompileError(
                             new Location(Optional.empty(), new SourceLocal(root.toString())),
@@ -297,14 +307,16 @@ public final class ServeCompiler {
                 }
             }
             var rootId = new CompileId(new ImportStateId(0), module.id());
+            var gx = GlobalContext.newContext(session, cache, session, cache, importCredentials);
             try {
-                cache.compilesGetOrCompute(rootId, spec, () -> {
+                session.compilesGetOrCompute(rootId, spec, () -> {
                     var m = SourceModuleToModule.sourceModuleToModule(module.id(), module.module());
                     var cir = CompileModule.compileModuleId(gx, new ImportStateId(0), m, new TList<>(), spec);
                     return new Compiles.CompileProduct(
                             cir.res(), module.local(), cir.deps(), cir.fetches(), cir.localData(), cir.binds());
                 });
             } catch (CacheDamaged e) {
+                session.close();
                 if (!repaired.add(root)) throw e;
                 System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
                 cache.cacheClear();
@@ -324,10 +336,19 @@ public final class ServeCompiler {
                 protocol.protocolWrite(new ServerMessageEv(new AnnounceCompiled(compiled)));
                 out.add(compiled);
             }
+            rootSessionClose(root);
+            sessions.put(root, session);
         }
         for (var p : dirty) protocol.protocolWrite(new ServerMessageEv(new AnnounceSettled(p.toString())));
         dirty.clear();
         return out;
+    }
+
+    private void rootSessionClose(Path root) {
+        var prior = sessions.getOpt(root);
+        if (prior.optIsNone()) return;
+        sessions.remove(root);
+        prior.optUnwrap().close();
     }
 
     private Compiled compiled(CompileId unit, CompileRes res) {

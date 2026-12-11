@@ -68,7 +68,7 @@ maven.buildMavenPackage rec {
     "dependency:copy-dependencies"
     "-DincludeScope=runtime"
   ];
-  mvnHash = "sha256-opS22PNssKv+QF226/5SGK6qn6iI9ChtNtiVqSAtcEg=";
+  mvnHash = "sha256-lRHj+vwRzKLoCl8JIvqvhz68buxV46hLOzGt7YneT2M=";
   doCheck = false;
 
   installPhase = ''

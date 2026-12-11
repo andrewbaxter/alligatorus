@@ -2,9 +2,7 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
-import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -98,18 +96,9 @@ public final class T0071TryInForeachTest {
             }
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
-            var sourceId = switch (cache.sourcesGet(ImportRequest.plain(
-                    new SourceSpecAbsolute.Local(src.resolve("main.at").toString())))) {
-                case Result.Ok<Sources.SourceResolved, String> result ->
-                    switch (result.value()) {
-                        case Sources.SourceResolved.Module sourceResolved ->
-                            sourceResolved.id().value();
-                        case Sources.SourceResolved.Bundle sourceResolved ->
-                            throw new AssertionError("main.at is a bundle");
-                    };
-                case Result.Err<Sources.SourceResolved, String> result ->
-                    throw new AssertionError("main.at does not resolve: " + result.error());
-            };
+            var sourceId = cache.sourcesIdFor(
+                            new SourceSpecAbsolute.Local(src.resolve("main.at").toString()))
+                    .value();
             assertIterableEquals(
                     TList.of("ok 1", "[" + sourceId + ":" + locExpr.id().value() + "] boom"), messages);
         }

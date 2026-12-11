@@ -1,7 +1,5 @@
 package compilerxyz.main.langhelp.cache;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.luben.zstd.ZstdInputStream;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactBody;
@@ -21,7 +19,8 @@ import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.ImportStates;
-import compilerxyz.main.langhelp.Sources;
+import compilerxyz.main.langhelp.Sources.SourceData;
+import compilerxyz.main.langhelp.Sources.SourceResolved;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueNumberInt;
@@ -75,7 +74,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
-public final class CacheReal implements Sources, Artifacts, Compiles, ImportStates, AutoCloseable {
+public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     private static final int SCHEMA_VERSION = 146;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
@@ -101,8 +100,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
 
     private final TMap<String, SourceSlot> sourceMem = new TMap<>();
     private final ReentrantLock sourceMapLock = new ReentrantLock();
-    private final Cache<ArtifactIdSource, String> artifactCache =
-            Caffeine.newBuilder().softValues().build();
     private final TMap<CompileId, TMap<ArtifactIdSource, String>> pendingArtifacts = new TMap<>();
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
@@ -112,11 +109,14 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         T transactionRun() throws SQLException, IOException;
     }
 
-    private static final class CompileSlot {
+    static final class CompileSlot {
         final ReentrantLock lock = new ReentrantLock();
         Opt<CompileRes> value = Opt.none();
         TList<CompileId> deps = new TList<>();
         volatile Opt<Long> generation = Opt.none();
+        int holders;
+        boolean detached;
+        final TMap<ArtifactIdSource, String> artifacts = new TMap<>();
     }
 
     private record StoredCompile(long generation, CompileRes res) {}
@@ -168,9 +168,11 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    private static final class SourceSlot {
+    static final class SourceSlot {
         final Memo<SourceResolved.Module> module = new Memo<>();
         final Memo<RemoteContent> remote = new Memo<>();
+        int holders;
+        boolean detached;
     }
 
     private sealed interface RemoteContent {
@@ -376,18 +378,19 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             sourceMapLock.lock();
             try {
                 remoteBundlesClose();
+                for (var entry : sourceMem.entrySet()) entry.getValue().detached = true;
                 sourceMem.clear();
             } finally {
                 sourceMapLock.unlock();
             }
             compileMapLock.lock();
             try {
+                for (var entry : compileMem.entrySet()) entry.getValue().detached = true;
                 compileMem.clear();
             } finally {
                 compileMapLock.unlock();
             }
             pendingArtifacts.clear();
-            artifactCache.invalidateAll();
             synchronized (dbLock) {
                 try {
                     transactionLocked(() -> {
@@ -764,32 +767,76 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    private SourceSlot sourceSlot(String specKey) {
+    public CacheSession cacheSession() {
+        return new CacheSession(this);
+    }
+
+    void cacheSessionClose(CacheSession session) {
+        compileMapLock.lock();
+        try {
+            for (var entry : session.compiles.entrySet()) compileSlotRelease(entry.getKey(), entry.getValue());
+            session.compiles.clear();
+        } finally {
+            compileMapLock.unlock();
+        }
         sourceMapLock.lock();
         try {
-            return sourceMem.computeIfAbsentT(specKey, k -> new SourceSlot());
+            for (var entry : session.sources.entrySet()) sourceSlotRelease(entry.getKey(), entry.getValue());
+            session.sources.clear();
+        } finally {
+            sourceMapLock.unlock();
+        }
+    }
+
+    private void compileSlotRelease(CompileId id, CompileSlot slot) {
+        slot.holders--;
+        if (slot.holders > 0 || slot.detached) return;
+        compileMem.remove(id);
+        slot.detached = true;
+    }
+
+    private void sourceSlotRelease(String specKey, SourceSlot slot) {
+        slot.holders--;
+        if (slot.holders > 0 || slot.detached) return;
+        sourceMem.remove(specKey);
+        slot.detached = true;
+        remoteBundleClose(slot);
+    }
+
+    private SourceSlot sourceSlot(CacheSession session, String specKey) {
+        sourceMapLock.lock();
+        try {
+            var held = session.sources.getOpt(specKey);
+            if (held.optIsSome() && !held.optUnwrap().detached) return held.optUnwrap();
+            var slot = sourceMem.computeIfAbsentT(specKey, k -> new SourceSlot());
+            slot.holders++;
+            session.sources.put(specKey, slot);
+            if (held.optIsSome()) sourceSlotRelease(specKey, held.optUnwrap());
+            return slot;
         } finally {
             sourceMapLock.unlock();
         }
     }
 
     private Result<SourceResolved.Module, String> sourceShared(
-            String specKey, long version, Supplier<Result<SourceResolved.Module, String>> parse) {
-        return sourceSlot(specKey).module.memoGet(version, parse);
+            CacheSession session, String specKey, long version, Supplier<Result<SourceResolved.Module, String>> parse) {
+        return sourceSlot(session, specKey).module.memoGet(version, parse);
     }
 
     private void remoteBundlesClose() {
-        for (var entry : sourceMem.entrySet()) {
-            var content = entry.getValue().remote.memoPeek();
-            if (content.optIsNone()) continue;
-            switch (content.optUnwrap()) {
-                case RemoteContent.Blob remoteContent -> {}
-                case RemoteContent.Bundle remoteContent -> {
-                    try {
-                        remoteContent.zip().close();
-                    } catch (IOException e) {
-                        throw new RuntimeException("CacheReal.remoteBundlesClose " + remoteContent.file(), e);
-                    }
+        for (var entry : sourceMem.entrySet()) remoteBundleClose(entry.getValue());
+    }
+
+    private static void remoteBundleClose(SourceSlot slot) {
+        var content = slot.remote.memoPeek();
+        if (content.optIsNone()) return;
+        switch (content.optUnwrap()) {
+            case RemoteContent.Blob remoteContent -> {}
+            case RemoteContent.Bundle remoteContent -> {
+                try {
+                    remoteContent.zip().close();
+                } catch (IOException e) {
+                    throw new RuntimeException("CacheReal.remoteBundleClose " + remoteContent.file(), e);
                 }
             }
         }
@@ -809,8 +856,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         };
     }
 
-    @Override
-    public Result<SourceResolved, String> sourcesGet(ImportRequest request) {
+    Result<SourceResolved, String> sourcesGet(CacheSession session, ImportRequest request) {
         var rejected = ImportRequest.headersRejected(request);
         if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
         var spec = request.spec();
@@ -837,7 +883,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                             "failed to read local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
                 }
                 var specKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(specKey, mtime, () -> {
+                return widen(sourceShared(session, specKey, mtime, () -> {
                     byte[] raw;
                     try {
                         raw = Files.readAllBytes(file);
@@ -859,7 +905,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             }
             case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
                 RemoteContent content;
-                switch (remoteContent(sourceSpecAbsolute.origin(), request.headers())) {
+                switch (remoteContent(session, sourceSpecAbsolute.origin(), request.headers())) {
                     case Result.Ok<RemoteContent, String> result -> content = result.value();
                     case Result.Err<RemoteContent, String> result -> {
                         return Result.err(result.error());
@@ -876,7 +922,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                         sourceSpecAbsolute.origin().remoteOriginDesc()));
                             }
                             var specKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
-                            return widen(sourceShared(specKey, 0L, () -> {
+                            return widen(sourceShared(session, specKey, 0L, () -> {
                                 SourceModule module;
                                 try {
                                     module = SourceModuleCodec.deserialize(moduleText(remoteContent.bytes()));
@@ -913,7 +959,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                             sourceSpecAbsolute.origin().remoteOriginDesc() + " " + sourceSpecAbsolute.subpath()));
                 }
                 var entryKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(entryKey, 0L, () -> {
+                return widen(sourceShared(session, entryKey, 0L, () -> {
                     byte[] entryBytes;
                     switch (bundleEntryBytes(bundle, entry)) {
                         case Result.Ok<byte[], String> result -> entryBytes = result.value();
@@ -942,7 +988,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         return desc + " is neither a module nor a bundle; use open for file bytes";
     }
 
-    private Result<RemoteContent, String> remoteContent(RemoteOrigin origin, TOrderedMap<String, String> headers) {
+    private Result<RemoteContent, String> remoteContent(
+            CacheSession session, RemoteOrigin origin, TOrderedMap<String, String> headers) {
         synchronized (dbLock) {
             if (runFetchesNoted.add(origin.remoteOriginKey())) {
                 try (var ps =
@@ -955,7 +1002,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 }
             }
         }
-        return sourceSlot(new SourceSpecAbsolute.Remote(origin, "").sourceSpecAbsoluteSpecKey())
+        return sourceSlot(session, new SourceSpecAbsolute.Remote(origin, "").sourceSpecAbsoluteSpecKey())
                 .remote
                 .memoGet(0L, () -> {
                     var file = remoteDir.resolve(remoteFileName(origin.remoteOriginKey()));
@@ -1147,8 +1194,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    @Override
-    public Result<SourceData, String> sourcesGetData(ImportRequest request) {
+    Result<SourceData, String> sourcesGetData(CacheSession session, ImportRequest request) {
         var rejected = ImportRequest.headersRejected(request);
         if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
         var spec = request.spec();
@@ -1175,7 +1221,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             }
             case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
                 RemoteContent content;
-                switch (remoteContent(sourceSpecAbsolute.origin(), request.headers())) {
+                switch (remoteContent(session, sourceSpecAbsolute.origin(), request.headers())) {
                     case Result.Ok<RemoteContent, String> result -> content = result.value();
                     case Result.Err<RemoteContent, String> result -> {
                         return Result.err(result.error());
@@ -1234,9 +1280,16 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 return Opt.some(decodeBody(pending.optUnwrap()));
             }
         }
-        var cached = artifactCache.getIfPresent(id);
-        if (cached != null) {
-            return Opt.some(decodeBody(cached));
+        Opt<CompileSlot> slot;
+        compileMapLock.lock();
+        try {
+            slot = compileMem.getOpt(id.compileId());
+        } finally {
+            compileMapLock.unlock();
+        }
+        if (slot.optIsSome()) {
+            var held = slot.optUnwrap().artifacts.getOpt(id);
+            if (held.optIsSome()) return Opt.some(decodeBody(held.optUnwrap()));
         }
         synchronized (dbLock) {
             try (var ps = conn.prepareStatement(
@@ -1247,7 +1300,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return Opt.none();
                     var text = rs.getString(1);
-                    artifactCache.put(id, text);
+                    if (slot.optIsSome()) slot.optUnwrap().artifacts.put(id, text);
                     return Opt.some(decodeBody(text));
                 }
             } catch (SQLException e) {
@@ -1285,7 +1338,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         return ArtifactJson.decodeArtifactBody(parseJson(text));
     }
 
-    @Override
     public void compilesPrepare() {
         prepareLock.lock();
         try {
@@ -1437,15 +1489,13 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 if (affected.contains(id.source().value())
                         || states.contains(id.importState().value())) dropped.add(id);
             }
-            for (var id : dropped) compileMem.remove(id);
+            for (var id : dropped) {
+                compileMem.getOpt(id).optUnwrap().detached = true;
+                compileMem.remove(id);
+            }
         } finally {
             compileMapLock.unlock();
         }
-        artifactCache
-                .asMap()
-                .keySet()
-                .removeIf(aid -> affected.contains(aid.compileId().source().value())
-                        || states.contains(aid.compileId().importState().value()));
         var out = new TList<SourceId>();
         for (var source : affectedOrder) out.add(new SourceId(source));
         return out;
@@ -1553,17 +1603,19 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
     }
 
     public Result<String, String> sourcesGetText(SourceSpecAbsolute spec) {
-        return switch (sourcesGetData(ImportRequest.plain(spec))) {
-            case Result.Err<SourceData, String> result -> Result.err(result.error());
-            case Result.Ok<SourceData, String> result -> {
-                try {
-                    yield Result.ok(moduleText(result.value().bytes()));
-                } catch (IOException e) {
-                    yield Result.err(
-                            "failed to decompress " + spec.sourceSpecAbsoluteSpecKey() + ": " + e.getMessage());
+        try (var session = cacheSession()) {
+            return switch (sourcesGetData(session, ImportRequest.plain(spec))) {
+                case Result.Err<SourceData, String> result -> Result.err(result.error());
+                case Result.Ok<SourceData, String> result -> {
+                    try {
+                        yield Result.ok(moduleText(result.value().bytes()));
+                    } catch (IOException e) {
+                        yield Result.err(
+                                "failed to decompress " + spec.sourceSpecAbsoluteSpecKey() + ": " + e.getMessage());
+                    }
                 }
-            }
-        };
+            };
+        }
     }
 
     private static String logTime(long ms) {
@@ -1572,8 +1624,8 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 .format(Instant.ofEpochMilli(ms));
     }
 
-    @Override
-    public CompileRes compilesGetOrCompute(CompileId id, SourceSpecAbsolute spec, Supplier<CompileProduct> compute) {
+    CompileRes compilesGetOrCompute(
+            CacheSession session, CompileId id, SourceSpecAbsolute spec, Supplier<Compiles.CompileProduct> compute) {
         synchronized (dbLock) {
             if (runCompilesNoted.add(id)) {
                 try (var ps = conn.prepareStatement(
@@ -1590,7 +1642,15 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         CompileSlot slot;
         compileMapLock.lock();
         try {
-            slot = compileMem.computeIfAbsentT(id, k -> new CompileSlot());
+            var held = session.compiles.getOpt(id);
+            if (held.optIsSome() && !held.optUnwrap().detached) {
+                slot = held.optUnwrap();
+            } else {
+                slot = compileMem.computeIfAbsentT(id, k -> new CompileSlot());
+                slot.holders++;
+                session.compiles.put(id, slot);
+                if (held.optIsSome()) compileSlotRelease(id, held.optUnwrap());
+            }
         } finally {
             compileMapLock.unlock();
         }
@@ -1636,7 +1696,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                 Opt<Long> held;
                                 compileMapLock.lock();
                                 try {
-                                    var depSlot = compileMem.getOpt(depId);
+                                    var depSlot = session.compiles.getOpt(depId);
                                     held = depSlot.optIsSome() ? depSlot.optUnwrap().generation : Opt.none();
                                 } finally {
                                     compileMapLock.unlock();
@@ -1670,7 +1730,6 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                                         ps.setLong(3, aid.index());
                                         ps.setString(4, e.getValue());
                                         ps.addBatch();
-                                        artifactCache.put(aid, e.getValue());
                                     }
                                     ps.executeBatch();
                                 }
@@ -1798,12 +1857,17 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
                 case StoreOutcome.ViewStale storeOutcome -> {
                     System.err.println("compile not stored " + module + ": imports re-recorded by another process: "
                             + String.join(", ", storeOutcome.changed()));
-                    for (var e : artifacts.entrySet()) artifactCache.put(e.getKey(), e.getValue());
+                    synchronized (this) {
+                        slot.artifacts.putAll(artifacts);
+                    }
                     slot.value = Opt.some(product.res());
                     slot.deps = product.deps();
                     return slot.value.optUnwrap();
                 }
                 case StoreOutcome.Written storeOutcome -> {
+                    synchronized (this) {
+                        slot.artifacts.putAll(artifacts);
+                    }
                     slot.value = Opt.some(product.res());
                     slot.deps = product.deps();
                     slot.generation = storeOutcome.generation();
@@ -1815,8 +1879,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
         }
     }
 
-    @Override
-    public TList<ExprErr> compilesErrors(CompileId root) {
+    TList<ExprErr> compilesErrors(CacheSession session, CompileId root) {
         var out = new TList<ExprErr>();
         var visited = new HashSet<CompileId>();
         var pending = new ArrayDeque<CompileId>();
@@ -1827,7 +1890,7 @@ public final class CacheReal implements Sources, Artifacts, Compiles, ImportStat
             CompileSlot slot;
             compileMapLock.lock();
             try {
-                var found = compileMem.getOpt(id);
+                var found = session.compiles.getOpt(id);
                 if (found.optIsNone()) continue;
                 slot = found.optUnwrap();
             } finally {

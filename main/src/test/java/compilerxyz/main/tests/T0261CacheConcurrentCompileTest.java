@@ -90,13 +90,14 @@ public final class T0261CacheConcurrentCompileTest {
         String defsStoredBySecond;
         String defsUsedByFirst;
         try (var first = new CacheReal(cacheDir);
-                var second = new CacheReal(cacheDir)) {
+                var second = new CacheReal(cacheDir);
+                var firstSession = first.cacheSession()) {
             defsId = new CompileId(new ImportStateId(0), first.sourcesIdFor(defsSpec));
             var storedBySecond = new TList<String>();
-            var usedByFirst = first.compilesGetOrCompute(defsId, defsSpec, () -> {
+            var usedByFirst = firstSession.compilesGetOrCompute(defsId, defsSpec, () -> {
                 expectOk(Helpers.compile(Helpers.newGxReal(second), midSpec));
                 storedBySecond.add(artifactText(second.compilesGetStored(defsId).optUnwrap()));
-                var resolved = switch (first.sourcesGet(ImportRequest.plain(defsSpec))) {
+                var resolved = switch (firstSession.sourcesGet(ImportRequest.plain(defsSpec))) {
                     case Result.Ok<Sources.SourceResolved, String> result ->
                         MustCast.mustCast(Sources.SourceResolved.Module.class, result.value());
                     case Result.Err<Sources.SourceResolved, String> result -> throw new AssertionError(result.error());
