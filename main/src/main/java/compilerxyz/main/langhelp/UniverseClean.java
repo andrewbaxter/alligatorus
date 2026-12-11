@@ -84,6 +84,7 @@ public final class UniverseClean {
                     findings.add(new Finding.Unreachable(path));
                     continue;
                 }
+                if (facts.failed().contains(source.optUnwrap())) continue;
                 SourceModule module;
                 try (var session = cache.cacheSession()) {
                     switch (session.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Local(path)))) {

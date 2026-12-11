@@ -123,7 +123,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
 
     public record UniverseRun(String universe, long generation) {}
 
-    public record UniverseFacts(TSet<CompileId> compiles, TMap<BindSite, BindUse> binds) {}
+    public record UniverseFacts(TSet<CompileId> compiles, TSet<SourceId> failed, TMap<BindSite, BindUse> binds) {}
 
     public record CacheCollected(long compiles, long fetches) {}
 
@@ -555,6 +555,16 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                     roots = compileIdRows(ps);
                 }
                 var compiles = closureLocked(roots);
+                var failed = new TSet<SourceId>();
+                try (var ps = conn.prepareStatement("SELECT 1 FROM compiles WHERE import_state = ? AND source = ?")) {
+                    for (var id : compiles) {
+                        ps.setLong(1, id.importState().value());
+                        ps.setLong(2, id.source().value());
+                        try (var rs = ps.executeQuery()) {
+                            if (!rs.next()) failed.add(id.source());
+                        }
+                    }
+                }
                 var binds = new TMap<BindSite, BindUse>();
                 try (var ps = conn.prepareStatement(
                         "SELECT binds FROM compile_binds WHERE import_state = ? AND source = ?")) {
@@ -587,7 +597,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         }
                     }
                 }
-                return Result.ok(new UniverseFacts(compiles, binds));
+                return Result.ok(new UniverseFacts(compiles, failed, binds));
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.universeFacts", e);
             }

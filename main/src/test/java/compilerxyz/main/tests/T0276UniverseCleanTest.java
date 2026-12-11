@@ -273,4 +273,36 @@ public final class T0276UniverseCleanTest {
                         pathOf(main), unread.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
+
+    @Test
+    public void test01000FailedModuleIsNotReported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var libUnread = e.let("x", e.s("lib unread"));
+        Helpers.writeModule(src.resolve("lib.at"), TList.of(libUnread, e.ret(e.s("lib"))));
+        var failing = src.resolve("failing.at");
+        Helpers.writeModule(
+                failing,
+                TList.of(
+                        e.let("before", e.s("unread")),
+                        log(e, e.importLocal("v", "lib.at")),
+                        log(e, e.v("missing")),
+                        e.let("after", e.s("never evaluated")),
+                        log(e, e.v("after"))));
+        var cacheDir = tmp.resolve("cache");
+        try (var cache = new CacheReal(cacheDir)) {
+            var run = cache.universeBegin("u");
+            cache.universeRoot(run, rootId(cache, failing));
+            assertTrue(
+                    switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(pathOf(failing)))) {
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
+                    });
+            cache.universeComplete(run);
+        }
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Unused(
+                        pathOf(src.resolve("lib.at")), libUnread.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
 }
