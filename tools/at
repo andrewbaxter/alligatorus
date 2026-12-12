@@ -30,5 +30,5 @@ export CHROMIUM=${CHROMIUM:-$tc/bin/chromium}
 export FONTCONFIG_FILE=${FONTCONFIG_FILE:-$tc/etc/fonts.conf}
 export LD_LIBRARY_PATH=$tc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export PATH=$tc/bin:$PATH
-export LIBRARY_PATH=/run/current-system/sw/lib:$tc/lib:$tc/lib/wasi
+export LIBRARY_PATH=/run/current-system/sw/lib:$tc/lib:$tc/lib/wasi${LIBRARY_PATH:+:$LIBRARY_PATH}
 exec java ${AT_JAVA_OPTS:--Xmx14g} -cp "$root/prelude/target/classes:$root/main/target/classes:$root/main/target/dependency/*" compilerxyz.main.langhelp.Main "$@"
