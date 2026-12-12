@@ -111,6 +111,12 @@ public final class ExprArtifacts {
                     case EResult.Failed<Expr> result -> result.failedReerr();
                 };
             }
+            case ArtifactExpr.Variant.Spliced variant -> {
+                return switch (exprFromArtifact(xx, variant.expr())) {
+                    case EResult.Ok<Expr> result -> EResult.ok(new Expr(loc, new Expr.Spliced(result.value())));
+                    case EResult.Failed<Expr> result -> result.failedReerr();
+                };
+            }
             case ArtifactExpr.Variant.Match variant -> {
                 var erb = new Erb(loc);
                 var base = erb.mustEr(exprFromArtifact(xx, variant.base()));
@@ -346,6 +352,13 @@ public final class ExprArtifacts {
                 return switch (exprToArtifact(xx, variant.expr())) {
                     case EResult.Ok<ArtifactExpr> result ->
                         EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Lower(result.value())));
+                    case EResult.Failed<ArtifactExpr> result -> result.failedReerr();
+                };
+            }
+            case Expr.Spliced variant -> {
+                return switch (exprToArtifact(xx, variant.expr())) {
+                    case EResult.Ok<ArtifactExpr> result ->
+                        EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.Spliced(result.value())));
                     case EResult.Failed<ArtifactExpr> result -> result.failedReerr();
                 };
             }

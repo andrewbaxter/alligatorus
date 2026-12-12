@@ -193,33 +193,7 @@ public final class ConstEval {
             }
             case Expr.Field variant -> {
                 var erb = new Erb(loc);
-                Opt<Expr.ScopeUse> suOpt = switch (variant.base().variant()) {
-                    case Expr.ScopeUse exprVariant -> Opt.some(exprVariant);
-                    case Expr.Bind exprVariant -> Opt.none();
-                    case Expr.Import exprVariant -> Opt.none();
-                    case Expr.ImportOverride exprVariant -> Opt.none();
-                    case Expr.As exprVariant -> Opt.none();
-                    case Expr.Call exprVariant -> Opt.none();
-                    case Expr.Pipe exprVariant -> Opt.none();
-                    case Expr.Field exprVariant -> Opt.none();
-                    case Expr.Loop exprVariant -> Opt.none();
-                    case Expr.Graft.Pending exprVariant -> Opt.none();
-                    case Expr.Graft.Evaluated exprVariant -> Opt.none();
-                    case Expr.If exprVariant -> Opt.none();
-                    case Expr.Labeled exprVariant -> Opt.none();
-                    case Expr.Lowered exprVariant -> Opt.none();
-                    case Expr.Lower exprVariant -> Opt.none();
-                    case Expr.Match exprVariant -> Opt.none();
-                    case Expr.OperatorBinary exprVariant -> Opt.none();
-                    case Expr.OperatorUnary exprVariant -> Opt.none();
-                    case Expr.Record exprVariant -> Opt.none();
-                    case Expr.Return exprVariant -> Opt.none();
-                    case Expr.Seq exprVariant -> Opt.none();
-                    case Expr.Set exprVariant -> Opt.none();
-                    case Expr.Stage exprVariant -> Opt.none();
-                    case Expr.Try exprVariant -> Opt.none();
-                    case Expr.Tuple exprVariant -> Opt.none();
-                };
+                var suOpt = fieldBaseScopeUse(variant.base());
                 if (suOpt.optIsSome()) {
                     var su = suOpt.optUnwrap();
                     var fopt = erb.mustCv(xx, constEvalOperand(xx, variant.key()));
@@ -395,6 +369,7 @@ public final class ConstEval {
                 yield EResult.ok(EvalRes.of(staged.optUnwrap(), xx.scope));
             }
             case Expr.Lower variant -> constEval(xx, variant.expr());
+            case Expr.Spliced variant -> constEval(xx, variant.expr());
             case Expr.Graft.Evaluated variant -> EResult.ok(EvalRes.of(variant.value(), xx.scope));
             case Expr.Graft.Pending variant ->
                 EResult.err(loc, "Graft outside of stage processing — its inner was never evaluated");
@@ -1603,11 +1578,11 @@ public final class ConstEval {
         boolean controlEnded = false;
         boolean failed = false;
         var sx = xx;
-        for (var sub : e.exprs()) {
+        for (var entry : e.exprs()) {
             if (controlEnded) {
                 erb.errors()
                         .add(new ExprErr(
-                                exprLoc(xx, sub),
+                                exprLoc(xx, entry),
                                 TList.of(
                                         new ExprSubErr.Opaque("Unreachable: control flow ended at prior expression"))));
                 continue;
@@ -1616,6 +1591,7 @@ public final class ConstEval {
                 if (!seqDiscard(xx, erb, codes, pendingDiscardLoc, pendingDiscard)) failed = true;
                 pendingDiscard = null;
             }
+            var sub = splicedNoted(xx, entry);
             Opt<Expr.ImportOverride> overrideOpt = switch (sub.variant()) {
                 case Expr.ImportOverride variant -> Opt.some(variant);
                 case Expr.Bind variant -> Opt.none();
@@ -1631,6 +1607,7 @@ public final class ConstEval {
                 case Expr.Labeled variant -> Opt.none();
                 case Expr.Lowered variant -> Opt.none();
                 case Expr.Lower variant -> Opt.none();
+                case Expr.Spliced variant -> Opt.none();
                 case Expr.Match variant -> Opt.none();
                 case Expr.OperatorBinary variant -> Opt.none();
                 case Expr.OperatorUnary variant -> Opt.none();
@@ -1716,6 +1693,7 @@ public final class ConstEval {
                 case Expr.Labeled variant -> Opt.none();
                 case Expr.Lowered variant -> Opt.none();
                 case Expr.Lower variant -> Opt.none();
+                case Expr.Spliced variant -> Opt.none();
                 case Expr.Match variant -> Opt.none();
                 case Expr.OperatorBinary variant -> Opt.none();
                 case Expr.OperatorUnary variant -> Opt.none();
@@ -1892,7 +1870,56 @@ public final class ConstEval {
         return BuiltinBodies.constEvalResult(constEvalFunctionBody(xx, MustCast.mustCast(Expr.class, staged.value())));
     }
 
-    public static EResult<EvalRes> constEvalFunctionBody(ExprContext xx, Expr expr) {
+    private static Opt<Expr.ScopeUse> fieldBaseScopeUse(Expr base) {
+        return switch (base.variant()) {
+            case Expr.ScopeUse variant -> Opt.some(variant);
+            case Expr.Bind variant -> Opt.none();
+            case Expr.Import variant -> Opt.none();
+            case Expr.ImportOverride variant -> Opt.none();
+            case Expr.As variant -> Opt.none();
+            case Expr.Call variant -> Opt.none();
+            case Expr.Pipe variant -> Opt.none();
+            case Expr.Field variant -> Opt.none();
+            case Expr.Loop variant -> Opt.none();
+            case Expr.Graft.Pending variant -> Opt.none();
+            case Expr.Graft.Evaluated variant -> Opt.none();
+            case Expr.If variant -> Opt.none();
+            case Expr.Labeled variant -> Opt.none();
+            case Expr.Lowered variant -> Opt.none();
+            case Expr.Lower variant -> Opt.none();
+            case Expr.Spliced variant -> fieldBaseScopeUse(variant.expr());
+            case Expr.Match variant -> Opt.none();
+            case Expr.OperatorBinary variant -> Opt.none();
+            case Expr.OperatorUnary variant -> Opt.none();
+            case Expr.Record variant -> Opt.none();
+            case Expr.Return variant -> Opt.none();
+            case Expr.Seq variant -> Opt.none();
+            case Expr.Set variant -> Opt.none();
+            case Expr.Stage variant -> Opt.none();
+            case Expr.Try variant -> Opt.none();
+            case Expr.Tuple variant -> Opt.none();
+        };
+    }
+
+    private static Expr splicedNoted(ExprContext xx, Expr entry) {
+        return switch (entry.variant()) {
+            case Expr.Spliced variant -> {
+                xx.vx.ix.statementNote(entry);
+                yield splicedNoted(xx, variant.expr());
+            }
+            default -> entry;
+        };
+    }
+
+    private static Expr splicedInner(Expr expr) {
+        return switch (expr.variant()) {
+            case Expr.Spliced variant -> splicedInner(variant.expr());
+            default -> expr;
+        };
+    }
+
+    public static EResult<EvalRes> constEvalFunctionBody(ExprContext xx, Expr spliced) {
+        var expr = splicedInner(spliced);
         var loc = exprLoc(xx, expr);
         var sited = expr.loc().site().optIsSome()
                 ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
@@ -2426,6 +2453,7 @@ public final class ConstEval {
             case Expr.Graft.Pending variant -> findMatchedLowersInner(variant.expr(), sd, ld, out);
             case Expr.Graft.Evaluated variant -> {}
             case Expr.Lowered variant -> {}
+            case Expr.Spliced variant -> findMatchedLowersInner(variant.expr(), sd, ld, out);
             case Expr.ScopeUse variant -> findMatchedLowersInner(variant.key(), sd, ld, out);
             case Expr.Labeled variant -> findMatchedLowersInner(variant.inner(), sd, ld, out);
             case Expr.Return variant -> {
@@ -2522,6 +2550,7 @@ public final class ConstEval {
             case Expr.ImportOverride variant -> findMatchedGraftsInner(variant.body(), sd + 1, out);
             case Expr.Lower variant -> findMatchedGraftsInner(variant.expr(), sd, out);
             case Expr.Lowered variant -> {}
+            case Expr.Spliced variant -> findMatchedGraftsInner(variant.expr(), sd, out);
             case Expr.ScopeUse variant -> findMatchedGraftsInner(variant.key(), sd, out);
             case Expr.Labeled variant -> findMatchedGraftsInner(variant.inner(), sd, out);
             case Expr.Return variant -> {

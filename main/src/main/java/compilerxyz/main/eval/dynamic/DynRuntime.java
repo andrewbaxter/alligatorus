@@ -172,7 +172,8 @@ public final class DynRuntime {
                         throw new IllegalStateException("__stage: not enough lower values for substitution");
                     }
                     yield switch (values.next()) {
-                        case StageLowerValue.ExprStage stageLowerValue -> stageLowerValue.expr();
+                        case StageLowerValue.ExprStage stageLowerValue ->
+                            new Expr(loc, new Expr.Spliced(stageLowerValue.expr()));
                         case StageLowerValue.Val stageLowerValue ->
                             new Expr(loc, new Expr.Lowered(new Expr.LoweredValue(stageLowerValue.value())));
                     };
@@ -206,6 +207,8 @@ public final class DynRuntime {
                 yield new Expr(loc, next);
             }
             case Expr.Lowered variant -> expr;
+            case Expr.Spliced variant ->
+                new Expr(loc, new Expr.Spliced(cloneWithLowerSubstitutions(variant.expr(), sd, ld, values, grafts)));
             case Expr.ScopeUse variant ->
                 new Expr(loc, new Expr.ScopeUse(cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts)));
             case Expr.Labeled variant ->

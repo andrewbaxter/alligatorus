@@ -693,4 +693,143 @@ public final class T0276UniverseCleanTest {
             assertIterableEquals(TList.of(), writes);
         }
     }
+
+    private static SourceExpr stagedFunction(TestMbShorthand e, SourceExpr stagedValue, SourceExpr body) {
+        return e.lower(e.seq(
+                e.let("s", stagedValue),
+                e.let("d", e.define()),
+                e.let("fb", e.defFunc(e.v("d"), "f")),
+                e.funcImpl(e.v("fb"), e.mb.tupleOf(), e.retSome(e.mb.typesString()), e.mb.optNoneType(), e.stage(body)),
+                e.finish(e.v("d")),
+                e.ret(e.fld(e.v("fb"), "func"))));
+    }
+
+    @Test
+    public void test02200SplicedConstantStageIsEvaluatedAtTheSpliceAndAtItsOwnNodes(@TempDir Path tmp)
+            throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var dead = log(e, e.s("spliced dead"));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let(
+                                "f",
+                                stagedFunction(
+                                        e,
+                                        e.stage(e.seq(log(e, e.s("spliced a")), e.ifOnly(e.b(false), dead))),
+                                        e.seq(e.lowerV("s"), e.ret(e.s("r"))))),
+                        log(e, e.call(e.v("f"), e.tup()))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Dead(pathOf(main), dead.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02300ModuleRootSpliceIsEvaluated(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.lower(e.stage(e.seq(log(e, e.s("spliced a")), log(e, e.s("spliced b"))))),
+                        log(e, e.s("after"))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02400SpliceInsideASplicedStageIsEvaluated(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let(
+                                "f",
+                                stagedFunction(
+                                        e,
+                                        e.seq(
+                                                e.let("inner", e.stage(e.seq(log(e, e.s("inner a"))))),
+                                                e.ret(e.stage(e.seq(e.lowerV("inner"), log(e, e.s("outer b")))))),
+                                        e.seq(e.lowerV("s"), e.ret(e.s("r"))))),
+                        log(e, e.call(e.v("f"), e.tup()))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02500SplicedFunctionBodyIsCalledAtTheSplice(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var calledMain = src.resolve("called.at");
+        Helpers.writeModule(
+                calledMain,
+                TList.of(
+                        e.let(
+                                "f",
+                                stagedFunction(
+                                        e, e.stage(e.seq(log(e, e.s("spliced")), e.ret(e.s("r")))), e.lowerV("s"))),
+                        log(e, e.call(e.v("f"), e.tup()))));
+        var uncalledBody = e.lowerV("s");
+        var uncalledMain = src.resolve("uncalled.at");
+        Helpers.writeModule(
+                uncalledMain,
+                TList.of(
+                        stagedFunction(e, e.stage(e.seq(log(e, e.s("spliced")), e.ret(e.s("r")))), uncalledBody),
+                        log(e, e.s("after"))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", calledMain, uncalledMain);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Uncalled(
+                        pathOf(uncalledMain), uncalledBody.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02600GraftStatementIsEvaluated(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        Helpers.writeModule(
+                src.resolve("lib.at"),
+                TList.of(e.ret(libStaged(
+                        e, implBody(e, e.seq(e.mb.graft(e.fld(e.v("arg"), "argument")), e.ret(e.s("r"))))))));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02700SplicedImportOverrideIsEvaluatedAndApplies(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        Helpers.writeModule(src.resolve("lib.at"), TList.of(e.ret(e.s("lib"))));
+        Helpers.writeModule(src.resolve("other.at"), TList.of(e.ret(e.s("other"))));
+        var redirect = e.seq(e.ret(e.call(
+                e.mb.builtin("source", "request"),
+                e.rec(
+                        e.p("spec", e.mb.as(e.mb.sourceLocal(e.s("other.at")), e.mb.builtin("types", "source_spec"))),
+                        e.p("headers", e.fld(e.v("arg"), "headers"))))));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main, TList.of(e.lower(e.stage(e.mb.importOverride(redirect))), log(e, e.importLocal("v", "lib.at"))));
+        var cacheDir = tmp.resolve("cache");
+        var logs = new TList<String>();
+        for (var entry : Helpers.compileOk(main, cacheDir).logs()) logs.add(entry.message());
+        assertIterableEquals(TList.of("other"), logs);
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Unreachable(pathOf(src.resolve("lib.at")))),
+                cleanOk(cacheDir, "u", src).findings());
+    }
 }

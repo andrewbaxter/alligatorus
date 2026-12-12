@@ -91,6 +91,7 @@ public final class CompileModule {
                     case Expr.If variant -> false;
                     case Expr.Labeled variant -> false;
                     case Expr.Lowered variant -> false;
+                    case Expr.Spliced variant -> false;
                     case Expr.Lower variant -> false;
                     case Expr.Match variant -> false;
                     case Expr.OperatorBinary variant -> false;
@@ -398,6 +399,7 @@ public final class CompileModule {
                     case Expr.Graft.Evaluated graft -> Opt.none();
                 };
             case Expr.Lowered variant -> Opt.none();
+            case Expr.Spliced variant -> lowerExcess(variant.expr(), sd, ld);
             case Expr.ScopeUse variant -> lowerExcess(variant.key(), sd, ld);
             case Expr.Labeled variant -> lowerExcess(variant.inner(), sd, ld);
             case Expr.Return variant ->

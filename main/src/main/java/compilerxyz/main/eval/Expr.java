@@ -52,6 +52,8 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record Lower(Expr expr) implements Variant {}
 
+    public record Spliced(Expr expr) implements Variant {}
+
     public record Match(Expr base, TList<MatchBranch> cases, Expr elementKey, Opt<Expr> fallback) implements Variant {}
 
     public record MatchBranch(Expr condition, Expr body) {}
