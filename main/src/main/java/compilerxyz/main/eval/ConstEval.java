@@ -1725,6 +1725,8 @@ public final class ConstEval {
             var statementBase = xx.scope.levelCount();
             if (bindOpt.optIsSome()) {
                 var bind = bindOpt.optUnwrap();
+                var site = new BindSite(sub.loc().source(), sub.loc().expr().optUnwrap());
+                xx.vx.ix.bindNote(site, BindUse.EVALUATED);
                 boolean isBound = false;
                 bound:
                 {
@@ -1761,9 +1763,7 @@ public final class ConstEval {
                     if (brOpt.optIsNone()) break bound;
                     var br = brOpt.optUnwrap();
                     codes.add(br.code());
-                    var site = new BindSite(sub.loc().source(), sub.loc().expr().optUnwrap());
                     entries.add(xx.scope.pushBound(ckOpt.optUnwrap(), br.binding(), site));
-                    xx.vx.ix.bindNote(site, BindUse.EVALUATED);
                     isBound = true;
                 }
                 if (!isBound) {

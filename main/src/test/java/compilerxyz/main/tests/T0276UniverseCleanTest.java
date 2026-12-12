@@ -305,4 +305,55 @@ public final class T0276UniverseCleanTest {
                         pathOf(src.resolve("lib.at")), libUnread.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
+
+    @Test
+    public void test01100LibraryLetEvaluatedByAFailedCompileIsNotReported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var libUnread = e.let("x", e.s("lib unread"));
+        var inFunc = e.let("y", e.v("missing"));
+        Helpers.writeModule(
+                src.resolve("lib.at"),
+                TList.of(
+                        libUnread,
+                        e.ret(e.lower(e.seq(
+                                e.let("d", e.define()),
+                                e.let("f", e.callM(e.v("d"), "const_func", e.s("f"))),
+                                e.callM(
+                                        e.v("f"),
+                                        "impl",
+                                        e.rec(
+                                                e.p(
+                                                        "impl_body",
+                                                        e.stage(e.call(
+                                                                e.evalBuiltin("const_eval"),
+                                                                e.rec(
+                                                                        e.p("xx", e.fld(e.v("arg"), "xx")),
+                                                                        e.p("loc", e.fld(e.v("arg"), "loc")),
+                                                                        e.p(
+                                                                                "staged",
+                                                                                e.stage(e.seq(inFunc, e.v("y")))))))),
+                                                e.p("exception_type", e.mb.optNoneType()),
+                                                e.p("description", e.optNone(e.mb.typesString())))),
+                                e.finish(e.v("d")),
+                                e.ret(e.fld(e.v("f"), "func")))))));
+        var failing = src.resolve("failing.at");
+        Helpers.writeModule(
+                failing, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
+        var cacheDir = tmp.resolve("cache");
+        try (var cache = new CacheReal(cacheDir)) {
+            var run = cache.universeBegin("u");
+            cache.universeRoot(run, rootId(cache, failing));
+            assertTrue(
+                    switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(pathOf(failing)))) {
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
+                    });
+            cache.universeComplete(run);
+        }
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Unused(
+                        pathOf(src.resolve("lib.at")), libUnread.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
 }

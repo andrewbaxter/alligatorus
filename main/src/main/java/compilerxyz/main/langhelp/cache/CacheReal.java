@@ -123,7 +123,11 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
 
     public record UniverseRun(String universe, long generation) {}
 
-    public record UniverseFacts(TSet<CompileId> compiles, TSet<SourceId> failed, TMap<BindSite, BindUse> binds) {}
+    public record UniverseFacts(
+            TSet<CompileId> compiles,
+            TSet<SourceId> failed,
+            TSet<BindSite> failedSites,
+            TMap<BindSite, BindUse> binds) {}
 
     public record CacheCollected(long compiles, long fetches) {}
 
@@ -555,16 +559,21 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                     roots = compileIdRows(ps);
                 }
                 var compiles = closureLocked(roots);
+                var failedCompiles = new TSet<CompileId>();
                 var failed = new TSet<SourceId>();
                 try (var ps = conn.prepareStatement("SELECT 1 FROM compiles WHERE import_state = ? AND source = ?")) {
                     for (var id : compiles) {
                         ps.setLong(1, id.importState().value());
                         ps.setLong(2, id.source().value());
                         try (var rs = ps.executeQuery()) {
-                            if (!rs.next()) failed.add(id.source());
+                            if (!rs.next()) {
+                                failedCompiles.add(id);
+                                failed.add(id.source());
+                            }
                         }
                     }
                 }
+                var failedSites = new TSet<BindSite>();
                 var binds = new TMap<BindSite, BindUse>();
                 try (var ps = conn.prepareStatement(
                         "SELECT binds FROM compile_binds WHERE import_state = ? AND source = ?")) {
@@ -584,6 +593,10 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                         new SourceId(((JsonValueNumberInt) fields.get(0)).value()),
                                         ((JsonValueNumberInt) fields.get(1)).value());
                                 var flags = ((JsonValueNumberInt) fields.get(2)).value();
+                                if (failedCompiles.contains(id)) {
+                                    if ((flags & BIND_EVALUATED) != 0) failedSites.add(site);
+                                    continue;
+                                }
                                 var use = new BindUse(
                                         (flags & BIND_EVALUATED) != 0,
                                         (flags & BIND_READ) != 0,
@@ -597,7 +610,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         }
                     }
                 }
-                return Result.ok(new UniverseFacts(compiles, failed, binds));
+                return Result.ok(new UniverseFacts(compiles, failed, failedSites, binds));
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.universeFacts", e);
             }

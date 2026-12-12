@@ -107,9 +107,9 @@ public final class UniverseClean {
                     }
                 }
                 for (var bind : binds) {
-                    var use = facts.binds()
-                            .getOpt(new BindSite(source.optUnwrap(), bind.id().value()))
-                            .optUnwrapOr(BindUse.NONE);
+                    var site = new BindSite(source.optUnwrap(), bind.id().value());
+                    if (facts.failedSites().contains(site)) continue;
+                    var use = facts.binds().getOpt(site).optUnwrapOr(BindUse.NONE);
                     if (!use.evaluated()) {
                         findings.add(new Finding.Unevaluated(path, bind.id().value()));
                     } else if (!use.read() && !use.dropped()) {
