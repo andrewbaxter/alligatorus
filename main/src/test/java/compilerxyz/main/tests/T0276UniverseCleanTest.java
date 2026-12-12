@@ -424,7 +424,8 @@ public final class T0276UniverseCleanTest {
         var src = src(tmp);
         var branch = e.ifOnly(e.b(true), log(e, e.s("in the library")));
         var result = e.ret(e.s("r"));
-        Helpers.writeModule(src.resolve("lib.at"), TList.of(e.ret(libStaged(e, e.seq(branch, result)))));
+        var body = e.seq(branch, result);
+        Helpers.writeModule(src.resolve("lib.at"), TList.of(e.ret(libStaged(e, body))));
         var calling = src.resolve("calling.at");
         Helpers.writeModule(
                 calling, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
@@ -438,9 +439,36 @@ public final class T0276UniverseCleanTest {
         assertIterableEquals(
                 TList.of(
                         new UniverseClean.Finding.Unreachable(pathOf(calling)),
-                        new UniverseClean.Finding.Dead(lib, branch.id().value()),
-                        new UniverseClean.Finding.Dead(lib, result.id().value())),
+                        new UniverseClean.Finding.Dead(lib, body.id().value())),
                 cleanOk(cacheDir, "importing", src).findings());
+    }
+
+    @Test
+    public void test01550UncalledLibraryFunctionIsOneFindingAtItsBody(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var calledBody =
+                e.seq(e.let("a", e.s("called a")), log(e, e.v("a")), log(e, e.s("called b")), e.ret(e.s("called")));
+        var uncalledBody = e.seq(
+                e.let("a", e.s("uncalled a")),
+                log(e, e.v("a")),
+                e.ifOnly(e.b(true), log(e, e.s("uncalled b"))),
+                e.ret(e.s("uncalled")));
+        Helpers.writeModule(src.resolve("called.at"), TList.of(e.ret(libStaged(e, calledBody))));
+        Helpers.writeModule(src.resolve("uncalled.at"), TList.of(e.ret(libStaged(e, uncalledBody))));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let("called", e.importLocal("v", "called.at")),
+                        e.importLocal("v", "uncalled.at"),
+                        log(e, e.call(e.v("called"), e.s("arg")))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Dead(
+                        pathOf(src.resolve("uncalled.at")), uncalledBody.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
     }
 
     @Test
