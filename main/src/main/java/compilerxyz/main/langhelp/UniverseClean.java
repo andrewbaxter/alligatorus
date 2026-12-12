@@ -43,6 +43,13 @@ public final class UniverseClean {
             }
         }
 
+        record Uncalled(String path, long expr) implements Finding {
+            @Override
+            public String findingLine() {
+                return path + "#" + expr + ": function is never called";
+            }
+        }
+
         record Unused(String path, long expr) implements Finding {
             @Override
             public String findingLine() {
@@ -152,11 +159,18 @@ public final class UniverseClean {
             case SourceExpr.Try variant -> Opt.<SourceExpr>none();
             case SourceExpr.Tuple variant -> Opt.<SourceExpr>none();
         };
+        var id = expr.id().value();
+        var body = new StatementSite(out.source(), id);
+        if (out.facts().bodies().contains(body)
+                && !out.facts().calls().contains(body)
+                && !out.facts().failedCalls().contains(body)) {
+            out.findings().add(new Finding.Uncalled(out.path(), id));
+            return;
+        }
         if (!position && first.optIsNone()) {
             sitesWalk(expr, out);
             return;
         }
-        var id = expr.id().value();
         if (bindIs(expr)) {
             var site = new BindSite(out.source(), id);
             if (!out.facts().failedSites().contains(site)) {

@@ -33,7 +33,6 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
-import compilerxyz.prelude.util.TSet;
 import java.lang.reflect.InvocationTargetException;
 import org.objectweb.asm.Opcodes;
 
@@ -46,7 +45,7 @@ public final class CompileModule {
             TList<RemoteOrigin> fetches,
             TList<Compiles.LocalMeta> localData,
             TMap<BindSite, BindUse> binds,
-            TSet<StatementSite> statements) {}
+            SiteRecords sites) {}
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
@@ -65,235 +64,289 @@ public final class CompileModule {
         extendedPath.addAll(compilePath);
         extendedPath.add(new CompileId(importState, sourceId));
         var cix = new CompileImportContext(gx, importState, sourceId, extendedPath, currentSpec);
-
-        var excess = lowerExcess(rootExpr, 0, 0);
-        if (excess.optIsSome()) {
-            for (var i = 0; i < excess.optUnwrap().excess(); i++) {
-                rootExpr = new Expr(excess.optUnwrap().loc(), new Expr.Stage(rootExpr));
+        var previousRunning = gx.compiles.compilesRunningSwap(Opt.some(cix));
+        try {
+            var excess = lowerExcess(rootExpr, 0, 0);
+            if (excess.optIsSome()) {
+                for (var i = 0; i < excess.optUnwrap().excess(); i++) {
+                    rootExpr = new Expr(excess.optUnwrap().loc(), new Expr.Stage(rootExpr));
+                }
             }
-        }
 
-        var startMs = System.currentTimeMillis();
-        var allLogs = new TList<LogEntry>();
-        while (true) {
-            boolean isStage = switch (rootExpr.variant()) {
-                case Expr.Stage variant -> true;
-                case Expr.Import variant -> false;
-                case Expr.ImportOverride variant -> false;
-                case Expr.As variant -> false;
-                case Expr.Bind variant -> false;
-                case Expr.Call variant -> false;
-                case Expr.Pipe variant -> false;
-                case Expr.Field variant -> false;
-                case Expr.Loop variant -> false;
-                case Expr.Graft.Pending variant -> false;
-                case Expr.Graft.Evaluated variant -> false;
-                case Expr.If variant -> false;
-                case Expr.Labeled variant -> false;
-                case Expr.Lowered variant -> false;
-                case Expr.Lower variant -> false;
-                case Expr.Match variant -> false;
-                case Expr.OperatorBinary variant -> false;
-                case Expr.OperatorUnary variant -> false;
-                case Expr.Record variant -> false;
-                case Expr.Return variant -> false;
-                case Expr.ScopeUse variant -> false;
-                case Expr.Seq variant -> false;
-                case Expr.Set variant -> false;
-                case Expr.Try variant -> false;
-                case Expr.Tuple variant -> false;
-            };
-            EvalOutcome evalResult;
-            evalBlock:
-            {
-                var evalRootLoc = rootExpr.loc();
-                var evalVx = new EvalContext(cix);
-                var evalRootScope = new Scope(evalVx);
-                var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
-                var evalTarget = new TargetDynamic(
-                        Opt.some(JavaInternalName.of(EvalRootEmitter.toInternalName(evalBinaryName))));
-                var evalXx = new ExprContext(
-                        evalRootScope,
-                        evalTarget,
-                        evalVx,
-                        cix.importState,
-                        Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType())),
-                        Opt.none());
-                Binding binding;
-                switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState)) {
-                    case EResult.Ok<Binding> resultVariant -> binding = resultVariant.value();
-                    case EResult.Failed<Binding> resultVariant -> {
-                        evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
-                        break evalBlock;
-                    }
-                }
-                evalXx.vx.ix.builtinScopeRootBinding = Opt.some(binding);
-                evalRootScope.pushAll(Eval.bodyBuiltinScope(evalXx));
-                EvalRes evalRes;
-                switch (ConstEval.constEvalFunctionBody(evalXx, rootExpr)) {
-                    case EResult.Ok<EvalRes> resultVariant -> evalRes = resultVariant.value();
-                    case EResult.Failed<EvalRes> resultVariant -> {
-                        evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
-                        break evalBlock;
-                    }
-                }
-                var cv = evalRes.cv();
-                Opt<CodeDynamicReg> stage1Code;
-                Opt<Value> rootValue = cv.value();
-                var rootDynamic = rootValue.optIsSome()
-                        && GenAspectDynamic.getMaybe(
-                                        evalXx, rootValue.optUnwrap().valueType())
-                                .optIsSome();
-                if (!rootDynamic) {
-                    Opt<CodeDynamic> codeDyn;
-                    switch (CodeDynamic.castOpt(evalRootLoc, cv.code())) {
-                        case EResult.Ok<Opt<CodeDynamic>> resultVariant -> codeDyn = resultVariant.value();
-                        case EResult.Failed<Opt<CodeDynamic>> resultVariant -> {
-                            evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
-                            break evalBlock;
-                        }
-                    }
-                    if (codeDyn.optIsNone()) {
-                        stage1Code = Opt.none();
-                    } else {
-                        var nb = new JavaBytecodeBuilder(evalRootLoc);
-                        nb.add(codeDyn.optUnwrap());
-                        stage1Code = Opt.some(nb.code(nb.constNull()));
-                    }
-                } else {
-                    switch (DynUtil.materialize(evalXx, evalRootLoc, cv)) {
-                        case EResult.Ok<CodeDynamicReg> resultVariant -> stage1Code = Opt.some(resultVariant.value());
-                        case EResult.Failed<CodeDynamicReg> resultVariant -> {
-                            evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
-                            break evalBlock;
-                        }
-                    }
-                }
-                if (stage1Code.optIsNone()) {
-                    evalResult = new EvalOutcome.Ok(rootValue, new TList<>());
-                    break evalBlock;
-                }
-                Object rawResult;
+            var startMs = System.currentTimeMillis();
+            var allLogs = new TList<LogEntry>();
+            while (true) {
+                boolean isStage = switch (rootExpr.variant()) {
+                    case Expr.Stage variant -> true;
+                    case Expr.Import variant -> false;
+                    case Expr.ImportOverride variant -> false;
+                    case Expr.As variant -> false;
+                    case Expr.Bind variant -> false;
+                    case Expr.Call variant -> false;
+                    case Expr.Pipe variant -> false;
+                    case Expr.Field variant -> false;
+                    case Expr.Loop variant -> false;
+                    case Expr.Graft.Pending variant -> false;
+                    case Expr.Graft.Evaluated variant -> false;
+                    case Expr.If variant -> false;
+                    case Expr.Labeled variant -> false;
+                    case Expr.Lowered variant -> false;
+                    case Expr.Lower variant -> false;
+                    case Expr.Match variant -> false;
+                    case Expr.OperatorBinary variant -> false;
+                    case Expr.OperatorUnary variant -> false;
+                    case Expr.Record variant -> false;
+                    case Expr.Return variant -> false;
+                    case Expr.ScopeUse variant -> false;
+                    case Expr.Seq variant -> false;
+                    case Expr.Set variant -> false;
+                    case Expr.Try variant -> false;
+                    case Expr.Tuple variant -> false;
+                };
+                EvalOutcome evalResult;
+                evalBlock:
                 {
-                    var code = stage1Code.optUnwrap();
-                    var internalName = EvalRootEmitter.toInternalName(evalBinaryName);
-                    var ownerInternal = JavaInternalName.of(internalName);
-                    var rootOut = new JavaClassOutput(
-                            ownerInternal,
-                            Opcodes.V11,
-                            Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                            JvmConstants.INTNAME_OBJECT,
-                            TList.of());
-                    rootOut.declareField(
-                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                            EvalRootEmitter.EXPR_CONTEXT_FIELD,
-                            EvalRootEmitter.DESC_EXPR_CONTEXT);
-                    var mdescRun = JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of());
-                    var seq = new JavaBytecodeSequence();
-                    var refs = new JavaBytecodeRenderRefs(ownerInternal, "");
-                    seq.add(code.code());
-                    {
-                        var rb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
-                        var result = code.reg();
-                        if (!result.desc.isReference()) {
-                            throw new IllegalStateException("eval root: result is not a reference");
+                    var evalRootLoc = rootExpr.loc();
+                    var evalVx = new EvalContext(cix);
+                    var evalRootScope = new Scope(evalVx);
+                    var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
+                    var evalTarget = new TargetDynamic(
+                            Opt.some(JavaInternalName.of(EvalRootEmitter.toInternalName(evalBinaryName))));
+                    var evalXx = new ExprContext(
+                            evalRootScope,
+                            evalTarget,
+                            evalVx,
+                            cix.importState,
+                            Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType())),
+                            Opt.none());
+                    Binding binding;
+                    switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState)) {
+                        case EResult.Ok<Binding> resultVariant -> binding = resultVariant.value();
+                        case EResult.Failed<Binding> resultVariant -> {
+                            evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                            break evalBlock;
                         }
-                        rb.ret(result);
-                        seq.add(rb.code());
                     }
-                    var context = ownerInternal.value() + ".run";
-                    seq.render(
-                            rootOut,
-                            Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-                            "run",
-                            mdescRun,
-                            TList.of(),
-                            refs,
-                            context);
-                    var rootStaticFields = new TOrderedMap<String, Object>();
-                    refs.declareFields(rootOut, rootStaticFields);
-                    var rootCompiled = rootOut.compiled();
-                    var dependencyLoaders = new TList<DefinitionSetClassLoader>();
-                    for (var ds : refs.defSets().values()) {
-                        switch (ds.install(evalXx, evalRootLoc)) {
-                            case EResult.Ok<DefinitionSetClassLoader> resultVariant ->
-                                dependencyLoaders.add(resultVariant.value());
-                            case EResult.Failed<DefinitionSetClassLoader> resultVariant -> {
+                    evalXx.vx.ix.builtinScopeRootBinding = Opt.some(binding);
+                    evalRootScope.pushAll(Eval.bodyBuiltinScope(evalXx));
+                    EvalRes evalRes;
+                    switch (ConstEval.constEvalFunctionBody(evalXx, rootExpr)) {
+                        case EResult.Ok<EvalRes> resultVariant -> evalRes = resultVariant.value();
+                        case EResult.Failed<EvalRes> resultVariant -> {
+                            evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                            break evalBlock;
+                        }
+                    }
+                    var cv = evalRes.cv();
+                    Opt<CodeDynamicReg> stage1Code;
+                    Opt<Value> rootValue = cv.value();
+                    var rootDynamic = rootValue.optIsSome()
+                            && GenAspectDynamic.getMaybe(
+                                            evalXx, rootValue.optUnwrap().valueType())
+                                    .optIsSome();
+                    if (!rootDynamic) {
+                        Opt<CodeDynamic> codeDyn;
+                        switch (CodeDynamic.castOpt(evalRootLoc, cv.code())) {
+                            case EResult.Ok<Opt<CodeDynamic>> resultVariant -> codeDyn = resultVariant.value();
+                            case EResult.Failed<Opt<CodeDynamic>> resultVariant -> {
+                                evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                                break evalBlock;
+                            }
+                        }
+                        if (codeDyn.optIsNone()) {
+                            stage1Code = Opt.none();
+                        } else {
+                            var nb = new JavaBytecodeBuilder(evalRootLoc);
+                            nb.add(codeDyn.optUnwrap());
+                            stage1Code = Opt.some(nb.code(nb.constNull()));
+                        }
+                    } else {
+                        switch (DynUtil.materialize(evalXx, evalRootLoc, cv)) {
+                            case EResult.Ok<CodeDynamicReg> resultVariant ->
+                                stage1Code = Opt.some(resultVariant.value());
+                            case EResult.Failed<CodeDynamicReg> resultVariant -> {
                                 evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
                                 break evalBlock;
                             }
                         }
                     }
-                    var loader = DynUtil.classLoaderOrCreate(evalXx.vx.ix, dependencyLoaders);
-                    loader.registerCompiled(evalBinaryName, rootCompiled);
-                    rootStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, evalXx);
-                    loader.registerExternals(evalBinaryName, rootStaticFields);
-                    Class<?> rootClass;
-                    try {
-                        rootClass = Class.forName(evalBinaryName, true, loader);
-                    } catch (ClassNotFoundException e) {
-                        throw new AssertionError("Generated root class " + evalBinaryName + " failed to load", e);
+                    if (stage1Code.optIsNone()) {
+                        evalResult = new EvalOutcome.Ok(rootValue, new TList<>());
+                        break evalBlock;
                     }
-                    Object result;
-                    try {
-                        result = rootClass.getDeclaredMethod("run").invoke(null);
-                    } catch (InvocationTargetException e) {
-                        switch (EvalRoot.<Object>thrownErrors(
-                                loader, evalRootLoc, e, "Generated root class " + evalBinaryName)) {
-                            case EResult.Ok<Object> resultVariant ->
-                                throw new IllegalStateException("EvalRoot.thrownErrors returned a value");
-                            case EResult.Failed<Object> resultVariant ->
-                                evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                    Object rawResult;
+                    {
+                        var code = stage1Code.optUnwrap();
+                        var internalName = EvalRootEmitter.toInternalName(evalBinaryName);
+                        var ownerInternal = JavaInternalName.of(internalName);
+                        var rootOut = new JavaClassOutput(
+                                ownerInternal,
+                                Opcodes.V11,
+                                Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
+                                JvmConstants.INTNAME_OBJECT,
+                                TList.of());
+                        rootOut.declareField(
+                                Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                                EvalRootEmitter.EXPR_CONTEXT_FIELD,
+                                EvalRootEmitter.DESC_EXPR_CONTEXT);
+                        var mdescRun = JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of());
+                        var seq = new JavaBytecodeSequence();
+                        var refs = new JavaBytecodeRenderRefs(ownerInternal, "");
+                        seq.add(code.code());
+                        {
+                            var rb = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
+                            var result = code.reg();
+                            if (!result.desc.isReference()) {
+                                throw new IllegalStateException("eval root: result is not a reference");
+                            }
+                            rb.ret(result);
+                            seq.add(rb.code());
                         }
-                        break evalBlock;
-                    } catch (ReflectiveOperationException e) {
-                        throw new AssertionError("Generated root class " + evalBinaryName + " invoke failed", e);
+                        var context = ownerInternal.value() + ".run";
+                        seq.render(
+                                rootOut,
+                                Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                                "run",
+                                mdescRun,
+                                TList.of(),
+                                refs,
+                                context);
+                        var rootStaticFields = new TOrderedMap<String, Object>();
+                        refs.declareFields(rootOut, rootStaticFields);
+                        var rootCompiled = rootOut.compiled();
+                        var dependencyLoaders = new TList<DefinitionSetClassLoader>();
+                        for (var ds : refs.defSets().values()) {
+                            switch (ds.install(evalXx, evalRootLoc)) {
+                                case EResult.Ok<DefinitionSetClassLoader> resultVariant ->
+                                    dependencyLoaders.add(resultVariant.value());
+                                case EResult.Failed<DefinitionSetClassLoader> resultVariant -> {
+                                    evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                                    break evalBlock;
+                                }
+                            }
+                        }
+                        var loader = DynUtil.classLoaderOrCreate(evalXx.vx.ix, dependencyLoaders);
+                        loader.registerCompiled(evalBinaryName, rootCompiled);
+                        rootStaticFields.put(EvalRootEmitter.EXPR_CONTEXT_FIELD, evalXx);
+                        loader.registerExternals(evalBinaryName, rootStaticFields);
+                        Class<?> rootClass;
+                        try {
+                            rootClass = Class.forName(evalBinaryName, true, loader);
+                        } catch (ClassNotFoundException e) {
+                            throw new AssertionError("Generated root class " + evalBinaryName + " failed to load", e);
+                        }
+                        Object result;
+                        try {
+                            result = rootClass.getDeclaredMethod("run").invoke(null);
+                        } catch (InvocationTargetException e) {
+                            switch (EvalRoot.<Object>thrownErrors(
+                                    loader, evalRootLoc, e, "Generated root class " + evalBinaryName)) {
+                                case EResult.Ok<Object> resultVariant ->
+                                    throw new IllegalStateException("EvalRoot.thrownErrors returned a value");
+                                case EResult.Failed<Object> resultVariant ->
+                                    evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                            }
+                            break evalBlock;
+                        } catch (ReflectiveOperationException e) {
+                            throw new AssertionError("Generated root class " + evalBinaryName + " invoke failed", e);
+                        }
+                        rawResult = result;
                     }
-                    rawResult = result;
-                }
-                Opt<Value> finalValue;
-                if (!rootDynamic) {
-                    finalValue = rootValue;
-                } else {
-                    var liftErb = new Erb(evalRootLoc);
-                    var liftAspect = liftErb.mustEr(AspectLiftLookup.get(
-                            evalXx, evalRootLoc, rootValue.optUnwrap().valueType()));
-                    if (liftAspect.optIsNone()) {
-                        evalResult = new EvalOutcome.Err(liftErb.errors());
-                        break evalBlock;
+                    Opt<Value> finalValue;
+                    if (!rootDynamic) {
+                        finalValue = rootValue;
+                    } else {
+                        var liftErb = new Erb(evalRootLoc);
+                        var liftAspect = liftErb.mustEr(AspectLiftLookup.get(
+                                evalXx, evalRootLoc, rootValue.optUnwrap().valueType()));
+                        if (liftAspect.optIsNone()) {
+                            evalResult = new EvalOutcome.Err(liftErb.errors());
+                            break evalBlock;
+                        }
+                        var lifted =
+                                liftErb.mustEr(liftAspect.optUnwrap().aspectLiftLift(evalXx, evalRootLoc, rawResult));
+                        if (lifted.optIsNone()) {
+                            evalResult = new EvalOutcome.Err(liftErb.errors());
+                            break evalBlock;
+                        }
+                        finalValue = lifted;
                     }
-                    var lifted = liftErb.mustEr(liftAspect.optUnwrap().aspectLiftLift(evalXx, evalRootLoc, rawResult));
-                    if (lifted.optIsNone()) {
-                        evalResult = new EvalOutcome.Err(liftErb.errors());
-                        break evalBlock;
+                    evalResult = new EvalOutcome.Ok(finalValue, evalVx.logs);
+                }
+                switch (evalResult) {
+                    case EvalOutcome.Err evalOutcome -> {
+                        return new CompileModuleResult(
+                                new CompileRes(
+                                        startMs,
+                                        System.currentTimeMillis(),
+                                        allLogs,
+                                        cix.local(),
+                                        new CompileResResult.Err(evalOutcome.errors())),
+                                cix.dependencies,
+                                cix.fetches,
+                                cix.localData,
+                                cix.binds,
+                                cix.sites);
                     }
-                    finalValue = lifted;
-                }
-                evalResult = new EvalOutcome.Ok(finalValue, evalVx.logs);
-            }
-            switch (evalResult) {
-                case EvalOutcome.Err evalOutcome -> {
-                    return new CompileModuleResult(
-                            new CompileRes(
-                                    startMs,
-                                    System.currentTimeMillis(),
-                                    allLogs,
-                                    cix.local(),
-                                    new CompileResResult.Err(evalOutcome.errors())),
-                            cix.dependencies,
-                            cix.fetches,
-                            cix.localData,
-                            cix.binds,
-                            cix.statements);
-                }
-                case EvalOutcome.Ok evalOutcome -> {
-                    allLogs.addAll(evalOutcome.logs());
-                    if (!isStage) {
-                        var vx = new EvalContext(cix);
-                        var rootScope = new Scope(vx);
-                        var target = new TargetDynamic(Opt.none());
-                        var xx = new ExprContext(
-                                rootScope, target, vx, cix.importState, Opt.some(new TypeStringDynamic()), Opt.none());
+                    case EvalOutcome.Ok evalOutcome -> {
+                        allLogs.addAll(evalOutcome.logs());
+                        if (!isStage) {
+                            var vx = new EvalContext(cix);
+                            var rootScope = new Scope(vx);
+                            var target = new TargetDynamic(Opt.none());
+                            var xx = new ExprContext(
+                                    rootScope,
+                                    target,
+                                    vx,
+                                    cix.importState,
+                                    Opt.some(new TypeStringDynamic()),
+                                    Opt.none());
+                            if (evalOutcome.value().optIsNone()) {
+                                return new CompileModuleResult(
+                                        new CompileRes(
+                                                startMs,
+                                                System.currentTimeMillis(),
+                                                allLogs,
+                                                cix.local(),
+                                                new CompileResResult.Ok(Opt.none())),
+                                        cix.dependencies,
+                                        cix.fetches,
+                                        cix.localData,
+                                        cix.binds,
+                                        cix.sites);
+                            }
+                            Artifact artifact;
+                            switch (Exporters.exportValue(
+                                    xx, rootLoc, evalOutcome.value().optUnwrap())) {
+                                case EResult.Ok<Artifact> resultVariant -> artifact = resultVariant.value();
+                                case EResult.Failed<Artifact> resultVariant -> {
+                                    return new CompileModuleResult(
+                                            new CompileRes(
+                                                    startMs,
+                                                    System.currentTimeMillis(),
+                                                    allLogs,
+                                                    cix.local(),
+                                                    new CompileResResult.Err(resultVariant.failedErrors())),
+                                            cix.dependencies,
+                                            cix.fetches,
+                                            cix.localData,
+                                            cix.binds,
+                                            cix.sites);
+                                }
+                            }
+                            return new CompileModuleResult(
+                                    new CompileRes(
+                                            startMs,
+                                            System.currentTimeMillis(),
+                                            allLogs,
+                                            cix.local(),
+                                            new CompileResResult.Ok(Opt.some(artifact))),
+                                    cix.dependencies,
+                                    cix.fetches,
+                                    cix.localData,
+                                    cix.binds,
+                                    cix.sites);
+                        }
                         if (evalOutcome.value().optIsNone()) {
                             return new CompileModuleResult(
                                     new CompileRes(
@@ -301,64 +354,21 @@ public final class CompileModule {
                                             System.currentTimeMillis(),
                                             allLogs,
                                             cix.local(),
-                                            new CompileResResult.Ok(Opt.none())),
+                                            new CompileResResult.Err(TList.of(new ExprErr(
+                                                    rootLoc,
+                                                    TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
                                     cix.dependencies,
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.statements);
+                                    cix.sites);
                         }
-                        Artifact artifact;
-                        switch (Exporters.exportValue(
-                                xx, rootLoc, evalOutcome.value().optUnwrap())) {
-                            case EResult.Ok<Artifact> resultVariant -> artifact = resultVariant.value();
-                            case EResult.Failed<Artifact> resultVariant -> {
-                                return new CompileModuleResult(
-                                        new CompileRes(
-                                                startMs,
-                                                System.currentTimeMillis(),
-                                                allLogs,
-                                                cix.local(),
-                                                new CompileResResult.Err(resultVariant.failedErrors())),
-                                        cix.dependencies,
-                                        cix.fetches,
-                                        cix.localData,
-                                        cix.binds,
-                                        cix.statements);
-                            }
-                        }
-                        return new CompileModuleResult(
-                                new CompileRes(
-                                        startMs,
-                                        System.currentTimeMillis(),
-                                        allLogs,
-                                        cix.local(),
-                                        new CompileResResult.Ok(Opt.some(artifact))),
-                                cix.dependencies,
-                                cix.fetches,
-                                cix.localData,
-                                cix.binds,
-                                cix.statements);
+                        rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                     }
-                    if (evalOutcome.value().optIsNone()) {
-                        return new CompileModuleResult(
-                                new CompileRes(
-                                        startMs,
-                                        System.currentTimeMillis(),
-                                        allLogs,
-                                        cix.local(),
-                                        new CompileResResult.Err(TList.of(new ExprErr(
-                                                rootLoc,
-                                                TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
-                                cix.dependencies,
-                                cix.fetches,
-                                cix.localData,
-                                cix.binds,
-                                cix.statements);
-                    }
-                    rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                 }
             }
+        } finally {
+            gx.compiles.compilesRunningSwap(previousRunning);
         }
     }
 

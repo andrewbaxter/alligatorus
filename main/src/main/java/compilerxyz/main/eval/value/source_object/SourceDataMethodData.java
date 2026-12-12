@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source_object;
 
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
@@ -170,7 +171,7 @@ public final class SourceDataMethodData {
             bodyResult = Opt.none();
         }
 
-        compiledBodyCode = Opt.some(bodyCode);
+        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, jvmMethodName, implExprAst, bodyCode));
         compiledBodyResult = bodyResult;
         compiledArgSlots = argSlotsOut;
         compiledArgSlotIds = argSlotIdsOut;

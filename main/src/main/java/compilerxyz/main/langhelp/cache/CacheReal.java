@@ -9,6 +9,7 @@ import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
+import compilerxyz.main.eval.CompileImportContext;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
@@ -76,7 +77,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 147;
+    private static final int SCHEMA_VERSION = 148;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
     private static final long BIND_READ = 2;
@@ -105,6 +106,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
     private final ReentrantLock prepareLock = new ReentrantLock();
+    private final ThreadLocal<Opt<CompileImportContext>> running = ThreadLocal.withInitial(Opt::none);
 
     private interface Transaction<T> {
         T transactionRun() throws SQLException, IOException;
@@ -130,7 +132,10 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
             TSet<BindSite> failedSites,
             TMap<BindSite, BindUse> binds,
             TSet<StatementSite> failedStatements,
-            TSet<StatementSite> statements) {}
+            TSet<StatementSite> statements,
+            TSet<StatementSite> bodies,
+            TSet<StatementSite> failedCalls,
+            TSet<StatementSite> calls) {}
 
     public record CacheCollected(long compiles, long fetches) {}
 
@@ -349,7 +354,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         "CREATE INDEX IF NOT EXISTS compile_deps_by_dep ON compile_deps (dep_source, dep_import_state)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_binds ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, binds TEXT NOT NULL,"
-                        + " statements TEXT NOT NULL,"
+                        + " statements TEXT NOT NULL, bodies TEXT NOT NULL, calls TEXT NOT NULL,"
                         + " PRIMARY KEY (import_state, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_fetches ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, origin_key TEXT NOT NULL,"
@@ -581,8 +586,11 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 var binds = new TMap<BindSite, BindUse>();
                 var failedStatements = new TSet<StatementSite>();
                 var statements = new TSet<StatementSite>();
+                var bodies = new TSet<StatementSite>();
+                var failedCalls = new TSet<StatementSite>();
+                var calls = new TSet<StatementSite>();
                 try (var ps = conn.prepareStatement(
-                        "SELECT binds, statements FROM compile_binds WHERE import_state = ? AND source = ?")) {
+                        "SELECT binds, statements, bodies, calls FROM compile_binds WHERE import_state = ? AND source = ?")) {
                     for (var id : compiles) {
                         ps.setLong(1, id.importState().value());
                         ps.setLong(2, id.source().value());
@@ -613,24 +621,60 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                                 .optUnwrapOr(BindUse.NONE)
                                                 .bindUseMerge(use));
                             }
-                            var statementsInto = failedCompiles.contains(id) ? failedStatements : statements;
-                            for (var element : ((JsonValueArray) parseJson(rs.getString(2))).elements()) {
-                                var fields = ((JsonValueArray) element).elements();
-                                var source = new SourceId(((JsonValueNumberInt) fields.get(0)).value());
-                                long expr = 0;
-                                for (int i = 1; i < fields.size(); i++) {
-                                    expr += ((JsonValueNumberInt) fields.get(i)).value();
-                                    statementsInto.add(new StatementSite(source, expr));
-                                }
-                            }
+                            var compileFailed = failedCompiles.contains(id);
+                            sitesRead(rs.getString(2), compileFailed ? failedStatements : statements);
+                            sitesRead(rs.getString(3), bodies);
+                            sitesRead(rs.getString(4), compileFailed ? failedCalls : calls);
                         }
                     }
                 }
-                return Result.ok(new UniverseFacts(compiles, failed, failedSites, binds, failedStatements, statements));
+                return Result.ok(new UniverseFacts(
+                        compiles,
+                        failed,
+                        failedSites,
+                        binds,
+                        failedStatements,
+                        statements,
+                        bodies,
+                        failedCalls,
+                        calls));
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.universeFacts", e);
             }
         }
+    }
+
+    private static void sitesRead(String text, TSet<StatementSite> into) {
+        for (var element : ((JsonValueArray) parseJson(text)).elements()) {
+            var fields = ((JsonValueArray) element).elements();
+            var source = new SourceId(((JsonValueNumberInt) fields.get(0)).value());
+            long expr = 0;
+            for (int i = 1; i < fields.size(); i++) {
+                expr += ((JsonValueNumberInt) fields.get(i)).value();
+                into.add(new StatementSite(source, expr));
+            }
+        }
+    }
+
+    private static String sitesJson(TSet<StatementSite> sites) {
+        var bySource = new TMap<SourceId, TList<Long>>();
+        for (var site : sites) {
+            bySource.computeIfAbsentT(site.source(), k -> new TList<>()).add(site.expr());
+        }
+        var out = new TList<JsonValue>();
+        for (var group : bySource.entrySet()) {
+            var exprs = group.getValue();
+            exprs.sort(Long::compare);
+            var fields = new TList<JsonValue>(exprs.size() + 1);
+            fields.add(new JsonValueNumberInt(group.getKey().value()));
+            long previous = 0;
+            for (var expr : exprs) {
+                fields.add(new JsonValueNumberInt(expr - previous));
+                previous = expr;
+            }
+            out.add(new JsonValueArray(fields));
+        }
+        return JsonValues.serialize(new JsonValueArray(out));
     }
 
     private TSet<CompileId> closureLocked(TList<CompileId> starts) throws SQLException {
@@ -1864,8 +1908,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             ps.executeBatch();
                         }
                         try (var ps = conn.prepareStatement(
-                                "INSERT INTO compile_binds (import_state, source, binds, statements)"
-                                        + " VALUES (?, ?, ?, ?)")) {
+                                "INSERT INTO compile_binds (import_state, source, binds, statements, bodies, calls)"
+                                        + " VALUES (?, ?, ?, ?, ?, ?)")) {
                             var binds = new TList<JsonValue>();
                             for (var bind : product.binds().entrySet()) {
                                 var use = bind.getValue();
@@ -1880,25 +1924,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             ps.setLong(1, id.importState().value());
                             ps.setLong(2, id.source().value());
                             ps.setString(3, JsonValues.serialize(new JsonValueArray(binds)));
-                            var bySource = new TMap<SourceId, TList<Long>>();
-                            for (var statement : product.statements()) {
-                                bySource.computeIfAbsentT(statement.source(), k -> new TList<>())
-                                        .add(statement.expr());
-                            }
-                            var statements = new TList<JsonValue>();
-                            for (var group : bySource.entrySet()) {
-                                var exprs = group.getValue();
-                                exprs.sort(Long::compare);
-                                var fields = new TList<JsonValue>(exprs.size() + 1);
-                                fields.add(new JsonValueNumberInt(group.getKey().value()));
-                                long previous = 0;
-                                for (var expr : exprs) {
-                                    fields.add(new JsonValueNumberInt(expr - previous));
-                                    previous = expr;
-                                }
-                                statements.add(new JsonValueArray(fields));
-                            }
-                            ps.setString(4, JsonValues.serialize(new JsonValueArray(statements)));
+                            ps.setString(4, sitesJson(product.sites().statements()));
+                            ps.setString(5, sitesJson(product.sites().bodies()));
+                            ps.setString(6, sitesJson(product.sites().calls()));
                             ps.executeUpdate();
                         }
                         return new StoreOutcome.Written(generation);
@@ -1936,6 +1964,16 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         } finally {
             slot.lock.unlock();
         }
+    }
+
+    Opt<CompileImportContext> compilesRunning() {
+        return running.get();
+    }
+
+    Opt<CompileImportContext> compilesRunningSwap(Opt<CompileImportContext> next) {
+        var previous = running.get();
+        running.set(next);
+        return previous;
     }
 
     TList<ExprErr> compilesErrors(CacheSession session, CompileId root) {

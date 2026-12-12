@@ -42,7 +42,7 @@ public final class CompileImportContext {
     final TList<Compiles.LocalMeta> localData = new TList<>();
     final TList<RemoteOrigin> fetches = new TList<>();
     final TMap<BindSite, BindUse> binds = new TMap<>();
-    final TSet<StatementSite> statements = new TSet<>();
+    final SiteRecords sites = new SiteRecords(new TSet<>(), new TSet<>(), new TSet<>());
 
     public final CompileImportContextDynamic dynamic;
 
@@ -94,8 +94,18 @@ public final class CompileImportContext {
     }
 
     synchronized void statementNote(Expr statement) {
-        statements.add(new StatementSite(
-                statement.loc().source(), statement.loc().expr().optUnwrap()));
+        sites.statements()
+                .add(new StatementSite(
+                        statement.loc().source(), statement.loc().expr().optUnwrap()));
+    }
+
+    synchronized void bodyNote(Expr body) {
+        sites.bodies()
+                .add(new StatementSite(body.loc().source(), body.loc().expr().optUnwrap()));
+    }
+
+    synchronized void callNote(StatementSite body) {
+        sites.calls().add(body);
     }
 
     synchronized void fetchNote(SourceSpecAbsolute spec) {

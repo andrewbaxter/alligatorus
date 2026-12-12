@@ -580,6 +580,10 @@ public final class DefinitionSet {
                             }
                             seq.add(rb.code());
                         }
+                        soeOut.declareField(
+                                Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                                emmPrefix + CallRecords.CALLED_FIELD_SUFFIX,
+                                JvmConstants.DESC_OBJECT);
                         var emmRefs = new JavaBytecodeRenderRefs(soeInternalName, emmPrefix);
                         seq.render(
                                 soeOut,
@@ -667,6 +671,10 @@ public final class DefinitionSet {
                                 }
                                 eimSeq.add(rb.code());
                             }
+                            soeOut.declareField(
+                                    Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                                    eimPrefix + CallRecords.CALLED_FIELD_SUFFIX,
+                                    JvmConstants.DESC_OBJECT);
                             var eimRefs = new JavaBytecodeRenderRefs(soeInternalName, eimPrefix);
                             eimSeq.render(
                                     soeOut,
@@ -1175,6 +1183,10 @@ public final class DefinitionSet {
                 initialSlots.add(new JavaBytecodeSequence.InitialSlot(
                         efmSlot.id(), efmSlot.jvmDesc().isWide()));
             }
+            functionsOut.declareField(
+                    Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                    efmPrefix + CallRecords.CALLED_FIELD_SUFFIX,
+                    JvmConstants.DESC_OBJECT);
             var efmRefs = new JavaBytecodeRenderRefs(ownerInternal, efmPrefix);
             seq.render(
                     functionsOut,

@@ -257,13 +257,28 @@ public final class T0010DefineFuncTest {
           public static Lcompilerxyz/main/eval/ExprContext; __exprContext
 
           // access flags 0x9
+          public static Ljava/lang/Object; _0_called
+
+          // access flags 0x9
           public static _0(I)I
+            GETSTATIC compilerxyz/main/eval/gen/Functions$0_0_0._0_called : Ljava/lang/Object;
+            GETSTATIC compilerxyz/main/eval/gen/Functions$0_0_0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            ASTORE 1
+            ALOAD 1
+            INVOKESTATIC compilerxyz/main/eval/CallRecords.running (Lcompilerxyz/main/eval/ExprContext;)Ljava/lang/Object;
+            IF_ACMPEQ L0
+            ALOAD 1
+            LDC 0
+            LDC 64
+            INVOKESTATIC compilerxyz/main/eval/CallRecords.called (Lcompilerxyz/main/eval/ExprContext;JJ)Ljava/lang/Object;
+            PUTSTATIC compilerxyz/main/eval/gen/Functions$0_0_0._0_called : Ljava/lang/Object;
+           L0
             ILOAD 0
             LDC 1
             IADD
             IRETURN
-            MAXSTACK = 2
-            MAXLOCALS = 1
+            MAXSTACK = 5
+            MAXLOCALS = 2
         }
         """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
         assertEquals("""
@@ -432,23 +447,38 @@ public final class T0010DefineFuncTest {
           public static Lcompilerxyz/main/eval/ExprContext; __exprContext
 
           // access flags 0x9
+          public static Ljava/lang/Object; _0_called
+
+          // access flags 0x9
           public static _0(I)I
-            ILOAD 0
-            ISTORE 1
-            ILOAD 1
-            ISTORE 2
-            ILOAD 1
-            ISTORE 3
-            GOTO L0
+            GETSTATIC compilerxyz/main/eval/gen/Functions$0_0_0._0_called : Ljava/lang/Object;
+            GETSTATIC compilerxyz/main/eval/gen/Functions$0_0_0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            ASTORE 1
+            ALOAD 1
+            INVOKESTATIC compilerxyz/main/eval/CallRecords.running (Lcompilerxyz/main/eval/ExprContext;)Ljava/lang/Object;
+            IF_ACMPEQ L0
+            ALOAD 1
+            LDC 0
+            LDC 65
+            INVOKESTATIC compilerxyz/main/eval/CallRecords.called (Lcompilerxyz/main/eval/ExprContext;JJ)Ljava/lang/Object;
+            PUTSTATIC compilerxyz/main/eval/gen/Functions$0_0_0._0_called : Ljava/lang/Object;
            L0
-            ILOAD 3
+            ILOAD 0
+            ISTORE 2
+            ILOAD 2
+            ISTORE 3
+            ILOAD 2
             ISTORE 4
             GOTO L1
            L1
             ILOAD 4
+            ISTORE 5
+            GOTO L2
+           L2
+            ILOAD 5
             IRETURN
-            MAXSTACK = 1
-            MAXLOCALS = 5
+            MAXSTACK = 5
+            MAXLOCALS = 6
         }
         """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
     }

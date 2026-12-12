@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
+import compilerxyz.main.eval.CompileImportContext;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
@@ -298,6 +299,7 @@ public final class Helpers {
     public static final class TestCompiles implements Compiles {
         private final TMap<CompileId, Entry> entries = new TMap<>();
         private final ReentrantLock mapLock = new ReentrantLock();
+        private final ThreadLocal<Opt<CompileImportContext>> running = ThreadLocal.withInitial(Opt::none);
 
         private static final class Entry {
             final ReentrantLock lock = new ReentrantLock();
@@ -308,6 +310,18 @@ public final class Helpers {
 
         @Override
         public void compilesPrepare() {}
+
+        @Override
+        public Opt<CompileImportContext> compilesRunning() {
+            return running.get();
+        }
+
+        @Override
+        public Opt<CompileImportContext> compilesRunningSwap(Opt<CompileImportContext> next) {
+            var previous = running.get();
+            running.set(next);
+            return previous;
+        }
 
         @Override
         public CompileRes compilesGetOrCompute(

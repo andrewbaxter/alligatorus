@@ -65,7 +65,7 @@ public final class ImportRun {
                             cir.fetches(),
                             cir.localData(),
                             cir.binds(),
-                            cir.statements());
+                            cir.sites());
                 });
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }

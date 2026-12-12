@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.source_function;
 
 import compilerxyz.main.artifact.ArtifactSupport.ArtifactIdHolder;
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
@@ -177,8 +178,12 @@ public final class SourceFunctionData {
         }
 
         var retDesc = retT.optIsNone() ? JavaDataDescriptor.DESC_VOID : jvmDescFor(xx, retT.optUnwrap());
-        functionSpec = Opt.some(
-                new DefSetFunctionsEmitter.FunctionSpec(jvmMethodName, argSlots, retDesc, bodyCode, bodyResult));
+        functionSpec = Opt.some(new DefSetFunctionsEmitter.FunctionSpec(
+                jvmMethodName,
+                argSlots,
+                retDesc,
+                CallRecords.callRecorded(funcXx, jvmMethodName, implExprAst, bodyCode),
+                bodyResult));
         return Opt.none();
     }
 

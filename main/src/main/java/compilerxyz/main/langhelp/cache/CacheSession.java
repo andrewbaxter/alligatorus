@@ -1,12 +1,14 @@
 package compilerxyz.main.langhelp.cache;
 
 import compilerxyz.main.eval.CompileId;
+import compilerxyz.main.eval.CompileImportContext;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
@@ -44,6 +46,16 @@ public final class CacheSession implements Sources, Compiles, AutoCloseable {
     @Override
     public TList<ExprErr> compilesErrors(CompileId root) {
         return cache.compilesErrors(this, root);
+    }
+
+    @Override
+    public Opt<CompileImportContext> compilesRunning() {
+        return cache.compilesRunning();
+    }
+
+    @Override
+    public Opt<CompileImportContext> compilesRunningSwap(Opt<CompileImportContext> running) {
+        return cache.compilesRunningSwap(running);
     }
 
     @Override

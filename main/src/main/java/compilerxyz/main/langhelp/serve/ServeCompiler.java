@@ -319,7 +319,7 @@ public final class ServeCompiler {
                             cir.fetches(),
                             cir.localData(),
                             cir.binds(),
-                            cir.statements());
+                            cir.sites());
                 });
             } catch (CacheDamaged e) {
                 session.close();
