@@ -4,6 +4,7 @@ import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.SourceId;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -35,6 +36,13 @@ public final class UniverseClean {
             }
         }
 
+        record Dead(String path, long expr) implements Finding {
+            @Override
+            public String findingLine() {
+                return path + "#" + expr + ": statement is never evaluated";
+            }
+        }
+
         record Unused(String path, long expr) implements Finding {
             @Override
             public String findingLine() {
@@ -46,6 +54,8 @@ public final class UniverseClean {
     }
 
     public record Cleaned(TList<Finding> findings, CacheReal.CacheCollected collected) {}
+
+    private record SitesWalk(String path, SourceId source, CacheReal.UniverseFacts facts, TList<Finding> findings) {}
 
     public static Result<Cleaned, String> universeClean(CacheReal cache, String universe, TList<Path> dirs) {
         return cache.universeLocked(universe, () -> {
@@ -100,20 +110,10 @@ public final class UniverseClean {
                         }
                     }
                 }
-                var binds = new TList<SourceExpr>();
+                var walk = new SitesWalk(path, source.optUnwrap(), facts, findings);
                 switch (module) {
                     case SourceModule.V1 sourceModule -> {
-                        for (var expr : sourceModule.exprs()) bindsCollect(expr, binds);
-                    }
-                }
-                for (var bind : binds) {
-                    var site = new BindSite(source.optUnwrap(), bind.id().value());
-                    if (facts.failedSites().contains(site)) continue;
-                    var use = facts.binds().getOpt(site).optUnwrapOr(BindUse.NONE);
-                    if (!use.evaluated()) {
-                        findings.add(new Finding.Unevaluated(path, bind.id().value()));
-                    } else if (!use.read() && !use.dropped()) {
-                        findings.add(new Finding.Unused(path, bind.id().value()));
+                        for (var expr : sourceModule.exprs()) siteVisit(expr, walk);
                     }
                 }
             }
@@ -121,96 +121,149 @@ public final class UniverseClean {
         });
     }
 
-    private static void bindsCollect(SourceExpr expr, TList<SourceExpr> out) {
+    private static void siteVisit(SourceExpr expr, SitesWalk out) {
+        var id = expr.id().value();
+        boolean isBind = switch (expr.variant()) {
+            case SourceExpr.Bind variant -> true;
+            case SourceExpr.As variant -> false;
+            case SourceExpr.Call variant -> false;
+            case SourceExpr.Field variant -> false;
+            case SourceExpr.Foreach variant -> false;
+            case SourceExpr.Graft variant -> false;
+            case SourceExpr.If variant -> false;
+            case SourceExpr.Import variant -> false;
+            case SourceExpr.ImportOverride variant -> false;
+            case SourceExpr.Labeled variant -> false;
+            case SourceExpr.Loop variant -> false;
+            case SourceExpr.Literal variant -> false;
+            case SourceExpr.Lower variant -> false;
+            case SourceExpr.Match variant -> false;
+            case SourceExpr.OperatorBinary variant -> false;
+            case SourceExpr.OperatorUnary variant -> false;
+            case SourceExpr.Pipe variant -> false;
+            case SourceExpr.Record variant -> false;
+            case SourceExpr.Return variant -> false;
+            case SourceExpr.ScopeUse variant -> false;
+            case SourceExpr.Seq variant -> false;
+            case SourceExpr.Set variant -> false;
+            case SourceExpr.Stage variant -> false;
+            case SourceExpr.Try variant -> false;
+            case SourceExpr.Tuple variant -> false;
+        };
+        if (isBind) {
+            var site = new BindSite(out.source(), id);
+            if (!out.facts().failedSites().contains(site)) {
+                var use = out.facts().binds().getOpt(site).optUnwrapOr(BindUse.NONE);
+                if (!use.evaluated()) {
+                    out.findings().add(new Finding.Unevaluated(out.path(), id));
+                    return;
+                }
+                if (!use.read() && !use.dropped()) out.findings().add(new Finding.Unused(out.path(), id));
+            }
+        } else {
+            var site = new StatementSite(out.source(), id);
+            if (!out.facts().statements().contains(site)
+                    && !out.facts().failedStatements().contains(site)) {
+                out.findings().add(new Finding.Dead(out.path(), id));
+                return;
+            }
+        }
+        sitesWalk(expr, out);
+    }
+
+    private static void siteVisitOpt(Opt<SourceExpr> expr, SitesWalk out) {
+        if (expr.optIsSome()) siteVisit(expr.optUnwrap(), out);
+    }
+
+    private static void sitesWalk(SourceExpr expr, SitesWalk out) {
         switch (expr.variant()) {
             case SourceExpr.As variant -> {
-                bindsCollect(variant.base(), out);
-                bindsCollect(variant.target(), out);
+                sitesWalk(variant.base(), out);
+                sitesWalk(variant.target(), out);
             }
             case SourceExpr.Bind variant -> {
-                out.add(expr);
-                bindsCollect(variant.name(), out);
-                bindsCollect(variant.value(), out);
+                sitesWalk(variant.name(), out);
+                sitesWalk(variant.value(), out);
             }
             case SourceExpr.Call variant -> {
-                bindsCollect(variant.func(), out);
-                bindsCollect(variant.arg(), out);
+                sitesWalk(variant.func(), out);
+                sitesWalk(variant.arg(), out);
             }
             case SourceExpr.Field variant -> {
-                bindsCollect(variant.base(), out);
-                bindsCollect(variant.key(), out);
+                sitesWalk(variant.base(), out);
+                sitesWalk(variant.key(), out);
             }
             case SourceExpr.Foreach variant -> {
-                bindsCollect(variant.base(), out);
-                bindsCollect(variant.elementKey(), out);
-                bindsCollect(variant.body(), out);
+                sitesWalk(variant.base(), out);
+                sitesWalk(variant.elementKey(), out);
+                siteVisit(variant.body(), out);
             }
-            case SourceExpr.Graft variant -> bindsCollect(variant.expr(), out);
+            case SourceExpr.Graft variant -> sitesWalk(variant.expr(), out);
             case SourceExpr.If variant -> {
                 for (var branch : variant.conditions()) {
-                    bindsCollect(branch.condition(), out);
-                    bindsCollect(branch.body(), out);
+                    sitesWalk(branch.condition(), out);
+                    siteVisit(branch.body(), out);
                 }
-                bindsCollectOpt(variant.fallback(), out);
+                siteVisitOpt(variant.fallback(), out);
             }
-            case SourceExpr.Import variant -> bindsCollect(variant.arg(), out);
-            case SourceExpr.ImportOverride variant -> bindsCollect(variant.body(), out);
-            case SourceExpr.Labeled variant -> bindsCollect(variant.inner(), out);
-            case SourceExpr.Loop variant -> bindsCollect(variant.body(), out);
+            case SourceExpr.Import variant -> sitesWalk(variant.arg(), out);
+            case SourceExpr.ImportOverride variant -> sitesWalk(variant.body(), out);
+            case SourceExpr.Labeled variant -> sitesWalk(variant.inner(), out);
+            case SourceExpr.Loop variant -> siteVisit(variant.body(), out);
             case SourceExpr.Literal variant -> {}
-            case SourceExpr.Lower variant -> bindsCollect(variant.expr(), out);
+            case SourceExpr.Lower variant -> sitesWalk(variant.expr(), out);
             case SourceExpr.Match variant -> {
-                bindsCollect(variant.base(), out);
-                bindsCollect(variant.elementKey(), out);
+                sitesWalk(variant.base(), out);
+                sitesWalk(variant.elementKey(), out);
                 for (var branch : variant.cases()) {
-                    bindsCollect(branch.condition(), out);
-                    bindsCollect(branch.body(), out);
+                    sitesWalk(branch.condition(), out);
+                    siteVisit(branch.body(), out);
                 }
-                bindsCollectOpt(variant.fallback(), out);
+                siteVisitOpt(variant.fallback(), out);
             }
             case SourceExpr.OperatorBinary variant -> {
-                bindsCollect(variant.base(), out);
-                bindsCollect(variant.reference(), out);
+                sitesWalk(variant.base(), out);
+                sitesWalk(variant.reference(), out);
             }
-            case SourceExpr.OperatorUnary variant -> bindsCollect(variant.base(), out);
+            case SourceExpr.OperatorUnary variant -> sitesWalk(variant.base(), out);
             case SourceExpr.Pipe variant -> {
-                bindsCollect(variant.self(), out);
-                bindsCollect(variant.func(), out);
-                bindsCollect(variant.arg(), out);
+                sitesWalk(variant.self(), out);
+                sitesWalk(variant.func(), out);
+                sitesWalk(variant.arg(), out);
             }
             case SourceExpr.Record variant -> {
                 for (var entry : variant.entries()) {
-                    bindsCollect(entry.key(), out);
-                    bindsCollect(entry.value(), out);
+                    sitesWalk(entry.key(), out);
+                    sitesWalk(entry.value(), out);
                 }
             }
-            case SourceExpr.Return variant -> bindsCollectOpt(variant.value(), out);
-            case SourceExpr.ScopeUse variant -> bindsCollect(variant.key(), out);
+            case SourceExpr.Return variant -> sitesWalkOpt(variant.value(), out);
+            case SourceExpr.ScopeUse variant -> sitesWalk(variant.key(), out);
             case SourceExpr.Seq variant -> {
-                for (var sub : variant.exprs()) bindsCollect(sub, out);
+                for (var sub : variant.exprs()) siteVisit(sub, out);
             }
             case SourceExpr.Set variant -> {
-                bindsCollect(variant.base(), out);
-                bindsCollect(variant.value(), out);
+                sitesWalk(variant.base(), out);
+                sitesWalk(variant.value(), out);
             }
-            case SourceExpr.Stage variant -> bindsCollect(variant.expr(), out);
+            case SourceExpr.Stage variant -> sitesWalk(variant.expr(), out);
             case SourceExpr.Try variant -> {
-                bindsCollect(variant.body(), out);
+                sitesWalk(variant.body(), out);
                 if (variant.catchClause().optIsSome()) {
                     var clause = variant.catchClause().optUnwrap();
-                    bindsCollect(clause.bindingName(), out);
-                    bindsCollect(clause.exceptionType(), out);
-                    bindsCollect(clause.body(), out);
+                    sitesWalk(clause.bindingName(), out);
+                    sitesWalk(clause.exceptionType(), out);
+                    siteVisit(clause.body(), out);
                 }
-                bindsCollectOpt(variant.finallyBlock(), out);
+                sitesWalkOpt(variant.finallyBlock(), out);
             }
             case SourceExpr.Tuple variant -> {
-                for (var sub : variant.exprs()) bindsCollect(sub, out);
+                for (var sub : variant.exprs()) sitesWalk(sub, out);
             }
         }
     }
 
-    private static void bindsCollectOpt(Opt<SourceExpr> expr, TList<SourceExpr> out) {
-        if (expr.optIsSome()) bindsCollect(expr.optUnwrap(), out);
+    private static void sitesWalkOpt(Opt<SourceExpr> expr, SitesWalk out) {
+        if (expr.optIsSome()) sitesWalk(expr.optUnwrap(), out);
     }
 }

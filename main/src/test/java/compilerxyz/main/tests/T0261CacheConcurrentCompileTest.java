@@ -106,7 +106,13 @@ public final class T0261CacheConcurrentCompileTest {
                 var cir = CompileModule.compileModuleId(
                         Helpers.newGxReal(first), new ImportStateId(0), module, new TList<>(), defsSpec);
                 return new Compiles.CompileProduct(
-                        cir.res(), resolved.local(), cir.deps(), cir.fetches(), cir.localData(), cir.binds());
+                        cir.res(),
+                        resolved.local(),
+                        cir.deps(),
+                        cir.fetches(),
+                        cir.localData(),
+                        cir.binds(),
+                        cir.statements());
             });
             defsStoredBySecond = storedBySecond.get(0);
             defsUsedByFirst = artifactText(usedByFirst);

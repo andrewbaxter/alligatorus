@@ -33,6 +33,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
+import compilerxyz.prelude.util.TSet;
 import java.lang.reflect.InvocationTargetException;
 import org.objectweb.asm.Opcodes;
 
@@ -44,7 +45,8 @@ public final class CompileModule {
             TList<CompileId> deps,
             TList<RemoteOrigin> fetches,
             TList<Compiles.LocalMeta> localData,
-            TMap<BindSite, BindUse> binds) {}
+            TMap<BindSite, BindUse> binds,
+            TSet<StatementSite> statements) {}
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
@@ -281,7 +283,8 @@ public final class CompileModule {
                             cix.dependencies,
                             cix.fetches,
                             cix.localData,
-                            cix.binds);
+                            cix.binds,
+                            cix.statements);
                 }
                 case EvalOutcome.Ok evalOutcome -> {
                     allLogs.addAll(evalOutcome.logs());
@@ -302,7 +305,8 @@ public final class CompileModule {
                                     cix.dependencies,
                                     cix.fetches,
                                     cix.localData,
-                                    cix.binds);
+                                    cix.binds,
+                                    cix.statements);
                         }
                         Artifact artifact;
                         switch (Exporters.exportValue(
@@ -319,7 +323,8 @@ public final class CompileModule {
                                         cix.dependencies,
                                         cix.fetches,
                                         cix.localData,
-                                        cix.binds);
+                                        cix.binds,
+                                        cix.statements);
                             }
                         }
                         return new CompileModuleResult(
@@ -332,7 +337,8 @@ public final class CompileModule {
                                 cix.dependencies,
                                 cix.fetches,
                                 cix.localData,
-                                cix.binds);
+                                cix.binds,
+                                cix.statements);
                     }
                     if (evalOutcome.value().optIsNone()) {
                         return new CompileModuleResult(
@@ -347,7 +353,8 @@ public final class CompileModule {
                                 cix.dependencies,
                                 cix.fetches,
                                 cix.localData,
-                                cix.binds);
+                                cix.binds,
+                                cix.statements);
                     }
                     rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                 }

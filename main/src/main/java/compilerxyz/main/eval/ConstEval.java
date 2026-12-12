@@ -650,6 +650,7 @@ public final class ConstEval {
                     var bodyScope = xx.scope.fork();
                     var bodyXx = new ExprContext(
                             bodyScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                    xx.vx.ix.statementNote(variant.body());
                     var bodyResultKept = erb.mustErKeep(constEval(bodyXx, variant.body()));
                     if (bodyResultKept.optIsNone()) {
                         res = EResult.errs(erb.errors());
@@ -1007,6 +1008,7 @@ public final class ConstEval {
                         for (var ie : conditionsEvaluated) {
                             carriedParts.add(ie.cond.code());
                             if (ie.val) {
+                                xx.vx.ix.statementNote(ie.body);
                                 var bodyResultKept = erb.mustErKeep(constEval(xx, ie.body));
                                 if (bodyResultKept.optIsNone()) {
                                     res = EResult.errs(erb.errors());
@@ -1036,6 +1038,7 @@ public final class ConstEval {
                             }
                         }
                         if (variant.else_().optIsSome()) {
+                            xx.vx.ix.statementNote(variant.else_().optUnwrap());
                             var elseResultKept =
                                     erb.mustErKeep(constEval(xx, variant.else_().optUnwrap()));
                             if (elseResultKept.optIsNone()) {
@@ -1076,6 +1079,7 @@ public final class ConstEval {
                                 xx.importState,
                                 xx.currentExceptionType,
                                 xx.site);
+                        xx.vx.ix.statementNote(ie.body);
                         var bodyResultKept = erb.mustErKeep(constEval(branchXx, ie.body));
                         if (bodyResultKept.optIsNone()) {
                             branchesFailed = true;
@@ -1102,6 +1106,7 @@ public final class ConstEval {
                                     xx.importState,
                                     xx.currentExceptionType,
                                     xx.site);
+                            xx.vx.ix.statementNote(variant.else_().optUnwrap());
                             var elseResultKept = erb.mustErKeep(
                                     constEval(elseXx, variant.else_().optUnwrap()));
                             if (elseResultKept.optIsNone()) {
@@ -1639,6 +1644,7 @@ public final class ConstEval {
                 case Expr.Tuple variant -> Opt.none();
             };
             if (overrideOpt.optIsSome()) {
+                xx.vx.ix.statementNote(sub);
                 var overrideLoc = exprLoc(sx, sub);
                 var overrideBody = overrideOpt.optUnwrap().body();
                 var declaringIx = sx.vx.ix;
@@ -1772,6 +1778,7 @@ public final class ConstEval {
                     break;
                 }
             } else {
+                xx.vx.ix.statementNote(sub);
                 var revOpt = erb.mustErKeep(constEval(sx, sub));
                 if (revOpt.optIsNone()) {
                     xx.scope.popToLevelCount(statementBase);
@@ -2038,6 +2045,7 @@ public final class ConstEval {
 
     private static Opt<CatchBodyEval> catchBodyEval(
             ExprContext xx, QExprId loc, Erb erb, Expr.TryCatch catchObj, Type excType, Scope catchScope) {
+        xx.vx.ix.statementNote(catchObj.body());
         var nameCvOpt = erb.mustCv(xx, constEvalOperand(xx, catchObj.bindingName()));
         if (nameCvOpt.optIsNone()) return Opt.none();
         var nameValue = (Opt.Some<Value>) nameCvOpt.optUnwrap().value();
@@ -2132,6 +2140,7 @@ public final class ConstEval {
             ConstKey elementKey,
             CodeValue element,
             Expr body) {
+        xx.vx.ix.statementNote(body);
         var bindAspectOpt = erb.mustEr(
                 GenAspectBind.get(armXx, loc, element.value().optUnwrap().valueType()));
         if (bindAspectOpt.optIsNone()) return Opt.none();
