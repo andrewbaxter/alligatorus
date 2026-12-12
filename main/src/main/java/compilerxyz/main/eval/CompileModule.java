@@ -64,7 +64,7 @@ public final class CompileModule {
         extendedPath.addAll(compilePath);
         extendedPath.add(new CompileId(importState, sourceId));
         var cix = new CompileImportContext(gx, importState, sourceId, extendedPath, currentSpec);
-        var previousRunning = gx.compiles.compilesRunningSwap(Opt.some(cix));
+        var previousRunning = gx.evalRunningSwap(Opt.none());
         try {
             var excess = lowerExcess(rootExpr, 0, 0);
             if (excess.optIsSome()) {
@@ -108,6 +108,7 @@ public final class CompileModule {
                 {
                     var evalRootLoc = rootExpr.loc();
                     var evalVx = new EvalContext(cix);
+                    gx.evalRunningSwap(Opt.some(evalVx));
                     var evalRootScope = new Scope(evalVx);
                     var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
                     var evalTarget = new TargetDynamic(
@@ -292,6 +293,7 @@ public final class CompileModule {
                         allLogs.addAll(evalOutcome.logs());
                         if (!isStage) {
                             var vx = new EvalContext(cix);
+                            gx.evalRunningSwap(Opt.some(vx));
                             var rootScope = new Scope(vx);
                             var target = new TargetDynamic(Opt.none());
                             var xx = new ExprContext(
@@ -368,7 +370,7 @@ public final class CompileModule {
                 }
             }
         } finally {
-            gx.compiles.compilesRunningSwap(previousRunning);
+            gx.evalRunningSwap(previousRunning);
         }
     }
 

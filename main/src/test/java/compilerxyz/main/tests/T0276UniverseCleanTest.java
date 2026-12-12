@@ -11,6 +11,7 @@ import compilerxyz.main.langhelp.UniverseClean;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import java.io.IOException;
@@ -19,6 +20,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 
 public final class T0276UniverseCleanTest {
     private static String pathOf(Path file) {
@@ -546,12 +551,8 @@ public final class T0276UniverseCleanTest {
                 cleanOk(cacheDir, "u", src).findings());
     }
 
-    @Test
-    public void test01800UncalledMethodIsOneFindingAndACalledOneIsNone(@TempDir Path tmp) throws IOException {
-        var e = new TestMbShorthand();
-        var src = src(tmp);
-        var unusedBody = e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused")));
-        var holder = e.lower(e.seq(
+    private static SourceExpr methodHolder(TestMbShorthand e, SourceExpr unusedBody) {
+        return e.lower(e.seq(
                 e.let("d", e.define()),
                 e.let("obj", e.defObject(e.v("d"), "holder")),
                 e.objectImpl(e.v("obj"), e.rec(e.p("out", e.strListType()))),
@@ -582,6 +583,14 @@ public final class T0276UniverseCleanTest {
                                 e.rec(e.p("out", e.listNew(e.mb.typesString(), e.s("start"))))))),
                 e.finish(e.v("d")),
                 e.ret(e.fld(e.v("mk"), "func"))));
+    }
+
+    @Test
+    public void test01800UncalledMethodIsOneFindingAndACalledOneIsNone(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var unusedBody = e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused")));
+        var holder = methodHolder(e, unusedBody);
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
@@ -614,5 +623,74 @@ public final class T0276UniverseCleanTest {
                 TList.of(new UniverseClean.Finding.Uncalled(
                         pathOf(lib), unusedBody.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02000LibraryFunctionLogsToTheImportersRunningEvaluation(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var lib = src.resolve("lib.at");
+        Helpers.writeModule(
+                lib,
+                TList.of(e.ret(twoFunctions(
+                        e,
+                        e.seq(log(e, e.s("lib used")), e.ret(e.s("used"))),
+                        e.seq(log(e, e.s("lib unused")), e.ret(e.s("unused")))))));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let(
+                                "used",
+                                e.lower(e.seq(
+                                        e.let("staged", e.importLocal("v", "lib.at")),
+                                        log(e, e.call(e.v("staged"), e.tup())),
+                                        e.ret(e.v("staged"))))),
+                        log(e, e.call(e.v("used"), e.tup()))));
+        var logs = new TList<String>();
+        for (var entry : Helpers.compileOk(main, tmp.resolve("cache")).logs()) logs.add(entry.message());
+        assertIterableEquals(TList.of("lib used", "used", "lib used", "used"), logs);
+    }
+
+    @Test
+    public void test02100GeneratedCodeWritesNoStaticFieldAfterLoad(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let("mk", methodHolder(e, e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused"))))),
+                        e.let("o", e.call(e.v("mk"), e.tup())),
+                        log(e, e.callM(e.v("o"), "used", e.tup())),
+                        e.let(
+                                "used",
+                                twoFunctions(
+                                        e,
+                                        e.seq(log(e, e.s("used")), e.ret(e.s("used"))),
+                                        e.seq(log(e, e.s("unused")), e.ret(e.s("unused"))))),
+                        log(e, e.call(e.v("used"), e.tup()))));
+        try (var cache = new CacheReal(tmp.resolve("cache"))) {
+            var gx = Helpers.newGxReal(cache);
+            gx.captureBytecode = true;
+            var compiled = T0261CacheConcurrentCompileTest.expectOk(
+                    Helpers.compile(gx, new SourceSpecAbsolute.Local(pathOf(main))));
+            var writes = new TList<String>();
+            for (var entry : compiled.bytecode().entrySet()) {
+                var node = new ClassNode();
+                new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                for (var method : node.methods) {
+                    if (method.name.equals("<clinit>")) continue;
+                    for (var insn : method.instructions) {
+                        if (insn.getOpcode() == Opcodes.PUTSTATIC) {
+                            writes.add(entry.getKey() + "." + method.name + " writes "
+                                    + MustCast.mustCast(FieldInsnNode.class, insn).name);
+                        }
+                    }
+                }
+            }
+            assertTrue(compiled.bytecode().size() > 2, compiled.bytecode().keySet()::toString);
+            assertIterableEquals(TList.of(), writes);
+        }
     }
 }

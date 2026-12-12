@@ -1,9 +1,11 @@
 package compilerxyz.main.langhelp;
 
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ImportOverrides;
 import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.main.eval.dynamic.JavaClassCompiled;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public final class GlobalContext {
@@ -17,6 +19,7 @@ public final class GlobalContext {
     public final TOrderedMap<String, byte[]> capturedBytecode = new TOrderedMap<>();
     public final TOrderedMap<String, JavaClassCompiled> capturedCompiled = new TOrderedMap<>();
     public final ExecSandboxes execSandboxes = new ExecSandboxes();
+    private final ThreadLocal<Opt<EvalContext>> evalRunning = ThreadLocal.withInitial(Opt::none);
 
     private GlobalContext(
             Sources sources,
@@ -29,6 +32,16 @@ public final class GlobalContext {
         this.compiles = compiles;
         this.importStates = importStates;
         this.importCredentials = importCredentials;
+    }
+
+    public EvalContext evalRunning() {
+        return evalRunning.get().optUnwrap();
+    }
+
+    public Opt<EvalContext> evalRunningSwap(Opt<EvalContext> next) {
+        var previous = evalRunning.get();
+        evalRunning.set(next);
+        return previous;
     }
 
     public static GlobalContext newContext(

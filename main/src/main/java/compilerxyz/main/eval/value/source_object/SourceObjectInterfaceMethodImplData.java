@@ -152,7 +152,7 @@ public final class SourceObjectInterfaceMethodImplData {
             bodyResult = Opt.none();
         }
 
-        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, jvmMethodName, implExprAst, bodyCode));
+        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, implExprAst, bodyCode));
         compiledBodyLoc = Opt.some(bodyLoc);
         compiledBodyResult = bodyResult;
         compiledArgParamIds = Opt.some(argParamIds);

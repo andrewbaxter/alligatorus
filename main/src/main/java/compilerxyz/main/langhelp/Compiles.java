@@ -3,7 +3,6 @@ package compilerxyz.main.langhelp;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.CompileImportContext;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.SiteRecords;
@@ -20,10 +19,6 @@ public interface Compiles {
     CompileRes compilesGetOrCompute(CompileId id, SourceSpecAbsolute spec, Supplier<CompileProduct> compute);
 
     TList<ExprErr> compilesErrors(CompileId root);
-
-    Opt<CompileImportContext> compilesRunning();
-
-    Opt<CompileImportContext> compilesRunningSwap(Opt<CompileImportContext> running);
 
     record CompileProduct(
             CompileRes res,

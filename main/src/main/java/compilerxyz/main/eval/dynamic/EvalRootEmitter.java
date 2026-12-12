@@ -1,8 +1,8 @@
 package compilerxyz.main.eval.dynamic;
 
-import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 
 public final class EvalRootEmitter {
     public static final String EXPR_CONTEXT_FIELD = "__exprContext";
@@ -13,12 +13,7 @@ public final class EvalRootEmitter {
     public static CodeDynamicReg loadEvalContext(QExprId loc, ExprContext xx) {
         var b = new JavaBytecodeBuilder(loc);
         var xxReg = b.getStatic(TargetDynamic.evalRootOf(xx), EXPR_CONTEXT_FIELD, DESC_EXPR_CONTEXT);
-        var vxReg = b.getField(
-                JavaInternalName.fromClass(ExprContext.class),
-                "vx",
-                JavaDataDescriptor.fromClass(EvalContext.class),
-                xxReg);
-        return b.code(vxReg);
+        return b.code(b.invokeStatic(GenCodegenDescriptors.EVAL_RUNNING_OF, xxReg));
     }
 
     public static String toInternalName(String binaryName) {

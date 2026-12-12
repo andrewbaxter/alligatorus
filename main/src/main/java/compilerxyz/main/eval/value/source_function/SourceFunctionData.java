@@ -179,11 +179,7 @@ public final class SourceFunctionData {
 
         var retDesc = retT.optIsNone() ? JavaDataDescriptor.DESC_VOID : jvmDescFor(xx, retT.optUnwrap());
         functionSpec = Opt.some(new DefSetFunctionsEmitter.FunctionSpec(
-                jvmMethodName,
-                argSlots,
-                retDesc,
-                CallRecords.callRecorded(funcXx, jvmMethodName, implExprAst, bodyCode),
-                bodyResult));
+                jvmMethodName, argSlots, retDesc, CallRecords.callRecorded(funcXx, implExprAst, bodyCode), bodyResult));
         return Opt.none();
     }
 

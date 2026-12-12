@@ -171,7 +171,7 @@ public final class SourceDataMethodData {
             bodyResult = Opt.none();
         }
 
-        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, jvmMethodName, implExprAst, bodyCode));
+        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, implExprAst, bodyCode));
         compiledBodyResult = bodyResult;
         compiledArgSlots = argSlotsOut;
         compiledArgSlotIds = argSlotIdsOut;

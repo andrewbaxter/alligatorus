@@ -9,7 +9,6 @@ import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.CompileImportContext;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
@@ -106,7 +105,6 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     private final TMap<CompileId, CompileSlot> compileMem = new TMap<>();
     private final ReentrantLock compileMapLock = new ReentrantLock();
     private final ReentrantLock prepareLock = new ReentrantLock();
-    private final ThreadLocal<Opt<CompileImportContext>> running = ThreadLocal.withInitial(Opt::none);
 
     private interface Transaction<T> {
         T transactionRun() throws SQLException, IOException;
@@ -1964,16 +1962,6 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         } finally {
             slot.lock.unlock();
         }
-    }
-
-    Opt<CompileImportContext> compilesRunning() {
-        return running.get();
-    }
-
-    Opt<CompileImportContext> compilesRunningSwap(Opt<CompileImportContext> next) {
-        var previous = running.get();
-        running.set(next);
-        return previous;
     }
 
     TList<ExprErr> compilesErrors(CacheSession session, CompileId root) {
