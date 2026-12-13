@@ -37,7 +37,7 @@ public final class SourceObjectMethodResult {
         if (this.method.implExpr.optIsSome()) {
             throw new DynPanic("Method already has an implementation");
         }
-        this.method.implExpr = Opt.some((Value) implBody.value());
+        this.method.implExprSet((Value) implBody.value());
         this.method.exceptionType = exceptionType;
     }
 }

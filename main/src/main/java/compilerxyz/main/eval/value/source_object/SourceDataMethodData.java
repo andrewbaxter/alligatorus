@@ -1,7 +1,9 @@
 package compilerxyz.main.eval.value.source_object;
 
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BodyDeclaration;
 import compilerxyz.main.eval.CallRecords;
+import compilerxyz.main.eval.CallTarget;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
@@ -12,6 +14,7 @@ import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.Scope;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -31,7 +34,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
-public final class SourceDataMethodData {
+public final class SourceDataMethodData implements CallTarget {
     public static Type dynamicType() {
         return GenType.dynamicType();
     }
@@ -44,6 +47,7 @@ public final class SourceDataMethodData {
     public Opt<Type> retType = Opt.none();
     public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
+    public Opt<StatementSite> body = Opt.none();
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;
@@ -57,6 +61,17 @@ public final class SourceDataMethodData {
         this.key = key;
         this.jvmMethodName = jvmMethodName;
         this.capturedExternals = new TList<>();
+    }
+
+    @Override
+    public Opt<StatementSite> callTargetSite() {
+        return body;
+    }
+
+    public void implExprSet(Value implBody) {
+        implExpr = Opt.some(implBody);
+        body = Opt.some(
+                CallRecords.siteOf(MustCast.mustCast(Expr.class, implBody).loc()));
     }
 
     public Opt<String> incomplete(String dtName) {
@@ -85,7 +100,8 @@ public final class SourceDataMethodData {
         var implExprAst = MustCast.mustCast(Expr.class, implExprValue);
         var bodyLoc = implExprAst.loc();
         var retT = retType;
-        var innerVx = new EvalContext(xx.vx.ix);
+        var bodySite = CallRecords.siteOf(implExprAst.loc());
+        var innerVx = CallRecords.bodyContext(xx, new BodyDeclaration.Direct(bodySite));
         var innerTarget = new TargetDynamic(Opt.some(JavaInternalName.of(objectInternalName)));
         var selfId = new BindingId();
         innerBindingId = Opt.some(selfId);
@@ -171,7 +187,7 @@ public final class SourceDataMethodData {
             bodyResult = Opt.none();
         }
 
-        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, implExprAst, bodyCode));
+        compiledBodyCode = Opt.some(bodyCode);
         compiledBodyResult = bodyResult;
         compiledArgSlots = argSlotsOut;
         compiledArgSlotIds = argSlotIdsOut;

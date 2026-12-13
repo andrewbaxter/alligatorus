@@ -246,7 +246,7 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {
-        return new EvalContext(vx.ix);
+        return EvalContext.evalContextSibling(vx);
     }
 
     @BuiltinPath(value = "eval.fresh_unique", scopeId = 5016L)

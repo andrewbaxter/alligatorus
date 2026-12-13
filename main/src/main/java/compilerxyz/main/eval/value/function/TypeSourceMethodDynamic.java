@@ -17,6 +17,7 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.source_object.SourceDataMethodData;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
@@ -41,7 +42,8 @@ public record TypeSourceMethodDynamic(
         JavaMethodDescriptor descriptor,
         boolean isInterface,
         boolean needsEvalContext,
-        Opt<DefinitionSet> set)
+        Opt<DefinitionSet> set,
+        SourceDataMethodData method)
         implements Aspect, Type {
 
     @Override

@@ -258,15 +258,11 @@ public final class T0010DefineFuncTest {
 
           // access flags 0x9
           public static _0(I)I
-            GETSTATIC compilerxyz/main/eval/gen/Functions$0_0_0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            LDC 0
-            LDC 64
-            INVOKESTATIC compilerxyz/main/eval/CallRecords.called (Lcompilerxyz/main/eval/ExprContext;JJ)V
             ILOAD 0
             LDC 1
             IADD
             IRETURN
-            MAXSTACK = 5
+            MAXSTACK = 2
             MAXLOCALS = 1
         }
         """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
@@ -437,10 +433,6 @@ public final class T0010DefineFuncTest {
 
           // access flags 0x9
           public static _0(I)I
-            GETSTATIC compilerxyz/main/eval/gen/Functions$0_0_0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            LDC 0
-            LDC 65
-            INVOKESTATIC compilerxyz/main/eval/CallRecords.called (Lcompilerxyz/main/eval/ExprContext;JJ)V
             ILOAD 0
             ISTORE 1
             ILOAD 1
@@ -455,7 +447,7 @@ public final class T0010DefineFuncTest {
            L1
             ILOAD 4
             IRETURN
-            MAXSTACK = 5
+            MAXSTACK = 1
             MAXLOCALS = 5
         }
         """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));

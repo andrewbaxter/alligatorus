@@ -1,8 +1,10 @@
 package compilerxyz.main.eval.value.source_interface;
 
 import compilerxyz.main.artifact.ArtifactSupport;
+import compilerxyz.main.eval.CallTarget;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
@@ -12,7 +14,7 @@ import compilerxyz.main.gen.GenType;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
-public final class InterfaceMethodData {
+public final class InterfaceMethodData implements CallTarget {
     public static Type dynamicType() {
         return GenType.dynamicType();
     }
@@ -23,6 +25,7 @@ public final class InterfaceMethodData {
     public final Opt<Type> exceptionType;
     public final String jvmName;
     public final JavaMethodDescriptor jvmDescriptor;
+    public final Opt<StatementSite> site;
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
 
     public InterfaceMethodData(
@@ -31,13 +34,20 @@ public final class InterfaceMethodData {
             Opt<Type> retType,
             Opt<Type> exceptionType,
             String jvmName,
-            JavaMethodDescriptor jvmDescriptor) {
+            JavaMethodDescriptor jvmDescriptor,
+            Opt<StatementSite> site) {
         this.key = key;
         this.argType = argType;
         this.retType = retType;
         this.exceptionType = exceptionType;
         this.jvmName = jvmName;
         this.jvmDescriptor = jvmDescriptor;
+        this.site = site;
+    }
+
+    @Override
+    public Opt<StatementSite> callTargetSite() {
+        return site;
     }
 
     public static JavaMethodDescriptor deriveDescriptor(ExprContext xx, Type arg, Opt<Type> ret) {

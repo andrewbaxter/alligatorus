@@ -42,7 +42,13 @@ public final class CompileImportContext {
     final TList<Compiles.LocalMeta> localData = new TList<>();
     final TList<RemoteOrigin> fetches = new TList<>();
     final TMap<BindSite, BindUse> binds = new TMap<>();
-    final SiteRecords sites = new SiteRecords(new TSet<>(), new TSet<>(), new TSet<>());
+    private final TSet<StatementSite> statements = new TSet<>();
+    private final TSet<StatementSite> bodies = new TSet<>();
+    private final TSet<StatementSite> implBodies = new TSet<>();
+    private final TSet<StatementSite> interfaceMethods = new TSet<>();
+    private final TSet<StatementSite> rootCalls = new TSet<>();
+    private final TSet<CallEdge> calls = new TSet<>();
+    private final TSet<CallReference> references = new TSet<>();
 
     public final CompileImportContextDynamic dynamic;
 
@@ -94,18 +100,41 @@ public final class CompileImportContext {
     }
 
     synchronized void statementNote(Expr statement) {
-        sites.statements()
-                .add(new StatementSite(
-                        statement.loc().source(), statement.loc().expr().optUnwrap()));
+        statements.add(new StatementSite(
+                statement.loc().source(), statement.loc().expr().optUnwrap()));
     }
 
-    synchronized void bodyNote(Expr body) {
-        sites.bodies()
-                .add(new StatementSite(body.loc().source(), body.loc().expr().optUnwrap()));
+    synchronized void bodyNote(BodyDeclaration declaration) {
+        switch (declaration) {
+            case BodyDeclaration.Direct body -> bodies.add(body.site());
+            case BodyDeclaration.Impl body -> {
+                implBodies.add(body.site());
+                callNote(body.interfaceMethod(), body.site());
+            }
+        }
     }
 
-    synchronized void callNote(StatementSite body) {
-        sites.calls().add(body);
+    synchronized void interfaceMethodNote(StatementSite method) {
+        interfaceMethods.add(method);
+    }
+
+    synchronized void referenceNote(CallReference reference) {
+        references.add(reference);
+    }
+
+    private void callNote(Opt<StatementSite> from, StatementSite to) {
+        switch (from) {
+            case Opt.Some<StatementSite> opt -> calls.add(new CallEdge(opt.value(), to));
+            case Opt.None<StatementSite> opt -> rootCalls.add(to);
+        }
+    }
+
+    synchronized SiteRecords siteRecords() {
+        for (var reference : references) {
+            var target = reference.target().callTargetSite();
+            if (target.optIsSome()) callNote(reference.from(), target.optUnwrap());
+        }
+        return new SiteRecords(statements, bodies, implBodies, interfaceMethods, rootCalls, calls);
     }
 
     synchronized void fetchNote(SourceSpecAbsolute spec) {

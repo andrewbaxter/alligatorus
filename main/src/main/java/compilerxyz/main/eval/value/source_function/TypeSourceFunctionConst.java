@@ -138,7 +138,8 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         excArt,
                         data.jvmMethodName,
                         classArt.optUnwrap(),
-                        externals.optUnwrap());
+                        externals.optUnwrap(),
+                        data.body.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
         }
@@ -170,6 +171,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         var funcData = new SourceFunctionData(
                                 body.name(), DynRuntime.freshUnique(xx.vx), body.jvmMethodName());
                         funcData.artifactIdCell.set(idValue);
+                        funcData.body = Opt.some(body.body());
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());

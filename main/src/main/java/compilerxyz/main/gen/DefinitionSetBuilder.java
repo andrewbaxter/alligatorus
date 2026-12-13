@@ -113,7 +113,7 @@ public final class DefinitionSetBuilder {
     }
 
     public static ExprContext builderContext(EvalContext vx) {
-        var builderVx = new EvalContext(vx.ix);
+        var builderVx = EvalContext.evalContextSibling(vx);
         return new ExprContext(
                 new Scope(builderVx),
                 new TargetDynamic(Opt.none()),

@@ -13,9 +13,11 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TSet;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.TreeSet;
 
 public final class UniverseClean {
@@ -50,6 +52,13 @@ public final class UniverseClean {
             }
         }
 
+        record UncalledInterfaceMethod(String path, long expr) implements Finding {
+            @Override
+            public String findingLine() {
+                return path + "#" + expr + ": interface method is never called";
+            }
+        }
+
         record Unused(String path, long expr) implements Finding {
             @Override
             public String findingLine() {
@@ -62,7 +71,12 @@ public final class UniverseClean {
 
     public record Cleaned(TList<Finding> findings, CacheReal.CacheCollected collected) {}
 
-    private record SitesWalk(String path, SourceId source, CacheReal.UniverseFacts facts, TList<Finding> findings) {}
+    private record SitesWalk(
+            String path,
+            SourceId source,
+            CacheReal.UniverseFacts facts,
+            TSet<StatementSite> called,
+            TList<Finding> findings) {}
 
     public static Result<Cleaned, String> universeClean(CacheReal cache, String universe, TList<Path> dirs) {
         return cache.universeLocked(universe, () -> {
@@ -73,6 +87,14 @@ public final class UniverseClean {
                 case Result.Err<CacheReal.UniverseFacts, String> result -> {
                     return Result.err(result.error());
                 }
+            }
+            var called = new TSet<StatementSite>();
+            var pending = new ArrayDeque<StatementSite>();
+            for (var root : facts.rootCalls()) pending.add(root);
+            while (!pending.isEmpty()) {
+                var site = pending.poll();
+                if (!called.add(site)) continue;
+                for (var next : facts.calls().getOpt(site).optUnwrapOr(new TSet<>())) pending.add(next);
             }
             var reachable = new TMap<String, SourceId>();
             for (var id : facts.compiles()) {
@@ -117,7 +139,7 @@ public final class UniverseClean {
                         }
                     }
                 }
-                var walk = new SitesWalk(path, source.optUnwrap(), facts, findings);
+                var walk = new SitesWalk(path, source.optUnwrap(), facts, called, findings);
                 switch (module) {
                     case SourceModule.V1 sourceModule -> {
                         for (var expr : sourceModule.exprs()) siteVisit(expr, true, walk);
@@ -161,11 +183,16 @@ public final class UniverseClean {
         };
         var id = expr.id().value();
         var body = new StatementSite(out.source(), id);
-        if (out.facts().bodies().contains(body)
-                && !out.facts().calls().contains(body)
-                && !out.facts().failedCalls().contains(body)) {
-            out.findings().add(new Finding.Uncalled(out.path(), id));
-            return;
+        if (!out.called().contains(body)) {
+            if (out.facts().bodies().contains(body)) {
+                out.findings().add(new Finding.Uncalled(out.path(), id));
+                return;
+            }
+            if (out.facts().interfaceMethods().contains(body)) {
+                out.findings().add(new Finding.UncalledInterfaceMethod(out.path(), id));
+                return;
+            }
+            if (out.facts().implBodies().contains(body)) return;
         }
         if (!position && first.optIsNone()) {
             sitesWalk(expr, out);

@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.source_interface;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.safejson.SafeJsonSerializable;
 import compilerxyz.prelude.util.Opt;
@@ -15,6 +16,7 @@ public sealed interface ArtifactDataDefSetInterfaceMethod extends SafeJsonSerial
             String jvmName,
             Artifact argType,
             Opt<Artifact> retType,
-            Opt<Artifact> exceptionType)
+            Opt<Artifact> exceptionType,
+            StatementSite site)
             implements ArtifactDataDefSetInterfaceMethod {}
 }

@@ -47,6 +47,7 @@ public final class T0100ImportTest {
     @Test
     public void test00200ImportDefinitionset() {
         var mb = new TestMb();
+        var toStringBody = mb.call(mb.field(mb.scopeUse("inner"), mb.str("toUpperCase")), mb.tupleOf());
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "other",
@@ -206,13 +207,7 @@ public final class T0100ImportTest {
                                                 mb.recordOf(TList.of(
                                                         new TestMb.RecordPair("arg", mb.tupleOf()),
                                                         new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
-                                                        new TestMb.RecordPair(
-                                                                "impl_body",
-                                                                mb.stage(mb.call(
-                                                                        mb.field(
-                                                                                mb.scopeUse("inner"),
-                                                                                mb.str("toUpperCase")),
-                                                                        mb.tupleOf()))),
+                                                        new TestMb.RecordPair("impl_body", mb.stage(toStringBody)),
                                                         new TestMb.RecordPair("exception_type", mb.optNoneType())))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.field(mb.scopeUse("ndr"), mb.str("new")))))),
@@ -271,7 +266,16 @@ public final class T0100ImportTest {
                                                 "ret_type", jsonObj(jsonField("some", typeArtifact("string_dynamic")))),
                                         jsonField("exception_type", jsonObj(jsonField("none", new JsonValueNull()))),
                                         jsonField("jvm_method_name", jsonStr("_0")),
-                                        jsonField("captured_externals", jsonArr())))),
+                                        jsonField("captured_externals", jsonArr()),
+                                        jsonField(
+                                                "body",
+                                                jsonObj(
+                                                        jsonField("source", jsonNum(0)),
+                                                        jsonField(
+                                                                "expr",
+                                                                jsonNum(toStringBody
+                                                                        .id()
+                                                                        .value()))))))),
                         jsonField(
                                 "interface_impls",
                                 jsonArr(

@@ -52,7 +52,13 @@ public final class InterfaceData {
         for (var m : type.methods()) {
             var mt = MustCast.mustCast(TypeMethodDynamic.class, m.funcType());
             methods.add(new InterfaceMethodData(
-                    new ConstKey.Str(m.langName()), mt.arg(), mt.ret(), Opt.none(), mt.methodName(), mt.descriptor()));
+                    new ConstKey.Str(m.langName()),
+                    mt.arg(),
+                    mt.ret(),
+                    Opt.none(),
+                    mt.methodName(),
+                    mt.descriptor(),
+                    Opt.none()));
         }
         return new InterfaceData(
                 Opt.some(type.typeDesc()),

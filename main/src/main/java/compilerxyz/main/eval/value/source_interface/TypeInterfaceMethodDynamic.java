@@ -131,7 +131,13 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
-                        ifaceArt.optUnwrap(), method.key, method.jvmName, argArt.optUnwrap(), retArt, excArt);
+                        ifaceArt.optUnwrap(),
+                        method.key,
+                        method.jvmName,
+                        argArt.optUnwrap(),
+                        retArt,
+                        excArt,
+                        method.site.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -243,7 +249,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                             retVal,
                                             excVal,
                                             user.jvmName(),
-                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal));
+                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal),
+                                            Opt.some(user.site()));
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };

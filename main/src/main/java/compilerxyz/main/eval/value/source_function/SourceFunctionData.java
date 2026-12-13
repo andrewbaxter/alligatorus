@@ -2,7 +2,9 @@ package compilerxyz.main.eval.value.source_function;
 
 import compilerxyz.main.artifact.ArtifactSupport.ArtifactIdHolder;
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BodyDeclaration;
 import compilerxyz.main.eval.CallRecords;
+import compilerxyz.main.eval.CallTarget;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
@@ -14,6 +16,7 @@ import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.Scope;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
@@ -35,7 +38,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
-public final class SourceFunctionData {
+public final class SourceFunctionData implements CallTarget {
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
     public final Unique identity;
 
@@ -46,6 +49,7 @@ public final class SourceFunctionData {
     public Opt<String> description = Opt.none();
     public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
+    public Opt<StatementSite> body = Opt.none();
     public Opt<Type> argType = Opt.none();
     public Opt<Type> retType = Opt.none();
     public final String jvmMethodName;
@@ -92,6 +96,17 @@ public final class SourceFunctionData {
                 + "' has no implementation (impl was not called)");
     }
 
+    @Override
+    public Opt<StatementSite> callTargetSite() {
+        return body;
+    }
+
+    public void implExprSet(Value implBody) {
+        implExpr = Opt.some(implBody);
+        body = Opt.some(
+                CallRecords.siteOf(MustCast.mustCast(Expr.class, implBody).loc()));
+    }
+
     public Opt<TList<ExprErr>> finish(ExprContext xx) {
         if (functionSpec.optIsSome() || compiledClass.optIsSome()) {
             return Opt.none();
@@ -111,7 +126,8 @@ public final class SourceFunctionData {
             throw new AssertionError("Definition set function '" + nameStr + "' is not attached to a definition set");
         }
 
-        var innerVx = new EvalContext(xx.vx.ix);
+        var bodySite = CallRecords.siteOf(implExprAst.loc());
+        var innerVx = CallRecords.bodyContext(xx, new BodyDeclaration.Direct(bodySite));
         var innerTarget = new TargetDynamic(
                 Opt.some(JavaInternalName.of(DefSetFunctionsEmitter.functionsInternalName(funcSet.defSetId))));
 
@@ -178,8 +194,8 @@ public final class SourceFunctionData {
         }
 
         var retDesc = retT.optIsNone() ? JavaDataDescriptor.DESC_VOID : jvmDescFor(xx, retT.optUnwrap());
-        functionSpec = Opt.some(new DefSetFunctionsEmitter.FunctionSpec(
-                jvmMethodName, argSlots, retDesc, CallRecords.callRecorded(funcXx, implExprAst, bodyCode), bodyResult));
+        functionSpec = Opt.some(
+                new DefSetFunctionsEmitter.FunctionSpec(jvmMethodName, argSlots, retDesc, bodyCode, bodyResult));
         return Opt.none();
     }
 

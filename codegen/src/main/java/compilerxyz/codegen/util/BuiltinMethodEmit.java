@@ -23,6 +23,7 @@ public final class BuiltinMethodEmit {
             TypeName ret,
             boolean sourceVisible,
             boolean needsEvalContext,
+            boolean needsCallSite,
             boolean throwsCompileErrors) {}
 
     private static final ClassName TORDERED_MAP = ClassName.get("compilerxyz.prelude.util", "TOrderedMap");

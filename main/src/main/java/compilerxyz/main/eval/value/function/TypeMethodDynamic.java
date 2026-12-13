@@ -40,6 +40,7 @@ public record TypeMethodDynamic(
         JavaMethodDescriptor descriptor,
         boolean isInterface,
         boolean needsEvalContext,
+        boolean needsCallSite,
         boolean throwsCompileErrors)
         implements Aspect, Type {
 
@@ -114,7 +115,8 @@ public record TypeMethodDynamic(
                 && klass.equals(oOpt.optUnwrap().klass)
                 && methodName.equals(oOpt.optUnwrap().methodName)
                 && isInterface == oOpt.optUnwrap().isInterface
-                && needsEvalContext == oOpt.optUnwrap().needsEvalContext;
+                && needsEvalContext == oOpt.optUnwrap().needsEvalContext
+                && needsCallSite == oOpt.optUnwrap().needsCallSite;
     }
 
     @Override

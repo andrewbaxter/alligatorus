@@ -1,12 +1,16 @@
 package compilerxyz.main.eval.value.function;
 
+import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -15,6 +19,7 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
@@ -33,7 +38,8 @@ public final class TypeMethodShared {
             String methodName,
             JavaMethodDescriptor descriptor,
             boolean isInterface,
-            boolean needsEvalContext) {
+            boolean needsEvalContext,
+            boolean needsCallSite) {
         var erb = new Erb(loc);
         var receiverDynOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
         Opt<DynUtil.Positional> positionalOpt;
@@ -52,12 +58,16 @@ public final class TypeMethodShared {
         if (needsEvalContext) {
             regs.add(b.reg(EvalRootEmitter.loadEvalContext(loc, xx)));
         }
+        if (needsCallSite) {
+            regs.add(b.external(EvalContext.ExternalEntry.of(
+                    xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)))));
+        }
         var positional = positionalOpt.optUnwrap();
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var args = positional.args();
         var paramDescs = descriptor.argumentDescriptors();
-        var paramOffset = needsEvalContext ? 1 : 0;
+        var paramOffset = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0);
         for (int i = 0; i < args.size(); i++) {
             var reg = b.reg(args.get(i));
             var pi = i + paramOffset;

@@ -25,7 +25,8 @@ public record AspectFunctionMethodDynamic(TypeMethodDynamic type) implements Asp
                 type.methodName(),
                 type.descriptor(),
                 type.isInterface(),
-                type.needsEvalContext());
+                type.needsEvalContext(),
+                type.needsCallSite());
     }
 
     @Override

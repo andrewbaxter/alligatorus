@@ -50,7 +50,7 @@ public final class SourceFuncResult {
         if (data.implExpr.optIsSome()) {
             throw new DynPanic("Function already has an implementation");
         }
-        data.implExpr = Opt.some((Value) implBody.value());
+        data.implExprSet((Value) implBody.value());
         data.exceptionType = exceptionType;
         data.description = description;
     }

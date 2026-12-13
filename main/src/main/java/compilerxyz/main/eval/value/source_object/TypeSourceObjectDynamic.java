@@ -420,7 +420,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                             || retT.optIsSome() && retArt.optIsNone()
                             || excT.optIsSome() && excArt.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
-                            m.key, argArt.optUnwrap(), retArt, excArt, m.jvmMethodName, ext.optUnwrap()));
+                            m.key,
+                            argArt.optUnwrap(),
+                            retArt,
+                            excArt,
+                            m.jvmMethodName,
+                            ext.optUnwrap(),
+                            m.body.optUnwrap()));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
@@ -491,6 +497,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 body.compiledExporterClass().optMap(ArtifactJavaClassCompiled::toCompiled);
                         for (var m : body.methods()) {
                             var md = new SourceDataMethodData(m.key(), m.jvmMethodName());
+                            md.body = Opt.some(m.body());
                             dt.methods.add(md);
                         }
 

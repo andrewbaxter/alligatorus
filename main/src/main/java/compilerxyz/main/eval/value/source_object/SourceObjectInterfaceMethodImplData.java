@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source_object;
 
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BodyDeclaration;
 import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
@@ -69,7 +70,8 @@ public final class SourceObjectInterfaceMethodImplData {
             throw new AssertionError("Interface method impl for a no-value return is unsupported");
         }
         var retT = ifaceMethod.retType.optUnwrap();
-        var innerVx = new EvalContext(xx.vx.ix);
+        var bodySite = CallRecords.siteOf(implExprAst.loc());
+        var innerVx = CallRecords.bodyContext(xx, new BodyDeclaration.Impl(ifaceMethod.site, bodySite));
         var innerTarget = new TargetDynamic(Opt.some(JavaInternalName.of(dtData.internalName())));
         var selfId = new BindingId();
         innerBindingId = Opt.some(selfId);
@@ -152,7 +154,7 @@ public final class SourceObjectInterfaceMethodImplData {
             bodyResult = Opt.none();
         }
 
-        compiledBodyCode = Opt.some(CallRecords.callRecorded(methodXx, implExprAst, bodyCode));
+        compiledBodyCode = Opt.some(bodyCode);
         compiledBodyLoc = Opt.some(bodyLoc);
         compiledBodyResult = bodyResult;
         compiledArgParamIds = Opt.some(argParamIds);

@@ -108,7 +108,7 @@ public final class CompileModule {
                 evalBlock:
                 {
                     var evalRootLoc = rootExpr.loc();
-                    var evalVx = new EvalContext(cix);
+                    var evalVx = new EvalContext(cix, Opt.none());
                     gx.evalRunningSwap(Opt.some(evalVx));
                     var evalRootScope = new Scope(evalVx);
                     var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
@@ -288,12 +288,12 @@ public final class CompileModule {
                                 cix.fetches,
                                 cix.localData,
                                 cix.binds,
-                                cix.sites);
+                                cix.siteRecords());
                     }
                     case EvalOutcome.Ok evalOutcome -> {
                         allLogs.addAll(evalOutcome.logs());
                         if (!isStage) {
-                            var vx = new EvalContext(cix);
+                            var vx = new EvalContext(cix, Opt.none());
                             gx.evalRunningSwap(Opt.some(vx));
                             var rootScope = new Scope(vx);
                             var target = new TargetDynamic(Opt.none());
@@ -316,7 +316,7 @@ public final class CompileModule {
                                         cix.fetches,
                                         cix.localData,
                                         cix.binds,
-                                        cix.sites);
+                                        cix.siteRecords());
                             }
                             Artifact artifact;
                             switch (Exporters.exportValue(
@@ -334,7 +334,7 @@ public final class CompileModule {
                                             cix.fetches,
                                             cix.localData,
                                             cix.binds,
-                                            cix.sites);
+                                            cix.siteRecords());
                                 }
                             }
                             return new CompileModuleResult(
@@ -348,7 +348,7 @@ public final class CompileModule {
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.sites);
+                                    cix.siteRecords());
                         }
                         if (evalOutcome.value().optIsNone()) {
                             return new CompileModuleResult(
@@ -364,7 +364,7 @@ public final class CompileModule {
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.sites);
+                                    cix.siteRecords());
                         }
                         rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                     }

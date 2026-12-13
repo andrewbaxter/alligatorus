@@ -130,8 +130,10 @@ public final class JavaAspectExtractor {
             if (m.isStatic() || !m.isPublic()) continue;
             var params = m.getParameters();
             var needsEvalContext = injectsEvalContext(m, params, simpleName + "." + m.getNameAsString());
+            var needsCallSite =
+                    injectsCallSite(m, params, needsEvalContext ? 1 : 0, simpleName + "." + m.getNameAsString());
             var methodParams = new TList<Param>();
-            for (int i = needsEvalContext ? 1 : 0; i < params.size(); i++) {
+            for (int i = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0); i < params.size(); i++) {
                 var p = params.get(i);
                 var langName = NameDerivation.snakeCase(p.getNameAsString());
                 requireNotSelf(langName, simpleName + "." + m.getNameAsString());
@@ -144,6 +146,7 @@ public final class JavaAspectExtractor {
                     typeNameOf(m.getType(), classImports, pkg),
                     true,
                     needsEvalContext,
+                    needsCallSite,
                     throwsCompileErrors(m)));
         }
         {
@@ -220,8 +223,10 @@ public final class JavaAspectExtractor {
                         + " it would collide with the component field");
             }
             var needsEvalContext = injectsEvalContext(m, params, simpleName + "." + m.getNameAsString());
+            var needsCallSite =
+                    injectsCallSite(m, params, needsEvalContext ? 1 : 0, simpleName + "." + m.getNameAsString());
             var methodParams = new TList<Param>();
-            for (int i = needsEvalContext ? 1 : 0; i < params.size(); i++) {
+            for (int i = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0); i < params.size(); i++) {
                 var p = params.get(i);
                 var langName = NameDerivation.snakeCase(p.getNameAsString());
                 requireNotSelf(langName, simpleName + "." + m.getNameAsString());
@@ -234,6 +239,7 @@ public final class JavaAspectExtractor {
                     typeNameOf(m.getType(), importMap, pkg),
                     true,
                     needsEvalContext,
+                    needsCallSite,
                     throwsCompileErrors(m)));
         }
         return Opt.some(new BuiltinInterfacesGen.BuiltinSpec(
@@ -283,6 +289,18 @@ public final class JavaAspectExtractor {
         if (params.isEmpty() || !params.get(0).getType().asString().endsWith("EvalContext")) {
             throw new IllegalStateException(
                     "@BuiltinEvalContext on " + where + " requires the first parameter to be an EvalContext");
+        }
+        return true;
+    }
+
+    public static boolean injectsCallSite(NodeWithAnnotations<?> m, List<Parameter> params, int index, String where) {
+        boolean annotated = m.getAnnotationByName("BuiltinCallSite").isPresent()
+                || m.getAnnotationByName("compilerxyz.prelude.annotations.BuiltinCallSite")
+                        .isPresent();
+        if (!annotated) return false;
+        if (params.size() <= index || !params.get(index).getType().asString().endsWith("QExprId")) {
+            throw new IllegalStateException("@BuiltinCallSite on " + where
+                    + " requires a QExprId parameter after the injected EvalContext (if any)");
         }
         return true;
     }

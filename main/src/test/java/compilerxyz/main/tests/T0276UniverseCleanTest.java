@@ -832,4 +832,219 @@ public final class T0276UniverseCleanTest {
                 TList.of(new UniverseClean.Finding.Unreachable(pathOf(src.resolve("lib.at")))),
                 cleanOk(cacheDir, "u", src).findings());
     }
+
+    private static SourceExpr callFunc(TestMbShorthand e, String builder) {
+        return e.call(e.lower(e.fld(e.v(builder), "func")), e.tup());
+    }
+
+    private static SourceExpr stringFunction(TestMbShorthand e, String builder, SourceExpr body) {
+        return e.funcImpl(
+                e.v(builder), e.mb.tupleOf(), e.retSome(e.mb.typesString()), e.mb.optNoneType(), e.stage(body));
+    }
+
+    @Test
+    public void test02800FunctionOnlyCalledByItselfIsReported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var recursiveBody = e.seq(log(e, e.s("again")), e.ret(callFunc(e, "recursive")));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let(
+                                "used",
+                                e.lower(e.seq(
+                                        e.let("d", e.define()),
+                                        e.let("used", e.defFunc(e.v("d"), "used")),
+                                        stringFunction(e, "used", e.seq(e.ret(e.s("used")))),
+                                        e.let("recursive", e.defFunc(e.v("d"), "recursive")),
+                                        stringFunction(e, "recursive", recursiveBody),
+                                        e.finish(e.v("d")),
+                                        e.ret(e.fld(e.v("used"), "func"))))),
+                        log(e, e.call(e.v("used"), e.tup()))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Uncalled(
+                        pathOf(main), recursiveBody.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test02900FunctionOnlyCalledFromAnUncalledFunctionIsReportedWithIt(@TempDir Path tmp)
+            throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var innerBody = e.seq(log(e, e.s("inner")), e.ret(e.s("inner")));
+        var outerBody = e.seq(log(e, e.s("outer")), e.ret(callFunc(e, "inner")));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let(
+                                "used",
+                                e.lower(e.seq(
+                                        e.let("d", e.define()),
+                                        e.let("used", e.defFunc(e.v("d"), "used")),
+                                        stringFunction(e, "used", e.seq(e.ret(e.s("used")))),
+                                        e.let("inner", e.defFunc(e.v("d"), "inner")),
+                                        stringFunction(e, "inner", innerBody),
+                                        e.let("outer", e.defFunc(e.v("d"), "outer")),
+                                        stringFunction(e, "outer", outerBody),
+                                        e.finish(e.v("d")),
+                                        e.ret(e.fld(e.v("used"), "func"))))),
+                        log(e, e.call(e.v("used"), e.tup()))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(
+                        new UniverseClean.Finding.Uncalled(
+                                pathOf(main), innerBody.id().value()),
+                        new UniverseClean.Finding.Uncalled(
+                                pathOf(main), outerBody.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    private static SourceExpr exportedFunctions(TestMbShorthand e, SourceExpr usedBody, SourceExpr unusedBody) {
+        return e.lower(e.seq(
+                e.let("d", e.define()),
+                e.let("used", e.defFunc(e.v("d"), "used")),
+                stringFunction(e, "used", usedBody),
+                e.let("unused", e.defFunc(e.v("d"), "unused")),
+                stringFunction(e, "unused", unusedBody),
+                e.finish(e.v("d")),
+                e.ret(e.rec(e.p("used", e.fld(e.v("used"), "func")), e.p("unused", e.fld(e.v("unused"), "func"))))));
+    }
+
+    @Test
+    public void test03000ExportedFunctionNoImporterCallsIsReported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var unusedBody = e.seq(log(e, e.s("unused")), e.ret(e.s("unused")));
+        var lib = src.resolve("lib.at");
+        Helpers.writeModule(lib, TList.of(e.ret(exportedFunctions(e, e.seq(e.ret(e.s("used"))), unusedBody))));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let("lib", e.importLocal("v", "lib.at")),
+                        log(e, e.call(e.fld(e.v("lib"), "used"), e.tup()))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Uncalled(
+                        pathOf(lib), unusedBody.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test03100FunctionCalledThroughAConstRecordIsNotReported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var unusedBody = e.seq(log(e, e.s("unused")), e.ret(e.s("unused")));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let("fs", exportedFunctions(e, e.seq(e.ret(e.s("used"))), unusedBody)),
+                        e.let("holder", e.rec(e.p("inner", e.rec(e.p("f", e.fld(e.v("fs"), "used")))))),
+                        log(e, e.call(e.fld(e.v("holder"), "inner", "f"), e.tup()))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(new UniverseClean.Finding.Uncalled(
+                        pathOf(main), unusedBody.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    private static SourceExpr interfaceMethod(TestMbShorthand e, String name) {
+        return e.callM(
+                e.v("iface"),
+                "func",
+                e.rec(
+                        e.p("name", e.s(name)),
+                        e.p("arg", e.rec(e.p("label", e.mb.typesString()))),
+                        e.p("ret", e.retSome(e.mb.typesString())),
+                        e.p("exception_type", e.mb.optNoneType())));
+    }
+
+    @Test
+    public void test03200InterfaceMethodNeverCalledIsOneFindingAndCalledImplsAreChecked(@TempDir Path tmp)
+            throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        var uncalledMethod = interfaceMethod(e, "uncalled");
+        var dead = log(e, e.s("dead"));
+        var lib = e.lower(e.seq(
+                e.let("d", e.define()),
+                e.let("iface", e.callM0(e.v("d"), "interface")),
+                e.interfaceImpl(e.v("iface")),
+                interfaceMethod(e, "called"),
+                uncalledMethod,
+                e.let("counter", e.defObject(e.v("d"), "counter")),
+                e.objectImpl(e.v("counter"), e.mb.typesInt()),
+                e.implInterface(
+                        e.v("counter"),
+                        e.fld(e.v("iface"), "type"),
+                        e.p(
+                                "called",
+                                e.seq(
+                                        e.ifOnly(e.b(false), dead),
+                                        e.ret(e.cat(e.fld(e.v("arg"), "label"), e.toStr(e.v("inner")))))),
+                        e.p("uncalled", e.seq(log(e, e.s("uncalled impl")), e.ret(e.fld(e.v("arg"), "label"))))),
+                e.finish(e.v("d")),
+                e.ret(e.rec(e.p("make", e.fld(e.v("counter"), "new")), e.p("iface_t", e.fld(e.v("iface"), "type"))))));
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let("lib", lib),
+                        e.let("c", e.call(e.fld(e.v("lib"), "make"), e.intOf(7))),
+                        log(
+                                e,
+                                e.call(
+                                        e.fld(e.v("lib"), "iface_t", "called"),
+                                        e.rec(e.p("self", e.v("c")), e.p("label", e.s("x")))))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(
+                TList.of(
+                        new UniverseClean.Finding.UncalledInterfaceMethod(
+                                pathOf(main), uncalledMethod.id().value()),
+                        new UniverseClean.Finding.Dead(pathOf(main), dead.id().value())),
+                cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test03300CompilerDefinedInterfaceImplIsNotReported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var src = src(tmp);
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                main,
+                TList.of(log(
+                        e,
+                        e.lower(e.seq(
+                                e.let("d", e.define()),
+                                e.let("upper", e.defObject(e.v("d"), "upper")),
+                                e.objectImpl(e.v("upper"), mb.typesString()),
+                                e.implInterface(
+                                        e.v("upper"),
+                                        mb.evalAspectConsumeDynamic(),
+                                        e.p(
+                                                "to_dynamic",
+                                                mb.delegateAspect(
+                                                        mb.typesString(),
+                                                        mb.evalAspectConsumeDynamic(),
+                                                        "to_dynamic",
+                                                        "xx",
+                                                        "loc",
+                                                        "cv"))),
+                                e.finish(e.v("d")),
+                                e.ret(e.s("defined")))))));
+        var cacheDir = tmp.resolve("cache");
+        universeRun(cacheDir, "u", main);
+        assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
+    }
 }

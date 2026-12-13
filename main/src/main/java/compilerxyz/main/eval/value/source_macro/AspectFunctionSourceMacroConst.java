@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_macro;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
@@ -18,6 +19,7 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var function = type.data().function;
+        CallRecords.called(xx, function);
         var set = function.set;
         var name = function.name.optUnwrapOr("(unnamed)");
         if (!set.finished) {

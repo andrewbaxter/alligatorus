@@ -1,9 +1,11 @@
 package compilerxyz.main.gen;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EvalContext;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.DynPanic;
@@ -11,6 +13,7 @@ import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.value.source_interface.InterfaceMethodBuilding;
 import compilerxyz.main.eval.value.source_interface.InterfaceMethodData;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
+import compilerxyz.prelude.annotations.BuiltinCallSite;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
@@ -42,7 +45,8 @@ public final class SourceInterfaceResult {
     }
 
     @BuiltinEvalContext
-    public void func(EvalContext vx, ConstKey name, Type arg, Opt<Type> ret, Opt<Type> exceptionType) {
+    @BuiltinCallSite
+    public void func(EvalContext vx, QExprId site, ConstKey name, Type arg, Opt<Type> ret, Opt<Type> exceptionType) {
         this.set.requireOpen("add the method " + name.constKeyToCanonical() + " to an interface");
         var building = this.type.cell().building();
         if (building.implemented) {
@@ -62,7 +66,12 @@ public final class SourceInterfaceResult {
             throw new DynPanic(what + ": arg record field 'self' is reserved for the receiver of a method ref call");
         }
         building.methods.add(new InterfaceMethodBuilding(
-                name, arg, ret, exceptionType, InterfaceMethodData.deriveDescriptor(builderXx, arg, ret)));
+                name,
+                arg,
+                ret,
+                exceptionType,
+                InterfaceMethodData.deriveDescriptor(builderXx, arg, ret),
+                CallRecords.siteOf(site)));
     }
 
     public Unique aspectId() {

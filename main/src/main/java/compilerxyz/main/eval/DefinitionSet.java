@@ -348,7 +348,9 @@ public final class DefinitionSet {
                         sieMethod.retType,
                         sieMethod.exceptionType,
                         iface.binaryName.replace('.', '_').replace('$', '_') + "_m" + sieMethods.size(),
-                        sieMethod.jvmDescriptor));
+                        sieMethod.jvmDescriptor,
+                        Opt.some(sieMethod.site)));
+                xx.vx.ix.interfaceMethodNote(sieMethod.site);
             }
             var internalName = iface.binaryName.replace('.', '/');
             var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);

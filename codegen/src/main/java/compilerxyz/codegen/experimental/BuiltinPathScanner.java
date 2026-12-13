@@ -115,6 +115,10 @@ public final class BuiltinPathScanner {
                 var params = m.getParameters();
                 var needsEvalContext = false;
                 var firstArgIndex = 0;
+                if (m.getAnnotationByName("BuiltinCallSite").isPresent()) {
+                    throw new IllegalStateException("@BuiltinCallSite on " + mpath
+                            + " is only supported on builtin object methods, not on path functions");
+                }
                 if (JavaAspectExtractor.injectsEvalContext(m, params, mpath)) {
                     needsEvalContext = true;
                     firstArgIndex = 1;

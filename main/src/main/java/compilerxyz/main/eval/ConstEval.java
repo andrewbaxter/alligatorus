@@ -1651,8 +1651,9 @@ public final class ConstEval {
                 var requestType = GenImportRequest.dynamicType();
                 overrideFunction.argType = Opt.some(requestType);
                 overrideFunction.retType = Opt.some(requestType);
-                overrideFunction.implExpr = Opt.some(overrideBody);
-                var builderVx = new EvalContext(declaringIx);
+                overrideFunction.implExprSet(overrideBody);
+                CallRecords.called(xx, overrideFunction);
+                var builderVx = new EvalContext(declaringIx, xx.vx.body);
                 var builderXx = new ExprContext(
                         new Scope(builderVx),
                         new TargetDynamic(Opt.none()),

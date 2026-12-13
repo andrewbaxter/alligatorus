@@ -79,7 +79,8 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
                 descObjObj,
                 false,
                 false,
-                type.set != null ? Opt.some(type.set) : Opt.none());
+                type.set != null ? Opt.some(type.set) : Opt.none(),
+                found);
         return EResult.ok(
                 new CodeValue(self.code(), EvalOutcome.ofValue(new ValueDynamic(selfMethodVd.source(), fieldType))));
     }
