@@ -4,6 +4,7 @@ import static compilerxyz.prelude.util.MustCast.mustCast;
 
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Expr;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.expr.StagedExprCell;
@@ -13,6 +14,7 @@ import compilerxyz.main.eval.value.source_object.SourceDataMethodData;
 import compilerxyz.main.eval.value.source_object.SourceObjectInterfaceImplData;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_object_new.TypeSourceObjectNewDynamic;
+import compilerxyz.prelude.annotations.BuiltinCallSite;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -41,16 +43,18 @@ public final class SourceObjectBuilder {
         this.object.description = description;
     }
 
-    public SourceObjectMethodResult func(ConstKey name) {
+    @BuiltinCallSite
+    public SourceObjectMethodResult func(QExprId site, ConstKey name) {
         var dtData = this.object;
         dtData.set.requireOpen("add the method " + name.constKeyToCanonical() + " to the object '"
                 + dtData.name.optUnwrapOr("(unnamed)") + "'");
-        var method = new SourceDataMethodData(name, "_" + dtData.methods.size());
+        var method = new SourceDataMethodData(name, "_" + dtData.methods.size(), site);
         dtData.methods.add(method);
         return new SourceObjectMethodResult(method, dtData.set);
     }
 
-    public void implInterface(InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
+    @BuiltinCallSite
+    public void implInterface(QExprId site, InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
         this.object.set.requireOpen(
                 "implement an interface on the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         var impls = new TOrderedMap<ConstKey, Expr>();
@@ -74,6 +78,6 @@ public final class SourceObjectBuilder {
             throw new DynPanic(String.join("\n", problems));
         }
         ifaceRef.markImplemented();
-        this.object.interfaceImpls.add(new SourceObjectInterfaceImplData(ifaceRef, impls));
+        this.object.interfaceImpls.add(new SourceObjectInterfaceImplData(ifaceRef, impls, site));
     }
 }

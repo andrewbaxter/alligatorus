@@ -1,7 +1,5 @@
 package compilerxyz.main.eval;
 
-import compilerxyz.prelude.util.Opt;
-
 public final class CallRecords {
     private CallRecords() {}
 
@@ -15,6 +13,6 @@ public final class CallRecords {
 
     public static EvalContext bodyContext(ExprContext xx, BodyDeclaration declaration) {
         xx.vx.ix.bodyNote(declaration);
-        return new EvalContext(xx.vx.ix, Opt.some(declaration.bodyDeclarationSite()));
+        return new EvalContext(xx.vx.ix, declaration.bodyDeclarationCaller());
     }
 }

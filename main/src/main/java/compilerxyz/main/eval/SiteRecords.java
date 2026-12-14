@@ -4,8 +4,9 @@ import compilerxyz.prelude.util.TSet;
 
 public record SiteRecords(
         TSet<StatementSite> statements,
+        TSet<StatementSite> functions,
         TSet<StatementSite> bodies,
-        TSet<StatementSite> implBodies,
         TSet<StatementSite> interfaceMethods,
         TSet<StatementSite> rootCalls,
-        TSet<CallEdge> calls) {}
+        TSet<CallEdge> calls,
+        TSet<StatementSite> interrupted) {}

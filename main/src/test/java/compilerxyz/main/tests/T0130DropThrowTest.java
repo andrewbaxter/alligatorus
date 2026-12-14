@@ -45,6 +45,10 @@ public final class T0130DropThrowTest {
                         new TestMb.RecordPair("type", mb.scopeUse("outer")))));
     }
 
+    static SourceExpr canaryBindOk(TestMb mb, SourceExpr binding) {
+        return mb.call(mb.field(mb.call(mb.typesEresult(), mb.evalBinding()), mb.str("ok")), binding);
+    }
+
     static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage, SourceExpr initialBinding) {
         return makeCanaryInstance(mb, name, dropMessage, initialBinding, TList.of(), Opt.none());
     }
@@ -61,7 +65,7 @@ public final class T0130DropThrowTest {
                         mb,
                         name,
                         dropMessage,
-                        initialBinding,
+                        canaryBindOk(mb, initialBinding),
                         prelude,
                         bindBody,
                         mb.tupleOf(),
@@ -74,7 +78,7 @@ public final class T0130DropThrowTest {
             TestMb mb,
             String name,
             String dropMessage,
-            SourceExpr initialBinding,
+            SourceExpr initialBindResult,
             TList<SourceExpr> prelude,
             Opt<SourceExpr> bindBody,
             SourceExpr inner,
@@ -111,13 +115,7 @@ public final class T0130DropThrowTest {
                                         "record",
                                         ifaceMethods(
                                                 mb,
-                                                TList.of(new TestMb.RecordPair(
-                                                        "initial_bind",
-                                                        mb.call(
-                                                                mb.field(
-                                                                        mb.call(mb.typesEresult(), mb.evalBinding()),
-                                                                        mb.str("ok")),
-                                                                initialBinding)))))))),
+                                                TList.of(new TestMb.RecordPair("initial_bind", initialBindResult))))))),
                 mb.call(
                         mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                         mb.recordOf(TList.of(

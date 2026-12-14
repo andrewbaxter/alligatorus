@@ -288,7 +288,7 @@ public final class CompileModule {
                                 cix.fetches,
                                 cix.localData,
                                 cix.binds,
-                                cix.siteRecords());
+                                cix.siteRecords(evalOutcome.errors()));
                     }
                     case EvalOutcome.Ok evalOutcome -> {
                         allLogs.addAll(evalOutcome.logs());
@@ -316,7 +316,7 @@ public final class CompileModule {
                                         cix.fetches,
                                         cix.localData,
                                         cix.binds,
-                                        cix.siteRecords());
+                                        cix.siteRecords(TList.of()));
                             }
                             Artifact artifact;
                             switch (Exporters.exportValue(
@@ -334,7 +334,7 @@ public final class CompileModule {
                                             cix.fetches,
                                             cix.localData,
                                             cix.binds,
-                                            cix.siteRecords());
+                                            cix.siteRecords(resultVariant.failedErrors()));
                                 }
                             }
                             return new CompileModuleResult(
@@ -348,23 +348,23 @@ public final class CompileModule {
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.siteRecords());
+                                    cix.siteRecords(TList.of()));
                         }
                         if (evalOutcome.value().optIsNone()) {
+                            var stageErrors = TList.of(new ExprErr(
+                                    rootLoc, TList.of(new ExprSubErr.Opaque("Stage yields no expression"))));
                             return new CompileModuleResult(
                                     new CompileRes(
                                             startMs,
                                             System.currentTimeMillis(),
                                             allLogs,
                                             cix.local(),
-                                            new CompileResResult.Err(TList.of(new ExprErr(
-                                                    rootLoc,
-                                                    TList.of(new ExprSubErr.Opaque("Stage yields no expression")))))),
+                                            new CompileResResult.Err(stageErrors)),
                                     cix.dependencies,
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.siteRecords());
+                                    cix.siteRecords(stageErrors));
                         }
                         rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                     }

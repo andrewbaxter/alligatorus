@@ -1645,13 +1645,13 @@ public final class ConstEval {
                     continue;
                 }
                 var overrideSet = new DefinitionSet(declaringIx.defSetIdNext());
-                var overrideFunction =
-                        new SourceFunctionData("import_override", overrideSet, DynRuntime.freshUnique(sx.vx), "_0");
+                var overrideFunction = new SourceFunctionData(
+                        "import_override", overrideSet, DynRuntime.freshUnique(sx.vx), "_0", overrideLoc);
                 overrideSet.functions.add(overrideFunction);
                 var requestType = GenImportRequest.dynamicType();
                 overrideFunction.argType = Opt.some(requestType);
                 overrideFunction.retType = Opt.some(requestType);
-                overrideFunction.implExprSet(overrideBody);
+                overrideFunction.implExpr = Opt.some(overrideBody);
                 CallRecords.called(xx, overrideFunction);
                 var builderVx = new EvalContext(declaringIx, xx.vx.body);
                 var builderXx = new ExprContext(

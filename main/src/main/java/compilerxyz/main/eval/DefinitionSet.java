@@ -728,8 +728,7 @@ public final class DefinitionSet {
                                                 raw,
                                                 hostArgType);
                                         CodeDynamicReg argDyn;
-                                        switch (DynUtil.materialize(
-                                                xx, ehiM.compiledBodyLoc.optUnwrap(), ehaArgType, hostArgCv)) {
+                                        switch (DynUtil.materialize(xx, ehiM.declaration, ehaArgType, hostArgCv)) {
                                             case EResult.Ok<CodeDynamicReg> resultVariant ->
                                                 argDyn = resultVariant.value();
                                             case EResult.Failed<CodeDynamicReg> resultVariant ->
@@ -768,8 +767,7 @@ public final class DefinitionSet {
                                             calleeRet.optUnwrap(),
                                             TypeForms.registerForm(xx, calleeRetType));
                                     CodeDynamicReg hostDyn;
-                                    switch (DynUtil.materialize(
-                                            xx, ehiM.compiledBodyLoc.optUnwrap(), hostRetType, calleeCv)) {
+                                    switch (DynUtil.materialize(xx, ehiM.declaration, hostRetType, calleeCv)) {
                                         case EResult.Ok<CodeDynamicReg> resultVariant ->
                                             hostDyn = resultVariant.value();
                                         case EResult.Failed<CodeDynamicReg> resultVariant ->

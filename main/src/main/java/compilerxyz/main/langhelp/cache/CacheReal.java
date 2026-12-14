@@ -76,7 +76,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 150;
+    private static final int SCHEMA_VERSION = 151;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
     private static final long BIND_READ = 2;
@@ -131,11 +131,12 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
             TMap<BindSite, BindUse> binds,
             TSet<StatementSite> failedStatements,
             TSet<StatementSite> statements,
+            TSet<StatementSite> functions,
             TSet<StatementSite> bodies,
-            TSet<StatementSite> implBodies,
             TSet<StatementSite> interfaceMethods,
             TSet<StatementSite> rootCalls,
-            TMap<StatementSite, TSet<StatementSite>> calls) {}
+            TMap<StatementSite, TSet<StatementSite>> calls,
+            TSet<StatementSite> interrupted) {}
 
     public record CacheCollected(long compiles, long fetches) {}
 
@@ -354,8 +355,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         "CREATE INDEX IF NOT EXISTS compile_deps_by_dep ON compile_deps (dep_source, dep_import_state)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_binds ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, binds TEXT NOT NULL,"
-                        + " statements TEXT NOT NULL, bodies TEXT NOT NULL, impl_bodies TEXT NOT NULL,"
-                        + " interface_methods TEXT NOT NULL, root_calls TEXT NOT NULL, calls TEXT NOT NULL,"
+                        + " statements TEXT NOT NULL, functions TEXT NOT NULL, bodies TEXT NOT NULL,"
+                        + " interface_methods TEXT NOT NULL, root_calls TEXT NOT NULL, calls TEXT NOT NULL, interrupted TEXT NOT NULL,"
                         + " PRIMARY KEY (import_state, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_fetches ("
                         + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, origin_key TEXT NOT NULL,"
@@ -587,13 +588,14 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 var binds = new TMap<BindSite, BindUse>();
                 var failedStatements = new TSet<StatementSite>();
                 var statements = new TSet<StatementSite>();
+                var functions = new TSet<StatementSite>();
                 var bodies = new TSet<StatementSite>();
-                var implBodies = new TSet<StatementSite>();
                 var interfaceMethods = new TSet<StatementSite>();
                 var rootCalls = new TSet<StatementSite>();
                 var calls = new TMap<StatementSite, TSet<StatementSite>>();
-                try (var ps = conn.prepareStatement("SELECT binds, statements, bodies, impl_bodies, interface_methods,"
-                        + " root_calls, calls FROM compile_binds WHERE import_state = ? AND source = ?")) {
+                var interrupted = new TSet<StatementSite>();
+                try (var ps = conn.prepareStatement("SELECT binds, statements, functions, bodies, interface_methods,"
+                        + " root_calls, calls, interrupted FROM compile_binds WHERE import_state = ? AND source = ?")) {
                     for (var id : compiles) {
                         ps.setLong(1, id.importState().value());
                         ps.setLong(2, id.source().value());
@@ -626,10 +628,11 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             }
                             var compileFailed = failedCompiles.contains(id);
                             sitesRead(rs.getString(2), compileFailed ? failedStatements : statements);
-                            sitesRead(rs.getString(3), bodies);
-                            sitesRead(rs.getString(4), implBodies);
+                            sitesRead(rs.getString(3), functions);
+                            sitesRead(rs.getString(4), bodies);
                             sitesRead(rs.getString(5), interfaceMethods);
                             sitesRead(rs.getString(6), rootCalls);
+                            sitesRead(rs.getString(8), interrupted);
                             for (var element : ((JsonValueArray) parseJson(rs.getString(7))).elements()) {
                                 var fields = ((JsonValueArray) element).elements();
                                 calls.computeIfAbsentT(
@@ -651,11 +654,12 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         binds,
                         failedStatements,
                         statements,
+                        functions,
                         bodies,
-                        implBodies,
                         interfaceMethods,
                         rootCalls,
-                        calls));
+                        calls,
+                        interrupted));
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.universeFacts", e);
             }
@@ -1926,8 +1930,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             ps.executeBatch();
                         }
                         try (var ps = conn.prepareStatement(
-                                "INSERT INTO compile_binds (import_state, source, binds, statements, bodies, impl_bodies,"
-                                        + " interface_methods, root_calls, calls) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                                "INSERT INTO compile_binds (import_state, source, binds, statements, functions, bodies,"
+                                        + " interface_methods, root_calls, calls, interrupted)"
+                                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                             var binds = new TList<JsonValue>();
                             for (var bind : product.binds().entrySet()) {
                                 var use = bind.getValue();
@@ -1943,8 +1948,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             ps.setLong(2, id.source().value());
                             ps.setString(3, JsonValues.serialize(new JsonValueArray(binds)));
                             ps.setString(4, sitesJson(product.sites().statements()));
-                            ps.setString(5, sitesJson(product.sites().bodies()));
-                            ps.setString(6, sitesJson(product.sites().implBodies()));
+                            ps.setString(5, sitesJson(product.sites().functions()));
+                            ps.setString(6, sitesJson(product.sites().bodies()));
                             ps.setString(7, sitesJson(product.sites().interfaceMethods()));
                             ps.setString(8, sitesJson(product.sites().rootCalls()));
                             var calls = new TList<JsonValue>();
@@ -1958,6 +1963,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                         new JsonValueNumberInt(call.to().expr()))));
                             }
                             ps.setString(9, JsonValues.serialize(new JsonValueArray(calls)));
+                            ps.setString(10, sitesJson(product.sites().interrupted()));
                             ps.executeUpdate();
                         }
                         return new StoreOutcome.Written(generation);

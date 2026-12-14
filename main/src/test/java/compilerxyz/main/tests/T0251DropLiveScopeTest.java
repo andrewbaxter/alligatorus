@@ -1,5 +1,6 @@
 package compilerxyz.main.tests;
 
+import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindingDynamic;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -294,7 +295,7 @@ public final class T0251DropLiveScopeTest {
                                                                 mb,
                                                                 "Hold",
                                                                 "hold_dropped",
-                                                                canaryBindingDynamic(mb),
+                                                                canaryBindOk(mb, canaryBindingDynamic(mb)),
                                                                 TList.of(),
                                                                 Opt.some(holdBind),
                                                                 mb.recordOf(TList.of(
@@ -315,7 +316,7 @@ public final class T0251DropLiveScopeTest {
                                                                 mb,
                                                                 "Root",
                                                                 "root_value_dropped",
-                                                                canaryBindingDynamic(mb),
+                                                                canaryBindOk(mb, canaryBindingDynamic(mb)),
                                                                 TList.of(),
                                                                 Opt.some(rootBind),
                                                                 mb.tupleOf(),

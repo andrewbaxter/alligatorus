@@ -1,19 +1,25 @@
 package compilerxyz.main.tests;
 
+import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryInstance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.CompileId;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportStateId;
+import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.UniverseClean;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
+import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.MustCast;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -283,6 +289,19 @@ public final class T0276UniverseCleanTest {
                 cleanOk(cacheDir, "u", src).findings());
     }
 
+    private static void universeRunFailing(Path cacheDir, Path failing) {
+        try (var cache = new CacheReal(cacheDir)) {
+            var run = cache.universeBegin("u");
+            cache.universeRoot(run, rootId(cache, failing));
+            assertTrue(
+                    switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(pathOf(failing)))) {
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
+                    });
+            cache.universeComplete(run);
+        }
+    }
+
     @Test
     public void test01000FailedModuleIsNotReported(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
@@ -299,16 +318,7 @@ public final class T0276UniverseCleanTest {
                         e.let("after", e.s("never evaluated")),
                         log(e, e.v("after"))));
         var cacheDir = tmp.resolve("cache");
-        try (var cache = new CacheReal(cacheDir)) {
-            var run = cache.universeBegin("u");
-            cache.universeRoot(run, rootId(cache, failing));
-            assertTrue(
-                    switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(pathOf(failing)))) {
-                        case Result.Ok<?, ?> result -> false;
-                        case Result.Err<?, ?> result -> true;
-                    });
-            cache.universeComplete(run);
-        }
+        universeRunFailing(cacheDir, failing);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Unused(
                         pathOf(src.resolve("lib.at")), libUnread.id().value())),
@@ -316,7 +326,8 @@ public final class T0276UniverseCleanTest {
     }
 
     @Test
-    public void test01100LibraryLetEvaluatedByAFailedCompileIsNotReported(@TempDir Path tmp) throws IOException {
+    public void test01100LibraryLetEvaluatedByAFailedCompileAndStatementsAfterItsErrorAreNotReported(@TempDir Path tmp)
+            throws IOException {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var libUnread = e.let("x", e.s("lib unread"));
@@ -325,27 +336,17 @@ public final class T0276UniverseCleanTest {
         var afterUse = e.v("after");
         Helpers.writeModule(
                 src.resolve("lib.at"),
-                TList.of(libUnread, e.ret(libStaged(e, implBody(e, e.seq(inFunc, after, afterUse))))));
+                TList.of(
+                        libUnread,
+                        e.ret(libStaged(e, constFuncDeclaration(e), implBody(e, e.seq(inFunc, after, afterUse))))));
         var failing = src.resolve("failing.at");
         Helpers.writeModule(
                 failing, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
         var cacheDir = tmp.resolve("cache");
-        try (var cache = new CacheReal(cacheDir)) {
-            var run = cache.universeBegin("u");
-            cache.universeRoot(run, rootId(cache, failing));
-            assertTrue(
-                    switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(pathOf(failing)))) {
-                        case Result.Ok<?, ?> result -> false;
-                        case Result.Err<?, ?> result -> true;
-                    });
-            cache.universeComplete(run);
-        }
+        universeRunFailing(cacheDir, failing);
         var lib = pathOf(src.resolve("lib.at"));
         assertIterableEquals(
-                TList.of(
-                        new UniverseClean.Finding.Unused(lib, libUnread.id().value()),
-                        new UniverseClean.Finding.Unevaluated(lib, after.id().value()),
-                        new UniverseClean.Finding.Dead(lib, afterUse.id().value())),
+                TList.of(new UniverseClean.Finding.Unused(lib, libUnread.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -358,10 +359,14 @@ public final class T0276UniverseCleanTest {
                         e.p("staged", e.stage(staged))));
     }
 
-    private static SourceExpr libStaged(TestMbShorthand e, SourceExpr implBody) {
+    private static SourceExpr constFuncDeclaration(TestMbShorthand e) {
+        return e.callM(e.v("d"), "const_func", e.s("f"));
+    }
+
+    private static SourceExpr libStaged(TestMbShorthand e, SourceExpr declaration, SourceExpr implBody) {
         return e.lower(e.seq(
                 e.let("d", e.define()),
-                e.let("f", e.callM(e.v("d"), "const_func", e.s("f"))),
+                e.let("f", declaration),
                 e.callM(
                         e.v("f"),
                         "impl",
@@ -438,8 +443,8 @@ public final class T0276UniverseCleanTest {
         var branch = e.ifOnly(e.b(true), log(e, e.s("in the library")));
         var result = e.ret(e.s("r"));
         var body = e.seq(branch, result);
-        var libBody = implBody(e, body);
-        Helpers.writeModule(src.resolve("lib.at"), TList.of(e.ret(libStaged(e, libBody))));
+        var libDeclaration = constFuncDeclaration(e);
+        Helpers.writeModule(src.resolve("lib.at"), TList.of(e.ret(libStaged(e, libDeclaration, implBody(e, body)))));
         var calling = src.resolve("calling.at");
         Helpers.writeModule(
                 calling, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
@@ -453,12 +458,13 @@ public final class T0276UniverseCleanTest {
         assertIterableEquals(
                 TList.of(
                         new UniverseClean.Finding.Unreachable(pathOf(calling)),
-                        new UniverseClean.Finding.Uncalled(lib, libBody.id().value())),
+                        new UniverseClean.Finding.Uncalled(
+                                lib, libDeclaration.id().value())),
                 cleanOk(cacheDir, "importing", src).findings());
     }
 
     @Test
-    public void test01550UncalledLibraryFunctionIsOneFindingAtItsBody(@TempDir Path tmp) throws IOException {
+    public void test01550UncalledLibraryFunctionIsOneFindingAtItsDeclaration(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var calledBody =
@@ -468,9 +474,13 @@ public final class T0276UniverseCleanTest {
                 log(e, e.v("a")),
                 e.ifOnly(e.b(true), log(e, e.s("uncalled b"))),
                 e.ret(e.s("uncalled")));
-        var uncalledImpl = implBody(e, uncalledBody);
-        Helpers.writeModule(src.resolve("called.at"), TList.of(e.ret(libStaged(e, implBody(e, calledBody)))));
-        Helpers.writeModule(src.resolve("uncalled.at"), TList.of(e.ret(libStaged(e, uncalledImpl))));
+        var uncalledDeclaration = constFuncDeclaration(e);
+        Helpers.writeModule(
+                src.resolve("called.at"),
+                TList.of(e.ret(libStaged(e, constFuncDeclaration(e), implBody(e, calledBody)))));
+        Helpers.writeModule(
+                src.resolve("uncalled.at"),
+                TList.of(e.ret(libStaged(e, uncalledDeclaration, implBody(e, uncalledBody)))));
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
@@ -482,7 +492,8 @@ public final class T0276UniverseCleanTest {
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(src.resolve("uncalled.at")), uncalledImpl.id().value())),
+                        pathOf(src.resolve("uncalled.at")),
+                        uncalledDeclaration.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -493,25 +504,23 @@ public final class T0276UniverseCleanTest {
         Helpers.writeModule(
                 src.resolve("lib.at"),
                 TList.of(e.ret(libStaged(
-                        e, implBody(e, e.seq(e.ifOnly(e.b(true), log(e, e.v("missing"))), e.ret(e.s("r"))))))));
+                        e,
+                        constFuncDeclaration(e),
+                        implBody(e, e.seq(e.ifOnly(e.b(true), log(e, e.v("missing"))), e.ret(e.s("r"))))))));
         var failing = src.resolve("failing.at");
         Helpers.writeModule(
                 failing, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
         var cacheDir = tmp.resolve("cache");
-        try (var cache = new CacheReal(cacheDir)) {
-            var run = cache.universeBegin("u");
-            cache.universeRoot(run, rootId(cache, failing));
-            assertTrue(
-                    switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(pathOf(failing)))) {
-                        case Result.Ok<?, ?> result -> false;
-                        case Result.Err<?, ?> result -> true;
-                    });
-            cache.universeComplete(run);
-        }
+        universeRunFailing(cacheDir, failing);
         assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
     }
 
-    private static SourceExpr twoFunctions(TestMbShorthand e, SourceExpr usedBody, SourceExpr unusedBody) {
+    private static SourceExpr unusedDeclaration(TestMbShorthand e) {
+        return e.defFunc(e.v("d"), "unused");
+    }
+
+    private static SourceExpr twoFunctions(
+            TestMbShorthand e, SourceExpr usedBody, SourceExpr unusedDeclaration, SourceExpr unusedBody) {
         return e.lower(e.seq(
                 e.let("d", e.define()),
                 e.let("used", e.defFunc(e.v("d"), "used")),
@@ -521,7 +530,7 @@ public final class T0276UniverseCleanTest {
                         e.retSome(e.mb.typesString()),
                         e.mb.optNoneType(),
                         e.stage(usedBody)),
-                e.let("unused", e.defFunc(e.v("d"), "unused")),
+                e.let("unused", unusedDeclaration),
                 e.funcImpl(
                         e.v("unused"),
                         e.mb.tupleOf(),
@@ -537,21 +546,24 @@ public final class T0276UniverseCleanTest {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var unusedBody = e.seq(log(e, e.s("unused")), e.ret(e.s("unused")));
+        var unused = unusedDeclaration(e);
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
                 TList.of(
-                        e.let("used", twoFunctions(e, e.seq(log(e, e.s("used")), e.ret(e.s("used"))), unusedBody)),
+                        e.let(
+                                "used",
+                                twoFunctions(e, e.seq(log(e, e.s("used")), e.ret(e.s("used"))), unused, unusedBody)),
                         log(e, e.call(e.v("used"), e.tup()))));
         var cacheDir = tmp.resolve("cache");
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(main), unusedBody.id().value())),
+                        pathOf(main), unused.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
-    private static SourceExpr methodHolder(TestMbShorthand e, SourceExpr unusedBody) {
+    private static SourceExpr methodHolder(TestMbShorthand e, SourceExpr unusedImpl) {
         return e.lower(e.seq(
                 e.let("d", e.define()),
                 e.let("obj", e.defObject(e.v("d"), "holder")),
@@ -565,13 +577,7 @@ public final class T0276UniverseCleanTest {
                         e.stage(e.seq(
                                 e.push(e.fld(e.v("inner"), "out"), e.s("used")),
                                 e.ret(e.join(e.fld(e.v("inner"), "out"), ","))))),
-                e.methodImpl(
-                        e.v("obj"),
-                        "unused",
-                        e.mb.tupleOf(),
-                        e.mb.optNoneType(),
-                        e.mb.optNoneType(),
-                        e.stage(unusedBody)),
+                unusedImpl,
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
                         e.v("mk"),
@@ -585,12 +591,23 @@ public final class T0276UniverseCleanTest {
                 e.ret(e.fld(e.v("mk"), "func"))));
     }
 
+    private static SourceExpr unusedMethodImpl(TestMbShorthand e, SourceExpr unusedBody) {
+        return e.methodImpl(
+                e.v("obj"), "unused", e.mb.tupleOf(), e.mb.optNoneType(), e.mb.optNoneType(), e.stage(unusedBody));
+    }
+
     @Test
     public void test01800UncalledMethodIsOneFindingAndACalledOneIsNone(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
         var src = src(tmp);
-        var unusedBody = e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused")));
-        var holder = methodHolder(e, unusedBody);
+        var unusedImpl = unusedMethodImpl(e, e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused"))));
+        var unusedDeclaration = MustCast.mustCast(
+                        SourceExpr.Field.class,
+                        MustCast.mustCast(SourceExpr.Call.class, unusedImpl.variant())
+                                .func()
+                                .variant())
+                .base();
+        var holder = methodHolder(e, unusedImpl);
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
@@ -602,7 +619,7 @@ public final class T0276UniverseCleanTest {
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(main), unusedBody.id().value())),
+                        pathOf(main), unusedDeclaration.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -611,9 +628,11 @@ public final class T0276UniverseCleanTest {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var unusedBody = e.seq(log(e, e.s("unused")), e.ret(e.s("unused")));
+        var unused = unusedDeclaration(e);
         var lib = src.resolve("lib.at");
         Helpers.writeModule(
-                lib, TList.of(e.ret(twoFunctions(e, e.seq(log(e, e.s("used")), e.ret(e.s("used"))), unusedBody))));
+                lib,
+                TList.of(e.ret(twoFunctions(e, e.seq(log(e, e.s("used")), e.ret(e.s("used"))), unused, unusedBody))));
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main, TList.of(e.let("used", e.importLocal("v", "lib.at")), log(e, e.call(e.v("used"), e.tup()))));
@@ -621,7 +640,7 @@ public final class T0276UniverseCleanTest {
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(lib), unusedBody.id().value())),
+                        pathOf(lib), unused.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -635,6 +654,7 @@ public final class T0276UniverseCleanTest {
                 TList.of(e.ret(twoFunctions(
                         e,
                         e.seq(log(e, e.s("lib used")), e.ret(e.s("used"))),
+                        unusedDeclaration(e),
                         e.seq(log(e, e.s("lib unused")), e.ret(e.s("unused")))))));
         var main = src.resolve("main.at");
         Helpers.writeModule(
@@ -660,7 +680,11 @@ public final class T0276UniverseCleanTest {
         Helpers.writeModule(
                 main,
                 TList.of(
-                        e.let("mk", methodHolder(e, e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused"))))),
+                        e.let(
+                                "mk",
+                                methodHolder(
+                                        e,
+                                        unusedMethodImpl(e, e.seq(e.push(e.fld(e.v("inner"), "out"), e.s("unused")))))),
                         e.let("o", e.call(e.v("mk"), e.tup())),
                         log(e, e.callM(e.v("o"), "used", e.tup())),
                         e.let(
@@ -668,6 +692,7 @@ public final class T0276UniverseCleanTest {
                                 twoFunctions(
                                         e,
                                         e.seq(log(e, e.s("used")), e.ret(e.s("used"))),
+                                        unusedDeclaration(e),
                                         e.seq(log(e, e.s("unused")), e.ret(e.s("unused"))))),
                         log(e, e.call(e.v("used"), e.tup()))));
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
@@ -694,11 +719,16 @@ public final class T0276UniverseCleanTest {
         }
     }
 
-    private static SourceExpr stagedFunction(TestMbShorthand e, SourceExpr stagedValue, SourceExpr body) {
+    private static SourceExpr stagedFunctionDeclaration(TestMbShorthand e) {
+        return e.defFunc(e.v("d"), "f");
+    }
+
+    private static SourceExpr stagedFunction(
+            TestMbShorthand e, SourceExpr stagedValue, SourceExpr declaration, SourceExpr body) {
         return e.lower(e.seq(
                 e.let("s", stagedValue),
                 e.let("d", e.define()),
-                e.let("fb", e.defFunc(e.v("d"), "f")),
+                e.let("fb", declaration),
                 e.funcImpl(e.v("fb"), e.mb.tupleOf(), e.retSome(e.mb.typesString()), e.mb.optNoneType(), e.stage(body)),
                 e.finish(e.v("d")),
                 e.ret(e.fld(e.v("fb"), "func"))));
@@ -719,6 +749,7 @@ public final class T0276UniverseCleanTest {
                                 stagedFunction(
                                         e,
                                         e.stage(e.seq(log(e, e.s("spliced a")), e.ifOnly(e.b(false), dead))),
+                                        stagedFunctionDeclaration(e),
                                         e.seq(e.lowerV("s"), e.ret(e.s("r"))))),
                         log(e, e.call(e.v("f"), e.tup()))));
         var cacheDir = tmp.resolve("cache");
@@ -758,6 +789,7 @@ public final class T0276UniverseCleanTest {
                                         e.seq(
                                                 e.let("inner", e.stage(e.seq(log(e, e.s("inner a"))))),
                                                 e.ret(e.stage(e.seq(e.lowerV("inner"), log(e, e.s("outer b")))))),
+                                        stagedFunctionDeclaration(e),
                                         e.seq(e.lowerV("s"), e.ret(e.s("r"))))),
                         log(e, e.call(e.v("f"), e.tup()))));
         var cacheDir = tmp.resolve("cache");
@@ -766,7 +798,7 @@ public final class T0276UniverseCleanTest {
     }
 
     @Test
-    public void test02500SplicedFunctionBodyIsCalledAtTheSplice(@TempDir Path tmp) throws IOException {
+    public void test02500SplicedFunctionIsCalledAtTheSplice(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var calledMain = src.resolve("called.at");
@@ -776,20 +808,27 @@ public final class T0276UniverseCleanTest {
                         e.let(
                                 "f",
                                 stagedFunction(
-                                        e, e.stage(e.seq(log(e, e.s("spliced")), e.ret(e.s("r")))), e.lowerV("s"))),
+                                        e,
+                                        e.stage(e.seq(log(e, e.s("spliced")), e.ret(e.s("r")))),
+                                        stagedFunctionDeclaration(e),
+                                        e.lowerV("s"))),
                         log(e, e.call(e.v("f"), e.tup()))));
-        var uncalledBody = e.lowerV("s");
+        var uncalledDeclaration = stagedFunctionDeclaration(e);
         var uncalledMain = src.resolve("uncalled.at");
         Helpers.writeModule(
                 uncalledMain,
                 TList.of(
-                        stagedFunction(e, e.stage(e.seq(log(e, e.s("spliced")), e.ret(e.s("r")))), uncalledBody),
+                        stagedFunction(
+                                e,
+                                e.stage(e.seq(log(e, e.s("spliced")), e.ret(e.s("r")))),
+                                uncalledDeclaration,
+                                e.lowerV("s")),
                         log(e, e.s("after"))));
         var cacheDir = tmp.resolve("cache");
         universeRun(cacheDir, "u", calledMain, uncalledMain);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(uncalledMain), uncalledBody.id().value())),
+                        pathOf(uncalledMain), uncalledDeclaration.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -800,7 +839,9 @@ public final class T0276UniverseCleanTest {
         Helpers.writeModule(
                 src.resolve("lib.at"),
                 TList.of(e.ret(libStaged(
-                        e, implBody(e, e.seq(e.mb.graft(e.fld(e.v("arg"), "argument")), e.ret(e.s("r"))))))));
+                        e,
+                        constFuncDeclaration(e),
+                        implBody(e, e.seq(e.mb.graft(e.fld(e.v("arg"), "argument")), e.ret(e.s("r"))))))));
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
@@ -846,7 +887,7 @@ public final class T0276UniverseCleanTest {
     public void test02800FunctionOnlyCalledByItselfIsReported(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
         var src = src(tmp);
-        var recursiveBody = e.seq(log(e, e.s("again")), e.ret(callFunc(e, "recursive")));
+        var recursive = e.defFunc(e.v("d"), "recursive");
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
@@ -857,8 +898,11 @@ public final class T0276UniverseCleanTest {
                                         e.let("d", e.define()),
                                         e.let("used", e.defFunc(e.v("d"), "used")),
                                         stringFunction(e, "used", e.seq(e.ret(e.s("used")))),
-                                        e.let("recursive", e.defFunc(e.v("d"), "recursive")),
-                                        stringFunction(e, "recursive", recursiveBody),
+                                        e.let("recursive", recursive),
+                                        stringFunction(
+                                                e,
+                                                "recursive",
+                                                e.seq(log(e, e.s("again")), e.ret(callFunc(e, "recursive")))),
                                         e.finish(e.v("d")),
                                         e.ret(e.fld(e.v("used"), "func"))))),
                         log(e, e.call(e.v("used"), e.tup()))));
@@ -866,7 +910,7 @@ public final class T0276UniverseCleanTest {
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(main), recursiveBody.id().value())),
+                        pathOf(main), recursive.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -875,8 +919,8 @@ public final class T0276UniverseCleanTest {
             throws IOException {
         var e = new TestMbShorthand();
         var src = src(tmp);
-        var innerBody = e.seq(log(e, e.s("inner")), e.ret(e.s("inner")));
-        var outerBody = e.seq(log(e, e.s("outer")), e.ret(callFunc(e, "inner")));
+        var inner = e.defFunc(e.v("d"), "inner");
+        var outer = e.defFunc(e.v("d"), "outer");
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
@@ -887,10 +931,11 @@ public final class T0276UniverseCleanTest {
                                         e.let("d", e.define()),
                                         e.let("used", e.defFunc(e.v("d"), "used")),
                                         stringFunction(e, "used", e.seq(e.ret(e.s("used")))),
-                                        e.let("inner", e.defFunc(e.v("d"), "inner")),
-                                        stringFunction(e, "inner", innerBody),
-                                        e.let("outer", e.defFunc(e.v("d"), "outer")),
-                                        stringFunction(e, "outer", outerBody),
+                                        e.let("inner", inner),
+                                        stringFunction(e, "inner", e.seq(log(e, e.s("inner")), e.ret(e.s("inner")))),
+                                        e.let("outer", outer),
+                                        stringFunction(
+                                                e, "outer", e.seq(log(e, e.s("outer")), e.ret(callFunc(e, "inner")))),
                                         e.finish(e.v("d")),
                                         e.ret(e.fld(e.v("used"), "func"))))),
                         log(e, e.call(e.v("used"), e.tup()))));
@@ -899,18 +944,19 @@ public final class T0276UniverseCleanTest {
         assertIterableEquals(
                 TList.of(
                         new UniverseClean.Finding.Uncalled(
-                                pathOf(main), innerBody.id().value()),
+                                pathOf(main), inner.id().value()),
                         new UniverseClean.Finding.Uncalled(
-                                pathOf(main), outerBody.id().value())),
+                                pathOf(main), outer.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
-    private static SourceExpr exportedFunctions(TestMbShorthand e, SourceExpr usedBody, SourceExpr unusedBody) {
+    private static SourceExpr exportedFunctions(
+            TestMbShorthand e, SourceExpr usedBody, SourceExpr unusedDeclaration, SourceExpr unusedBody) {
         return e.lower(e.seq(
                 e.let("d", e.define()),
                 e.let("used", e.defFunc(e.v("d"), "used")),
                 stringFunction(e, "used", usedBody),
-                e.let("unused", e.defFunc(e.v("d"), "unused")),
+                e.let("unused", unusedDeclaration),
                 stringFunction(e, "unused", unusedBody),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("used", e.fld(e.v("used"), "func")), e.p("unused", e.fld(e.v("unused"), "func"))))));
@@ -921,8 +967,9 @@ public final class T0276UniverseCleanTest {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var unusedBody = e.seq(log(e, e.s("unused")), e.ret(e.s("unused")));
+        var unused = unusedDeclaration(e);
         var lib = src.resolve("lib.at");
-        Helpers.writeModule(lib, TList.of(e.ret(exportedFunctions(e, e.seq(e.ret(e.s("used"))), unusedBody))));
+        Helpers.writeModule(lib, TList.of(e.ret(exportedFunctions(e, e.seq(e.ret(e.s("used"))), unused, unusedBody))));
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
@@ -933,7 +980,7 @@ public final class T0276UniverseCleanTest {
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(lib), unusedBody.id().value())),
+                        pathOf(lib), unused.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -942,18 +989,19 @@ public final class T0276UniverseCleanTest {
         var e = new TestMbShorthand();
         var src = src(tmp);
         var unusedBody = e.seq(log(e, e.s("unused")), e.ret(e.s("unused")));
+        var unused = unusedDeclaration(e);
         var main = src.resolve("main.at");
         Helpers.writeModule(
                 main,
                 TList.of(
-                        e.let("fs", exportedFunctions(e, e.seq(e.ret(e.s("used"))), unusedBody)),
+                        e.let("fs", exportedFunctions(e, e.seq(e.ret(e.s("used"))), unused, unusedBody)),
                         e.let("holder", e.rec(e.p("inner", e.rec(e.p("f", e.fld(e.v("fs"), "used")))))),
                         log(e, e.call(e.fld(e.v("holder"), "inner", "f"), e.tup()))));
         var cacheDir = tmp.resolve("cache");
         universeRun(cacheDir, "u", main);
         assertIterableEquals(
                 TList.of(new UniverseClean.Finding.Uncalled(
-                        pathOf(main), unusedBody.id().value())),
+                        pathOf(main), unused.id().value())),
                 cleanOk(cacheDir, "u", src).findings());
     }
 
@@ -1046,5 +1094,81 @@ public final class T0276UniverseCleanTest {
         var cacheDir = tmp.resolve("cache");
         universeRun(cacheDir, "u", main);
         assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test03400ErrorInAnIfConditionLeavesItsBodyUnreported(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = src(tmp);
+        Helpers.writeModule(
+                src.resolve("lib.at"),
+                TList.of(e.ret(libStaged(
+                        e,
+                        constFuncDeclaration(e),
+                        implBody(
+                                e,
+                                e.seq(
+                                        e.ifOnly(e.v("missing"), log(e, e.s("required body"))),
+                                        log(e, e.s("after the if")),
+                                        e.ret(e.s("r"))))))));
+        var failing = src.resolve("failing.at");
+        Helpers.writeModule(
+                failing, TList.of(e.let("f", e.importLocal("v", "lib.at")), log(e, e.call(e.v("f"), e.s("called")))));
+        var cacheDir = tmp.resolve("cache");
+        universeRunFailing(cacheDir, failing);
+        assertIterableEquals(TList.of(), cleanOk(cacheDir, "u", src).findings());
+    }
+
+    @Test
+    public void test03500ParameterBindingErrorIsLocatedAtTheDeclaration() {
+        var e = new TestMbShorthand();
+        var mb = e.mb;
+        var refusing = mb.call(
+                mb.lower(makeCanaryConstructor(
+                        mb,
+                        "Refusing",
+                        "dropped",
+                        mb.call(
+                                mb.field(mb.call(mb.typesEresult(), mb.evalBinding()), mb.str("err")),
+                                mb.tupleOf(mb.field(mb.scopeUse("arg"), mb.str("loc")), mb.str("refused"))),
+                        TList.of(),
+                        Opt.none(),
+                        mb.tupleOf(),
+                        Opt.none(),
+                        Opt.none())),
+                mb.tupleOf());
+        var declaration = e.defFunc(e.v("d"), "takes");
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.let(
+                                "m",
+                                e.lower(e.seq(
+                                        e.let("refusing", refusing),
+                                        e.let("d", e.define()),
+                                        e.let("takes", declaration),
+                                        e.funcImpl(
+                                                e.v("takes"),
+                                                e.v("refusing"),
+                                                e.retSome(mb.typesString()),
+                                                mb.optNoneType(),
+                                                e.stage(e.seq(e.ret(e.s("taken"))))),
+                                        e.finish(e.v("d")),
+                                        e.ret(e.rec(
+                                                e.p("takes", e.fld(e.v("takes"), "func")),
+                                                e.p("refusing", e.v("refusing"))))))),
+                        log(
+                                e,
+                                e.call(
+                                        e.fld(e.v("m"), "takes"),
+                                        mb.as(mb.as(e.s("X"), mb.typesString()), e.fld(e.v("m"), "refusing")))))));
+        var errs = switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("expected the parameter binding to fail");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
+        };
+        assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
+        assertEquals(declaration.id().value(), errs.get(0).loc().expr().optUnwrap(), () -> "got: " + errs);
     }
 }

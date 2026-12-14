@@ -15,6 +15,7 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Scope;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
@@ -49,7 +50,7 @@ public final class SourceFunctionData implements CallTarget {
     public Opt<String> description = Opt.none();
     public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
-    public Opt<StatementSite> body = Opt.none();
+    public final QExprId declaration;
     public Opt<Type> argType = Opt.none();
     public Opt<Type> retType = Opt.none();
     public final String jvmMethodName;
@@ -61,8 +62,10 @@ public final class SourceFunctionData implements CallTarget {
     public Opt<TOrderedMap<String, Object>> compiledStaticFieldValues = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;
 
-    public SourceFunctionData(String name, DefinitionSet set, Unique identity, String jvmMethodName) {
+    public SourceFunctionData(
+            String name, DefinitionSet set, Unique identity, String jvmMethodName, QExprId declaration) {
         this.jvmMethodName = jvmMethodName;
+        this.declaration = declaration;
         this.set = set;
         this.name = Opt.some(name);
         this.identity = identity;
@@ -70,8 +73,9 @@ public final class SourceFunctionData implements CallTarget {
     }
 
     @SuppressWarnings("NullAway")
-    public SourceFunctionData(Opt<String> name, Unique identity, String jvmMethodName) {
+    public SourceFunctionData(Opt<String> name, Unique identity, String jvmMethodName, QExprId declaration) {
         this.jvmMethodName = jvmMethodName;
+        this.declaration = declaration;
         this.identity = identity;
         this.set = (DefinitionSet) null;
         this.name = name;
@@ -98,13 +102,7 @@ public final class SourceFunctionData implements CallTarget {
 
     @Override
     public Opt<StatementSite> callTargetSite() {
-        return body;
-    }
-
-    public void implExprSet(Value implBody) {
-        implExpr = Opt.some(implBody);
-        body = Opt.some(
-                CallRecords.siteOf(MustCast.mustCast(Expr.class, implBody).loc()));
+        return Opt.some(CallRecords.siteOf(declaration));
     }
 
     public Opt<TList<ExprErr>> finish(ExprContext xx) {
@@ -126,8 +124,8 @@ public final class SourceFunctionData implements CallTarget {
             throw new AssertionError("Definition set function '" + nameStr + "' is not attached to a definition set");
         }
 
-        var bodySite = CallRecords.siteOf(implExprAst.loc());
-        var innerVx = CallRecords.bodyContext(xx, new BodyDeclaration.Direct(bodySite));
+        var innerVx = CallRecords.bodyContext(
+                xx, new BodyDeclaration.Direct(CallRecords.siteOf(declaration), CallRecords.siteOf(bodyLoc)));
         var innerTarget = new TargetDynamic(
                 Opt.some(JavaInternalName.of(DefSetFunctionsEmitter.functionsInternalName(funcSet.defSetId))));
 
@@ -144,7 +142,7 @@ public final class SourceFunctionData implements CallTarget {
                 var et = entry.getValue();
                 var slotId = new BindingId();
                 argSlots.add(new DefSetFunctionsEmitter.ArgSlot(slotId, jvmDescFor(xx, et)));
-                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, et, slotId));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, et, slotId));
                 if (bOpt.optIsNone()) continue;
                 fields.put(entry.getKey(), new ArgumentEntry(bOpt.optUnwrap(), et));
             }
@@ -153,7 +151,7 @@ public final class SourceFunctionData implements CallTarget {
         } else {
             var slotId = new BindingId();
             argSlots.add(new DefSetFunctionsEmitter.ArgSlot(slotId, jvmDescFor(xx, argT)));
-            var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, argT, slotId));
+            var bOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, argT, slotId));
             if (bOpt.optIsNone()) return Opt.some(erb.errors());
             bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
         }

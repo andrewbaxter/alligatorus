@@ -1,5 +1,6 @@
 package compilerxyz.main.tests;
 
+import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindingDynamic;
 import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
@@ -135,7 +136,7 @@ public final class T0255DropAfterControlEndTest {
                                         mb,
                                         "Flagged",
                                         "flagged_value_dropped",
-                                        canaryBindingDynamic(mb),
+                                        canaryBindOk(mb, canaryBindingDynamic(mb)),
                                         TList.of(),
                                         Opt.some(bind),
                                         mb.tupleOf(),

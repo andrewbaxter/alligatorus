@@ -3,19 +3,19 @@ package compilerxyz.main.eval;
 import compilerxyz.prelude.util.Opt;
 
 public sealed interface BodyDeclaration {
-    StatementSite bodyDeclarationSite();
+    Opt<StatementSite> bodyDeclarationCaller();
 
-    record Direct(StatementSite site) implements BodyDeclaration {
+    record Direct(StatementSite declaration, StatementSite body) implements BodyDeclaration {
         @Override
-        public StatementSite bodyDeclarationSite() {
-            return site;
+        public Opt<StatementSite> bodyDeclarationCaller() {
+            return Opt.some(declaration);
         }
     }
 
-    record Impl(Opt<StatementSite> interfaceMethod, StatementSite site) implements BodyDeclaration {
+    record Impl(Opt<StatementSite> interfaceMethod, StatementSite body) implements BodyDeclaration {
         @Override
-        public StatementSite bodyDeclarationSite() {
-            return site;
+        public Opt<StatementSite> bodyDeclarationCaller() {
+            return interfaceMethod;
         }
     }
 }

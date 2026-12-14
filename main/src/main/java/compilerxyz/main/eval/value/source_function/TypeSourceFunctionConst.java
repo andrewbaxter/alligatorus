@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.ArtifactExternal;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
@@ -139,7 +140,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         data.jvmMethodName,
                         classArt.optUnwrap(),
                         externals.optUnwrap(),
-                        data.body.optUnwrap());
+                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration));
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
         }
@@ -169,9 +170,11 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     },
                     (body) -> {
                         var funcData = new SourceFunctionData(
-                                body.name(), DynRuntime.freshUnique(xx.vx), body.jvmMethodName());
+                                body.name(),
+                                DynRuntime.freshUnique(xx.vx),
+                                body.jvmMethodName(),
+                                body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);
-                        funcData.body = Opt.some(body.body());
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());

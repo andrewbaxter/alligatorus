@@ -41,7 +41,7 @@ public final class SourceMacroResult {
         arg.put(new ConstKey.Str("argument"), new RecordField.Dynamic(GenCodeValue.dynamicType()));
         function.argType = Opt.some(new Record(IOrderedMap.from(arg)));
         function.retType = Opt.some(new TypeEResultDynamic<>(GenCodeValue.dynamicType()));
-        function.implExprSet((Value) implBody.value());
+        function.implExpr = Opt.some((Value) implBody.value());
         function.exceptionType = exceptionType;
         data.exceptionType = exceptionType;
         data.description = description;

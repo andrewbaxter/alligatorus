@@ -15,6 +15,7 @@ import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueNull;
 import compilerxyz.main.safejson.JsonValues;
+import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
@@ -48,6 +49,119 @@ public final class T0100ImportTest {
     public void test00200ImportDefinitionset() {
         var mb = new TestMb();
         var toStringBody = mb.call(mb.field(mb.scopeUse("inner"), mb.str("toUpperCase")), mb.tupleOf());
+        var implConsumeDynamic = mb.call(
+                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                mb.recordOf(TList.of(
+                        new TestMb.RecordPair("iface_ref", mb.evalAspectConsumeDynamic()),
+                        new TestMb.RecordPair(
+                                "record",
+                                mb.call(
+                                        mb.field(
+                                                mb.call(mb.typesMap(), mb.tupleOf(mb.typesConstkey(), mb.typesExpr())),
+                                                mb.str("new")),
+                                        mb.recordOf(TList.of(new TestMb.RecordPair(
+                                                "to_dynamic",
+                                                mb.stage(mb.delegateAspect(
+                                                        mb.typesString(),
+                                                        mb.evalAspectConsumeDynamic(),
+                                                        "to_dynamic",
+                                                        "xx",
+                                                        "loc",
+                                                        "cv"))))))))));
+        var implDynamic = mb.call(
+                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                mb.recordOf(TList.of(
+                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
+                        new TestMb.RecordPair(
+                                "record",
+                                mb.call(
+                                        mb.field(
+                                                mb.call(mb.typesMap(), mb.tupleOf(mb.typesConstkey(), mb.typesExpr())),
+                                                mb.str("new")),
+                                        mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "jvm_class",
+                                                        mb.stage(mb.delegateAspect(
+                                                                mb.typesString(),
+                                                                mb.evalAspectDynamic(),
+                                                                "jvm_class",
+                                                                "xx"))),
+                                                new TestMb.RecordPair(
+                                                        "value",
+                                                        mb.stage(mb.delegateAspect(
+                                                                mb.typesString(),
+                                                                mb.evalAspectDynamic(),
+                                                                "value",
+                                                                "xx",
+                                                                "type",
+                                                                "source"))),
+                                                new TestMb.RecordPair(
+                                                        "source",
+                                                        mb.stage(mb.delegateAspect(
+                                                                mb.typesString(),
+                                                                mb.evalAspectDynamic(),
+                                                                "source",
+                                                                "xx",
+                                                                "value"))))))))));
+        var implBind = mb.call(
+                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                mb.recordOf(TList.of(
+                        new TestMb.RecordPair("iface_ref", mb.evalAspectBind()),
+                        new TestMb.RecordPair(
+                                "record",
+                                mb.call(
+                                        mb.field(
+                                                mb.call(mb.typesMap(), mb.tupleOf(mb.typesConstkey(), mb.typesExpr())),
+                                                mb.str("new")),
+                                        mb.recordOf(TList.of(new TestMb.RecordPair(
+                                                "bind",
+                                                mb.stage(mb.delegateAspect(
+                                                        mb.typesString(),
+                                                        mb.evalAspectBind(),
+                                                        "bind",
+                                                        "xx",
+                                                        "loc",
+                                                        "cv"))))))))));
+        var implBindDynamic = mb.call(
+                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                mb.recordOf(TList.of(
+                        new TestMb.RecordPair("iface_ref", mb.evalAspectBindDynamic()),
+                        new TestMb.RecordPair(
+                                "record",
+                                mb.call(
+                                        mb.field(
+                                                mb.call(mb.typesMap(), mb.tupleOf(mb.typesConstkey(), mb.typesExpr())),
+                                                mb.str("new")),
+                                        mb.recordOf(TList.of(new TestMb.RecordPair(
+                                                "bind_dynamic",
+                                                mb.stage(mb.delegateAspect(
+                                                        mb.typesString(),
+                                                        mb.evalAspectBindDynamic(),
+                                                        "bind_dynamic",
+                                                        "xx",
+                                                        "loc",
+                                                        "cv"))))))))));
+        var implField = mb.call(
+                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
+                mb.recordOf(TList.of(
+                        new TestMb.RecordPair("iface_ref", mb.evalAspectField()),
+                        new TestMb.RecordPair(
+                                "record",
+                                mb.call(
+                                        mb.field(
+                                                mb.call(mb.typesMap(), mb.tupleOf(mb.typesConstkey(), mb.typesExpr())),
+                                                mb.str("new")),
+                                        mb.recordOf(TList.of(new TestMb.RecordPair(
+                                                "field",
+                                                mb.stage(mb.delegateAspect(
+                                                        mb.typesString(),
+                                                        mb.evalAspectField(),
+                                                        "field",
+                                                        "xx",
+                                                        "loc",
+                                                        "value",
+                                                        "key"))))))))));
+        var toStringDecl = mb.call(mb.field(mb.scopeUse("ndr"), mb.str("func")), mb.str("to_string"));
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "other",
@@ -64,144 +178,12 @@ public final class T0100ImportTest {
                                                 mb.recordOf(TList.of(
                                                         new TestMb.RecordPair("inner", mb.typesString()),
                                                         new TestMb.RecordPair("description", mb.optNoneString())))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "iface_ref", mb.evalAspectConsumeDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                mb.call(
-                                                                        mb.field(
-                                                                                mb.call(
-                                                                                        mb.typesMap(),
-                                                                                        mb.tupleOf(
-                                                                                                mb.typesConstkey(),
-                                                                                                mb.typesExpr())),
-                                                                                mb.str("new")),
-                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
-                                                                                "to_dynamic",
-                                                                                mb.stage(mb.delegateAspect(
-                                                                                        mb.typesString(),
-                                                                                        mb.evalAspectConsumeDynamic(),
-                                                                                        "to_dynamic",
-                                                                                        "xx",
-                                                                                        "loc",
-                                                                                        "cv")))))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                mb.call(
-                                                                        mb.field(
-                                                                                mb.call(
-                                                                                        mb.typesMap(),
-                                                                                        mb.tupleOf(
-                                                                                                mb.typesConstkey(),
-                                                                                                mb.typesExpr())),
-                                                                                mb.str("new")),
-                                                                        mb.recordOf(TList.of(
-                                                                                new TestMb.RecordPair(
-                                                                                        "jvm_class",
-                                                                                        mb.stage(mb.delegateAspect(
-                                                                                                mb.typesString(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "jvm_class",
-                                                                                                "xx"))),
-                                                                                new TestMb.RecordPair(
-                                                                                        "value",
-                                                                                        mb.stage(mb.delegateAspect(
-                                                                                                mb.typesString(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "value",
-                                                                                                "xx",
-                                                                                                "type",
-                                                                                                "source"))),
-                                                                                new TestMb.RecordPair(
-                                                                                        "source",
-                                                                                        mb.stage(mb.delegateAspect(
-                                                                                                mb.typesString(),
-                                                                                                mb.evalAspectDynamic(),
-                                                                                                "source",
-                                                                                                "xx",
-                                                                                                "value")))))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectBind()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                mb.call(
-                                                                        mb.field(
-                                                                                mb.call(
-                                                                                        mb.typesMap(),
-                                                                                        mb.tupleOf(
-                                                                                                mb.typesConstkey(),
-                                                                                                mb.typesExpr())),
-                                                                                mb.str("new")),
-                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
-                                                                                "bind",
-                                                                                mb.stage(mb.delegateAspect(
-                                                                                        mb.typesString(),
-                                                                                        mb.evalAspectBind(),
-                                                                                        "bind",
-                                                                                        "xx",
-                                                                                        "loc",
-                                                                                        "cv")))))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectBindDynamic()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                mb.call(
-                                                                        mb.field(
-                                                                                mb.call(
-                                                                                        mb.typesMap(),
-                                                                                        mb.tupleOf(
-                                                                                                mb.typesConstkey(),
-                                                                                                mb.typesExpr())),
-                                                                                mb.str("new")),
-                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
-                                                                                "bind_dynamic",
-                                                                                mb.stage(mb.delegateAspect(
-                                                                                        mb.typesString(),
-                                                                                        mb.evalAspectBindDynamic(),
-                                                                                        "bind_dynamic",
-                                                                                        "xx",
-                                                                                        "loc",
-                                                                                        "cv")))))))))),
-                                        mb.call(
-                                                mb.field(mb.scopeUse("ndr"), mb.str("impl_interface")),
-                                                mb.recordOf(TList.of(
-                                                        new TestMb.RecordPair("iface_ref", mb.evalAspectField()),
-                                                        new TestMb.RecordPair(
-                                                                "record",
-                                                                mb.call(
-                                                                        mb.field(
-                                                                                mb.call(
-                                                                                        mb.typesMap(),
-                                                                                        mb.tupleOf(
-                                                                                                mb.typesConstkey(),
-                                                                                                mb.typesExpr())),
-                                                                                mb.str("new")),
-                                                                        mb.recordOf(TList.of(new TestMb.RecordPair(
-                                                                                "field",
-                                                                                mb.stage(mb.delegateAspect(
-                                                                                        mb.typesString(),
-                                                                                        mb.evalAspectField(),
-                                                                                        "field",
-                                                                                        "xx",
-                                                                                        "loc",
-                                                                                        "value",
-                                                                                        "key")))))))))),
-                                        mb.bind(
-                                                "mnfr",
-                                                mb.call(
-                                                        mb.field(mb.scopeUse("ndr"), mb.str("func")),
-                                                        mb.str("to_string"))),
+                                        implConsumeDynamic,
+                                        implDynamic,
+                                        implBind,
+                                        implBindDynamic,
+                                        implField,
+                                        mb.bind("mnfr", toStringDecl),
                                         mb.call(
                                                 mb.field(mb.scopeUse("mnfr"), mb.str("impl")),
                                                 mb.recordOf(TList.of(
@@ -267,19 +249,12 @@ public final class T0100ImportTest {
                                         jsonField("exception_type", jsonObj(jsonField("none", new JsonValueNull()))),
                                         jsonField("jvm_method_name", jsonStr("_0")),
                                         jsonField("captured_externals", jsonArr()),
-                                        jsonField(
-                                                "body",
-                                                jsonObj(
-                                                        jsonField("source", jsonNum(0)),
-                                                        jsonField(
-                                                                "expr",
-                                                                jsonNum(toStringBody
-                                                                        .id()
-                                                                        .value()))))))),
+                                        jsonField("declaration", declarationJson(toStringDecl))))),
                         jsonField(
                                 "interface_impls",
                                 jsonArr(
                                         interfaceImpl(
+                                                implConsumeDynamic,
                                                 4024,
                                                 methodImpl(
                                                         4024,
@@ -288,6 +263,7 @@ public final class T0100ImportTest {
                                                         externalType(),
                                                         externalUnique(1024))),
                                         interfaceImpl(
+                                                implDynamic,
                                                 4068,
                                                 methodImpl(
                                                         4068,
@@ -308,6 +284,7 @@ public final class T0100ImportTest {
                                                         externalType(),
                                                         externalUnique(1068))),
                                         interfaceImpl(
+                                                implBind,
                                                 4022,
                                                 methodImpl(
                                                         4022,
@@ -316,6 +293,7 @@ public final class T0100ImportTest {
                                                         externalType(),
                                                         externalUnique(1022))),
                                         interfaceImpl(
+                                                implBindDynamic,
                                                 4023,
                                                 methodImpl(
                                                         4023,
@@ -324,6 +302,7 @@ public final class T0100ImportTest {
                                                         externalType(),
                                                         externalUnique(1023))),
                                         interfaceImpl(
+                                                implField,
                                                 4015,
                                                 methodImpl(
                                                         4015,
@@ -461,13 +440,23 @@ public final class T0100ImportTest {
                 jsonField("captured_externals", jsonArr(externals)));
     }
 
-    private static JsonValue interfaceImpl(long identityId, JsonValue... methodImpls) {
+    private static JsonValue interfaceImpl(SourceExpr declaration, long identityId, JsonValue... methodImpls) {
         return jsonObj(
                 jsonField(
                         "iface",
                         bodyArtifact(
                                 "source_interface_dynamic", jsonObj(jsonField("builtin", builtinUnique(identityId))))),
-                jsonField("method_impls", jsonArr(methodImpls)));
+                jsonField("method_impls", jsonArr(methodImpls)),
+                jsonField("declaration", declarationJson(declaration)));
+    }
+
+    private static JsonValue declarationJson(SourceExpr declaration) {
+        return jsonObj(
+                jsonField("source", jsonNum(0)),
+                jsonField(
+                        "expr",
+                        jsonObj(jsonField("some", jsonNum(declaration.id().value())))),
+                jsonField("site", jsonObj(jsonField("none", new JsonValueNull()))));
     }
 
     @Test

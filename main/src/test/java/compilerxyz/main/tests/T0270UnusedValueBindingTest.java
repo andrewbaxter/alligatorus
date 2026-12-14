@@ -1,5 +1,6 @@
 package compilerxyz.main.tests;
 
+import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindingDynamic;
 import static compilerxyz.main.tests.T0130DropThrowTest.compileOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
@@ -64,7 +65,7 @@ public final class T0270UnusedValueBindingTest {
                         mb,
                         "Loud",
                         dropMessage,
-                        canaryBindingDynamic(mb),
+                        canaryBindOk(mb, canaryBindingDynamic(mb)),
                         TList.of(),
                         Opt.none(),
                         mb.tupleOf(),
@@ -149,7 +150,7 @@ public final class T0270UnusedValueBindingTest {
                         mb,
                         "Silent",
                         "never",
-                        canaryBindingDynamic(mb),
+                        canaryBindOk(mb, canaryBindingDynamic(mb)),
                         TList.of(),
                         Opt.none(),
                         mb.tupleOf(),

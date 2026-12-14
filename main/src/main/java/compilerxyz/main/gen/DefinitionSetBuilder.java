@@ -3,6 +3,7 @@ package compilerxyz.main.gen;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Scope;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynException;
@@ -19,6 +20,7 @@ import compilerxyz.main.eval.value.source_macro.TypeSourceMacroConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
+import compilerxyz.prelude.annotations.BuiltinCallSite;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
@@ -32,19 +34,21 @@ public final class DefinitionSetBuilder {
     }
 
     @BuiltinEvalContext
-    public SourceFuncResult func(EvalContext vx, String name) {
+    @BuiltinCallSite
+    public SourceFuncResult func(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the function '" + name + "'");
-        var data =
-                new SourceFunctionData(name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size());
+        var data = new SourceFunctionData(
+                name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size(), site);
         this.inner.functions.add(data);
         return new SourceFuncResult(new TypeSourceFunctionConst(data));
     }
 
     @BuiltinEvalContext
-    public SourceMacroResult constFunc(EvalContext vx, String name) {
+    @BuiltinCallSite
+    public SourceMacroResult constFunc(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the const function '" + name + "'");
-        var function =
-                new SourceFunctionData(name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size());
+        var function = new SourceFunctionData(
+                name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size(), site);
         this.inner.functions.add(function);
         return new SourceMacroResult(
                 new TypeSourceMacroConst(new SourceMacroData(DynRuntime.freshUnique(vx), function)));

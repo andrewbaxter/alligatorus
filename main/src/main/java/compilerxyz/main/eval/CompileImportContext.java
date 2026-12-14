@@ -43,8 +43,8 @@ public final class CompileImportContext {
     final TList<RemoteOrigin> fetches = new TList<>();
     final TMap<BindSite, BindUse> binds = new TMap<>();
     private final TSet<StatementSite> statements = new TSet<>();
+    private final TSet<StatementSite> functions = new TSet<>();
     private final TSet<StatementSite> bodies = new TSet<>();
-    private final TSet<StatementSite> implBodies = new TSet<>();
     private final TSet<StatementSite> interfaceMethods = new TSet<>();
     private final TSet<StatementSite> rootCalls = new TSet<>();
     private final TSet<CallEdge> calls = new TSet<>();
@@ -106,10 +106,14 @@ public final class CompileImportContext {
 
     synchronized void bodyNote(BodyDeclaration declaration) {
         switch (declaration) {
-            case BodyDeclaration.Direct body -> bodies.add(body.site());
+            case BodyDeclaration.Direct body -> {
+                functions.add(body.declaration());
+                bodies.add(body.body());
+                calls.add(new CallEdge(body.declaration(), body.body()));
+            }
             case BodyDeclaration.Impl body -> {
-                implBodies.add(body.site());
-                callNote(body.interfaceMethod(), body.site());
+                bodies.add(body.body());
+                callNote(body.interfaceMethod(), body.body());
             }
         }
     }
@@ -129,12 +133,21 @@ public final class CompileImportContext {
         }
     }
 
-    synchronized SiteRecords siteRecords() {
+    synchronized SiteRecords siteRecords(TList<ExprErr> errors) {
         for (var reference : references) {
             var target = reference.target().callTargetSite();
             if (target.optIsSome()) callNote(reference.from(), target.optUnwrap());
         }
-        return new SiteRecords(statements, bodies, implBodies, interfaceMethods, rootCalls, calls);
+        var interrupted = new TSet<StatementSite>();
+        for (var error : errors) {
+            var at = Opt.some(error.loc());
+            while (at.optIsSome()) {
+                var loc = at.optUnwrap();
+                if (loc.expr().optIsSome()) interrupted.add(CallRecords.siteOf(loc));
+                at = loc.site();
+            }
+        }
+        return new SiteRecords(statements, functions, bodies, interfaceMethods, rootCalls, calls, interrupted);
     }
 
     synchronized void fetchNote(SourceSpecAbsolute spec) {
