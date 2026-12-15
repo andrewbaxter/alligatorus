@@ -36,6 +36,7 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenInterfaceCell;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceInterfaceTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -50,6 +51,16 @@ import java.util.function.Function;
 public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return type.typeDesc();
     }
@@ -57,7 +68,7 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeTypeSourceInterfaceDynamic(Opt.some(type))));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeTypeSourceInterfaceDynamic(Opt.some(type))));
         }
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);

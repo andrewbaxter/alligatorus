@@ -35,7 +35,6 @@ import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.eresult.TypeTypeEResult;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.expr.TypeExprConst;
-import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
 import compilerxyz.main.eval.value.float_.TypeFloatConst;
 import compilerxyz.main.eval.value.float_.TypeFloatDynamic;
 import compilerxyz.main.eval.value.float_.TypeFloatDynamicBox;
@@ -339,12 +338,6 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return DirHandle.DELEGATE;
-        }
-    },
-    EXPR_STAGED_PLACEHOLDER("expr_staged_placeholder") {
-        @Override
-        ExporterRootDelegate delegate() {
-            return nullaryType(TypeExprStagedPlaceholder::new);
         }
     },
     QEXPR_ID("qexpr_id") {

@@ -7,8 +7,10 @@ import compilerxyz.main.eval.value.source_union.SourceUnionVariant;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.source_union_new.TypeSourceUnionNewDynamic;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinPath;
 
 @BuiltinFull(uniqueId = 6349L)
+@BuiltinPath("types.definition_union")
 public final class SourceUnionBuilder {
     private final TypeSourceUnionDynamic union;
 
@@ -20,9 +22,7 @@ public final class SourceUnionBuilder {
     }
 
     public Value variant(ConstKey tag, Type typeRef) {
-        if (this.union.set.finished) {
-            throw new IllegalStateException("Cannot add a union variant after its definition set is finished");
-        }
+        this.union.set.requireOpen("add the union variant " + tag.constKeyToCanonical());
         var variantIndex = this.union.variants.size();
         this.union.variants.add(new SourceUnionVariant(tag, typeRef));
         this.union.active.add(variantIndex);

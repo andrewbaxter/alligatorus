@@ -10,22 +10,20 @@ import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
-import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenQExprId;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.util.Opt;
 import org.objectweb.asm.tree.LdcInsnNode;
 
@@ -64,12 +62,11 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var locEntry = EvalContext.ExternalEntry.of(
                 xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
         var b = new JavaBytecodeBuilder(loc);
-        var destObjectOpt = AspectLookup.getMaybe(
-                xx,
-                destType,
-                GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_DYNAMIC_IDENTITY,
-                TypeSourceObjectDynamic.class);
-        if (destObjectOpt.optIsSome() && destObjectOpt.optUnwrap().set != null) b.defSet(destObjectOpt.optUnwrap().set);
+        var dependency = GenAspectDynamicDependency.getMaybe(xx, destType);
+        if (dependency.optIsSome()) {
+            var depRes = b.addCode(loc, dependency.optUnwrap().aspectDynamicDependencyCode(xx, loc));
+            if (depRes.optIsSome()) return EResult.errs(depRes.optUnwrap());
+        }
         var selfReg = b.reg(selfDynOpt.optUnwrap());
         var argRes = b.addCode(loc, argument.code());
         if (argRes.optIsSome()) return EResult.errs(argRes.optUnwrap());
@@ -79,7 +76,7 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
                 JavaDataDescriptor.fromClass(Class.class));
         var out = b.invokeStatic(GenCodegenDescriptors.CODE_CAST_TARGET_CODE, selfReg, locReg, classReg);
         Type resultType = new TypeEResultDynamic<>(destType);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 
     @Override

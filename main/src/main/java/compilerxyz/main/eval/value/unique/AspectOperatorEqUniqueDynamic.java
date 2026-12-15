@@ -25,8 +25,8 @@ public final class AspectOperatorEqUniqueDynamic implements AspectOperatorEq {
 
     @Override
     public EResult<CodeValue> aspectOperatorEqEq(ExprContext xx, QExprId loc, CodeValue base, CodeValue reference) {
-        var bu = TypeUniqueDynamic.extractUnique(base);
-        var ru = TypeUniqueDynamic.extractUnique(reference);
+        var bu = TypeUniqueDynamic.extractUnique(xx, base);
+        var ru = TypeUniqueDynamic.extractUnique(xx, reference);
         if (bu.optIsSome() && ru.optIsSome()) {
             return EResult.ok(new CodeValue(
                     Code.none(loc),
@@ -50,6 +50,6 @@ public final class AspectOperatorEqUniqueDynamic implements AspectOperatorEq {
                         JavaDataDescriptor.DESC_BOOL, TList.of(JavaDataDescriptor.fromClass(Object.class))),
                 baseReg,
                 refReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
     }
 }

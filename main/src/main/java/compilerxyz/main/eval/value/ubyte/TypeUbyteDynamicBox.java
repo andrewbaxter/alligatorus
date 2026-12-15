@@ -41,6 +41,7 @@ import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -49,6 +50,16 @@ import compilerxyz.prelude.util.TList;
 @BuiltinLight(uniqueId = 6182L)
 @BuiltinPath("types.ubyte_box")
 public record TypeUbyteDynamicBox() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -142,7 +153,7 @@ public record TypeUbyteDynamicBox() implements Aspect, Type {
         }
         var b = new JavaBytecodeBuilder(loc);
         var boxed = Numerics.box(b, NumericKind.UBYTE, b.reg(castDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), boxed, this));
     }
 
     @Override
@@ -158,7 +169,7 @@ public record TypeUbyteDynamicBox() implements Aspect, Type {
         }
         var b = new JavaBytecodeBuilder(loc);
         var raw = Numerics.unbox(b, NumericKind.UBYTE, b.reg(self));
-        var unboxed = DynUtil.regToValue(b.code(), raw, new TypeUbyteDynamic());
+        var unboxed = DynUtil.regToValue(xx, b.code(), raw, new TypeUbyteDynamic());
         var kkOpt = Numerics.kindOf(xx, destType);
         if (kkOpt.optIsSome()) {
             return Numerics.castTo(xx, loc, unboxed, kkOpt.optUnwrap(), destType);

@@ -22,6 +22,7 @@ import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceMethodCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -35,6 +36,16 @@ import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6136L)
 public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodData method) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -120,7 +131,13 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
-                        ifaceArt.optUnwrap(), method.key, method.jvmName, argArt.optUnwrap(), retArt, excArt);
+                        ifaceArt.optUnwrap(),
+                        method.key,
+                        method.jvmName,
+                        argArt.optUnwrap(),
+                        retArt,
+                        excArt,
+                        method.site.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -150,7 +167,7 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                         + artifactDataDefSetInterfaceMethod.iface());
                     }
                     var cell = InterfaceCell.ofBuiltin(builtinData.optUnwrap());
-                    for (var m : cell.frozen().methods) {
+                    for (var m : builtinData.optUnwrap().methods) {
                         if (m.key.equals(artifactDataDefSetInterfaceMethod.key())) {
                             yield EResult.ok(new TypeInterfaceMethodDynamic(cell, m));
                         }
@@ -232,7 +249,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                             retVal,
                                             excVal,
                                             user.jvmName(),
-                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal));
+                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal),
+                                            Opt.some(user.site()));
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };

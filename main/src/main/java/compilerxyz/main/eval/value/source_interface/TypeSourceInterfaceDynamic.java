@@ -20,6 +20,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicDependencyDefinitionSet;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
@@ -27,10 +28,12 @@ import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.gen.GenAspectAspect;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
+import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
@@ -40,6 +43,7 @@ import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -76,6 +80,16 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return cell.description().optUnwrapOr("interface");
     }
@@ -96,6 +110,12 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicSourceInterfaceDynamic(this));
+        }
+        if (key.equals(GenAspectDynamicDependency.AspectId) && cell.set.optIsSome()) {
+            return Opt.some(new AspectDynamicDependencyDefinitionSet(cell.set.optUnwrap()));
+        }
+        if (key.equals(GenAspectAspect.AspectId) && cell.isAspect()) {
+            return Opt.some(new AspectAspectSourceInterfaceDynamic(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
@@ -128,17 +148,11 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                 return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataDefSetInterfaceCodec.toValue(body))));
             }
             var set = cell.set.optUnwrap();
-            var frozenOpt = cell.frozenOpt();
-            if (frozenOpt.optIsNone()) {
-                return EResult.err(
-                        loc,
-                        "TypeSourceInterfaceDynamic::export: interface '"
-                                + cell.description().optUnwrapOr("(unnamed)") + "' definition set is not finished");
-            }
-            var frozen = frozenOpt.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, cell.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                var frozen = cell.frozen();
                 var methodsOut = new TList<Artifact>();
                 for (var m : frozen.methods) {
                     var mArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeInterfaceMethodDynamic(cell, m)));
@@ -257,10 +271,10 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, cell.identity).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_IDENTITY).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, destType));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.INTERFACE_CELL_IDENTITY)
                 .optIsSome()) {
@@ -271,7 +285,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                     var out = b.invokeVirtual(
                             GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
                             b.reg(result.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
                 }
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };

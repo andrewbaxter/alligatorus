@@ -2,6 +2,7 @@ package compilerxyz.main.eval.value.source_union;
 
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
@@ -38,7 +39,7 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var baseReg = b.reg(baseDyn);
         b.defSet(type.set);
         var test = b.instanceOf(type.variantInternal(variantIndex), baseReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), test, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), test, new TypeBoolDynamic()));
     }
 
     @Override
@@ -59,5 +60,21 @@ public record AspectUnionSourceUnionDynamic(TypeSourceUnionDynamic type) impleme
         var variant = b.checkcast(JavaDataDescriptor.fromInternalName(internal), baseReg);
         var payload = b.getField(internal, SourceUnionEmitter.PAYLOAD_FIELD, payloadDesc, variant);
         return DynUtil.registerValue(xx, loc, b.code(), payload, variantType);
+    }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return type.active.contains(variantIndex);
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return Eval.typecheckConvert(xx, loc, type.withActiveVariants(variantIndices), base);
     }
 }

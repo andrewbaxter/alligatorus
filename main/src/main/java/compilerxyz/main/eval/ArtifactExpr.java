@@ -54,6 +54,8 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record Lower(ArtifactExpr expr) implements Variant {}
 
+        record Spliced(ArtifactExpr expr) implements Variant {}
+
         record Match(ArtifactExpr base, TList<MatchBranchA> cases, ArtifactExpr elementKey, Opt<ArtifactExpr> fallback)
                 implements Variant {}
 

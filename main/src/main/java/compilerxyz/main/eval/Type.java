@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.eval.aspect.Aspect;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -27,6 +28,10 @@ public interface Type {
     Opt<Aspect> typeAspect(ExprContext xx, Unique key);
 
     EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others);
+
+    Type typeUnderlying(ExprContext xx);
+
+    Value typeValueOfUnderlying(ExprContext xx, Value underlying);
 
     static EResult<Type> typeMergeDefault(ExprContext xx, QExprId loc, Type self, TList<Type> others) {
         if (others.isEmpty()) return EResult.err(loc, "type_merge_default: no other types to merge with");

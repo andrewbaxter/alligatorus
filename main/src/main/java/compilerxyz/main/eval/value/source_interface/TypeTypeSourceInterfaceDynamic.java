@@ -44,6 +44,7 @@ import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceInterfaceTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -58,6 +59,16 @@ import java.util.function.Function;
 public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> type) implements Aspect, Type {
 
     public static final TypeTypeSourceInterfaceDynamic GENERIC = new TypeTypeSourceInterfaceDynamic(Opt.none());
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -129,7 +140,7 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
                     var out = b.invokeVirtual(
                             GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
                             b.reg(result.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
                 }
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
@@ -152,7 +163,7 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var loaded = b.external(entry);
-        return EResult.ok(DynUtil.regToValue(b.code(), loaded, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), loaded, this));
     }
 
     @Override

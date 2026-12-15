@@ -16,6 +16,7 @@ import compilerxyz.main.eval.value.function.FunctionParam;
 import compilerxyz.main.eval.value.function.TypeSourceMethodDynamic;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectField;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -47,11 +48,8 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         var retType = found.retType;
         var argType = found.argType.optUnwrapOr(Record.empty());
         var fieldName = found.jvmMethodName;
-        var selfMethodVdOpt = DynUtil.runtimeValue(self);
-        if (selfMethodVdOpt.optIsNone()) {
-            return EResult.err(loc, "TypeSourceObjectDynamic::field: receiver is not a ValueDynamic");
-        }
-        var selfMethodVd = selfMethodVdOpt.optUnwrap();
+        var selfMethodVd =
+                MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap().valueUnderlying());
 
         JavaDataDescriptor retJvmDesc;
         if (retType.optIsSome()) {
@@ -81,7 +79,8 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
                 descObjObj,
                 false,
                 false,
-                type.set != null ? Opt.some(type.set) : Opt.none());
+                type.set != null ? Opt.some(type.set) : Opt.none(),
+                found);
         return EResult.ok(
                 new CodeValue(self.code(), EvalOutcome.ofValue(new ValueDynamic(selfMethodVd.source(), fieldType))));
     }

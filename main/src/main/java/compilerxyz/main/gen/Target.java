@@ -55,7 +55,7 @@ public interface Target {
     EResult<Code> targetExitTrampoline(
             ExprContext xx, QExprId loc, JumpKey key, Opt<Type> argument, Code cleanup, JumpKey next);
 
-    EResult<Code> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
+    EResult<Opt<Code>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetReturnFunction(ExprContext xx, QExprId loc, CodeValue cv);
 

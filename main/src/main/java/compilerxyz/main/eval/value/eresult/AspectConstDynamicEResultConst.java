@@ -11,4 +11,9 @@ public record AspectConstDynamicEResultConst<T extends Type>(TypeEResultConst<T>
     public Type aspectConstDynamicDynamicForm(ExprContext xx) {
         return new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, type.elementType));
     }
+
+    @Override
+    public Type aspectConstDynamicRegisterForm(ExprContext xx) {
+        return type;
+    }
 }

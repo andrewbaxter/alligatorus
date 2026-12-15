@@ -40,6 +40,16 @@ import java.util.function.Function;
 public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variantIndex) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         if (variantIndex < 0 || variantIndex >= type.variants.size()) {
             return "union_new(?)";
@@ -160,7 +170,7 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
         }
 
         @Override
-        public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
             return Binding.bindingDrop(xx, loc, this);
         }
     }

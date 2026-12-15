@@ -20,15 +20,23 @@ public sealed interface ScopeLevel {
         public long state;
         public long dropState;
         final Emission emission;
+        final Opt<BindSite> site;
 
         public Entry(
-                Opt<ConstKey> name, Binding binding, boolean stackOnly, long state, long dropState, Emission emission) {
+                Opt<ConstKey> name,
+                Binding binding,
+                boolean stackOnly,
+                long state,
+                long dropState,
+                Emission emission,
+                Opt<BindSite> site) {
             this.name = name;
             this.binding = binding;
             this.stackOnly = stackOnly;
             this.state = state;
             this.dropState = dropState;
             this.emission = emission;
+            this.site = site;
         }
 
         @Override

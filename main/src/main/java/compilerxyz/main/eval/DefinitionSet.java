@@ -16,6 +16,7 @@ import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.CodeLoc;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -33,7 +34,6 @@ import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.dynamic.SourceObjectEmitter;
 import compilerxyz.main.eval.dynamic.SourceUnionEmitter;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.source_function.TypeSourceFunctionConst;
 import compilerxyz.main.eval.value.source_interface.InterfaceCell;
@@ -47,6 +47,8 @@ import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.main.eval.value.source_union.SourceUnionConstructor;
 import compilerxyz.main.eval.value.source_union.SourceUnionInstance;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
+import compilerxyz.main.gen.AspectDynamicBoxed;
+import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
@@ -65,6 +67,14 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class DefinitionSet {
+    public sealed interface FinishOutcome {
+        record Done() implements FinishOutcome {}
+
+        record Incomplete(TList<String> problems) implements FinishOutcome {}
+
+        record Failed(TList<ExprErr> errors) implements FinishOutcome {}
+    }
+
     public static Type dynamicType() {
         return GenType.dynamicType();
     }
@@ -88,6 +98,12 @@ public final class DefinitionSet {
         this.objects = new TList<>();
         this.unions = new TList<>();
         this.records = new TList<>();
+    }
+
+    public void requireOpen(String what) {
+        if (finished) {
+            throw new DynPanic("Cannot " + what + ": its definition set is already finished");
+        }
     }
 
     public EResult<DefinitionSetClassLoader> install(ExprContext xx, QExprId loc) {
@@ -261,9 +277,6 @@ public final class DefinitionSet {
                         + "' has no impl (impl was not called)");
             }
         }
-        for (var dep : dependencies.values()) {
-            out.addAll(dep.incomplete());
-        }
         return out;
     }
 
@@ -276,24 +289,54 @@ public final class DefinitionSet {
         if (dataFieldDesc.isReference()) {
             return eb.checkcast(dataFieldDesc, raw);
         }
-        var numericKind = Numerics.kindOf(xx, underlyingType);
-        if (numericKind.optIsSome()) {
-            var boxedDesc = JvmSort.descriptor(xx, DynUtil.substituteBoxed(xx, underlyingType));
-            return Numerics.unbox(eb, numericKind.optUnwrap(), eb.checkcast(boxedDesc, raw));
-        }
-        if (dataFieldDesc.equals(JavaDataDescriptor.DESC_BOOL)) {
-            return eb.invokeVirtual(
-                    SourceObjectExport.INTNAME_BOOLEAN,
-                    "booleanValue",
-                    JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
-                    eb.checkcast(SourceObjectExport.DESC_BOOLEAN, raw));
-        }
-        throw new IllegalStateException("DefinitionSet::finish: no unbox for object host descriptor " + dataFieldDesc);
+        return unboxPrimitive(xx, eb, raw, dataFieldDesc, underlyingType);
     }
 
-    public Opt<TList<ExprErr>> finish(ExprContext xx) {
+    private static JavaDataDescriptor boxedDescriptor(ExprContext xx, Type primitiveType) {
+        return switch (GenAspectDynamicBoxed.getMaybe(xx, primitiveType)) {
+            case Opt.Some<AspectDynamicBoxed> opt ->
+                JvmSort.descriptor(xx, opt.value().aspectDynamicBoxedBoxedForm());
+            case Opt.None<AspectDynamicBoxed> opt ->
+                throw new IllegalStateException("DefinitionSet::finish: primitive host type " + primitiveType.typeDesc()
+                        + " has no boxed form");
+        };
+    }
+
+    private static JavaBytecodeReg boxPrimitive(
+            ExprContext xx,
+            JavaBytecodeBuilder eb,
+            JavaBytecodeReg value,
+            JavaDataDescriptor primitiveDesc,
+            Type primitiveType) {
+        var boxedDesc = boxedDescriptor(xx, primitiveType);
+        return eb.invokeStatic(
+                boxedDesc.internalName(),
+                "valueOf",
+                JavaMethodDescriptor.fromParts(boxedDesc, TList.of(primitiveDesc)),
+                value);
+    }
+
+    private static JavaBytecodeReg unboxPrimitive(
+            ExprContext xx,
+            JavaBytecodeBuilder eb,
+            JavaBytecodeReg object,
+            JavaDataDescriptor primitiveDesc,
+            Type primitiveType) {
+        var boxedDesc = boxedDescriptor(xx, primitiveType);
+        return eb.invokeVirtual(
+                boxedDesc.internalName(),
+                primitiveDesc.unboxMethodName(),
+                JavaMethodDescriptor.fromParts(primitiveDesc, TList.of()),
+                eb.checkcast(boxedDesc, object));
+    }
+
+    public FinishOutcome finish(ExprContext xx) {
         if (finished) {
-            return Opt.none();
+            return new FinishOutcome.Done();
+        }
+        var problems = incomplete();
+        if (!problems.isEmpty()) {
+            return new FinishOutcome.Incomplete(problems);
         }
         for (var iface : interfaces) {
             var building = iface.building();
@@ -305,7 +348,9 @@ public final class DefinitionSet {
                         sieMethod.retType,
                         sieMethod.exceptionType,
                         iface.binaryName.replace('.', '_').replace('$', '_') + "_m" + sieMethods.size(),
-                        sieMethod.jvmDescriptor));
+                        sieMethod.jvmDescriptor,
+                        Opt.some(sieMethod.site)));
+                xx.vx.ix.interfaceMethodNote(sieMethod.site);
             }
             var internalName = iface.binaryName.replace('.', '/');
             var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
@@ -356,7 +401,7 @@ public final class DefinitionSet {
                 }
             }
         }
-        if (!bodyErrors.isEmpty()) return Opt.some(bodyErrors);
+        if (!bodyErrors.isEmpty()) return new FinishOutcome.Failed(bodyErrors);
         for (var obj : objects) {
             var underlyingType = obj.underlyingType.optUnwrap();
             if (obj.compiledClass.optIsNone()) {
@@ -678,10 +723,12 @@ public final class DefinitionSet {
                                             raw = eb.checkcast(hostArgDesc, raw);
                                         }
                                         var hostArgCv = DynUtil.regToValue(
-                                                new CodeDynamic(ehaLoc, new JavaBytecodeSequence()), raw, hostArgType);
+                                                xx,
+                                                new CodeDynamic(ehaLoc, new JavaBytecodeSequence()),
+                                                raw,
+                                                hostArgType);
                                         CodeDynamicReg argDyn;
-                                        switch (DynUtil.materialize(
-                                                xx, ehiM.compiledBodyLoc.optUnwrap(), ehaArgType, hostArgCv)) {
+                                        switch (DynUtil.materialize(xx, ehiM.declaration, ehaArgType, hostArgCv)) {
                                             case EResult.Ok<CodeDynamicReg> resultVariant ->
                                                 argDyn = resultVariant.value();
                                             case EResult.Failed<CodeDynamicReg> resultVariant ->
@@ -715,12 +762,12 @@ public final class DefinitionSet {
                                     var calleeRetType = ehiIfaceMethod.retType.optUnwrap();
                                     var hostRetType = DynUtil.substituteBoxed(xx, calleeRetType);
                                     var calleeCv = DynUtil.regToValue(
+                                            xx,
                                             new CodeDynamic(ehaLoc, new JavaBytecodeSequence()),
                                             calleeRet.optUnwrap(),
                                             TypeForms.registerForm(xx, calleeRetType));
                                     CodeDynamicReg hostDyn;
-                                    switch (DynUtil.materialize(
-                                            xx, ehiM.compiledBodyLoc.optUnwrap(), hostRetType, calleeCv)) {
+                                    switch (DynUtil.materialize(xx, ehiM.declaration, hostRetType, calleeCv)) {
                                         case EResult.Ok<CodeDynamicReg> resultVariant ->
                                             hostDyn = resultVariant.value();
                                         case EResult.Failed<CodeDynamicReg> resultVariant ->
@@ -783,7 +830,6 @@ public final class DefinitionSet {
                     var exDescXx = JavaDataDescriptor.fromClass(ExprContext.class);
                     var exDescLoc = JavaDataDescriptor.fromClass(QExprId.class);
                     var exDescEResult = JavaDataDescriptor.fromClass(EResult.class);
-                    var exNumericKind = Numerics.kindOf(xx, exUnderlyingType);
                     {
                         var exMethodDesc = JavaMethodDescriptor.fromParts(
                                 exDescEResult, exDescXx, exDescLoc, JvmConstants.DESC_OBJECT);
@@ -797,18 +843,8 @@ public final class DefinitionSet {
                         JavaBytecodeReg exBoxed;
                         if (dataFieldDesc.isReference()) {
                             exBoxed = exData;
-                        } else if (exNumericKind.optIsSome()) {
-                            exBoxed = Numerics.box(eb, exNumericKind.optUnwrap(), exData);
-                        } else if (dataFieldDesc.equals(JavaDataDescriptor.DESC_BOOL)) {
-                            exBoxed = eb.invokeStatic(
-                                    SourceObjectExport.INTNAME_BOOLEAN,
-                                    "valueOf",
-                                    JavaMethodDescriptor.fromParts(
-                                            SourceObjectExport.DESC_BOOLEAN, JavaDataDescriptor.DESC_BOOL),
-                                    exData);
                         } else {
-                            throw new IllegalStateException(
-                                    "DefinitionSet::finish: no box for object host descriptor " + dataFieldDesc);
+                            exBoxed = boxPrimitive(xx, eb, exData, dataFieldDesc, exUnderlyingType);
                         }
                         var exType = eb.getStatic(
                                 exInternal, SourceObjectExport.EXPORTER_TYPE_FIELD, SourceObjectExport.DESC_TYPE);
@@ -996,20 +1032,8 @@ public final class DefinitionSet {
                             JavaBytecodeReg boxedPayload;
                             if (payloadDesc.isReference()) {
                                 boxedPayload = payload;
-                            } else if (Numerics.kindOf(xx, variant.type).optIsSome()) {
-                                boxedPayload = Numerics.box(
-                                        eb, Numerics.kindOf(xx, variant.type).optUnwrap(), payload);
-                            } else if (payloadDesc.equals(JavaDataDescriptor.DESC_BOOL)) {
-                                boxedPayload = eb.invokeStatic(
-                                        SourceObjectExport.INTNAME_BOOLEAN,
-                                        "valueOf",
-                                        JavaMethodDescriptor.fromParts(
-                                                SourceObjectExport.DESC_BOOLEAN,
-                                                TList.of(JavaDataDescriptor.DESC_BOOL)),
-                                        payload);
                             } else {
-                                throw new IllegalStateException(
-                                        "DefinitionSet::finish: no box for union payload descriptor " + payloadDesc);
+                                boxedPayload = boxPrimitive(xx, eb, payload, payloadDesc, variant.type);
                             }
                             eb.ret(boxedPayload);
                             evSeq.add(eb.code());
@@ -1064,23 +1088,11 @@ public final class DefinitionSet {
                             var variantType = seu.variants.get(i).type;
                             var payloadDesc = SourceUnionEmitter.payloadDescriptor(xx, variantType);
                             var ctorDesc = JavaMethodDescriptor.fromConstructorParts(TList.of(payloadDesc));
-                            var ecNumericKind = Numerics.kindOf(xx, variantType);
                             JavaBytecodeReg unboxedPayload;
                             if (payloadDesc.isReference()) {
                                 unboxedPayload = eb.checkcast(payloadDesc, boxed);
-                            } else if (ecNumericKind.optIsSome()) {
-                                var ecBoxedDesc = JvmSort.descriptor(xx, DynUtil.substituteBoxed(xx, variantType));
-                                unboxedPayload =
-                                        Numerics.unbox(eb, ecNumericKind.optUnwrap(), eb.checkcast(ecBoxedDesc, boxed));
-                            } else if (payloadDesc.equals(JavaDataDescriptor.DESC_BOOL)) {
-                                unboxedPayload = eb.invokeVirtual(
-                                        SourceObjectExport.INTNAME_BOOLEAN,
-                                        "booleanValue",
-                                        JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
-                                        eb.checkcast(SourceObjectExport.DESC_BOOLEAN, boxed));
                             } else {
-                                throw new IllegalStateException(
-                                        "DefinitionSet::finish: no unbox for union payload descriptor " + payloadDesc);
+                                unboxedPayload = unboxPrimitive(xx, eb, boxed, payloadDesc, variantType);
                             }
                             eb.ret(eb.newInstance(
                                     JavaInternalName.of(variantInternalNames.get(i)), ctorDesc, unboxedPayload));
@@ -1105,14 +1117,7 @@ public final class DefinitionSet {
         }
         finishFunctions();
         finished = true;
-        var depErrors = new TList<ExprErr>();
-        for (var dep : dependencies.values()) {
-            var incompleteDep = dep.incomplete();
-            if (!incompleteDep.isEmpty()) throw new IllegalStateException(String.join("\n", incompleteDep));
-            var r = dep.finish(xx);
-            if (r.optIsSome()) depErrors.addAll(r.optUnwrap());
-        }
-        return depErrors.isEmpty() ? Opt.none() : Opt.some(depErrors);
+        return new FinishOutcome.Done();
     }
 
     public Opt<DefSetFunctionsEmitter.EmittedFunctions> finishFunctions() {
@@ -1197,6 +1202,10 @@ public final class DefinitionSet {
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var set = mustCast(DefinitionSet.class, self);
+            if (!set.finished) {
+                return EResult.err(
+                        loc, "A definition set must be finished (d.finish()) before any of its members is exported");
+            }
             return ArtifactSupport.implExportIndependentArtifact(xx, set.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var objects = new TList<Artifact>(set.objects.size());

@@ -39,7 +39,7 @@ public record AspectFunctionListNewDynamic(TypeListNewDynamic type) implements A
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var madeOpt = erb.mustEr(type.listType().emitNew(xx, loc, dynamicElements));
         if (madeOpt.optIsNone()) return erb.failed();
-        return EResult.ok(DynUtil.regToValue(b.code(), b.reg(madeOpt.optUnwrap()), type.listType()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.reg(madeOpt.optUnwrap()), type.listType()));
     }
 
     @Override

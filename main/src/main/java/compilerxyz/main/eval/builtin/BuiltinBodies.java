@@ -31,6 +31,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynRuntime;
+import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.ExprMatchBranch;
 import compilerxyz.main.eval.expr.ExprRecordEntry;
@@ -75,7 +76,6 @@ import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.ProcessSpawn;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
@@ -103,6 +103,20 @@ public final class BuiltinBodies {
         return new ValueDynamic(source, type);
     }
 
+    @BuiltinPath(value = "eval.value_from_source", scopeId = 5139L)
+    public static Value valueFromSource(ExprContext xx, ValueDynamicSource source, Type type) {
+        if (GenAspectDynamic.getMaybe(xx, type).optIsNone()) {
+            throw new DynPanic("eval.value_from_source: type " + type.typeDesc()
+                    + " has no runtime form; a register is typed by a dynamic type");
+        }
+        return DynUtil.valueFromSource(xx, type, source);
+    }
+
+    @BuiltinPath(value = "eval.value_source_of", scopeId = 5140L)
+    public static Opt<ValueDynamicSource> valueSourceOf(ExprContext xx, Value value) {
+        return DynUtil.sourceOf(xx, value);
+    }
+
     @BuiltinPath(value = "eval.exporter_object_const", scopeId = 5041L)
     public static ArtifactExporter exporterObjectConst(Type payloadType) {
         return new ArtifactExporterObjectConstPayload(payloadType);
@@ -117,7 +131,12 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "define", scopeId = 5002L)
     @BuiltinEvalContext
     public static DefinitionSetBuilder define(EvalContext vx) {
-        return new DefinitionSetBuilder(new DefinitionSet(vx.ix.defSetIdNext()));
+        if (vx.ix.definitionSetOpen.optIsSome() && !vx.ix.definitionSetOpen.optUnwrap().finished) {
+            throw new DynPanic("Cannot open a definition set while another one is open: finish that one first");
+        }
+        var set = new DefinitionSet(vx.ix.defSetIdNext());
+        vx.ix.definitionSetOpen = Opt.some(set);
+        return new DefinitionSetBuilder(set);
     }
 
     @BuiltinPath(value = "types.record", scopeId = 5042L)
@@ -227,7 +246,7 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {
-        return new EvalContext(vx.ix);
+        return EvalContext.evalContextSibling(vx);
     }
 
     @BuiltinPath(value = "eval.fresh_unique", scopeId = 5016L)
@@ -440,10 +459,10 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.constkey_extract", scopeId = 5089L)
-    public static Opt<ConstKey> constkeyExtract(ExprContext xx, Value value) {
-        return switch (Eval.extractConstKey(xx, value)) {
-            case Result.Ok<ConstKey, String> result -> Opt.some(result.value());
-            case Result.Err<ConstKey, String> result -> Opt.none();
+    public static Opt<ConstKey> constkeyExtract(ExprContext xx, QExprId loc, Value value) {
+        return switch (Eval.extractConstKey(xx, loc, value)) {
+            case EResult.Ok<ConstKey> result -> Opt.some(result.value());
+            case EResult.Failed<ConstKey> result -> Opt.none();
         };
     }
 
@@ -489,7 +508,15 @@ public final class BuiltinBodies {
             throw new DynPanic("const_numeric_to_str: value type "
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
-        return aspOpt.optUnwrap().aspectNumericConstGet(value).toString();
+        var asp = aspOpt.optUnwrap();
+        var n = asp.aspectNumericConstGet(value);
+        return switch (asp.aspectNumericConstKind()) {
+            case UBYTE -> Integer.toString(Byte.toUnsignedInt(n.byteValue()));
+            case USHORT -> Integer.toString(Short.toUnsignedInt(n.shortValue()));
+            case UINT -> Integer.toUnsignedString(n.intValue());
+            case ULONG -> Long.toUnsignedString(n.longValue());
+            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.toString();
+        };
     }
 
     @BuiltinPath(value = "eval.binding_setter_consumed", scopeId = 5032L)
@@ -620,7 +647,7 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.drop_value", scopeId = 5020L)
-    public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return Eval.dropValue(xx, loc, cv);
     }
 

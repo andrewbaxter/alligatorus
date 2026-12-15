@@ -46,7 +46,7 @@ public final class T0231EResultMatchOnlyTest {
     private static SourceExpr readEvery(TestMbShorthand e, SourceExpr result) {
         return e.matchOf(
                 result,
-                "r",
+                "_",
                 e.p("ok", e.call(e.mb.log(), e.s("ok"))),
                 e.p("errs", e.call(e.mb.log(), e.s("errs"))),
                 e.p("mixed", e.call(e.mb.log(), e.s("mixed"))));
@@ -70,7 +70,7 @@ public final class T0231EResultMatchOnlyTest {
     @Test
     public void test00010MatchMissingMixedFails() {
         var e = new TestMbShorthand();
-        var match = e.matchOf(ok(e), "r", e.p("ok", e.seq()), e.p("errs", e.seq()));
+        var match = e.matchOf(ok(e), "_", e.p("ok", e.seq()), e.p("errs", e.seq()));
         assertReported(TList.of(match), match);
     }
 
@@ -78,7 +78,7 @@ public final class T0231EResultMatchOnlyTest {
     public void test00020MatchWithFallbackFails() {
         var e = new TestMbShorthand();
         var match = e.mb.matchOf(
-                ok(e), e.mb.str("r"), TList.of(new TestMb.Branch(e.mb.str("ok"), e.seq())), Opt.some(e.seq()));
+                ok(e), e.mb.str("_"), TList.of(new TestMb.Branch(e.mb.str("ok"), e.seq())), Opt.some(e.seq()));
         assertReported(TList.of(match), match);
     }
 

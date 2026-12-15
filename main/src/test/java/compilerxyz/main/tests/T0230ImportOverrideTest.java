@@ -432,7 +432,7 @@ public final class T0230ImportOverrideTest {
                                 le,
                                 le.seq(le.matchOf(
                                         currentSpec(le),
-                                        "s",
+                                        "_",
                                         le.p(
                                                 "remote",
                                                 le.ret(request(

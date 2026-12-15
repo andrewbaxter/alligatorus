@@ -21,11 +21,10 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
-import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
-import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.ArtifactJavaClassCompiled;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -49,6 +48,7 @@ import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceUnionCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -139,12 +139,6 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         return new TypeSourceUnionDynamic(this, normalized);
     }
 
-    public static Opt<TypeSourceUnionDynamic> unionOf(ExprContext xx, Type t) {
-        var dynOpt = AspectLookup.getMaybe(
-                xx, t, GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY, TypeSourceUnionDynamic.class);
-        return dynOpt;
-    }
-
     public void initSetReflectively(DefinitionSet set) {
         try {
             var f = TypeSourceUnionDynamic.class.getDeclaredField("set");
@@ -154,6 +148,16 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             throw new AssertionError(
                     "TypeSourceUnionDynamic.initSetReflectively: failed to write final 'set' field", e);
         }
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -201,7 +205,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
         }
         if (key.equals(GenAspectBind.AspectId)) {
-            return Opt.some(AspectBindViaTarget.INSTANCE);
+            return Opt.some(new AspectBindSourceUnionDynamic(this));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicSourceUnionDynamic(this));
@@ -216,10 +220,14 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             return GenAspectArtifact.getMaybe(xx, TypeForms.constForm(xx, this)).optMap(a -> a);
         }
         if (key.equals(GenAspectLift.AspectId)) {
-            for (var v : variants) {
-                if (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, v.type))
-                        .optIsNone()) return Opt.none();
-            }
+            var liftable = AspectLiftLookup.nominalLiftable(xx, identity, () -> {
+                for (var v : variants) {
+                    if (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, v.type))
+                            .optIsNone()) return false;
+                }
+                return true;
+            });
+            if (!liftable) return Opt.none();
             return Opt.some(new AspectLiftSourceUnionDynamic(this));
         }
         if (key.equals(identity) || key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_UNION_DYNAMIC_IDENTITY)) {
@@ -259,7 +267,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     }
 
     private static CodeValue retype(CodeValue cv, Type dest) {
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         return new CodeValue(cv.code(), EvalOutcome.ofValue(new ValueDynamic(vd.source(), dest)));
     }
 

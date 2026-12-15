@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.ArtifactExternal;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefSetId;
@@ -23,6 +24,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
+import compilerxyz.main.eval.aspect.AspectDynamicDependencyDefinitionSet;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
@@ -37,6 +39,7 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.code.TypeCodeDynamic;
 import compilerxyz.main.eval.value.jvm_object.TypeJvmObjectDynamic;
 import compilerxyz.main.eval.value.source_function.ExternalCodec;
+import compilerxyz.main.eval.value.source_interface.InterfaceData;
 import compilerxyz.main.eval.value.source_interface.TypeInterfaceMethodDynamic;
 import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.main.gen.GenAspect;
@@ -46,6 +49,7 @@ import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
+import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
@@ -55,6 +59,7 @@ import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetObjectCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -159,6 +164,16 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return description.optUnwrapOr("object(" + name.optUnwrapOr("?") + ")");
     }
@@ -196,6 +211,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicSourceObjectDynamic(this));
+        }
+        if (key.equals(GenAspectDynamicDependency.AspectId) && set != null) {
+            return Opt.some(new AspectDynamicDependencyDefinitionSet(set));
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
@@ -250,13 +268,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         if (destType.typeAspect(xx, identity).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
                 case EResult.Ok<CodeDynamicReg> result ->
-                    EResult.ok(DynUtil.regToValue(result.value(), new TypeJvmObjectDynamic()));
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), new TypeJvmObjectDynamic()));
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
@@ -271,7 +289,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             if (hasTypeImpl) {
                 return switch (DynUtil.valueReg(xx, loc, cv)) {
                     case EResult.Ok<CodeDynamicReg> result ->
-                        EResult.ok(DynUtil.regToValue(result.value(), GenType.dynamicType()));
+                        EResult.ok(DynUtil.regToValue(xx, result.value(), GenType.dynamicType()));
                     case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                 };
             }
@@ -283,7 +301,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         case EResult.Ok<CodeDynamicReg> result -> {
                             var b = new JavaBytecodeBuilder(loc);
                             var out = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET, b.reg(result.value()));
-                            yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeCodeDynamic()));
+                            yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeCodeDynamic()));
                         }
                         case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                     };
@@ -293,7 +311,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         for (var impl : interfaceImpls) {
             if (destType.typeAspect(xx, impl.interface_.identity).optIsSome()) {
-                var frozen = impl.interface_.frozen();
+                InterfaceData frozen;
+                switch (impl.interface_.frozenAt(loc)) {
+                    case EResult.Ok<InterfaceData> result -> frozen = result.value();
+                    case EResult.Failed<InterfaceData> result -> {
+                        return result.failedReerr();
+                    }
+                }
                 Type resultType = null;
                 if (frozen.builtinType.optIsSome() && !frozen.isAspect) {
                     resultType = frozen.builtinType.optUnwrap();
@@ -301,18 +325,18 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                 if (resultType != null) {
                     return switch (DynUtil.valueReg(xx, loc, cv)) {
                         case EResult.Ok<CodeDynamicReg> result ->
-                            EResult.ok(DynUtil.regToValue(result.value(), resultType));
+                            EResult.ok(DynUtil.regToValue(xx, result.value(), resultType));
                         case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                     };
                 }
                 return EResult.ok(
-                        DynUtil.dynamicCastKeepingSource(cv, new TypeSourceInterfaceDynamic(impl.interface_)));
+                        DynUtil.dynamicCastKeepingSource(xx, cv, new TypeSourceInterfaceDynamic(impl.interface_)));
             }
         }
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.ASPECT_IDENTITY).optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
                 case EResult.Ok<CodeDynamicReg> result ->
-                    EResult.ok(DynUtil.regToValue(result.value(), GenAspect.dynamicType()));
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), GenAspect.dynamicType()));
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
@@ -363,20 +387,15 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 + dt.name.optUnwrapOr("(unnamed)")
                                 + "' is not attached to a definition set");
             }
-            if (!set.finished) {
-                return EResult.err(
-                        loc,
-                        "Object '" + dt.name.optUnwrapOr("(unnamed)")
-                                + "' cannot be exported: its definition set has not been finished (d.finish())");
-            }
-            if (dt.underlyingType.optIsNone() || dt.compiledClass.optIsNone()) {
-                throw new AssertionError(
-                        "object '" + dt.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
-            }
-            var underlyingFinal = dt.underlyingType.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, dt.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                if (dt.underlyingType.optIsNone() || dt.compiledClass.optIsNone()) {
+                    throw new AssertionError(
+                            "object '" + dt.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
+                }
+                var underlyingFinal = dt.underlyingType.optUnwrap();
                 var underlyingArt = erb.mustEr(Exporters.exportType(xx, loc, underlyingFinal));
                 var methods = new TList<ArtifactDataDefSetMethod>();
                 for (var m : dt.methods) {
@@ -402,7 +421,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                             || retT.optIsSome() && retArt.optIsNone()
                             || excT.optIsSome() && excArt.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
-                            m.key, argArt.optUnwrap(), retArt, excArt, m.jvmMethodName, ext.optUnwrap()));
+                            m.key,
+                            argArt.optUnwrap(),
+                            retArt,
+                            excArt,
+                            m.jvmMethodName,
+                            ext.optUnwrap(),
+                            ArtifactExpr.ArtifactQExprId.fromQExprId(m.declaration)));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
@@ -423,7 +448,10 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 methodArt.optUnwrap(), mi.jvmMethodName, ext.optUnwrap()));
                     }
                     if (ifaceArt.optIsNone()) continue;
-                    ifaceImpls.add(new ArtifactDataDefSetInterfaceImpl(ifaceArt.optUnwrap(), methodImpls));
+                    ifaceImpls.add(new ArtifactDataDefSetInterfaceImpl(
+                            ifaceArt.optUnwrap(),
+                            methodImpls,
+                            ArtifactExpr.ArtifactQExprId.fromQExprId(impl.declaration)));
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetObject(
@@ -472,7 +500,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         dt.compiledExporterClass =
                                 body.compiledExporterClass().optMap(ArtifactJavaClassCompiled::toCompiled);
                         for (var m : body.methods()) {
-                            var md = new SourceDataMethodData(m.key(), m.jvmMethodName());
+                            var md = new SourceDataMethodData(
+                                    m.key(), m.jvmMethodName(), m.declaration().toQExprId());
                             dt.methods.add(md);
                         }
 
@@ -498,7 +527,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                         deps.add(artifactExternal.artifact());
                                         deps.add(artifactExternal.type());
                                     }
-                                    case ArtifactExternal.StagedExpr artifactExternal -> {}
+                                    case ArtifactExternal.Graft artifactExternal ->
+                                        deps.add(artifactExternal.artifact());
                                     case ArtifactExternal.UniqueRef artifactExternal -> {}
                                     case ArtifactExternal.Loc artifactExternal -> {}
                                 }
@@ -522,7 +552,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                             deps.add(artifactExternal.artifact());
                                             deps.add(artifactExternal.type());
                                         }
-                                        case ArtifactExternal.StagedExpr artifactExternal -> {}
+                                        case ArtifactExternal.Graft artifactExternal ->
+                                            deps.add(artifactExternal.artifact());
                                         case ArtifactExternal.UniqueRef artifactExternal -> {}
                                         case ArtifactExternal.Loc artifactExternal -> {}
                                     }
@@ -610,7 +641,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                 };
                                 var iface = MustCast.mustCast(TypeSourceInterfaceDynamic.class, ifaceVal)
                                         .cell();
-                                var implData = new SourceObjectInterfaceImplData(iface);
+                                var implData = new SourceObjectInterfaceImplData(
+                                        iface, impl.declaration().toQExprId());
                                 for (var mi : impl.methodImpls()) {
                                     var methodAny = ArtifactSupport.independentFinalizeImportArtifact(
                                             xx2, loc2, mi.interfaceMethod());
@@ -624,7 +656,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                     var mid = new SourceObjectInterfaceMethodImplData(
                                             MustCast.mustCast(TypeInterfaceMethodDynamic.class, methodVal)
                                                     .method(),
-                                            mi.jvmMethodName());
+                                            mi.jvmMethodName(),
+                                            implData.declaration);
                                     var extRes = ExternalCodec.importExternals(xx2, loc2, mi.capturedExternals());
                                     var extVal = switch (extRes) {
                                         case EResult.Ok<TList<EvalContext.ExternalEntry>> result -> result.value();

@@ -52,4 +52,20 @@ public final class AspectUnionCodeConst implements AspectUnion {
         }
         return AspectUnionCodeDynamic.INSTANCE.aspectUnionExtract(xx, loc, dynamic, variantIndex);
     }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
+    }
 }

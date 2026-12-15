@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source_interface;
 
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.gen.GenType;
@@ -16,17 +17,20 @@ public final class InterfaceMethodBuilding {
     public final Opt<Type> retType;
     public final Opt<Type> exceptionType;
     public final JavaMethodDescriptor jvmDescriptor;
+    public final StatementSite site;
 
     public InterfaceMethodBuilding(
             ConstKey key,
             Type argType,
             Opt<Type> retType,
             Opt<Type> exceptionType,
-            JavaMethodDescriptor jvmDescriptor) {
+            JavaMethodDescriptor jvmDescriptor,
+            StatementSite site) {
         this.key = key;
         this.argType = argType;
         this.retType = retType;
         this.exceptionType = exceptionType;
         this.jvmDescriptor = jvmDescriptor;
+        this.site = site;
     }
 }

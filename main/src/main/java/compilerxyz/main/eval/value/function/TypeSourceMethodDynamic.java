@@ -17,6 +17,7 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.source_object.SourceDataMethodData;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
@@ -25,6 +26,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -40,7 +42,8 @@ public record TypeSourceMethodDynamic(
         JavaMethodDescriptor descriptor,
         boolean isInterface,
         boolean needsEvalContext,
-        Opt<DefinitionSet> set)
+        Opt<DefinitionSet> set,
+        SourceDataMethodData method)
         implements Aspect, Type {
 
     @Override
@@ -50,6 +53,16 @@ public record TypeSourceMethodDynamic(
 
     public Type arg() {
         return FunctionParam.argType(params);
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

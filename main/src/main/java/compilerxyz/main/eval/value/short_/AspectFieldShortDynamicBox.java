@@ -30,7 +30,7 @@ public final class AspectFieldShortDynamicBox implements AspectField {
         }
         var b = new JavaBytecodeBuilder(loc);
         var raw = Numerics.unbox(b, NumericKind.SHORT, b.reg(selfDyn));
-        var unboxedSelf = DynUtil.regToValue(b.code(), raw, unboxed);
+        var unboxedSelf = DynUtil.regToValue(xx, b.code(), raw, unboxed);
         return GenAspectField.getMaybe(xx, unboxed).optUnwrap().aspectFieldField(xx, loc, unboxedSelf, key);
     }
 }

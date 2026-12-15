@@ -31,6 +31,7 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenDynamicTypes;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -48,6 +49,16 @@ import java.util.function.Function;
 @SuppressWarnings("rawtypes")
 @BuiltinLight(uniqueId = 6129L)
 public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) implements Aspect, Type, TypeAspect {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     public String typeDesc() {
         return meta.typeDesc();
@@ -103,7 +114,7 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(dynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, dynamic()));
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindObjectConst(this));

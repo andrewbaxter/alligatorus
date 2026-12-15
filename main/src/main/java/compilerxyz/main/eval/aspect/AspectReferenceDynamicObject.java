@@ -18,17 +18,17 @@ public record AspectReferenceDynamicObject(Type type) implements AspectReference
 
     @Override
     public boolean aspectReferenceIsPlace(ExprContext xx, CodeValue cv) {
-        return DynUtil.referenceIsPlace(cv);
+        return DynUtil.referenceIsPlace(xx, cv);
     }
 
     @Override
     public EResult<CodeValue> aspectReferenceMake(ExprContext xx, QExprId loc, CodeValue cv, ReferenceKind kind) {
-        return DynUtil.referenceMake(loc, cv);
+        return DynUtil.referenceMake(xx, loc, cv);
     }
 
     @Override
     public EResult<CodeValue> aspectReferenceRead(ExprContext xx, QExprId loc, CodeValue cv) {
-        return DynUtil.referenceRead(loc, cv);
+        return DynUtil.referenceRead(xx, loc, cv);
     }
 
     @Override

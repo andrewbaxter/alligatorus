@@ -12,7 +12,7 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
-import compilerxyz.main.eval.value.ValueDynamic;
+import compilerxyz.main.eval.dynamic.CompositeUnit;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.gen.AspectFieldUseDynamic;
 import compilerxyz.main.gen.Binding;
@@ -53,7 +53,10 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
         }
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var type = new TypeCompositeDynamic(IOrderedMap.from(typeFields));
-        if (!heldRuntime) return EResult.ok(new CodeValue(code, EvalOutcome.ofValue(new ValueDynamic(base, type))));
+        if (!heldRuntime) {
+            return EResult.ok(new CodeValue(
+                    code, EvalOutcome.ofValue(new ValueCompositeDynamic(type, new CompositeSource.Whole(base)))));
+        }
         var sort = type.slotSort(xx);
         var klass = type.klass(xx);
         var parts = new TOrderedMap<ConstKey, EResult<CodeValue>>();
@@ -163,7 +166,7 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
     }
 
     @Override
-    public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
         return Binding.bindingDrop(xx, loc, this);
     }
 
@@ -188,9 +191,10 @@ public record BindingCompositeDynamic(TOrderedMap<ConstKey, CompositeScopeField>
         }
 
         @Override
-        public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+        public EResult<CompositeUnit> bindingSetterSet(
+                ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
             var compositeOpt = composite(xx, loc);
-            if (compositeOpt.optIsNone()) return false;
+            if (compositeOpt.optIsNone()) return EResult.err(loc, "set: the composite is no longer in scope");
             var composite = compositeOpt.optUnwrap();
             var replaced = new TOrderedMap<ConstKey, CompositeScopeField>();
             for (var entry : composite.fields().entrySet()) {

@@ -58,13 +58,31 @@ public final class T0120ImplTypeTest {
                                                 "record",
                                                 ifaceMethods(
                                                         mb,
-                                                        TList.of(new TestMb.RecordPair(
-                                                                "jvm_class",
-                                                                mb.delegateAspect(
-                                                                        mb.typesObject(),
-                                                                        mb.evalAspectDynamic(),
+                                                        TList.of(
+                                                                new TestMb.RecordPair(
                                                                         "jvm_class",
-                                                                        "xx")))))))),
+                                                                        mb.delegateAspect(
+                                                                                mb.typesObject(),
+                                                                                mb.evalAspectDynamic(),
+                                                                                "jvm_class",
+                                                                                "xx")),
+                                                                new TestMb.RecordPair(
+                                                                        "value",
+                                                                        mb.delegateAspect(
+                                                                                mb.typesObject(),
+                                                                                mb.evalAspectDynamic(),
+                                                                                "value",
+                                                                                "xx",
+                                                                                "type",
+                                                                                "source")),
+                                                                new TestMb.RecordPair(
+                                                                        "source",
+                                                                        mb.delegateAspect(
+                                                                                mb.typesObject(),
+                                                                                mb.evalAspectDynamic(),
+                                                                                "source",
+                                                                                "xx",
+                                                                                "value")))))))),
                         mb.call(
                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                                 mb.recordOf(TList.of(
@@ -195,6 +213,13 @@ public final class T0120ImplTypeTest {
                                                                                         mb.str("none")),
                                                                                 mb.tupleOf())),
                                                                 new TestMb.RecordPair("merge", mb.typeMergeDefault()),
+                                                                new TestMb.RecordPair(
+                                                                        "underlying", mb.scopeUse("outer")),
+                                                                new TestMb.RecordPair(
+                                                                        "value_of_underlying",
+                                                                        mb.field(
+                                                                                mb.scopeUse("arg"),
+                                                                                mb.str("underlying"))),
                                                                 new TestMb.RecordPair(
                                                                         "is_equal",
                                                                         mb.seqOf(mb.return_(mb.operatorEq(

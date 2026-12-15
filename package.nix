@@ -7,7 +7,7 @@
 # Only the files the maven build reads are staged, so unrelated changes in the
 # repository don't invalidate the build. The lint module is left out of the
 # reactor (its pom is staged only so maven can read the reactor). The wrapper puts on PATH what the
-# ecosystem's in-language builds run through the `exec` builtin: clang (compiles llvm IR and the browser
+# ecosystem's in-language builds run through the `exec` builtin (the lists live in toolchain.nix): clang (compiles llvm IR and the browser
 # runtime's upstream C), lld (wasm-ld links browser modules), llvm 22's opt and llc (the heap-check test
 # layers and the browser runtime's IR), the wasm32-unknown-wasi clang driver (WASI apps), sed (musl's
 # mkalltypes.sed), git (git remote sources are fetched with it), wasmtime (runs WASI apps) and postgresql
@@ -15,24 +15,15 @@
 # libpipewire, libsqlite3 and libuv (apps that declare those libraries link and run) and LLVM's
 # compiler-rt builtins for wasm32 (the browser runtime's long double arithmetic).
 {
+  pkgs,
   lib,
   maven,
   jdk21,
-  clang,
-  lld,
-  llvm_22,
-  gnused,
-  pkgsCross,
-  wasmtime,
-  git,
-  postgresql_17,
-  pipewire,
-  sqlite,
-  libuv,
   makeWrapper,
   rustPlatform,
 }:
 let
+  toolchain = import ./toolchain.nix { inherit pkgs; };
   # The language server protocol's Java bindings are generated at build time from
   # the schema merman owns (merman/langserver/schema.json, the merman submodule).
   schemask = rustPlatform.buildRustPackage {
@@ -77,7 +68,7 @@ maven.buildMavenPackage rec {
     "dependency:copy-dependencies"
     "-DincludeScope=runtime"
   ];
-  mvnHash = "sha256-opS22PNssKv+QF226/5SGK6qn6iI9ChtNtiVqSAtcEg=";
+  mvnHash = "sha256-lRHj+vwRzKLoCl8JIvqvhz68buxV46hLOzGt7YneT2M=";
   doCheck = false;
 
   installPhase = ''
@@ -85,8 +76,8 @@ maven.buildMavenPackage rec {
     mkdir -p $out/share/alligatorus $out/bin
     cp main/target/allig3-main-*.jar main/target/dependency/*.jar $out/share/alligatorus/
     makeWrapper ${jdk21}/bin/java $out/bin/alligatorus \
-      --prefix PATH : ${lib.makeBinPath [ clang lld llvm_22 pkgsCross.wasi32.stdenv.cc gnused git wasmtime postgresql_17 ]} \
-      --prefix LIBRARY_PATH : ${lib.makeLibraryPath [ pipewire sqlite libuv ]}:${pkgsCross.wasi32.llvmPackages_21.compiler-rt}/lib/wasi \
+      --prefix PATH : ${toolchain.binPath} \
+      --prefix LIBRARY_PATH : ${toolchain.libraryPath} \
       --add-flag -cp \
       --add-flag "$out/share/alligatorus/*" \
       --add-flag compilerxyz.main.langhelp.Main

@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.ArtifactExternal;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
@@ -48,6 +49,16 @@ import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6022L)
 public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -94,23 +105,18 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                 + data.name.optUnwrapOr("(unnamed)")
                                 + "' is not attached to a definition set");
             }
-            if (!set.finished) {
-                return EResult.err(
-                        loc,
-                        "Function '" + data.name.optUnwrapOr("(unnamed)")
-                                + "' cannot be exported: its definition set has not been finished (d.finish())");
-            }
-            if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
-                throw new AssertionError(
-                        "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
-            }
-            var argType = data.argType.optUnwrap();
-            var retType = data.retType;
-            var exceptionType = data.exceptionType;
-            var compiledClass = data.compiledClass.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
                 var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
+                    throw new AssertionError(
+                            "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
+                }
+                var argType = data.argType.optUnwrap();
+                var retType = data.retType;
+                var exceptionType = data.exceptionType;
+                var compiledClass = data.compiledClass.optUnwrap();
                 var classArt =
                         erb.mustEr(ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
                 var argArt = erb.mustEr(Exporters.exportType(xx, loc, argType));
@@ -133,7 +139,8 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         excArt,
                         data.jvmMethodName,
                         classArt.optUnwrap(),
-                        externals.optUnwrap());
+                        externals.optUnwrap(),
+                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration));
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
         }
@@ -163,7 +170,10 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     },
                     (body) -> {
                         var funcData = new SourceFunctionData(
-                                body.name(), DynRuntime.freshUnique(xx.vx), body.jvmMethodName());
+                                body.name(),
+                                DynRuntime.freshUnique(xx.vx),
+                                body.jvmMethodName(),
+                                body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
@@ -186,7 +196,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                     deps.add(artifactExternal.artifact());
                                     deps.add(artifactExternal.type());
                                 }
-                                case ArtifactExternal.StagedExpr artifactExternal -> {}
+                                case ArtifactExternal.Graft artifactExternal -> deps.add(artifactExternal.artifact());
                                 case ArtifactExternal.UniqueRef artifactExternal -> {}
                                 case ArtifactExternal.Loc artifactExternal -> {}
                             }
@@ -279,7 +289,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
         }
 
         @Override
-        public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
             return Binding.bindingDrop(xx, loc, this);
         }
     }

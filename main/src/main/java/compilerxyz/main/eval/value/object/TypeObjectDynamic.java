@@ -38,6 +38,7 @@ import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
+import compilerxyz.main.gen.GenAspectFieldTypeValue;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -49,6 +50,7 @@ import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenDynamicTypes;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -139,6 +141,16 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
 
     public Opt<JavaInternalName> interfaceRepresented() {
         return interfaceRepresented;
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     public String typeDesc() {
@@ -276,6 +288,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicObjectDynamic(this));
         }
+        if (interfaceRepresented.optIsSome() && key.equals(GenAspectFieldTypeValue.AspectId)) {
+            return Opt.some(new AspectFieldTypeValueObjectDynamic(this));
+        }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicObjectDynamic(this));
         }
@@ -358,12 +373,12 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
             }
             var b = new JavaBytecodeBuilder(loc);
             var out = b.invokeVirtual(GenCodegenDescriptors.TYPE_OBJECT_DYNAMIC_GET_INTERFACE_CELL, b.reg(source));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
         }
         for (var idAspect : trivialIdentityAspects()) {
             if (destType.typeAspect(xx, idAspect).optIsSome()) {
                 if (typeIsEqual(xx, destType)) return EResult.ok(cv);
-                return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+                return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, destType));
             }
         }
         for (var rule : castRules()) {

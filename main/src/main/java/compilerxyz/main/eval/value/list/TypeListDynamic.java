@@ -60,6 +60,7 @@ import compilerxyz.main.gen.GenAspectStringDynamic;
 import compilerxyz.main.gen.GenListStoreKind;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -71,6 +72,8 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import java.nio.ByteBuffer;
+import java.util.Base64;
 import java.util.function.Function;
 import org.objectweb.asm.Opcodes;
 
@@ -118,11 +121,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     public JavaBytecodeReg elementDecode(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg raw) {
         if (!boxedStore) return raw;
-        var elemDesc = elementDescriptor(xx);
-        if (elemDesc.isReference() && !elemDesc.equals(JvmConstants.DESC_OBJECT)) {
-            return b.checkcast(elemDesc, raw);
-        }
-        return raw;
+        return b.checkcastNarrow(elementDescriptor(xx), raw);
     }
 
     public JavaMethodDescriptor addDescriptor(ExprContext xx) {
@@ -158,7 +157,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         boolean allConstant = true;
         var constants = new TList<Object>(elements.size());
         for (var element : elements) {
-            var sourceOpt = DynUtil.sourceOf(element.value().optUnwrap());
+            var sourceOpt = DynUtil.sourceOf(xx, element.value().optUnwrap());
             Opt<Object> constant = switch (sourceOpt) {
                 case Opt.None<ValueDynamicSource> opt -> Opt.none();
                 case Opt.Some<ValueDynamicSource> opt ->
@@ -195,12 +194,45 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
     }
 
     public boolean elementsEncodable(ExprContext xx) {
-        return JavaConstArray.encodable(elementDescriptor(xx));
+        var element = elementDescriptor(xx);
+        if (element.equals(JvmConstants.DESC_STRING)) return true;
+        return switch (element.value()) {
+            case "Z", "B", "S", "I", "J", "F", "D" -> true;
+            default -> false;
+        };
     }
 
     public JavaBytecodeReg emitNewConst(ExprContext xx, JavaBytecodeBuilder b, TList<Object> values) {
         var elementDesc = elementDescriptor(xx);
-        var array = b.constArray(elementDesc, JavaConstArray.encode(elementDesc, values));
+        var encoder = Base64.getEncoder();
+        int n = values.size();
+        String encoded;
+        if (elementDesc.equals(JvmConstants.DESC_STRING)) {
+            var lengths = ByteBuffer.allocate(n * Integer.BYTES);
+            var text = new StringBuilder();
+            for (var v : values) {
+                var str = MustCast.mustCast(String.class, v);
+                lengths.putInt(str.length());
+                text.append(str);
+            }
+            encoded = encoder.encodeToString(lengths.array()) + JavaConstArray.STRING_SEPARATOR + text;
+        } else {
+            var buf = ByteBuffer.allocate(n * elementDesc.packedWidth());
+            for (var v : values) {
+                switch (elementDesc.value()) {
+                    case "Z" -> buf.put((byte) (MustCast.mustCast(Boolean.class, v) ? 1 : 0));
+                    case "B" -> buf.put(MustCast.mustCast(Number.class, v).byteValue());
+                    case "S" -> buf.putShort(MustCast.mustCast(Number.class, v).shortValue());
+                    case "I" -> buf.putInt(MustCast.mustCast(Number.class, v).intValue());
+                    case "J" -> buf.putLong(MustCast.mustCast(Number.class, v).longValue());
+                    case "F" -> buf.putFloat(MustCast.mustCast(Number.class, v).floatValue());
+                    case "D" -> buf.putDouble(MustCast.mustCast(Number.class, v).doubleValue());
+                    default -> throw new IllegalStateException("no constant array encoding for " + elementDesc);
+                }
+            }
+            encoded = encoder.encodeToString(buf.array());
+        }
+        var array = b.constArray(elementDesc, encoded);
         if (boxedStore) {
             return b.invokeStatic(
                     storeName,
@@ -215,10 +247,6 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 b.arrayClone(array));
     }
 
-    public JavaBytecodeReg emitStoreCopy(JavaBytecodeBuilder b, JavaBytecodeReg store) {
-        return b.invokeVirtual(storeName, "copy", JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of()), store);
-    }
-
     TMap<ConstKey, Type> methodTypes(ExprContext xx) {
         var m = new TMap<ConstKey, Type>();
         m.put(new ConstKey.Str("push"), new TypeListPushDynamic(this));
@@ -231,15 +259,21 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return m;
     }
 
-    boolean fieldIsReading(ConstKey key) {
-        return key.equals(LEN_KEY) || key.equals(GET_KEY) || key.equals(ITER_KEY);
-    }
-
     static final ConstKey GET_KEY = new ConstKey.Str("get");
 
     static final ConstKey ITER_KEY = new ConstKey.Str("iter");
 
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -349,7 +383,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            return EResult.ok(DynUtil.regToValue(b.code(), b.reg(madeOpt.optUnwrap()), this));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), b.reg(madeOpt.optUnwrap()), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
         if (elementsDrop(xx)) return elementsMoveRefused(loc, sourceType, this);
@@ -384,7 +418,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 eb.load(indexSlot, JavaDataDescriptor.DESC_INT));
         CodeDynamicReg element;
         switch (DynUtil.materialize(
-                xx, loc, elementType, DynUtil.regToValue(eb.code(), sourceElement, sourceElementType))) {
+                xx, loc, elementType, DynUtil.regToValue(xx, eb.code(), sourceElement, sourceElementType))) {
             case EResult.Ok<CodeDynamicReg> result -> element = result.value();
             case EResult.Failed<CodeDynamicReg> result -> {
                 return result.failedReerr();
@@ -401,7 +435,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         b.constInt(1)));
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.load(listSlot, storeDesc), this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.load(listSlot, storeDesc), this));
     }
 
     static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
@@ -487,7 +521,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         var sourceElement = elementDecode(xx, eb, raw);
         CodeDynamicReg element;
         switch (DynUtil.materialize(
-                xx, loc, destElementType, DynUtil.regToValue(eb.code(), sourceElement, elementType))) {
+                xx, loc, destElementType, DynUtil.regToValue(xx, eb.code(), sourceElement, elementType))) {
             case EResult.Ok<CodeDynamicReg> result -> element = result.value();
             case EResult.Failed<CodeDynamicReg> result -> {
                 return result.failedReerr();
@@ -507,7 +541,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         b.constInt(1)));
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.load(arraySlot, arrayDesc), destType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.load(arraySlot, arrayDesc), destType));
     }
 
     @Override

@@ -49,7 +49,7 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
         if (variantIndex == 1) {
             isSome = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, isSome, b.constBool(true));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), isSome, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), isSome, new TypeBoolDynamic()));
     }
 
     @Override
@@ -71,6 +71,22 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
                 "value",
                 JavaMethodDescriptor.fromParts(type.elementDescriptor(xx), TList.of()),
                 baseReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), value, type.elementType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), value, type.elementType));
+    }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
     }
 }

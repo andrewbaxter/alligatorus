@@ -11,6 +11,7 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
@@ -23,6 +24,7 @@ import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectConsumeDynamicObject;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -47,6 +49,7 @@ import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceRecordCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -67,6 +70,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
     public final String name;
     public Opt<TypeCompositeDynamic> composite = Opt.none();
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
+    public Opt<DefinitionSet> set = Opt.none();
 
     public TypeSourceRecordDynamic(Unique identity, String name) {
         this.identity = identity;
@@ -77,6 +81,16 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         var out = new TOrderedMap<ConstKey, CompositeField>();
         for (var entry : fields.entrySet()) out.put(entry.getKey(), new CompositeField.Slot(entry.getValue()));
         return new TypeCompositeDynamic(IOrderedMap.from(out));
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -137,7 +151,9 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         if (key.equals(GenAspectLift.AspectId)) {
             if (composite.optIsNone()) return Opt.none();
             var fields = composite.optUnwrap();
-            if (GenAspectLift.getMaybe(xx, fields).optIsNone()) return Opt.none();
+            var liftable = AspectLiftLookup.nominalLiftable(
+                    xx, identity, () -> GenAspectLift.getMaybe(xx, fields).optIsSome());
+            if (!liftable) return Opt.none();
             return Opt.some(new AspectLiftSourceRecordDynamic(this, fields));
         }
         return Opt.none();
@@ -157,7 +173,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optUnwrap().valueType().typeAspect(xx, identity).optIsSome()) {
-            return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+            return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
         }
         var fields = composite.optUnwrap();
         var erb = new Erb(loc);
@@ -165,7 +181,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         if (convertedOpt.optIsNone()) return erb.failed();
         var instanceOpt = erb.mustEr(fields.instantiate(xx, loc, convertedOpt.optUnwrap()));
         if (instanceOpt.optIsNone()) return erb.failed();
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(instanceOpt.optUnwrap(), this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, instanceOpt.optUnwrap(), this));
     }
 
     @Override
@@ -175,7 +191,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, destType));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, destType));
     }
 
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
@@ -188,6 +204,9 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
             }
             return ArtifactSupport.implExportIndependentArtifact(xx, record.artifactIdCell, () -> {
                 var erb = new Erb(loc);
+                var defSetArt =
+                        erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, record.set.optUnwrap()));
+                if (defSetArt.optIsNone()) return erb.failed();
                 var fields = new TOrderedMap<ConstKey, Artifact>();
                 for (var entry : record.composite.optUnwrap().fields()) {
                     var art =
@@ -195,7 +214,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                     if (art.optIsSome()) fields.put(entry.getKey(), art.optUnwrap());
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                var body = new ArtifactDataSourceRecord(record.identity, record.name, fields);
+                var body = new ArtifactDataSourceRecord(defSetArt.optUnwrap(), record.identity, record.name, fields);
                 return EResult.ok(makeBody.apply(ArtifactDataSourceRecordCodec.toValue(body)));
             });
         }
@@ -226,8 +245,19 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                         var record = new TypeSourceRecordDynamic(body.identity(), body.name());
                         record.artifactIdCell.set(idValue);
                         var deps = new TList<Artifact>();
+                        deps.add(body.defSet());
                         deps.addAll(body.fields().values());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
+                            record.set = Opt.some(MustCast.mustCast(
+                                    DefinitionSet.class,
+                                    switch (ArtifactSupport.independentFinalizeImportArtifact(
+                                            xx2, loc2, body.defSet())) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeSourceRecordDynamic::finalizer defSet artifact: "
+                                                            + result.failedErrors());
+                                    }));
                             var fields = new TOrderedMap<ConstKey, Type>();
                             for (var entry : body.fields().entrySet()) {
                                 fields.put(

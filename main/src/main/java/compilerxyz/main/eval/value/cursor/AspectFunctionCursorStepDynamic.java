@@ -45,7 +45,7 @@ public record AspectFunctionCursorStepDynamic(TypeCursorStepDynamic type) implem
             case TypeCursorDynamic.Kind.OfMap kind ->
                 b.invokeVirtual(GenCodegenDescriptors.DYN_CURSOR_ITERATOR_STEP, cursor);
         };
-        return EResult.ok(DynUtil.regToValue(b.code(), stepped, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), stepped, new TypeBoolDynamic()));
     }
 
     @Override

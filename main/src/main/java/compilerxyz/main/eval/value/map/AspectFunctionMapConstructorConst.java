@@ -74,7 +74,7 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
                     EvalRootEmitter.EXPR_CONTEXT_FIELD,
                     EvalRootEmitter.DESC_EXPR_CONTEXT);
             var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_MAP_TYPE, xxReg, keyReg, valueReg);
-            return EResult.ok(DynUtil.regToValue(b.code(), out, GenType.dynamicType()));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, GenType.dynamicType()));
         }
         var keyType = keyAtOpt.optUnwrap().aspectTypeType(keyValue);
         var valueType = valueAtOpt.optUnwrap().aspectTypeType(valueValue);

@@ -24,7 +24,7 @@ public record AspectFieldMapEntryDynamic(TypeMapEntryDynamic type) implements As
             case EResult.Ok<CodeDynamicReg> result -> {
                 var b = new JavaBytecodeBuilder(loc);
                 var out = TypeMapEntryDynamic.fieldReg(xx, b, b.reg(result.value()), spec);
-                yield EResult.ok(DynUtil.regToValue(b.code(), out, spec.type()));
+                yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, spec.type()));
             }
             case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };

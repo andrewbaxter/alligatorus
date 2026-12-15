@@ -103,7 +103,7 @@ public final class T0047FileTest {
         Files.write(tmp.resolve("data.bin"), new byte[] {1, 2, 3});
         var main = tmp.resolve("main.at");
         writeModule(
-                main, TList.of(mb.bind("f", open(mb, "data.bin")), mb.bind("s", mb.stage(mb.lower(mb.scopeUse("f"))))));
+                main, TList.of(mb.bind("f", open(mb, "data.bin")), mb.bind("_", mb.stage(mb.lower(mb.scopeUse("f"))))));
         expectOk(compile(tmp.resolve("cache"), main));
     }
 

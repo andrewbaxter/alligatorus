@@ -10,7 +10,6 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.value_source_object.ValueSourceObjectConst;
 import compilerxyz.main.gen.codec.ValueSourceObjectConstArtifactValueSourceObjectCodec;
@@ -33,8 +32,6 @@ public final class SourceObjectExport {
     }
 
     public static final JavaDataDescriptor DESC_TYPE = JavaDataDescriptor.fromClass(TypeSourceObjectDynamic.class);
-    public static final JavaInternalName INTNAME_BOOLEAN = JavaInternalName.fromClass(Boolean.class);
-    public static final JavaDataDescriptor DESC_BOOLEAN = JavaDataDescriptor.fromInternalName(INTNAME_BOOLEAN);
 
     @CodegenDescriptor
     public static EResult<Artifact> export(

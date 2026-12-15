@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
@@ -24,6 +25,7 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var method = type.method();
+        CallRecords.called(xx, method);
         var argType = method.argType;
         var retType = method.retType;
         var ifaceInternalName = type.iface().internalName();
@@ -63,9 +65,7 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
         for (int i = 0; i < args.size(); i++) {
             var reg = b.reg(args.get(i));
             var expected = paramDescs.get(i);
-            if (expected.isReference() && !expected.value().equals("Ljava/lang/Object;")) {
-                reg = b.checkcast(expected, reg);
-            }
+            reg = b.checkcastNarrow(expected, reg);
             regs.add(reg);
         }
         var out =

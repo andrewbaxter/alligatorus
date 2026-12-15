@@ -49,7 +49,7 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         if (variantIndex == 1) {
             isSome = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, isSome, b.constBool(true));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), isSome, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), isSome, new TypeBoolDynamic()));
     }
 
     @Override
@@ -68,9 +68,23 @@ public record AspectUnionOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
         var elemConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType)));
         if (elemConsumeOpt.optIsNone()) return erb.failed();
         var elemDesc = elemConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
-        if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
-            value = b.checkcast(elemDesc, value);
-        }
-        return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType)));
+        value = b.checkcastNarrow(elemDesc, value);
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), value, TypeForms.registerForm(xx, type.elementType)));
+    }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
     }
 }

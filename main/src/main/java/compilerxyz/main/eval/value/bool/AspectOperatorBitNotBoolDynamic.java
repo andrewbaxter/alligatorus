@@ -27,6 +27,6 @@ public final class AspectOperatorBitNotBoolDynamic implements AspectOperatorBitN
         }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, b.reg(baseDyn), b.constBool(true));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
     }
 }

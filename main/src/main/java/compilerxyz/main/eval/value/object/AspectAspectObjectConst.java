@@ -31,4 +31,9 @@ public record AspectAspectObjectConst(TypeObjectConst type) implements AspectAsp
             case ObjectAspectSource.FromInterfaceData objectAspectSource -> value.identity;
         };
     }
+
+    @Override
+    public Unique aspectAspectId() {
+        return type.typeAspectId();
+    }
 }

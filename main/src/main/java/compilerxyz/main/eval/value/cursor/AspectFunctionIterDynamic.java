@@ -57,7 +57,7 @@ public record AspectFunctionIterDynamic(TypeIterDynamic type) implements AspectF
                 yield b.newInstance(ITERATOR_CURSOR, ITERATOR_CTOR, iterator);
             }
         };
-        return EResult.ok(DynUtil.regToValue(b.code(), cursor, cursorType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), cursor, cursorType));
     }
 
     @Override

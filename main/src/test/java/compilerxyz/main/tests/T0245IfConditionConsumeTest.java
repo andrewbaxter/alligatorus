@@ -40,6 +40,8 @@ public final class T0245IfConditionConsumeTest {
                         e.p("can_cast_to", e.b(true)),
                         e.p("cast_to", castTo),
                         e.p("merge", e.mb.typeMergeDefault()),
+                        e.p("underlying", e.v("outer")),
+                        e.p("value_of_underlying", e.fld(e.v("arg"), "underlying")),
                         e.p("is_equal", e.b(false))));
     }
 
@@ -53,7 +55,7 @@ public final class T0245IfConditionConsumeTest {
 
     private static SourceExpr arm(TestMbShorthand e, String name) {
         return e.seq(
-                e.mb.as(e.s("mark"), e.fld(e.v("ts"), name)),
+                e.mb.bind("_", e.mb.as(e.s("mark"), e.fld(e.v("ts"), name))),
                 e.call(e.mb.log(), e.mb.as(e.s(name + " ran"), e.mb.typesString())));
     }
 

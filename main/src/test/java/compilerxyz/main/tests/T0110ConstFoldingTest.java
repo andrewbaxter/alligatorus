@@ -103,7 +103,7 @@ public final class T0110ConstFoldingTest {
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
             ASTORE 1
             GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
+            INVOKESTATIC compilerxyz/main/eval/EvalRunning.of (Lcompilerxyz/main/eval/ExprContext;)Lcompilerxyz/main/eval/EvalContext;
             ASTORE 2
             ALOAD 2
             ALOAD 1

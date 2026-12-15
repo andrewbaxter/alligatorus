@@ -45,7 +45,7 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
         var variantClass =
                 variantIndex == OK ? EResult.Ok.class : variantIndex == ERRS ? EResult.Errs.class : EResult.Mixed.class;
         var is = b.instanceOf(JavaInternalName.fromClass(variantClass), baseReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), is, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), is, new TypeBoolDynamic()));
     }
 
     @Override
@@ -66,8 +66,25 @@ public record AspectUnionEResultDynamic<T extends Type>(TypeEResultDynamic<T> ty
         }
         if (variantIndex == ERRS) {
             var errs = b.checkcast(EResultVariants.desc(EResult.Errs.class), baseReg);
-            return EResult.ok(EResultVariants.errorList(b, b.invokeVirtual(GenCodegenDescriptors.ERRS_ERRORS, errs)));
+            return EResult.ok(
+                    EResultVariants.errorList(xx, b, b.invokeVirtual(GenCodegenDescriptors.ERRS_ERRORS, errs)));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), baseReg, new TypeEResultMixedDynamic(type.elementType())));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), baseReg, new TypeEResultMixedDynamic(type.elementType())));
+    }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return false;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
     }
 }

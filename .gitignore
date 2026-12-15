@@ -2,3 +2,8 @@ target/
 .idea
 dependency-reduced-pom.xml
 __pycache__/
+.work-cache/
+.work-merman-target/
+.work-tmp/
+.work-toolchain
+.work-toolchain.nix

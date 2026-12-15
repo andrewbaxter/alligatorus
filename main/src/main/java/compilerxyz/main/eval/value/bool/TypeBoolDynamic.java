@@ -42,6 +42,7 @@ import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -50,6 +51,16 @@ import compilerxyz.prelude.util.TList;
 @BuiltinPath("types.bool")
 @BuiltinLight(uniqueId = 6103L)
 public record TypeBoolDynamic() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -162,9 +173,9 @@ public record TypeBoolDynamic() implements Aspect, Type {
         if (boolConstOpt.optIsSome()) {
             boolean boolVal =
                     boolConstOpt.optUnwrap().aspectBoolConstGet(cv.value().optUnwrap());
-            return EResult.ok(DynUtil.constValue(cv.code(), this, boolVal));
+            return EResult.ok(DynUtil.constValue(xx, cv.code(), this, boolVal));
         }
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
     }
 
     @Override

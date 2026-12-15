@@ -10,4 +10,6 @@ import compilerxyz.prelude.annotations.BuiltinPath;
 @BuiltinPath("eval.aspect_const_dynamic")
 public interface AspectConstDynamic extends Aspect {
     Type aspectConstDynamicDynamicForm(ExprContext xx);
+
+    Type aspectConstDynamicRegisterForm(ExprContext xx);
 }

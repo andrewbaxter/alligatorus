@@ -12,6 +12,7 @@ import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.cache.CacheSession;
 import compilerxyz.main.syntax.HashValue;
 import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceExpr;
@@ -155,31 +156,31 @@ public final class T0239ZipBundleImportTest {
         return zipOut.toByteArray();
     }
 
-    private static Sources.SourceResolved resolved(CacheReal cache, RemoteOrigin origin, String subpath) {
-        return switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+    private static Sources.SourceResolved resolved(CacheSession session, RemoteOrigin origin, String subpath) {
+        return switch (session.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
             case Result.Ok<Sources.SourceResolved, String> result -> result.value();
             case Result.Err<Sources.SourceResolved, String> result ->
                 throw new AssertionError("resolve " + subpath + " failed: " + result.error());
         };
     }
 
-    private static boolean resolveFails(CacheReal cache, RemoteOrigin origin, String subpath) {
-        return switch (cache.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+    private static boolean resolveFails(CacheSession session, RemoteOrigin origin, String subpath) {
+        return switch (session.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
             case Result.Ok<Sources.SourceResolved, String> result -> false;
             case Result.Err<Sources.SourceResolved, String> result -> true;
         };
     }
 
-    private static byte[] data(CacheReal cache, RemoteOrigin origin, String subpath) {
-        return switch (cache.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+    private static byte[] data(CacheSession session, RemoteOrigin origin, String subpath) {
+        return switch (session.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
             case Result.Ok<Sources.SourceData, String> result -> result.value().bytes();
             case Result.Err<Sources.SourceData, String> result ->
                 throw new AssertionError("data " + subpath + " failed: " + result.error());
         };
     }
 
-    private static boolean dataFails(CacheReal cache, RemoteOrigin origin, String subpath) {
-        return switch (cache.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
+    private static boolean dataFails(CacheSession session, RemoteOrigin origin, String subpath) {
+        return switch (session.sourcesGetData(ImportRequest.plain(new SourceSpecAbsolute.Remote(origin, subpath)))) {
             case Result.Ok<Sources.SourceData, String> result -> false;
             case Result.Err<Sources.SourceData, String> result -> true;
         };
@@ -197,17 +198,18 @@ public final class T0239ZipBundleImportTest {
         var zip = mixedZip();
         var expected = oracle(zip);
         try (var served = serve(zip);
-                var cache = new CacheReal(tmp.resolve("cache"))) {
+                var cache = new CacheReal(tmp.resolve("cache"));
+                var session = cache.cacheSession()) {
             var origin = served.origin();
-            assertEquals("bundle", kind(resolved(cache, origin, "")));
-            assertArrayEquals(zip, data(cache, origin, ""));
-            assertEquals("module", kind(resolved(cache, origin, "mod.at")));
+            assertEquals("bundle", kind(resolved(session, origin, "")));
+            assertArrayEquals(zip, data(session, origin, ""));
+            assertEquals("module", kind(resolved(session, origin, "mod.at")));
             for (var dir : TList.of("data", "data/", "deep", "deep/x", "deep/x/", "emptydir", "emptydir/")) {
-                assertEquals("bundle", kind(resolved(cache, origin, dir)), dir);
-                assertTrue(dataFails(cache, origin, dir), dir);
+                assertEquals("bundle", kind(resolved(session, origin, dir)), dir);
+                assertTrue(dataFails(session, origin, dir), dir);
             }
-            assertTrue(resolveFails(cache, origin, "dup"));
-            assertEquals("bundle", kind(resolved(cache, origin, "dup/")));
+            assertTrue(resolveFails(session, origin, "dup"));
+            assertEquals("bundle", kind(resolved(session, origin, "dup/")));
             for (var file : TList.of(
                     "data/big.bin",
                     "data/text.txt",
@@ -217,13 +219,13 @@ public final class T0239ZipBundleImportTest {
                     "top.txt",
                     "dup",
                     "dup/inner.txt")) {
-                assertTrue(resolveFails(cache, origin, file), file);
-                assertArrayEquals(expected.getOpt(file).optUnwrap(), data(cache, origin, file), file);
+                assertTrue(resolveFails(session, origin, file), file);
+                assertArrayEquals(expected.getOpt(file).optUnwrap(), data(session, origin, file), file);
             }
             for (var missing : TList.of(
                     "nope.bin", "dat", "data/big", "data/big.bin/", "deep/x/y", "missing.at", "data/missing.at")) {
-                assertTrue(resolveFails(cache, origin, missing), missing);
-                assertTrue(dataFails(cache, origin, missing), missing);
+                assertTrue(resolveFails(session, origin, missing), missing);
+                assertTrue(dataFails(session, origin, missing), missing);
             }
             assertEquals(1, served.requests().get());
         }
@@ -234,18 +236,20 @@ public final class T0239ZipBundleImportTest {
         var cacheDir = tmp.resolve("cache");
         var zip = mixedZip();
         try (var served = serve(zip);
-                var first = new CacheReal(cacheDir)) {
+                var first = new CacheReal(cacheDir);
+                var session = first.cacheSession()) {
             var partial = cacheDir.resolve("partial").resolve("1-0.partial");
             Files.write(partial, new byte[] {1, 2, 3});
-            try (var second = new CacheReal(cacheDir)) {
+            try (var second = new CacheReal(cacheDir);
+                    var secondSession = second.cacheSession()) {
                 assertTrue(Files.isRegularFile(partial));
-                assertArrayEquals(zip, data(second, served.origin(), ""));
+                assertArrayEquals(zip, data(secondSession, served.origin(), ""));
                 assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(partial));
                 try (var left = Files.list(cacheDir.resolve("partial"))) {
                     assertIterableEquals(TList.of(partial), TList.from(left.toList()));
                 }
             }
-            assertArrayEquals(zip, data(first, served.origin(), ""));
+            assertArrayEquals(zip, data(session, served.origin(), ""));
             assertEquals(1, served.requests().get());
         }
     }
@@ -265,18 +269,20 @@ public final class T0239ZipBundleImportTest {
         var expected = oracle(zip);
         var cacheDir = tmp.resolve("cache");
         try (var served = serve(zip)) {
-            try (var cache = new CacheReal(cacheDir)) {
+            try (var cache = new CacheReal(cacheDir);
+                    var session = cache.cacheSession()) {
                 for (var e : expected.entrySet()) {
-                    assertTrue(resolveFails(cache, served.origin(), e.getKey()));
-                    assertArrayEquals(e.getValue(), data(cache, served.origin(), e.getKey()), e.getKey());
+                    assertTrue(resolveFails(session, served.origin(), e.getKey()));
+                    assertArrayEquals(e.getValue(), data(session, served.origin(), e.getKey()), e.getKey());
                 }
-                assertEquals("bundle", kind(resolved(cache, served.origin(), "ed/events/3")));
+                assertEquals("bundle", kind(resolved(session, served.origin(), "ed/events/3")));
             }
             assertEquals(1, served.requests().get());
             served.close();
-            try (var cache = new CacheReal(cacheDir)) {
+            try (var cache = new CacheReal(cacheDir);
+                    var session = cache.cacheSession()) {
                 for (var e : expected.entrySet()) {
-                    assertArrayEquals(e.getValue(), data(cache, served.origin(), e.getKey()), e.getKey());
+                    assertArrayEquals(e.getValue(), data(session, served.origin(), e.getKey()), e.getKey());
                 }
             }
         }
@@ -293,16 +299,17 @@ public final class T0239ZipBundleImportTest {
         }
         var zip = zipOut.toByteArray();
         try (var served = serve(zip);
-                var cache = new CacheReal(tmp.resolve("cache"))) {
+                var cache = new CacheReal(tmp.resolve("cache"));
+                var session = cache.cacheSession()) {
             for (var i = 0; i < count; i += 997) {
                 var name = "d" + (i % 100) + "/e" + i;
-                assertTrue(resolveFails(cache, served.origin(), name));
+                assertTrue(resolveFails(session, served.origin(), name));
                 assertArrayEquals(
-                        ("entry " + i).getBytes(StandardCharsets.UTF_8), data(cache, served.origin(), name), name);
+                        ("entry " + i).getBytes(StandardCharsets.UTF_8), data(session, served.origin(), name), name);
             }
-            assertTrue(resolveFails(cache, served.origin(), "d99/e" + (count - 1)));
-            assertEquals("bundle", kind(resolved(cache, served.origin(), "d42")));
-            assertTrue(resolveFails(cache, served.origin(), "d0/e" + count));
+            assertTrue(resolveFails(session, served.origin(), "d99/e" + (count - 1)));
+            assertEquals("bundle", kind(resolved(session, served.origin(), "d42")));
+            assertTrue(resolveFails(session, served.origin(), "d0/e" + count));
         }
     }
 
@@ -311,12 +318,13 @@ public final class T0239ZipBundleImportTest {
         var zip = mixedZip();
         var expected = oracle(zip);
         try (var served = serve(zip);
-                var cache = new CacheReal(tmp.resolve("cache"))) {
-            assertArrayEquals(expected.getOpt("top.txt").optUnwrap(), data(cache, served.origin(), "top.txt"));
+                var cache = new CacheReal(tmp.resolve("cache"));
+                var session = cache.cacheSession()) {
+            assertArrayEquals(expected.getOpt("top.txt").optUnwrap(), data(session, served.origin(), "top.txt"));
             cache.cacheClear();
             assertArrayEquals(
-                    expected.getOpt("data/big.bin").optUnwrap(), data(cache, served.origin(), "data/big.bin"));
-            assertEquals("bundle", kind(resolved(cache, served.origin(), "deep/x")));
+                    expected.getOpt("data/big.bin").optUnwrap(), data(session, served.origin(), "data/big.bin"));
+            assertEquals("bundle", kind(resolved(session, served.origin(), "deep/x")));
             assertEquals(2, served.requests().get());
         }
     }

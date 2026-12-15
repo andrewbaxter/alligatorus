@@ -25,7 +25,8 @@ public final class Compile {
         var res = gx.compiles.compilesGetOrCompute(rootCompileId, entry, () -> {
             var module = SourceModuleToModule.sourceModuleToModule(lookup.id(), lookup.module());
             var cir = CompileModule.compileModuleId(gx, rootImportState, module, new TList<>(), entry);
-            return new Compiles.CompileProduct(cir.res(), lookup.local(), cir.deps(), cir.localDeps(), cir.localData());
+            return new Compiles.CompileProduct(
+                    cir.res(), lookup.local(), cir.deps(), cir.fetches(), cir.localData(), cir.binds(), cir.sites());
         });
 
         var allErrors = gx.compiles.compilesErrors(rootCompileId);

@@ -45,6 +45,10 @@ public final class T0130DropThrowTest {
                         new TestMb.RecordPair("type", mb.scopeUse("outer")))));
     }
 
+    static SourceExpr canaryBindOk(TestMb mb, SourceExpr binding) {
+        return mb.call(mb.field(mb.call(mb.typesEresult(), mb.evalBinding()), mb.str("ok")), binding);
+    }
+
     static SourceExpr makeCanaryInstance(TestMb mb, String name, String dropMessage, SourceExpr initialBinding) {
         return makeCanaryInstance(mb, name, dropMessage, initialBinding, TList.of(), Opt.none());
     }
@@ -61,7 +65,7 @@ public final class T0130DropThrowTest {
                         mb,
                         name,
                         dropMessage,
-                        initialBinding,
+                        canaryBindOk(mb, initialBinding),
                         prelude,
                         bindBody,
                         mb.tupleOf(),
@@ -74,7 +78,7 @@ public final class T0130DropThrowTest {
             TestMb mb,
             String name,
             String dropMessage,
-            SourceExpr initialBinding,
+            SourceExpr initialBindResult,
             TList<SourceExpr> prelude,
             Opt<SourceExpr> bindBody,
             SourceExpr inner,
@@ -111,13 +115,7 @@ public final class T0130DropThrowTest {
                                         "record",
                                         ifaceMethods(
                                                 mb,
-                                                TList.of(new TestMb.RecordPair(
-                                                        "initial_bind",
-                                                        mb.call(
-                                                                mb.field(
-                                                                        mb.call(mb.typesEresult(), mb.evalBinding()),
-                                                                        mb.str("ok")),
-                                                                initialBinding)))))))),
+                                                TList.of(new TestMb.RecordPair("initial_bind", initialBindResult))))))),
                 mb.call(
                         mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
                         mb.recordOf(TList.of(
@@ -411,6 +409,10 @@ public final class T0130DropThrowTest {
                                                                                         mb.str("none")),
                                                                                 mb.tupleOf())))),
                                                         new TestMb.RecordPair("merge", mb.typeMergeDefault()),
+                                                        new TestMb.RecordPair("underlying", mb.scopeUse("outer")),
+                                                        new TestMb.RecordPair(
+                                                                "value_of_underlying",
+                                                                mb.field(mb.scopeUse("arg"), mb.str("underlying"))),
                                                         new TestMb.RecordPair(
                                                                 "is_equal",
                                                                 mb.seqOf(mb.return_(mb.field(
@@ -514,7 +516,7 @@ public final class T0130DropThrowTest {
                                                 TList.of(
                                                         new TestMb.RecordPair(
                                                                 "drop",
-                                                                mb.constEvalCode(
+                                                                mb.constEvalDropCode(
                                                                         mb.call(
                                                                                 mb.evalConstEval(),
                                                                                 mb.recordOf(
@@ -729,19 +731,39 @@ public final class T0130DropThrowTest {
                                         "record",
                                         ifaceMethods(
                                                 mb,
-                                                TList.of(new TestMb.RecordPair(
-                                                        "jvm_class",
-                                                        mb.pipe(
-                                                                mb.field(
-                                                                        mb.call(
-                                                                                mb.evalAspectLookup(),
-                                                                                mb.tupleOf(
-                                                                                        mb.typesObject(),
-                                                                                        mb.evalAspectDynamic(),
-                                                                                        mb.scopeUse("arg"))),
-                                                                        mb.str("value")),
-                                                                mb.field(mb.evalAspectDynamic(), mb.str("jvm_class")),
-                                                                mb.scopeUse("arg")))))))))));
+                                                TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "value",
+                                                                mb.delegateAspect(
+                                                                        mb.typesObject(),
+                                                                        mb.evalAspectDynamic(),
+                                                                        "value",
+                                                                        "xx",
+                                                                        "type",
+                                                                        "source")),
+                                                        new TestMb.RecordPair(
+                                                                "source",
+                                                                mb.delegateAspect(
+                                                                        mb.typesObject(),
+                                                                        mb.evalAspectDynamic(),
+                                                                        "source",
+                                                                        "xx",
+                                                                        "value")),
+                                                        new TestMb.RecordPair(
+                                                                "jvm_class",
+                                                                mb.pipe(
+                                                                        mb.field(
+                                                                                mb.call(
+                                                                                        mb.evalAspectLookup(),
+                                                                                        mb.tupleOf(
+                                                                                                mb.typesObject(),
+                                                                                                mb.evalAspectDynamic(),
+                                                                                                mb.scopeUse("arg"))),
+                                                                                mb.str("value")),
+                                                                        mb.field(
+                                                                                mb.evalAspectDynamic(),
+                                                                                mb.str("jvm_class")),
+                                                                        mb.scopeUse("arg")))))))))));
         if (defSet.optIsNone()) body.add(mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()));
         body.add(mb.return_(mb.field(mb.scopeUse("u"), mb.str("new"))));
         return mb.seq(body);
@@ -969,7 +991,7 @@ public final class T0130DropThrowTest {
                 new SourceModule.V1(TList.of(mb.tryCatchFinally(
                         mb.throw_(mb.str("boom")),
                         Opt.some(new TestMb.Catch(
-                                "e",
+                                "_",
                                 mb.builtin("types", "string"),
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.some(mb.seqOf(mb.call(mb.log(), mb.str("always")), mb.tupleOf()))))));
@@ -984,7 +1006,7 @@ public final class T0130DropThrowTest {
         var inner = mb.tryCatchFinally(
                 mb.throw_(mb.str("boom")),
                 Opt.some(new TestMb.Catch(
-                        "e",
+                        "_",
                         mb.builtin("types", "string"),
                         mb.seqOf(
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()),
@@ -995,7 +1017,7 @@ public final class T0130DropThrowTest {
                 new SourceModule.V1(TList.of(mb.tryExpr(
                         inner,
                         Opt.some(new SourceExpr.TryCatch(
-                                mb.str("e2"),
+                                mb.str("_"),
                                 mb.builtin("types", "string"),
                                 mb.seqOf(mb.call(mb.log(), mb.str("outer")), mb.tupleOf()))),
                         Opt.none()))));
@@ -1059,7 +1081,7 @@ public final class T0130DropThrowTest {
                                                 mb.as(
                                                         mb.as(mb.str("B"), mb.typesString()),
                                                         mb.scopeUse("canary_b")))))),
-                        mb.field(mb.scopeUse("rec"), mb.str("a")),
+                        mb.bind("_", mb.field(mb.scopeUse("rec"), mb.str("a"))),
                         mb.call(mb.log(), mb.str("end")))));
         var res = compileOk(modules);
         var messages = messages(res);
@@ -1084,7 +1106,7 @@ public final class T0130DropThrowTest {
                                 mb.bind("cnry", mb.as(mb.as(mb.str("Z"), mb.typesString()), mb.scopeUse("canary"))),
                                 mb.throw_(mb.str("boom"))),
                         Opt.some(new TestMb.Catch(
-                                "e", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
+                                "_", mb.builtin("types", "string"), mb.call(mb.log(), mb.str("caught")))),
                         Opt.none()))));
         var res = compileOk(modules);
         var messages = messages(res);
@@ -1142,7 +1164,7 @@ public final class T0130DropThrowTest {
                                         TList.of(new TestMb.Branch(dynTrue(mb), mb.throw_(mb.str("boom")))),
                                         Opt.some(mb.tupleOf()))),
                         Opt.some(new TestMb.Catch(
-                                "e",
+                                "_",
                                 mb.builtin("types", "string"),
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.none()))));
@@ -1170,7 +1192,7 @@ public final class T0130DropThrowTest {
                                         T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
                                         mb.tupleOf()),
                                 Opt.some(new TestMb.Catch(
-                                        "e",
+                                        "_",
                                         mb.builtin("types", "string"),
                                         mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                                 Opt.none()),

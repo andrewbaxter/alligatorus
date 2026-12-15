@@ -28,6 +28,7 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactMapTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactMapValueCodec;
 import compilerxyz.main.gen.codec.ArtifactMapValuePackedCodec;
@@ -51,6 +52,16 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
     public TypeMapConst(K keyType, V valueType) {
         this.keyType = keyType;
         this.valueType = valueType;
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -95,26 +106,25 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
         @Override
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
-                ArtifactMapValue body;
-                try {
-                    body = ArtifactMapValueCodec.fromValue(data);
-                } catch (Json.DeserializationException e) {
-                    throw new CacheDamaged("TypeMapConst data: failed to parse ArtifactMapValue: " + e.getMessage());
-                }
-                var erb = new Erb(loc);
-                var keys = new TList<Object>(body.entries().size());
-                var values = new TList<Object>(body.entries().size());
-                for (var entryArt : body.entries()) {
-                    var key = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entryArt.key()));
-                    var value = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entryArt.value()));
-                    if (key.optIsNone() || value.optIsNone()) continue;
-                    keys.add(key.optUnwrap());
-                    values.add(value.optUnwrap());
-                }
-                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                return EResult.ok(ConstHost.hostMap(keys, values));
-            });
+            ArtifactMapValue body;
+            try {
+                body = ArtifactMapValueCodec.fromValue(data);
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("TypeMapConst data: failed to parse ArtifactMapValue: " + e.getMessage());
+            }
+            return ArtifactSupport.implImportIndependentData(
+                    xx,
+                    loc,
+                    id,
+                    () -> EResult.ok(ConstHost.hostMap(body.entries().size())),
+                    (map, erb) -> {
+                        for (var entryArt : body.entries()) {
+                            var key = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entryArt.key()));
+                            var value = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entryArt.value()));
+                            if (key.optIsNone() || value.optIsNone()) continue;
+                            map.put(key.optUnwrap(), value.optUnwrap());
+                        }
+                    });
         }
     };
 
@@ -128,28 +138,35 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
         @Override
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
-            return ArtifactSupport.implImportIndependentData(xx, loc, id, () -> {
-                ArtifactMapValuePacked body;
-                try {
-                    body = ArtifactMapValuePackedCodec.fromValue(data);
-                } catch (Json.DeserializationException e) {
-                    throw new CacheDamaged(
-                            "TypeMapConst data: failed to parse ArtifactMapValuePacked: " + e.getMessage());
-                }
-                var erb = new Erb(loc);
-                var keyTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.keyType()));
-                var valueTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.valueType()));
-                if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                var keyDynamic = TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, keyTypeOpt.optUnwrap()));
-                var valueDynamic = TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, valueTypeOpt.optUnwrap()));
-                var keys = JavaDataPack.unpack(JvmSort.descriptor(xx, keyDynamic), body.keys());
-                var values = JavaDataPack.unpack(JvmSort.descriptor(xx, valueDynamic), body.values());
-                if (keys.size() != values.size()) {
-                    throw new CacheDamaged(
-                            "TypeMapConst packed data: " + keys.size() + " keys, " + values.size() + " values");
-                }
-                return EResult.ok(ConstHost.hostMap(keys, values));
-            });
+            return ArtifactSupport.implImportIndependentData(
+                    xx,
+                    loc,
+                    id,
+                    () -> {
+                        ArtifactMapValuePacked body;
+                        try {
+                            body = ArtifactMapValuePackedCodec.fromValue(data);
+                        } catch (Json.DeserializationException e) {
+                            throw new CacheDamaged(
+                                    "TypeMapConst data: failed to parse ArtifactMapValuePacked: " + e.getMessage());
+                        }
+                        var erb = new Erb(loc);
+                        var keyTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.keyType()));
+                        var valueTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.valueType()));
+                        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+                        var keyDynamic =
+                                TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, keyTypeOpt.optUnwrap()));
+                        var valueDynamic =
+                                TypeForms.dynamicForm(xx, MustCast.mustCast(Type.class, valueTypeOpt.optUnwrap()));
+                        var keys = JavaDataPack.unpack(JvmSort.descriptor(xx, keyDynamic), body.keys());
+                        var values = JavaDataPack.unpack(JvmSort.descriptor(xx, valueDynamic), body.values());
+                        if (keys.size() != values.size()) {
+                            throw new CacheDamaged(
+                                    "TypeMapConst packed data: " + keys.size() + " keys, " + values.size() + " values");
+                        }
+                        return EResult.ok(ConstHost.hostMap(keys, values));
+                    },
+                    (map, erb) -> {});
         }
     };
 

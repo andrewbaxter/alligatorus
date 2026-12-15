@@ -31,7 +31,7 @@ public record AspectFieldObjectDynamic(TypeObjectDynamic type) implements Aspect
                     case ObjectDataField.Access.MethodCall access ->
                         b.invokeVirtual(type.jvmClass, access.jvmMethodName(), access.jvmMethodDesc(), selfReg);
                 };
-                return EResult.ok(DynUtil.regToValue(b.code(), out, f.fieldType()));
+                return EResult.ok(DynUtil.regToValue(xx, b.code(), out, f.fieldType()));
             }
         }
         if (type.interfaceRepresented.optIsNone()) {

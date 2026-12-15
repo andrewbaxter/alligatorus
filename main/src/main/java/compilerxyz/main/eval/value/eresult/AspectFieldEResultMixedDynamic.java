@@ -35,6 +35,6 @@ public record AspectFieldEResultMixedDynamic(TypeEResultMixedDynamic type) imple
             return EResultVariants.element(
                     xx, loc, b, b.invokeVirtual(GenCodegenDescriptors.MIXED_VALUE, mixed), type.elementType());
         }
-        return EResult.ok(EResultVariants.errorList(b, b.invokeVirtual(GenCodegenDescriptors.MIXED_ERRORS, mixed)));
+        return EResult.ok(EResultVariants.errorList(xx, b, b.invokeVirtual(GenCodegenDescriptors.MIXED_ERRORS, mixed)));
     }
 }

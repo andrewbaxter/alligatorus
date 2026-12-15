@@ -42,6 +42,7 @@ import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectStringConst;
 import compilerxyz.main.gen.GenAspectStringDynamic;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IMap;
@@ -56,6 +57,16 @@ public record TypeStringDynamic() implements Aspect, Type {
     static final IMap<ConstKey, TypeStringMethodDynamic> METHOD_FIELDS = IMap.ofEntries(
             new Pair<>(new ConstKey.Str("toLowerCase"), new TypeStringMethodDynamic("toLowerCase")),
             new Pair<>(new ConstKey.Str("toUpperCase"), new TypeStringMethodDynamic("toUpperCase")));
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -157,9 +168,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (stringConstOpt.optIsSome()) {
             String strVal =
                     stringConstOpt.optUnwrap().aspectStringConstGet(cv.value().optUnwrap());
-            return EResult.ok(DynUtil.constValue(cv.code(), this, strVal));
+            return EResult.ok(DynUtil.constValue(xx, cv.code(), this, strVal));
         }
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
     }
 
     @Override
@@ -171,7 +182,7 @@ public record TypeStringDynamic() implements Aspect, Type {
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
                 case EResult.Ok<CodeDynamicReg> result ->
-                    EResult.ok(DynUtil.regToValue(result.value(), new TypeJvmObjectDynamic()));
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), new TypeJvmObjectDynamic()));
                 case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }

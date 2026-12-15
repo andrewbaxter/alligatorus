@@ -310,14 +310,14 @@ public final class T0085UnionVariantSetTest {
                         mb.bind("d", mb.call(mb.define(), mb.tupleOf())),
                         mb.bind("builder", mb.call(mb.field(mb.scopeUse("d"), mb.str("union")), mb.tupleOf())),
                         mb.bind(
-                                "new_a",
+                                "_",
                                 mb.call(
                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
                                         mb.recordOf(TList.of(
                                                 new TestMb.RecordPair("tag", mb.str("a")),
                                                 new TestMb.RecordPair("type_ref", mb.typesInt()))))),
                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                        mb.bind("late", lateVariant),
+                        mb.bind("_", lateVariant),
                         mb.return_(mb.as(mb.str("unreached"), mb.typesString())))))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
@@ -333,7 +333,7 @@ public final class T0085UnionVariantSetTest {
                 err.loc().expr().optUnwrap(),
                 () -> "error should point at the late variant call; got: " + err);
         assertTrue(
-                err.message().contains("Cannot add a union variant after its definition set is finished"),
+                err.message().contains("Cannot add the union variant \"b\": its definition set is already finished"),
                 () -> "unexpected message: " + err.message());
     }
 }

@@ -21,6 +21,7 @@ import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenOptions;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
@@ -63,51 +64,63 @@ public final class DynRuntime {
     }
 
     @CodegenDescriptor
-    public static StagedExprCell stage(StagedExprCell treeCell, int lowerCount, Object[] rest) {
-        var tree = mustCast(Expr.class, treeCell.value());
-        var values = new TList<StageLowerValue>(lowerCount);
-        var i = 0;
-        for (var k = 0; k < lowerCount; k++) {
-            var liftArg = rest[i];
-            var valArg = rest[i + 1];
-            i += 2;
-            if (liftArg == null) {
-                var cell = (StagedExprCell) valArg;
-                values.add(stageLowerValue(cell.value()));
-            } else {
-                var liftCell = (StageLiftCell) liftArg;
-                var liftXx = new ExprContext(
-                        liftCell.scope(),
-                        liftCell.target(),
-                        liftCell.vx(),
-                        liftCell.importState(),
-                        liftCell.currentExceptionType(),
-                        liftCell.loc().site());
-                AspectLift liftAspect;
-                switch (AspectLiftLookup.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
-                    case EResult.Ok<AspectLift> result -> liftAspect = result.value();
-                    case EResult.Failed<AspectLift> result -> throw new DynException(result.failedErrors());
-                }
-                Value lifted;
-                switch (liftAspect.aspectLiftLift(liftXx, liftCell.loc(), valArg)) {
-                    case EResult.Ok<Value> result -> lifted = result.value();
-                    case EResult.Failed<Value> result -> throw new DynException(result.failedErrors());
-                }
-                values.add(new StageLowerValue.Val(lifted));
-            }
+    public static TList<StageLowerValue> stageLowers(int count) {
+        return new TList<>(count);
+    }
+
+    @CodegenDescriptor
+    public static TList<StageLowerValue> stageSplice(TList<StageLowerValue> lowers, StagedExprCell cell) {
+        lowers.add(new StageLowerValue.ExprStage(mustCast(Expr.class, cell.value())));
+        return lowers;
+    }
+
+    @CodegenDescriptor
+    public static TList<StageLowerValue> stageEmbed(TList<StageLowerValue> lowers, StagedExprCell cell) {
+        lowers.add(new StageLowerValue.Val(cell.value()));
+        return lowers;
+    }
+
+    @CodegenDescriptor
+    public static TList<StageLowerValue> stageLift(
+            TList<StageLowerValue> lowers, StageLiftCell liftCell, Object value) {
+        var liftXx = new ExprContext(
+                liftCell.scope(),
+                liftCell.target(),
+                liftCell.vx(),
+                liftCell.importState(),
+                liftCell.currentExceptionType(),
+                liftCell.loc().site());
+        AspectLift liftAspect;
+        switch (AspectLiftLookup.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
+            case EResult.Ok<AspectLift> result -> liftAspect = result.value();
+            case EResult.Failed<AspectLift> result -> throw new DynException(result.failedErrors());
         }
-        var grafts = new TList<CodeValue>(rest.length - i);
-        while (i < rest.length) {
-            grafts.add(mustCast(CodeValue.class, rest[i]));
-            i += 1;
+        switch (liftAspect.aspectLiftLift(liftXx, liftCell.loc(), value)) {
+            case EResult.Ok<Value> result -> lowers.add(new StageLowerValue.Val(result.value()));
+            case EResult.Failed<Value> result -> throw new DynException(result.failedErrors());
         }
-        return stageWith(tree, values, grafts);
+        return lowers;
+    }
+
+    @CodegenDescriptor
+    public static StagedExprCell stage(StagedExprCell treeCell, TList<StageLowerValue> lowers, Object[] grafts) {
+        var graftValues = new TList<CodeValue>(grafts.length);
+        for (var graft : grafts) graftValues.add(mustCast(CodeValue.class, graft));
+        return stageWith(mustCast(Expr.class, treeCell.value()), lowers, graftValues);
     }
 
     @BuiltinPath(value = "eval.stage_const", scopeId = 5078L)
-    public static CodeValue stageConst(QExprId loc, StagedExprCell tree, TList<Value> lowers) {
+    public static CodeValue stageConst(ExprContext xx, QExprId loc, StagedExprCell tree, TList<Value> lowers) {
         var values = new TList<StageLowerValue>(lowers.size());
-        for (var lower : lowers) values.add(stageLowerValue(lower));
+        for (var lower : lowers) {
+            if (lower.valueType()
+                    .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
+                    .optIsSome()) {
+                values.add(new StageLowerValue.ExprStage(mustCast(Expr.class, lower)));
+            } else {
+                values.add(new StageLowerValue.Val(lower));
+            }
+        }
         var cell = stageWith(mustCast(Expr.class, tree.value()), values, new TList<>());
         return new CodeValue(Code.none(loc), EvalOutcome.ofValue(mustCast(Expr.class, cell.value())));
     }
@@ -122,18 +135,6 @@ public final class DynRuntime {
         var graftIter = grafts.iterator();
         var newTree = cloneWithLowerSubstitutions(tree, 0, 0, valueIter, graftIter);
         return new StagedExprCell(newTree);
-    }
-
-    private static StageLowerValue stageLowerValue(Value value) {
-        return switch (value) {
-            case Expr expr -> new StageLowerValue.ExprStage(expr);
-            default -> new StageLowerValue.Val(value);
-        };
-    }
-
-    @CodegenDescriptor
-    public static CodeValue graftCode(Code code) {
-        return new CodeValue(code, EvalOutcome.NO_VALUE);
     }
 
     @CodegenDescriptor
@@ -154,7 +155,7 @@ public final class DynRuntime {
         return vx.ix.uniqueNext();
     }
 
-    private sealed interface StageLowerValue {
+    public sealed interface StageLowerValue {
         record ExprStage(Expr expr) implements StageLowerValue {}
 
         record Val(Value value) implements StageLowerValue {}
@@ -171,7 +172,8 @@ public final class DynRuntime {
                         throw new IllegalStateException("__stage: not enough lower values for substitution");
                     }
                     yield switch (values.next()) {
-                        case StageLowerValue.ExprStage stageLowerValue -> stageLowerValue.expr();
+                        case StageLowerValue.ExprStage stageLowerValue ->
+                            new Expr(loc, new Expr.Spliced(stageLowerValue.expr()));
                         case StageLowerValue.Val stageLowerValue ->
                             new Expr(loc, new Expr.Lowered(new Expr.LoweredValue(stageLowerValue.value())));
                     };
@@ -205,6 +207,8 @@ public final class DynRuntime {
                 yield new Expr(loc, next);
             }
             case Expr.Lowered variant -> expr;
+            case Expr.Spliced variant ->
+                new Expr(loc, new Expr.Spliced(cloneWithLowerSubstitutions(variant.expr(), sd, ld, values, grafts)));
             case Expr.ScopeUse variant ->
                 new Expr(loc, new Expr.ScopeUse(cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts)));
             case Expr.Labeled variant ->

@@ -1,5 +1,6 @@
 package compilerxyz.main.tests;
 
+import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindOk;
 import static compilerxyz.main.tests.T0130DropThrowTest.canaryBindingDynamic;
 import static compilerxyz.main.tests.T0130DropThrowTest.makeCanaryConstructor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,13 +75,12 @@ public final class T0251DropLiveScopeTest {
     }
 
     private static SourceExpr logStaged(TestMb mb, String msgName) {
-        return mb.constEvalCode(mb.call(
+        return mb.call(
                 mb.evalConstEval(),
                 mb.recordOf(TList.of(
                         new TestMb.RecordPair("xx", arg(mb, "xx")),
                         new TestMb.RecordPair("loc", arg(mb, "loc")),
-                        new TestMb.RecordPair(
-                                "staged", mb.stage(mb.call(mb.log(), mb.lower(mb.scopeUse(msgName)))))))));
+                        new TestMb.RecordPair("staged", mb.stage(mb.call(mb.log(), mb.lower(mb.scopeUse(msgName))))))));
     }
 
     private static SourceExpr rootFunc(TestMb mb, String name, SourceExpr ret, String field) {
@@ -117,7 +117,7 @@ public final class T0251DropLiveScopeTest {
                     mb.bind("parts", strList(mb, mb.str("hold"), inner(mb, "tag"))),
                     matchOpt(mb, setterGet(mb, inner(mb, "setter")), "b", resolved, unresolved),
                     mb.bind("msg", join(mb, mb.scopeUse("parts"))),
-                    mb.return_(logStaged(mb, "msg")));
+                    mb.return_(mb.constEvalCode(logStaged(mb, "msg"))));
         }
         SourceExpr holdBind;
         {
@@ -179,7 +179,7 @@ public final class T0251DropLiveScopeTest {
                             new TestMb.RecordPair("loc", arg(mb, "loc")),
                             new TestMb.RecordPair("staged", mb.stage(mb.as(mb.str(""), mb.typesString())))))));
             rootUse = mb.seqOf(
-                    (mb.pipe(
+                    (mb.setDone(mb.pipe(
                             arg(mb, "setter"),
                             mb.field(typesBindingSetter(mb), mb.str("set")),
                             mb.recordOf(TList.of(
@@ -195,7 +195,7 @@ public final class T0251DropLiveScopeTest {
                                                     (mb.call(
                                                             mb.field(optSetterType(mb), mb.str("some")),
                                                             arg(mb, "setter"))))),
-                                    new TestMb.RecordPair("drop_modified", mb.bool(false)))))),
+                                    new TestMb.RecordPair("drop_modified", mb.bool(false))))))),
                     mb.return_(mb.eresultCveOk(mb.evalRetag(arg(mb, "loc"), emptyValue, holdType))));
         }
         SourceExpr rootDrop;
@@ -207,7 +207,7 @@ public final class T0251DropLiveScopeTest {
                     matchOpt(
                             mb,
                             setterGet(mb, mb.scopeUse("s")),
-                            "b",
+                            "_",
                             push(mb, mb.scopeUse("parts"), mb.str("self_some")),
                             push(mb, mb.scopeUse("parts"), mb.str("self_none"))),
                     push(mb, mb.scopeUse("parts"), mb.str("self_unset")));
@@ -215,7 +215,7 @@ public final class T0251DropLiveScopeTest {
                     mb.bind("parts", strList(mb, mb.str("root"), join(mb, inner(mb, "report")))),
                     selfState,
                     mb.bind("msg", join(mb, mb.scopeUse("parts"))),
-                    mb.return_(logStaged(mb, "msg")));
+                    mb.return_(mb.constEvalDropCode(logStaged(mb, "msg"))));
         }
         SourceExpr rootBind;
         {
@@ -295,7 +295,7 @@ public final class T0251DropLiveScopeTest {
                                                                 mb,
                                                                 "Hold",
                                                                 "hold_dropped",
-                                                                canaryBindingDynamic(mb),
+                                                                canaryBindOk(mb, canaryBindingDynamic(mb)),
                                                                 TList.of(),
                                                                 Opt.some(holdBind),
                                                                 mb.recordOf(TList.of(
@@ -316,7 +316,7 @@ public final class T0251DropLiveScopeTest {
                                                                 mb,
                                                                 "Root",
                                                                 "root_value_dropped",
-                                                                canaryBindingDynamic(mb),
+                                                                canaryBindOk(mb, canaryBindingDynamic(mb)),
                                                                 TList.of(),
                                                                 Opt.some(rootBind),
                                                                 mb.tupleOf(),

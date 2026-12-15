@@ -38,7 +38,7 @@ public final class T0033ObjectUpcastRecordFieldTest {
                                         e.call(
                                                 e.evalBuiltin("value_object_const"),
                                                 e.rec(e.p("type", e.mb.typesInt()), e.p("data", e.tup()))))))),
-                e.let("got", e.callM0(e.v("h"), "get")),
+                e.let("_", e.callM0(e.v("h"), "get")),
                 e.call(e.mb.log(), e.s("ok")));
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(main));

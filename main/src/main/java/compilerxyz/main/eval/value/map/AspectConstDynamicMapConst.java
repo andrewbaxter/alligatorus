@@ -11,4 +11,9 @@ public record AspectConstDynamicMapConst<K extends Type, V extends Type>(TypeMap
     public Type aspectConstDynamicDynamicForm(ExprContext xx) {
         return type.dynamicPair(xx);
     }
+
+    @Override
+    public Type aspectConstDynamicRegisterForm(ExprContext xx) {
+        return type;
+    }
 }

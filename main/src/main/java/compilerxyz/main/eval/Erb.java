@@ -2,7 +2,6 @@ package compilerxyz.main.eval;
 
 import compilerxyz.prelude.util.Assert;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 
 public final class Erb {
@@ -98,15 +97,5 @@ public final class Erb {
             return Opt.none();
         }
         return Opt.some(res.cv());
-    }
-
-    public <T> Opt<T> mustRes(Result<T, String> r) {
-        return switch (r) {
-            case Result.Ok<T, String> result -> Opt.some(result.value());
-            case Result.Err<T, String> result -> {
-                errPush(result.error());
-                yield Opt.none();
-            }
-        };
     }
 }

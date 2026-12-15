@@ -24,6 +24,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
@@ -39,6 +40,7 @@ public record TypeMethodDynamic(
         JavaMethodDescriptor descriptor,
         boolean isInterface,
         boolean needsEvalContext,
+        boolean needsCallSite,
         boolean throwsCompileErrors)
         implements Aspect, Type {
 
@@ -49,6 +51,16 @@ public record TypeMethodDynamic(
 
     public Type arg() {
         return FunctionParam.argType(TList.from(params));
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -103,7 +115,8 @@ public record TypeMethodDynamic(
                 && klass.equals(oOpt.optUnwrap().klass)
                 && methodName.equals(oOpt.optUnwrap().methodName)
                 && isInterface == oOpt.optUnwrap().isInterface
-                && needsEvalContext == oOpt.optUnwrap().needsEvalContext;
+                && needsEvalContext == oOpt.optUnwrap().needsEvalContext
+                && needsCallSite == oOpt.optUnwrap().needsCallSite;
     }
 
     @Override

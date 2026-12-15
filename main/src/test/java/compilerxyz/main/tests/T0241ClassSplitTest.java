@@ -139,7 +139,7 @@ public final class T0241ClassSplitTest {
         var body = new TList<SourceExpr>();
         body.add(mb.bind("z", mb.as(mb.num(0.0), mb.typesInt())));
         body.add(mb.bind("x", dynLong(mb, 1)));
-        body.add(mb.bind("l", distinctDynamicLongs(e, 40000, e.v("x"))));
+        body.add(mb.bind("_", distinctDynamicLongs(e, 40000, e.v("x"))));
         body.add(log(mb, e.toStr(div)));
         var gx = Helpers.newGx(mainOf(body));
         gx.captureBytecode = true;

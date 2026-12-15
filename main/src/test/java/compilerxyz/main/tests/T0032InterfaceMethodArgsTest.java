@@ -163,11 +163,11 @@ public final class T0032InterfaceMethodArgsTest {
     public void test00400ImplBodyWithoutValueIsAnError() {
         var e = new TestMbShorthand();
         var modules = new TMap<String, SourceModule>();
-        var body = e.seq(
-                e.let("a", e.intOf(1)),
+        var body = e.seq(e.let(
+                "_",
                 e.mb.labeled(
                         "m",
-                        e.seq(e.ifOnly(e.v("arg"), e.mb.return_("m", e.intOf(3))), e.mb.return_("m", e.intOf(5)))));
+                        e.seq(e.ifOnly(e.v("arg"), e.mb.return_("m", e.intOf(3))), e.mb.return_("m", e.intOf(5))))));
         modules.put(
                 "main",
                 new SourceModule.V1(TList.of(
@@ -203,6 +203,34 @@ public final class T0032InterfaceMethodArgsTest {
                 var text = result.error().toString();
                 assertTrue(text.contains("Interface method \"pick\" impl body produces no value"), text);
             }
+        }
+    }
+
+    private static Result<Compile.CompileResult, ?> builtinInterfaceMethodRef(String method) {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.mb.field(e.mb.builtin("eval", "aspect_function"), e.s(method)),
+                        e.call(e.mb.log(), e.s("bound")))));
+        return Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+    }
+
+    @Test
+    public void test00500BuiltinInterfaceMethodRefResolvesToAValue() {
+        switch (builtinInterfaceMethodRef("call")) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals(1, result.value().logs().size());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
+        }
+    }
+
+    @Test
+    public void test00510BuiltinInterfaceUnknownMethodIsAnError() {
+        switch (builtinInterfaceMethodRef("nope")) {
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {}
         }
     }
 

@@ -8,7 +8,6 @@ module compilerxyz.main {
     requires transitive org.objectweb.asm.tree;
     requires transitive org.objectweb.asm.util;
     requires transitive org.objectweb.asm.tree.analysis;
-    requires transitive com.github.benmanes.caffeine;
     requires transitive org.pcollections;
     requires java.sql;
     requires java.net.http;
@@ -38,6 +37,7 @@ module compilerxyz.main {
     exports compilerxyz.main.eval.value.int_;
     exports compilerxyz.main.eval.value.short_;
     exports compilerxyz.main.eval.value.long_;
+    exports compilerxyz.main.eval.value.lower_empty;
     exports compilerxyz.main.eval.value.float_;
     exports compilerxyz.main.eval.value.double_;
     exports compilerxyz.main.eval.value.ubyte;

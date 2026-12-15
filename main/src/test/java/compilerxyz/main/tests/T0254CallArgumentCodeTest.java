@@ -5,8 +5,11 @@ import static compilerxyz.main.tests.T0130DropThrowTest.dynTrue;
 import static compilerxyz.main.tests.T0130DropThrowTest.messages;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
+import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import org.junit.jupiter.api.Test;
@@ -268,5 +271,29 @@ public final class T0254CallArgumentCodeTest {
         var e = new TestMbShorthand();
         var messages = runFx(e, e.pipe(fxCall0(e, "make"), getfn(e, fxFunc(e, "g")), fxCall0(e, "f")));
         assertIterableEquals(TList.of("make", "getfn", "f", "g"), messages);
+    }
+
+    @Test
+    public void test00080GraftOfNonCodeValueIsAnError() {
+        var le = new TestMbShorthand();
+        var lmb = le.mb;
+        var bad = body(le, constEvalStaged(le, lmb.graft(lmb.as(lmb.num(3), lmb.typesInt()))));
+        var lib = new SourceModule.V1(TList.of(le.ret(le.lower(le.seq(
+                le.let("d", le.define()),
+                le.let("bad", le.callM(le.v("d"), "const_func", le.s("bad"))),
+                constFuncImpl(le, "bad", bad),
+                le.finish(le.v("d")),
+                le.ret(le.rec(le.p("bad", le.fld(le.v("bad"), "func")))))))));
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put("lib", lib);
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.let("lib", e.mb.importExpr(e.s("lib"))), e.call(e.fld(e.v("lib"), "bad"), e.tup()))));
+        switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {}
+        }
     }
 }

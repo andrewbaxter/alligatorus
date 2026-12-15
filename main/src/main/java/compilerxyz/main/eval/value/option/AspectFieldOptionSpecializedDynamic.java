@@ -51,7 +51,7 @@ public record AspectFieldOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
                         selfReg);
                 resultType = new TypeBoolDynamic();
             }
-            return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
         }
         return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on option");
     }

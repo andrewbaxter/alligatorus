@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_function;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
@@ -21,6 +22,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue function, CodeValue argument) {
+        CallRecords.called(xx, type.data());
         var set = type.data().set;
         if (set == null) {
             return EResult.err(loc, "TypeSourceFunctionConst::call: definition set function has no set reference");

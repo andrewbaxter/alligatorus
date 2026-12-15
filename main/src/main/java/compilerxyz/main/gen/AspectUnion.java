@@ -23,4 +23,10 @@ public interface AspectUnion extends Aspect {
     EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex);
 
     EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex);
+
+    boolean aspectUnionActive(int variantIndex);
+
+    boolean aspectUnionFallbackAllowed();
+
+    EResult<CodeValue> aspectUnionNarrow(ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices);
 }

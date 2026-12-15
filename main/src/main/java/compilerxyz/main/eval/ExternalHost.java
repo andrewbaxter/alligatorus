@@ -9,7 +9,7 @@ public sealed interface ExternalHost {
 
     record Lift(StageLiftCell cell) implements ExternalHost {}
 
-    record Graft(CodeValue cv) implements ExternalHost {}
+    record Graft(QExprId loc, Value value) implements ExternalHost {}
 
     record HostType(Type type) implements ExternalHost {}
 

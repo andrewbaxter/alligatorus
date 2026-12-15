@@ -4,8 +4,6 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.aspect.AspectLookup;
-import compilerxyz.main.eval.value.object.TypeObjectConst;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectStringConst;
 import compilerxyz.main.gen.GenAspectStringConst;
@@ -49,18 +47,12 @@ public final class SourceSpecs {
     }
 
     public static EResult<SourceSpecAbsolute> constSpec(ExprContext xx, QExprId loc, Value value, String context) {
-        var constOpt = AspectLookup.getMaybe(
-                xx, value.valueType(), GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY, TypeObjectConst.class);
-        if (constOpt.optIsNone()
-                || !constOpt.optUnwrap()
-                        .typeAspectId()
-                        .equals(GenSourceSpecAbsolute.dynamicType()
-                                .pairedConst()
-                                .typeAspectId())) {
-            return EResult.err(
-                    loc,
-                    context + ": expected a source spec, got "
-                            + value.valueType().typeDesc());
+        var type = value.valueType();
+        if (type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY)
+                        .optIsNone()
+                || type.typeAspect(xx, GenTrivialIdentityAspects.SOURCE_SPEC_ABSOLUTE_IDENTITY)
+                        .optIsNone()) {
+            return EResult.err(loc, context + ": expected a source spec, got " + type.typeDesc());
         }
         return EResult.ok(MustCast.mustCast(
                 SourceSpecAbsolute.class,

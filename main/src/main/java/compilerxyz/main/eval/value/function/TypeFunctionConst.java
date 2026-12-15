@@ -17,6 +17,7 @@ import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -49,6 +50,16 @@ public record TypeFunctionConst(
             retDesc = JavaDataDescriptor.DESC_VOID;
         }
         return EResult.ok(JavaMethodDescriptor.fromParts(retDesc, argDescs));
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override

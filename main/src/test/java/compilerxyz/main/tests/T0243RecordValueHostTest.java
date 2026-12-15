@@ -14,10 +14,13 @@ import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 public final class T0243RecordValueHostTest {
-    private static TMap<String, SourceModule> modules(BiFunction<TestMbShorthand, SourceExpr, SourceExpr> makeRecord) {
+    private static TMap<String, SourceModule> modules(
+            Function<TestMbShorthand, TList<SourceExpr>> prelude,
+            BiFunction<TestMbShorthand, SourceExpr, SourceExpr> makeRecord) {
         var e = new TestMbShorthand();
         var mb = e.mb;
         var fields = e.mapNew(
@@ -50,23 +53,25 @@ public final class T0243RecordValueHostTest {
                         recordValueImpl,
                         e.finish(e.v("d")),
                         e.ret(e.rec(e.p("rv", e.fld(e.v("rv"), "func"))))))))));
-        modules.put(
-                "main",
-                new SourceModule.V1(TList.of(
-                        e.let("lib", mb.importExpr(e.s("lib"))),
-                        e.let("canary", e.lower(makeCanaryInstance(mb, "Canary", "dropped", e.v("outer")))),
-                        e.let("r", makeRecord.apply(e, e.s("a"))),
-                        e.call(mb.log(), e.fld(e.v("r"), "a")),
-                        e.call(mb.log(), e.s("in")))));
+        var main = new TList<SourceExpr>();
+        main.addAll(prelude.apply(e));
+        main.add(e.let("r", makeRecord.apply(e, e.s("a"))));
+        main.add(e.call(mb.log(), e.fld(e.v("r"), "a")));
+        main.add(e.call(mb.log(), e.s("in")));
+        modules.put("main", new SourceModule.V1(main));
         return modules;
     }
 
+    private static SourceExpr importLib(TestMbShorthand e) {
+        return e.let("lib", e.mb.importExpr(e.s("lib")));
+    }
+
     private static TMap<String, SourceModule> literalModules() {
-        return modules((e, part) -> e.rec(e.p("a", part)));
+        return modules(e -> TList.of(), (e, part) -> e.rec(e.p("a", part)));
     }
 
     private static TMap<String, SourceModule> recordValueModules() {
-        return modules((e, part) -> e.call(e.fld(e.v("lib"), "rv"), part));
+        return modules(e -> TList.of(importLib(e)), (e, part) -> e.call(e.fld(e.v("lib"), "rv"), part));
     }
 
     @Test
@@ -88,8 +93,12 @@ public final class T0243RecordValueHostTest {
 
     @Test
     public void test00020RecordValueRefusesARuntimeField() {
-        var modules = modules((e, part) ->
-                e.call(e.fld(e.v("lib"), "rv"), e.mb.as(e.mb.as(part, e.mb.typesString()), e.v("canary"))));
+        var modules = modules(
+                e -> TList.of(
+                        importLib(e),
+                        e.let("canary", e.lower(makeCanaryInstance(e.mb, "Canary", "dropped", e.v("outer"))))),
+                (e, part) ->
+                        e.call(e.fld(e.v("lib"), "rv"), e.mb.as(e.mb.as(part, e.mb.typesString()), e.v("canary"))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
             case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->

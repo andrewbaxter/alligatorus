@@ -52,7 +52,7 @@ public record AspectFunctionSourceObjectNewDynamic(TypeSourceObjectNewDynamic ty
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(set);
         var out = b.newInstance(klass, ctorDesc, b.reg(underlying));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 
     @Override

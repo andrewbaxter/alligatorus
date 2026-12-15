@@ -19,9 +19,8 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
     @Override
     public EResult<BindResult> aspectBindBind(ExprContext xx, QExprId loc, CodeValue cv) {
         var erb = new Erb(loc);
-        var jvmTargetOpt = erb.mustEr(DynUtil.jvmTarget(xx, loc));
         var sourcedOpt = erb.mustEr(type.instantiate(xx, loc, cv));
-        if (jvmTargetOpt.optIsNone() || sourcedOpt.optIsNone()) return erb.failed();
+        if (sourcedOpt.optIsNone()) return erb.failed();
         var sourced = sourcedOpt.optUnwrap();
         var bound = MustCast.mustCast(
                 TypeCompositeDynamic.class, sourced.value().optUnwrap().valueType());
@@ -52,7 +51,7 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var regOpt = erb.mustEr(DynUtil.valueReg(xx, loc, sourced));
         if (regOpt.optIsNone()) return erb.failed();
-        var slot = jvmTargetOpt.optUnwrap().bindSlot(loc, new BindSubDynamic(regOpt.optUnwrap(), bound));
+        var slot = DynUtil.bindSlot(loc, new BindSubDynamic(regOpt.optUnwrap(), bound));
         codes.add(Code.target(slot.code));
         var codeOpt = erb.mustEr(xx.target.targetSeq(loc, codes));
         if (codeOpt.optIsNone()) return erb.failed();

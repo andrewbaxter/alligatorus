@@ -262,6 +262,10 @@ public final class TestMb {
         return matchEr(useResult, "__use_r", scopeUse("__use_r"), errs -> panic(str("binding use failed")));
     }
 
+    public SourceExpr setDone(SourceExpr setResult) {
+        return matchEr(setResult, "__set_r", scopeUse("__set_r"), errs -> panic(str("binding set failed")));
+    }
+
     public SourceExpr bindingDropViaUse() {
         return call(
                 builtin("eval", "drop_value"),
@@ -388,8 +392,8 @@ public final class TestMb {
         return builtin("eval", "str_utf8");
     }
 
-    public SourceExpr evalTypeLongDynamicIdentity() {
-        return builtin("eval", "type_long_dynamic_identity");
+    public SourceExpr evalOperatorBitNot() {
+        return builtin("eval", "operator_bit_not");
     }
 
     public SourceExpr evalAspectBindId() {
@@ -624,6 +628,21 @@ public final class TestMb {
                 "__ce_p",
                 call(field(call(typesEresult(), typesCode()), str("ok")), field(scopeUse("__ce_p"), str("code"))),
                 errs -> call(field(call(typesEresult(), typesCode()), str("errs")), errs));
+    }
+
+    public SourceExpr someCode(SourceExpr code) {
+        return call(field(call(typesOption(), typesCode()), str("some")), code);
+    }
+
+    public SourceExpr constEvalDropCode(SourceExpr constEvalCall) {
+        var optionCode = call(typesOption(), typesCode());
+        return matchEr(
+                constEvalCall,
+                "__ce_p",
+                call(
+                        field(call(typesEresult(), optionCode), str("ok")),
+                        someCode(field(scopeUse("__ce_p"), str("code")))),
+                errs -> call(field(call(typesEresult(), call(typesOption(), typesCode())), str("errs")), errs));
     }
 
     public SourceExpr tryCatchFinally(SourceExpr body, Opt<Catch> catchClause, Opt<SourceExpr> finallyBlock) {

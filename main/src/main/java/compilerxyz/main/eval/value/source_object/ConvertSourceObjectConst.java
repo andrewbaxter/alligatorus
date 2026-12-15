@@ -29,6 +29,6 @@ public record ConvertSourceObjectConst(TypeSourceObjectConst type) {
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var loaded = b.external(entry);
-        return EResult.ok(DynUtil.regToValue(b.code(), loaded, dynamic));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), loaded, dynamic));
     }
 }

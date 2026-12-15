@@ -24,8 +24,10 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
+import compilerxyz.main.gen.GenAspectUnionConst;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -49,6 +51,16 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "const option(" + elementType.typeDesc() + ")";
     }
@@ -60,6 +72,9 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_OPTION_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectUnionConst.AspectId)) {
+            return Opt.some(new AspectUnionConstOptionConst<>(this));
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(

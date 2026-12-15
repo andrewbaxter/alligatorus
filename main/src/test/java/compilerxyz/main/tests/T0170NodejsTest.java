@@ -484,6 +484,8 @@ public final class T0170NodejsTest {
                         rp("can_cast_to", mb.bool(false)),
                         rp("cast_to", mb.panic(mb.str(desc + ".cast_to not implemented"))),
                         rp("merge", mb.typeMergeDefault()),
+                        rp("underlying", mb.scopeUse("outer")),
+                        rp("value_of_underlying", mb.field(mb.scopeUse("arg"), mb.str("underlying"))),
                         rp("is_equal", mb.bool(false)))));
     }
 
@@ -550,7 +552,7 @@ public final class T0170NodejsTest {
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                "r",
+                                                                "_",
                                                                 dynStr.apply("ok"),
                                                                 errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
@@ -568,6 +570,66 @@ public final class T0170NodejsTest {
         var ok = resOk.value();
         assertEquals(1, ok.logs().size());
         assertEquals("errs", ok.logs().get(0).message(), "casting nodejs code to another code type is an error value");
+    }
+
+    @Test
+    public void test00006NodejsCodeCastToInterfaceIsCapturedError() {
+        var mb = new TestMb();
+        var modules = new TMap<String, SourceModule>();
+        var dynStr = (java.util.function.Function<String, SourceExpr>) v -> mb.as(mb.str(v), mb.typesString());
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        mb.bind("code", mb.lower(buildNodejsCode(mb))),
+                        mb.bind(
+                                "other_t",
+                                mb.lower(mb.seqOf(
+                                        mb.bind("d2", mb.call(mb.define(), mb.tupleOf())),
+                                        mb.bind(
+                                                "other",
+                                                mb.call(
+                                                        mb.field(mb.scopeUse("d2"), mb.str("interface")),
+                                                        mb.tupleOf())),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("other"), mb.str("impl")),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("is_aspect", mb.bool(false)),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
+                                        mb.call(mb.field(mb.scopeUse("d2"), mb.str("finish")), mb.tupleOf()),
+                                        mb.return_(mb.field(mb.scopeUse("other"), mb.str("type")))))),
+                        mb.call(
+                                mb.log(),
+                                mb.matchOf(
+                                        mb.as(codeOp(mb, "lit_str", mb.str("x")), mb.typesCode()),
+                                        mb.str("c"),
+                                        TList.of(
+                                                new TestMb.Branch(
+                                                        mb.str("target"),
+                                                        mb.matchEr(
+                                                                mb.call(
+                                                                        mb.field(mb.scopeUse("c"), mb.str("cast")),
+                                                                        mb.scopeUse("other_t")),
+                                                                "_",
+                                                                dynStr.apply("ok"),
+                                                                errs -> dynStr.apply("errs"))),
+                                                new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
+                                        Opt.none())))));
+        var gx = Helpers.newGx(modules);
+        var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
+        Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
+        switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + res);
+                return;
+            }
+        }
+        var ok = resOk.value();
+        assertEquals(1, ok.logs().size());
+        assertEquals(
+                "errs",
+                ok.logs().get(0).message(),
+                "casting nodejs code to an interface it does not implement is an error value");
     }
 
     @Test
@@ -629,7 +691,8 @@ public final class T0170NodejsTest {
                 mb.evalValue(),
                 TList.of(
                         rp("type", mb.field(mb.scopeUse("inner"), mb.str("type"))),
-                        rp("artifact_exporter", mb.artifactExporterImpl("nvalue")))));
+                        rp("artifact_exporter", mb.artifactExporterImpl("nvalue")),
+                        rp("underlying", mb.scopeUse("outer")))));
         exprs.add(mb.bind(
                 "aspect_consume_nodejs", mb.call(mb.field(mb.scopeUse("d"), mb.str("interface")), mb.tupleOf())));
         exprs.add(mb.call(
@@ -1030,7 +1093,14 @@ public final class T0170NodejsTest {
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
-                        rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
+                        rp(
+                                "drop",
+                                eresultOk(
+                                        mb,
+                                        mb.call(mb.typesOption(), mb.typesCode()),
+                                        mb.call(
+                                                mb.field(mb.call(mb.typesOption(), mb.typesCode()), mb.str("none")),
+                                                mb.tupleOf()))),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
                         rp("condition", targetPanic(mb, "condition")),

@@ -34,7 +34,7 @@ public record AspectFunctionFunctionMustReinterpretConst(TypeFunctionMustReinter
         var argumentAdd = b.addCode(loc, argument.code());
         if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());
         var out = b.checkcast(args.targetJvmClass(), b.reg(args.value()));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, args.targetType()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, args.targetType()));
     }
 
     @Override

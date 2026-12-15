@@ -22,6 +22,7 @@ import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
 import compilerxyz.main.gen.AspectBind;
+import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.AspectDynamicBoxed;
 import compilerxyz.main.gen.AspectElementUseDynamic;
 import compilerxyz.main.gen.AspectInitialBind;
@@ -41,6 +42,7 @@ import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
+import java.util.function.Function;
 import org.objectweb.asm.Opcodes;
 
 public final class DynUtil {
@@ -96,20 +98,30 @@ public final class DynUtil {
         return ix.dynamic.classLoaderOrCreate(dependencies);
     }
 
-    public static EResult<TargetDynamic> jvmTarget(ExprContext xx, QExprId loc) {
-        return switch (xx.target) {
-            case TargetDynamic t -> EResult.ok(t);
-            default -> EResult.err(loc, "Value with a JVM representation is being bound under a non-JVM target");
-        };
+    public static EResult<AspectBind.BindResult> bindViaTarget(ExprContext xx, QExprId loc, CodeValue cv) {
+        return bindViaTargetAs(
+                xx,
+                loc,
+                cv,
+                id -> new BindingDynamicBinding(id, cv.value().optUnwrap().valueType()));
     }
 
-    public static EResult<AspectBind.BindResult> bindViaTarget(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static BindResultSlot bindSlot(QExprId loc, BindSubDynamic sub) {
+        var key = new BindingId();
+        var b = new JavaBytecodeBuilder(loc);
+        b.add(sub.value().code());
+        b.store(key, sub.value().reg());
+        return new BindResultSlot(b.code(), key);
+    }
+
+    public static EResult<AspectBind.BindResult> bindViaTargetAs(
+            ExprContext xx, QExprId loc, CodeValue cv, Function<BindingId, Binding> slotBinding) {
         var valueOpt = cv.value();
         if (valueOpt.optIsNone()) {
             throw new IllegalStateException("bind_via_target called with absent value in CodeValue");
         }
         var vtype = valueOpt.optUnwrap().valueType();
-        if (sourceOf(valueOpt.optUnwrap()).optIsNone()) {
+        if (sourceOf(xx, valueOpt.optUnwrap()).optIsNone()) {
             Binding binding = new BindingValue(valueOpt.optUnwrap());
             return EResult.ok(new AspectBind.BindResult(cv.code(), binding));
         }
@@ -124,19 +136,16 @@ public final class DynUtil {
         if (subOpt.optIsNone()) {
             return EResult.err(loc, "Type (" + vtype.typeDesc() + ") returned None from AspectBindDynamic");
         }
-        var targetOpt = erb.mustEr(jvmTarget(xx, loc));
-        if (targetOpt.optIsNone()) return erb.failed();
-        var bound = targetOpt.optUnwrap().bindSlot(loc, subOpt.optUnwrap());
+        var bound = bindSlot(loc, subOpt.optUnwrap());
         Code wrappingCode = Code.target(bound.code);
-        Binding binding = new BindingDynamicBinding(bound.id, vtype);
-        return EResult.ok(new AspectBind.BindResult(wrappingCode, binding));
+        return EResult.ok(new AspectBind.BindResult(wrappingCode, slotBinding.apply(bound.id)));
     }
 
     public static EResult<Opt<BindSubDynamic>> bindDynamicDefault(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
             throw new IllegalStateException("bind_dynamic_default called with absent value in CodeValue");
         }
-        if (sourceOf(cv.value().optUnwrap()).optIsNone()) {
+        if (sourceOf(xx, cv.value().optUnwrap()).optIsNone()) {
             return EResult.ok(Opt.none());
         }
         var vtype = cv.value().optUnwrap().valueType();
@@ -146,20 +155,20 @@ public final class DynUtil {
         };
     }
 
-    public static Opt<ValueDynamic> runtimeValue(Value value) {
-        return switch (value) {
-            case ValueDynamic vd -> Opt.some(vd);
-            default -> Opt.none();
+    public static Opt<ValueDynamicSource> sourceOf(ExprContext xx, Value value) {
+        return switch (GenAspectDynamic.getMaybe(xx, value.valueType())) {
+            case Opt.Some<AspectDynamic> opt -> opt.value().aspectDynamicSource(xx, value);
+            case Opt.None<AspectDynamic> opt -> Opt.none();
         };
     }
 
-    public static Opt<ValueDynamic> runtimeValue(CodeValue cv) {
+    public static Opt<ValueDynamicSource> sourceOf(ExprContext xx, CodeValue cv) {
         if (cv.value().optIsNone()) return Opt.none();
-        return runtimeValue(cv.value().optUnwrap());
+        return sourceOf(xx, cv.value().optUnwrap());
     }
 
-    public static Opt<ValueDynamicSource> sourceOf(Value value) {
-        return runtimeValue(value).optMap(ValueDynamic::source);
+    public static Value valueFromSource(ExprContext xx, Type type, ValueDynamicSource source) {
+        return GenAspectDynamic.getMaybe(xx, type).optUnwrap().aspectDynamicValue(xx, type, source);
     }
 
     public static JavaBytecodeReg sourceReg(JavaBytecodeBuilder b, ValueDynamicSource source, JavaDataDescriptor desc) {
@@ -229,17 +238,16 @@ public final class DynUtil {
             throw new IllegalStateException("DynUtil::valueReg: CodeValue has no value");
         }
         var value = cv.value().optUnwrap();
-        var vdOpt = runtimeValue(value);
-        if (vdOpt.optIsNone()) {
+        var sourceOpt = sourceOf(xx, value);
+        if (sourceOpt.optIsNone()) {
             return EResult.err(
                     loc,
                     "value of type " + value.valueType().typeDesc() + " has no runtime representation on this target");
         }
-        var vd = vdOpt.optUnwrap();
         var b = new JavaBytecodeBuilder(loc);
         var codeRes = b.addCode(loc, cv.code());
         if (codeRes.optIsSome()) return EResult.errs(codeRes.optUnwrap());
-        return EResult.ok(b.code(sourceReg(xx, b, vd)));
+        return EResult.ok(b.code(sourceReg(b, sourceOpt.optUnwrap(), JvmSort.descriptor(xx, value.valueType()))));
     }
 
     public static EResult<CodeValue> materializeValue(ExprContext xx, QExprId loc, CodeValue cv) {
@@ -277,11 +285,10 @@ public final class DynUtil {
     }
 
     public static CodeValue methodRefOn(CodeValue receiver, Type methodType) {
-        var source = sourceOf(receiver.value().optUnwrap());
-        if (source.optIsNone()) {
-            throw new IllegalStateException("DynUtil::methodRefOn: receiver has no JVM source");
-        }
-        return new CodeValue(receiver.code(), EvalOutcome.ofValue(new ValueDynamic(source.optUnwrap(), methodType)));
+        var source = MustCast.mustCast(
+                        ValueDynamic.class, receiver.value().optUnwrap().valueUnderlying())
+                .source();
+        return new CodeValue(receiver.code(), EvalOutcome.ofValue(new ValueDynamic(source, methodType)));
     }
 
     public static EResult<CodeValue> consumeThenRestamp(ExprContext xx, QExprId loc, CodeValue cv, Type type) {
@@ -289,8 +296,8 @@ public final class DynUtil {
         var registerOpt = erb.mustEr(registerType(xx, loc, type));
         if (registerOpt.optIsNone()) return erb.failed();
         var register = registerOpt.optUnwrap();
-        if (cv.value().optIsSome() && sourceOf(cv.value().optUnwrap()).optIsSome()) {
-            return EResult.ok(dynamicCastKeepingSource(cv, register));
+        if (cv.value().optIsSome() && sourceOf(xx, cv.value().optUnwrap()).optIsSome()) {
+            return EResult.ok(dynamicCastKeepingSource(xx, cv, register));
         }
         var valueType = cv.value().optUnwrap().valueType();
         var consumedOpt = erb.mustEr(
@@ -299,7 +306,7 @@ public final class DynUtil {
                         : materialize(xx, loc, cv));
         if (consumedOpt.optIsNone()) return erb.failed();
         var consumed = consumedOpt.optUnwrap();
-        return EResult.ok(regToValue(consumed.code(), consumed.reg(), register));
+        return EResult.ok(regToValue(xx, consumed.code(), consumed.reg(), register));
     }
 
     public static EResult<Type> registerType(ExprContext xx, QExprId loc, Type declared) {
@@ -313,26 +320,26 @@ public final class DynUtil {
     public static EResult<CodeValue> registerValue(
             ExprContext xx, QExprId loc, CodeDynamic code, JavaBytecodeReg reg, Type declared) {
         return switch (registerType(xx, loc, declared)) {
-            case EResult.Ok<Type> result -> EResult.ok(regToValue(code, reg, result.value()));
+            case EResult.Ok<Type> result -> EResult.ok(regToValue(xx, code, reg, result.value()));
             case EResult.Failed<Type> result -> result.failedReerr();
         };
     }
 
-    public static CodeValue dynamicCastKeepingSource(CodeValue cv, Type type) {
-        var source = sourceOf(cv.value().optUnwrap());
+    public static CodeValue dynamicCastKeepingSource(ExprContext xx, CodeValue cv, Type type) {
+        var source = sourceOf(xx, cv.value().optUnwrap());
         if (source.optIsNone()) {
             throw new IllegalStateException("DynUtil::dynamicCastKeepingSource: value has no JVM source");
         }
-        return dynamicCastWithSource(cv, source.optUnwrap(), type);
+        return dynamicCastWithSource(xx, cv, source.optUnwrap(), type);
     }
 
-    public static CodeValue dynamicCastWithSource(CodeValue cv, ValueDynamicSource source, Type type) {
-        return new CodeValue(cv.code(), EvalOutcome.ofValue(new ValueDynamic(source, type)));
+    public static CodeValue dynamicCastWithSource(ExprContext xx, CodeValue cv, ValueDynamicSource source, Type type) {
+        return new CodeValue(cv.code(), EvalOutcome.ofValue(valueFromSource(xx, type, source)));
     }
 
-    public static boolean dynamicHasCode(CodeValue cv) {
+    public static boolean dynamicHasCode(ExprContext xx, CodeValue cv) {
         if (!cv.code().codeIsNone()) return true;
-        return runtimeValue(cv).optIsSome();
+        return sourceOf(xx, cv).optIsSome();
     }
 
     public static EResult<CodeValue> typeConstructRuntime(
@@ -351,7 +358,7 @@ public final class DynUtil {
         var xxReg = b.getStatic(
                 TargetDynamic.evalRootOf(xx), EvalRootEmitter.EXPR_CONTEXT_FIELD, EvalRootEmitter.DESC_EXPR_CONTEXT);
         var out = b.invokeStatic(construct, xxReg, element);
-        return EResult.ok(regToValue(b.code(), out, GenType.dynamicType()));
+        return EResult.ok(regToValue(xx, b.code(), out, GenType.dynamicType()));
     }
 
     public static EResult<Type> requireBoxedTypeArgument(ExprContext xx, QExprId loc, String what, Type type) {
@@ -371,24 +378,24 @@ public final class DynUtil {
         };
     }
 
-    public static CodeValue regToValue(CodeDynamic code, JavaBytecodeReg reg, Type type) {
-        return regToValue(code, reg, type, new ValueDynamicSourceOrigin.Temporary());
+    public static CodeValue regToValue(ExprContext xx, CodeDynamic code, JavaBytecodeReg reg, Type type) {
+        return regToValue(xx, code, reg, type, new ValueDynamicSourceOrigin.Temporary());
     }
 
-    public static CodeValue constValue(Code carried, Type type, Object constant) {
+    public static CodeValue constValue(ExprContext xx, Code carried, Type type, Object constant) {
         return new CodeValue(
-                carried, EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Constant(constant), type)));
+                carried, EvalOutcome.ofValue(valueFromSource(xx, type, new ValueDynamicSource.Constant(constant))));
     }
 
     private static CodeValue regToValue(
-            CodeDynamic code, JavaBytecodeReg reg, Type type, ValueDynamicSourceOrigin origin) {
+            ExprContext xx, CodeDynamic code, JavaBytecodeReg reg, Type type, ValueDynamicSourceOrigin origin) {
         return new CodeValue(
                 Code.target(code),
-                EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(reg, origin), type)));
+                EvalOutcome.ofValue(valueFromSource(xx, type, new ValueDynamicSource.Reg(reg, origin))));
     }
 
-    public static CodeValue regToValue(CodeDynamicReg value, Type type) {
-        return regToValue(value.code(), value.reg(), type);
+    public static CodeValue regToValue(ExprContext xx, CodeDynamicReg value, Type type) {
+        return regToValue(xx, value.code(), value.reg(), type);
     }
 
     public static EResult<CodeValue> elementUse(
@@ -409,12 +416,13 @@ public final class DynUtil {
         if (self.value().optIsNone()) {
             throw new IllegalStateException("dynamicSet called with absent value in self_");
         }
-        var selfDyn = MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap());
-        if (!sourceIsPlace(selfDyn.source())) {
+        var selfValue = self.value().optUnwrap();
+        var selfSourceOpt = sourceOf(xx, selfValue);
+        if (selfSourceOpt.optIsNone() || !sourceIsPlace(selfSourceOpt.optUnwrap())) {
             return EResult.err(loc, "Cannot modify a temporary value: it has no runtime place on the dynamic target");
         }
         CodeDynamicReg valueDyn;
-        switch (materialize(xx, loc, selfDyn.type(), value)) {
+        switch (materialize(xx, loc, selfValue.valueType(), value)) {
             case EResult.Ok<CodeDynamicReg> result -> valueDyn = result.value();
             case EResult.Failed<CodeDynamicReg> result -> {
                 return result.failedReerr();
@@ -423,7 +431,7 @@ public final class DynUtil {
         var b = new JavaBytecodeBuilder(loc);
         var selfCodeRes = b.addCode(loc, self.code());
         if (selfCodeRes.optIsSome()) return EResult.errs(selfCodeRes.optUnwrap());
-        switch (selfDyn.source()) {
+        switch (selfSourceOpt.optUnwrap()) {
             case ValueDynamicSource.Reg valueDynamicSource ->
                 throw new IllegalStateException("dynamicSet: a register is never a place");
             case ValueDynamicSource.Constant valueDynamicSource ->
@@ -448,13 +456,13 @@ public final class DynUtil {
         return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
     }
 
-    public static boolean referenceIsPlace(CodeValue cv) {
-        var vdOpt = runtimeValue(cv);
-        return vdOpt.optIsSome() && sourceIsPlace(vdOpt.optUnwrap().source());
+    public static boolean referenceIsPlace(ExprContext xx, CodeValue cv) {
+        var sourceOpt = sourceOf(xx, cv);
+        return sourceOpt.optIsSome() && sourceIsPlace(sourceOpt.optUnwrap());
     }
 
-    public static EResult<CodeValue> referenceMake(QExprId loc, CodeValue cv) {
-        if (!referenceIsPlace(cv)) {
+    public static EResult<CodeValue> referenceMake(ExprContext xx, QExprId loc, CodeValue cv) {
+        if (!referenceIsPlace(xx, cv)) {
             return EResult.err(
                     loc,
                     "not a place: the value is a constant or a temporary, it has no runtime place on the dynamic target");
@@ -462,16 +470,15 @@ public final class DynUtil {
         return EResult.ok(cv);
     }
 
-    public static EResult<CodeValue> referenceRead(QExprId loc, CodeValue cv) {
-        if (runtimeValue(cv).optIsNone()) {
+    public static EResult<CodeValue> referenceRead(ExprContext xx, QExprId loc, CodeValue cv) {
+        if (sourceOf(xx, cv).optIsNone()) {
             return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
         }
         return EResult.ok(cv);
     }
 
     public static EResult<Code> referenceWrite(ExprContext xx, QExprId loc, CodeValue cv, CodeValue value) {
-        var vdOpt = runtimeValue(cv);
-        if (vdOpt.optIsNone()) {
+        if (sourceOf(xx, cv).optIsNone()) {
             return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
         }
         return switch (dynamicSet(xx, loc, cv, value)) {
@@ -481,16 +488,16 @@ public final class DynUtil {
     }
 
     public static EResult<CodeValue> referenceMaterialize(ExprContext xx, QExprId loc, CodeValue cv) {
-        var vdOpt = runtimeValue(cv);
-        if (vdOpt.optIsNone()) {
+        if (sourceOf(xx, cv).optIsNone()) {
             return EResult.err(loc, "not a reference: the value has no runtime place on the dynamic target");
         }
         return switch (valueReg(xx, loc, cv)) {
             case EResult.Ok<CodeDynamicReg> result ->
                 EResult.ok(regToValue(
+                        xx,
                         result.value().code(),
                         result.value().reg(),
-                        vdOpt.optUnwrap().type(),
+                        cv.value().optUnwrap().valueType(),
                         new ValueDynamicSourceOrigin.Reference()));
             case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };

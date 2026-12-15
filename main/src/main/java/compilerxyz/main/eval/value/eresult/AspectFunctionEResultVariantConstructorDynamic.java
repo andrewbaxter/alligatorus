@@ -41,7 +41,7 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
             }
             var b = new JavaBytecodeBuilder(loc);
             var out = b.invokeStatic(GenCodegenDescriptors.E_RESULT_OK, b.reg(inner));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
         }
         if (type.kind() == Kind.ERRS) {
             var errsArgType = TypeListDynamic.ofObject(GenExprErr.dynamicType());
@@ -56,7 +56,7 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
             }
             var b = new JavaBytecodeBuilder(loc);
             var out = b.invokeStatic(GenCodegenDescriptors.E_RESULT_ERRS, b.reg(list));
-            return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
         }
         var argTupleType = Record.positional(TList.of(
                 new RecordField.Dynamic(GenQExprId.dynamicType()), new RecordField.Dynamic(new TypeStringDynamic())));
@@ -80,7 +80,7 @@ public record AspectFunctionEResultVariantConstructorDynamic(TypeEResultVariantC
         var locReg = b.reg(slots.get(0));
         var msgReg = b.reg(slots.get(1));
         var out = b.invokeStatic(GenCodegenDescriptors.E_RESULT_ERR, locReg, msgReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 
     @Override

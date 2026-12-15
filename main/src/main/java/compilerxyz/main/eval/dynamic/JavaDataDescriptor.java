@@ -70,6 +70,20 @@ public record JavaDataDescriptor(String value) {
         return isWide() ? 2 : 1;
     }
 
+    public String unboxMethodName() {
+        return switch (sortChar()) {
+            case 'Z' -> "booleanValue";
+            case 'B' -> "byteValue";
+            case 'C' -> "charValue";
+            case 'S' -> "shortValue";
+            case 'I' -> "intValue";
+            case 'J' -> "longValue";
+            case 'F' -> "floatValue";
+            case 'D' -> "doubleValue";
+            default -> throw new IllegalStateException("unboxMethodName: " + value + " is not a primitive descriptor");
+        };
+    }
+
     public boolean isReference() {
         return switch (sortChar()) {
             case 'L', '[' -> true;
@@ -187,7 +201,7 @@ public record JavaDataDescriptor(String value) {
         };
     }
 
-    int packedWidth() {
+    public int packedWidth() {
         return switch (sortChar()) {
             case 'D', 'J' -> 8;
             case 'F', 'I' -> 4;

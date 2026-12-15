@@ -1,26 +1,20 @@
 package compilerxyz.main.eval;
 
-import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
-import compilerxyz.main.eval.value.eresult.TypeEResultConst;
-import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.string.TypeStringConst;
 import compilerxyz.main.eval.value.unique.TypeUniqueConst;
+import compilerxyz.main.gen.AspectDiscard;
 import compilerxyz.main.gen.Binding;
-import compilerxyz.main.gen.GenAspectBoolConst;
-import compilerxyz.main.gen.GenAspectNumericConst;
+import compilerxyz.main.gen.GenAspectConstKey;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectRecord;
-import compilerxyz.main.gen.GenAspectStringConst;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.IOrderedMap;
-import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -30,78 +24,16 @@ public final class Eval {
 
     private Eval() {}
 
-    public static Result<ConstKey, String> extractConstKey(ExprContext xx, Value v) {
+    public static EResult<ConstKey> extractConstKey(ExprContext xx, QExprId loc, Value v) {
         var type = v.valueType();
-        var stringConst = GenAspectStringConst.getMaybe(xx, type);
-        if (stringConst.optIsSome()) {
-            return Result.ok(new ConstKey.Str(stringConst.optUnwrap().aspectStringConstGet(v)));
+        var constKey = GenAspectConstKey.getMaybe(xx, type);
+        if (constKey.optIsNone()) {
+            return EResult.err(
+                    loc,
+                    "a " + type.typeDesc()
+                            + " is not a key; keys are strings, integers, bools, uniques and records/tuples of keys");
         }
-        var numericConst = GenAspectNumericConst.getMaybe(xx, type);
-        if (numericConst.optIsSome()) {
-            var n = numericConst.optUnwrap().aspectNumericConstGet(v);
-            var integer = Numerics.constInteger(numericConst.optUnwrap().aspectNumericConstKind(), n);
-            if (integer.optIsNone()) {
-                return Result.err("the number " + n + " is not a key; numeric keys are integers");
-            }
-            return Result.ok(new ConstKey.Int(integer.optUnwrap()));
-        }
-        var boolConst = GenAspectBoolConst.getMaybe(xx, type);
-        if (boolConst.optIsSome()) {
-            return Result.ok(new ConstKey.Bool(boolConst.optUnwrap().aspectBoolConstGet(v)));
-        }
-        if (type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_CONSTKEY_CONST_IDENTITY)
-                .optIsSome()) {
-            return Result.ok(MustCast.mustCast(
-                    ConstKey.class, MustCast.mustCast(ValueObjectConst.class, v).data()));
-        }
-        if (type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)
-                .optIsSome()) {
-            return Result.ok(new ConstKey.Uniq(MustCast.mustCast(
-                    Unique.class, MustCast.mustCast(ValueObjectConst.class, v).data())));
-        }
-        if (AspectLookup.getMaybe(xx, type, GenTrivialIdentityAspects.RECORD_IDENTITY, Record.class)
-                .optIsSome()) {
-            var record = MustCast.mustCast(Record.class, v);
-            var entries = new TOrderedMap<ConstKey, ConstKey>();
-            var problems = new TList<String>();
-            for (var field : record.fields()) {
-                var fieldKey = field.getKey();
-                switch (field.getValue()) {
-                    case RecordField.Dynamic recordField ->
-                        problems.add("field " + fieldKey.constKeyToCanonical()
-                                + " of a record key has no compile-time value");
-                    case RecordField.EvalRes recordField -> {
-                        switch (recordField.result()) {
-                            case EResult.Failed<CodeValue> result ->
-                                problems.add("field " + fieldKey.constKeyToCanonical()
-                                        + " of a record key has no compile-time value");
-                            case EResult.Ok<CodeValue> result -> {
-                                var cv = result.value();
-                                if (cv.value().optIsNone()) {
-                                    problems.add("field " + fieldKey.constKeyToCanonical()
-                                            + " of a record key has no compile-time value");
-                                } else if (!cv.code().codeIsNone()) {
-                                    problems.add("field " + fieldKey.constKeyToCanonical()
-                                            + " of a record key runs code; key fields are constants");
-                                } else {
-                                    switch (extractConstKey(xx, cv.value().optUnwrap())) {
-                                        case Result.Ok<ConstKey, String> resultVariant ->
-                                            entries.put(fieldKey, resultVariant.value());
-                                        case Result.Err<ConstKey, String> resultVariant ->
-                                            problems.add("field " + fieldKey.constKeyToCanonical()
-                                                    + " of a record key: " + resultVariant.error());
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (!problems.isEmpty()) return Result.err(String.join("; ", problems));
-            return Result.ok(ConstKey.record(entries));
-        }
-        return Result.err("a " + type.typeDesc()
-                + " is not a key; keys are strings, integers, bools, uniques and records/tuples of keys");
+        return constKey.optUnwrap().aspectConstKeyGet(xx, loc, v);
     }
 
     public static Value constKeyValue(QExprId loc, ConstKey key) {
@@ -182,80 +114,36 @@ public final class Eval {
                 && recordOpt.optUnwrap().aspectRecordFieldTypes().isEmpty();
     }
 
-    public static boolean constKeyType(ExprContext xx, Type type) {
-        if (GenAspectStringConst.getMaybe(xx, type).optIsSome()) return true;
-        if (GenAspectNumericConst.getMaybe(xx, type).optIsSome()) return true;
-        if (GenAspectBoolConst.getMaybe(xx, type).optIsSome()) return true;
-        if (type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)
-                .optIsSome()) return true;
-        if (type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_CONSTKEY_CONST_IDENTITY)
-                .optIsSome()) return true;
-        var record = AspectLookup.getMaybe(xx, type, GenTrivialIdentityAspects.RECORD_IDENTITY, Record.class);
-        if (record.optIsNone()) return false;
-        for (var field : record.optUnwrap().fields()) {
-            switch (field.getValue()) {
-                case RecordField.Dynamic recordField -> {
-                    return false;
-                }
-                case RecordField.EvalRes recordField -> {
-                    switch (recordField.result()) {
-                        case EResult.Failed<CodeValue> result -> {
-                            return false;
-                        }
-                        case EResult.Ok<CodeValue> result -> {
-                            var cv = result.value();
-                            if (cv.value().optIsNone()) return false;
-                            if (!constKeyType(xx, cv.value().optUnwrap().valueType())) return false;
-                        }
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
     public static EResult<Code> codeConcat(ExprContext xx, QExprId loc, Code first, Code second) {
         if (first.codeIsNone()) return EResult.ok(second);
         if (second.codeIsNone()) return EResult.ok(first);
         return xx.target.targetSeq(loc, TList.of(first, second));
     }
 
-    public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return dropValueAt(xx, loc, cv, xx.scope.levelCount());
     }
 
-    public static EResult<Code> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
+    public static EResult<Opt<Code>> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
         return xx.target.targetDrop(dropContext(xx, dropLevel), loc, cv);
     }
 
-    public static boolean isEResult(ExprContext xx, Type type) {
-        return AspectLookup.getMaybe(
-                                xx,
-                                type,
-                                GenTrivialIdentityAspects.TYPE_E_RESULT_DYNAMIC_IDENTITY,
-                                TypeEResultDynamic.class)
-                        .optIsSome()
-                || AspectLookup.getMaybe(
-                                xx,
-                                type,
-                                GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY,
-                                TypeEResultConst.class)
-                        .optIsSome();
-    }
-
-    public static EResult<Code> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
-        switch (cv.value()) {
-            case Opt.Some<Value> opt -> {
-                if (isEResult(xx, opt.value().valueType())) {
-                    return EResult.err(loc, "An eresult is discarded: match it (ok, errs, mixed)");
+    public static EResult<Opt<Code>> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
+        if (cv.value().optIsSome()) {
+            switch (GenAspectDiscard.getMaybe(xx, cv.value().optUnwrap().valueType())) {
+                case Opt.Some<AspectDiscard> aspect -> {
+                    return switch (aspect.value().aspectDiscardDiscard(xx, loc, cv)) {
+                        case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+                        case EResult.Failed<Code> result -> result.failedReerr();
+                    };
                 }
+                case Opt.None<AspectDiscard> aspect -> {}
             }
-            case Opt.None<Value> opt -> {}
         }
         return dropValue(xx, loc, cv);
     }
 
-    public static EResult<Code> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
+    public static EResult<Opt<Code>> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
         return binding.bindingDrop(dropContext(xx, dropLevel), loc);
     }
 

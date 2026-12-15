@@ -1,8 +1,10 @@
 package compilerxyz.main.eval.value.argrecord;
 
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CompositeUnit;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.prelude.util.Opt;
@@ -26,9 +28,10 @@ record BindingSetterArgumentField(ConstKey key, BindingSetter parent) implements
     }
 
     @Override
-    public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+    public EResult<CompositeUnit> bindingSetterSet(
+            ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
         var recordOpt = record(xx, loc);
-        if (recordOpt.optIsNone()) return false;
+        if (recordOpt.optIsNone()) return EResult.err(loc, "set: the argument record is no longer in scope");
         var fields = recordOpt.optUnwrap().fields();
         var replaced = new TOrderedMap<ConstKey, ArgumentEntry>();
         for (var entry : fields.entrySet()) {

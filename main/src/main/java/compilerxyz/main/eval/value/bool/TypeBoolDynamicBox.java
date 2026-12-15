@@ -36,6 +36,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -44,6 +45,16 @@ import compilerxyz.prelude.util.TList;
 @BuiltinLight(uniqueId = 6104L)
 @BuiltinPath("types.bool_box")
 public record TypeBoolDynamicBox() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -146,7 +157,7 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                         JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Boolean.class)),
                         TList.of(JavaDataDescriptor.DESC_BOOL)),
                 raw);
-        return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), boxed, this));
     }
 
     @Override
@@ -166,7 +177,7 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 "booleanValue",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
                 b.reg(selfDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), raw, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), raw, new TypeBoolDynamic()));
     }
 
     @Override

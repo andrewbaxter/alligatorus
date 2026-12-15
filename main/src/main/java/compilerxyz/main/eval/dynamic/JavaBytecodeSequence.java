@@ -152,6 +152,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         private final int[] baseIndex;
         private final TList<Range> ranges;
         private final boolean[] live;
+        private final boolean[] fallInto;
         private final int[] liveCodeBefore;
         private final int indexedEnd;
 
@@ -166,6 +167,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 int[] baseIndex,
                 TList<Range> ranges,
                 boolean[] live,
+                boolean[] fallInto,
                 int[] liveCodeBefore,
                 int indexedEnd) {
             this.flat = flat;
@@ -178,6 +180,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             this.baseIndex = baseIndex;
             this.ranges = ranges;
             this.live = live;
+            this.fallInto = fallInto;
             this.liveCodeBefore = liveCodeBefore;
             this.indexedEnd = indexedEnd;
         }
@@ -204,6 +207,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
         private final IdentityHashMap<JumpKey, Integer> entries = new IdentityHashMap<>();
         private final IdentityHashMap<JumpKey, FrameSlot> excFields = new IdentityHashMap<>();
         private final TList<Integer> entryChunk = new TList<>();
+        private final boolean[] startEntered;
         private final Opt<FrameSlot> result;
         private int refCount;
         private int primCount;
@@ -214,7 +218,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             var flat = layout.flat;
             int n = flat.size();
             itemChunk = new int[n + 1];
+            startEntered = new boolean[starts.size()];
             for (int k = 0; k < starts.size(); k++) {
+                startEntered[k] = k == 0 || layout.fallInto[starts.get(k)];
                 int to = k + 1 < starts.size() ? starts.get(k + 1) : n;
                 for (int i = starts.get(k); i < to; i++) itemChunk[i] = k;
                 entryChunk.add(k);
@@ -244,13 +250,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                     int lo = Math.max(range.start(), starts.get(k));
                     int hi = Math.min(range.end(), k + 1 < starts.size() ? starts.get(k + 1) : n);
                     if (!layout.hasLiveCode(lo, hi)) continue;
-                    var key = range.item().handler();
-                    entry(layout, key);
-                    if (!excFields.containsKey(key)) {
-                        var params = mapGet(layout.landParams, key, "handler landing");
-                        excFields.put(
-                                key, frameSlot(params.size() == 1 ? params.get(0).desc : JvmConstants.DESC_OBJECT));
-                    }
+                    entry(layout, range.item().handler());
                 }
             }
             for (var e : layout.infos.entrySet()) {
@@ -286,6 +286,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             if (entries.containsKey(key)) return;
             entries.put(key, entryChunk.size());
             entryChunk.add(itemChunk[mapGet(layout.landIndex, key, "landing")]);
+            if (layout.handlerKeys.containsKey(key)) {
+                excFields.put(key, frameSlot(exceptionDesc(mapGet(layout.landParams, key, "handler landing"))));
+            }
         }
 
         private FrameSlot slot(BindingId key, JavaDataDescriptor desc) {
@@ -1092,6 +1095,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             }
         }
         var live = new boolean[flat.size()];
+        var fallInto = new boolean[flat.size()];
         var liveCodeBefore = new int[flat.size() + 1];
         {
             var liveLands = new IdentityHashMap<JumpKey, Boolean>();
@@ -1101,6 +1105,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 boolean fall = true;
                 for (int i = 0; i < flat.size(); i++) {
                     var item = flat.get(i);
+                    fallInto[i] = fall;
                     switch (item) {
                         case Item.Land l -> fall = fall || liveLands.containsKey(l.n().jumpKey);
                         default -> {}
@@ -1170,6 +1175,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                 baseIndex,
                 ranges,
                 live,
+                fallInto,
                 liveCodeBefore,
                 indexedEnd);
     }
@@ -1225,7 +1231,8 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             for (var e : plan.entries.entrySet()) {
                 if (plan.itemChunk[mapGet(landIndex, e.getKey(), "landing")] == chunk) local.add(e.getKey());
             }
-            if (!local.isEmpty()) {
+            boolean entered = plan.startEntered[chunk];
+            if (!local.isEmpty() || !entered) {
                 local.sort(
                         (x, y) -> Integer.compare(mapGet(plan.entries, x, "entry"), mapGet(plan.entries, y, "entry")));
                 var keys = new int[local.size()];
@@ -1242,8 +1249,9 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         targets[i] = labels.computeIfAbsent(key, k -> new Label());
                     }
                 }
+                var startEntry = entered ? startLabel : new Label();
                 node.visitVarInsn(ILOAD, 0);
-                node.visitLookupSwitchInsn(startLabel, keys, targets);
+                node.visitLookupSwitchInsn(startEntry, keys, targets);
                 for (var key : local) {
                     var stub = stubs.get(key);
                     if (stub == null) continue;
@@ -1254,10 +1262,19 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                             exceptionDesc(mapGet(landParams, key, "handler landing")));
                     node.visitJumpInsn(GOTO, handlerLabels.computeIfAbsent(key, k -> new Label()));
                 }
+                if (!entered) {
+                    node.visitLabel(startEntry);
+                    node.visitTypeInsn(NEW, "java/lang/IllegalStateException");
+                    node.visitInsn(DUP);
+                    node.visitLdcInsn("chunk entered at its start, which nothing falls into");
+                    node.visitMethodInsn(
+                            INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "(Ljava/lang/String;)V", false);
+                    node.visitInsn(ATHROW);
+                }
             }
             node.visitLabel(startLabel);
         }
-        boolean reachable = true;
+        boolean reachable = part.optIsNone() || part.optUnwrap().plan().startEntered[chunk];
         for (int i = from; i < to; i++) {
             itemInsnIndex[i - from] = node.instructions.size();
             if (part.optIsSome()
@@ -1414,17 +1431,20 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                         throw new IllegalStateException(
                                 "jump argument count does not match the landing parameters\n" + listing(flat, i));
                     }
+                    boolean leaves = part.optIsSome()
+                            && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk;
                     for (int k = params.size() - 1; k >= 0; k--) {
                         var p = params.get(k);
-                        var field = regField(part, p);
+                        var field = leaves && handlerKeys.containsKey(key)
+                                ? Opt.some(mapGet(part.optUnwrap().plan().excFields, key, "exception field"))
+                                : regField(part, p);
                         if (field.optIsSome()) {
                             frameStoreInto(node, field.optUnwrap(), p.desc);
                         } else {
                             node.instructions.add(new VarInsnNode(p.desc.storeOpcode(), paramSlot.apply(p)));
                         }
                     }
-                    if (part.optIsSome()
-                            && part.optUnwrap().plan().itemChunk[mapGet(landIndex, key, "landing")] != chunk) {
+                    if (leaves) {
                         node.instructions.add(intConst(mapGet(part.optUnwrap().plan().entries, key, "entry")));
                         node.instructions.add(new InsnNode(IRETURN));
                     } else {

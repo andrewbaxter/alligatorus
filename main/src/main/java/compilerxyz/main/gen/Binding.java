@@ -10,6 +10,7 @@ import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinFull(uniqueId = 2005L, scopeId = 3005)
@@ -17,9 +18,9 @@ import compilerxyz.prelude.util.TList;
 public interface Binding {
     EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code);
 
-    EResult<Code> bindingDrop(ExprContext xx, QExprId loc);
+    EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc);
 
-    static EResult<Code> bindingDrop(ExprContext xx, QExprId loc, Binding self) {
+    static EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc, Binding self) {
         var erb = new Erb(loc);
         var useCvOpt = erb.mustEr(self.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc)));
         if (useCvOpt.optIsNone()) return erb.failed();
@@ -27,8 +28,12 @@ public interface Binding {
         var dropOpt = erb.mustEr(Eval.dropValue(xx, loc, useCv));
         if (dropOpt.optIsNone()) return erb.failed();
         var drop = dropOpt.optUnwrap();
-        if (drop.codeIsNone()) return EResult.ok(drop);
-        return Eval.codeConcat(xx, loc, useCv.code(), drop);
+        if (drop.optIsNone()) return EResult.ok(Opt.none());
+        if (drop.optUnwrap().codeIsNone()) return EResult.ok(Opt.some(Code.none(loc)));
+        return switch (Eval.codeConcat(xx, loc, useCv.code(), drop.optUnwrap())) {
+            case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+            case EResult.Failed<Code> result -> result.failedReerr();
+        };
     }
 
     Binding bindingFork();
