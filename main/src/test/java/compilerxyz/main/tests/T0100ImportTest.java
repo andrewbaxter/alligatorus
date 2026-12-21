@@ -161,7 +161,8 @@ public final class T0100ImportTest {
                                                         "loc",
                                                         "value",
                                                         "key"))))))))));
-        var toStringDecl = mb.call(mb.field(mb.scopeUse("ndr"), mb.str("func")), mb.str("to_string"));
+        var toStringName = mb.str("to_string");
+        var toStringDecl = mb.call(mb.field(mb.scopeUse("ndr"), mb.str("func")), toStringName);
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "other",
@@ -211,7 +212,7 @@ public final class T0100ImportTest {
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
         assertEquals(1, ok.logs().size());
         assertEquals("HELLO", ok.logs().get(0).message());
-        assertEquals(4, gxa.artifacts().data.size());
+        assertEquals(5, gxa.artifacts().data.size());
         var emptyArt = Helpers.artifactByTag(gxa.artifacts(), "record");
         assertEquals(
                 new ArtifactBodyExporter.Body(new ArtifactBody(jsonStr("record"), new ArtifactBodyExporter.Root())),
@@ -228,6 +229,7 @@ public final class T0100ImportTest {
                         jsonField("def_set_id", defSetIdJson()),
                         jsonField("name", jsonObj(jsonField("some", jsonStr("upper")))),
                         jsonField("identity", jsonObj(jsonField("source", creationJson(528)))),
+                        jsonField("metadata", artifactRef(3)),
                         jsonField("underlying_type", typeArtifact("string_dynamic")),
                         jsonField(
                                 "methods",
@@ -239,7 +241,10 @@ public final class T0100ImportTest {
                                         jsonField("exception_type", jsonObj(jsonField("none", new JsonValueNull()))),
                                         jsonField("jvm_method_name", jsonStr("_0")),
                                         jsonField("captured_externals", jsonArr()),
-                                        jsonField("declaration", declarationJson(toStringDecl))))),
+                                        jsonField("declaration", declarationJson(toStringDecl)),
+                                        jsonField(
+                                                "key_literal",
+                                                jsonObj(jsonField("some", declarationJson(toStringName))))))),
                         jsonField(
                                 "interface_impls",
                                 jsonArr(
@@ -318,6 +323,20 @@ public final class T0100ImportTest {
                                                 jsonField("locs", jsonStr("LOCS")),
                                                 jsonField("companions", jsonArr())))))),
                 Helpers.jsonRedacted(objArt.data()));
+        var metadataArt = Helpers.artifactByTag(gxa.artifacts(), "type_metadata");
+        assertJsonEquals(
+                jsonObj(
+                        jsonField("display", jsonStr("object(upper)")),
+                        jsonField(
+                                "fields",
+                                jsonArr(jsonObj(
+                                        jsonField("key", jsonObj(jsonField("str", jsonStr("to_string")))),
+                                        jsonField("display", jsonStr("func(record()) -> dynamic string")),
+                                        jsonField("metadata", jsonObj(jsonField("none", new JsonValueNull()))),
+                                        jsonField(
+                                                "definition",
+                                                jsonObj(jsonField("some", declarationJson(toStringName)))))))),
+                metadataArt.data());
         var defSetArt = Helpers.artifactByTag(gxa.artifacts(), "definition_set");
         assertEquals(
                 new ArtifactBodyExporter.Body(

@@ -46,6 +46,8 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record ImportOverride(Expr body) implements Variant {}
 
+    public record RegisterMetadataSupplementer(Expr body) implements Variant {}
+
     public record Labeled(String label, Expr inner, boolean returnStop) implements Variant {}
 
     public record Lowered(LoweredValue value) implements Variant {}

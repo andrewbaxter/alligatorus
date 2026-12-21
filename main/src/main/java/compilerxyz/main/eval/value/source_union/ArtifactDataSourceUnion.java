@@ -12,6 +12,7 @@ public record ArtifactDataSourceUnion(
         Artifact defSet,
         DefSetId defSetId,
         Unique identity,
+        Artifact metadata,
         TList<ArtifactDataSourceUnionVariant> variants,
         String baseBinaryName,
         Opt<ArtifactJavaClassCompiled> compiledBase,

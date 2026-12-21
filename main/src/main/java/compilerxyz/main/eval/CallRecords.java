@@ -11,6 +11,10 @@ public final class CallRecords {
         return new StatementSite(loc.source(), loc.expr().optUnwrap());
     }
 
+    public static BindSite bindSiteOf(QExprId loc) {
+        return new BindSite(loc.source(), loc.expr().optUnwrap());
+    }
+
     public static EvalContext bodyContext(ExprContext xx, BodyDeclaration declaration) {
         xx.vx.ix.bodyNote(declaration);
         return new EvalContext(xx.vx.ix, declaration.bodyDeclarationCaller());

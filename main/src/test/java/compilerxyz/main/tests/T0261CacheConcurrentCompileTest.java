@@ -112,7 +112,8 @@ public final class T0261CacheConcurrentCompileTest {
                         cir.fetches(),
                         cir.localData(),
                         cir.binds(),
-                        cir.sites());
+                        cir.sites(),
+                        cir.trace());
             });
             defsStoredBySecond = storedBySecond.get(0);
             defsUsedByFirst = artifactText(usedByFirst);

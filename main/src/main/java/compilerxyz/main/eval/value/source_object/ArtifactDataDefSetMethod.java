@@ -14,4 +14,5 @@ public record ArtifactDataDefSetMethod(
         Opt<Artifact> exceptionType,
         String jvmMethodName,
         TList<ArtifactExternal> capturedExternals,
-        ArtifactExpr.ArtifactQExprId declaration) {}
+        ArtifactExpr.ArtifactQExprId declaration,
+        Opt<ArtifactExpr.ArtifactQExprId> keyLiteral) {}

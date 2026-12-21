@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.safejson.SafeJsonSerializable;
+import compilerxyz.prelude.util.Opt;
 
 public sealed interface ArtifactExternal extends SafeJsonSerializable {
     record StageLift(Artifact sourceTypeArtifact) implements ArtifactExternal {}
@@ -19,4 +20,6 @@ public sealed interface ArtifactExternal extends SafeJsonSerializable {
     record UniqueRef(Unique unique) implements ArtifactExternal {}
 
     record Loc(ArtifactExpr.ArtifactQExprId loc) implements ArtifactExternal {}
+
+    record Origin(Opt<ArtifactExpr.ArtifactQExprId> origin) implements ArtifactExternal {}
 }

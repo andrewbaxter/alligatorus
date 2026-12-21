@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.eval.builtin.DirHandle;
@@ -344,6 +345,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return QExprId.DELEGATE;
+        }
+    },
+    TYPE_METADATA("type_metadata") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeMetadata.DELEGATE;
         }
     },
     EXPR_ERR("expr_err") {

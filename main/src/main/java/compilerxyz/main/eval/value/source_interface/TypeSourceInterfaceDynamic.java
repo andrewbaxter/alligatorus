@@ -35,6 +35,7 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
+import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
@@ -99,6 +100,9 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceInterfaceDynamic(this));
         }
+        if (key.equals(GenAspectEnumerate.AspectId)) {
+            return Opt.some(new AspectEnumerateSourceInterfaceDynamic(cell));
+        }
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeSourceInterfaceDynamic.INSTANCE);
         }
@@ -158,11 +162,13 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                     var mArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeInterfaceMethodDynamic(cell, m)));
                     if (mArt.optIsSome()) methodsOut.add(mArt.optUnwrap());
                 }
+                var metadataArt = erb.mustEr(cell.metadataOf().typeMetadataExport(xx, loc));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterface.User(
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         cell.identity,
+                        metadataArt.optUnwrap(),
                         frozen.description,
                         frozen.isAspect,
                         frozen.aspectId,
@@ -215,6 +221,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                                         new InterfaceCell.State.Building(building));
                                 cell.compiledBytecode = user.compiledBytecode();
                                 cell.artifactIdCell.set(idValue);
+                                cell.metadataImport(user.metadata());
                                 var imported = new TypeSourceInterfaceDynamic(cell);
                                 var deps = new TList<Artifact>();
                                 deps.add(user.defSet());

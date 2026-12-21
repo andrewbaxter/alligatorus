@@ -1,6 +1,7 @@
 package compilerxyz.main.eval.value.source_interface;
 
 import compilerxyz.main.artifact.Artifact;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Unique;
@@ -17,6 +18,7 @@ public sealed interface ArtifactDataDefSetInterfaceMethod extends SafeJsonSerial
             Artifact argType,
             Opt<Artifact> retType,
             Opt<Artifact> exceptionType,
-            StatementSite site)
+            StatementSite site,
+            Opt<ArtifactExpr.ArtifactQExprId> keyLiteral)
             implements ArtifactDataDefSetInterfaceMethod {}
 }

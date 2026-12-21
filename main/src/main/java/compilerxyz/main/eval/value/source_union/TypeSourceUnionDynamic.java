@@ -9,6 +9,7 @@ import compilerxyz.main.artifact.ArtifactSupport.ArtifactIdHolder;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
@@ -18,6 +19,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -40,6 +42,7 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
+import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
@@ -73,6 +76,28 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     public final TList<Integer> active;
     public final ArtifactIdHolder artifactIdCell;
     public final SourceUnionCompiled compiled;
+    private Opt<TypeMetadata> metadata = Opt.none();
+
+    public TypeMetadata metadataOf() {
+        if (metadata.optIsNone()) {
+            var fields = new TList<TypeMetadata.Field>(active.size());
+            for (var index : active) {
+                var variant = variants.get(index);
+                fields.add(new TypeMetadata.Field(
+                        variant.tag, variant.type.typeDesc(), Opt.some(variant.type), variant.keyLiteral));
+            }
+            metadata = Opt.some(TypeMetadata.of(typeDesc(), fields));
+        }
+        return metadata.optUnwrap();
+    }
+
+    public void metadataDrop() {
+        metadata = Opt.none();
+    }
+
+    public void metadataImport(Artifact artifact) {
+        metadata = Opt.some(TypeMetadata.imported(artifact));
+    }
 
     public TypeSourceUnionDynamic(DefinitionSet set, Unique identity, String baseBinaryName) {
         this.set = set;
@@ -189,6 +214,9 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(new AspectUnionSourceUnionDynamic(this));
         }
+        if (key.equals(GenAspectEnumerate.AspectId)) {
+            return Opt.some(new AspectEnumerateSourceUnionDynamic(this));
+        }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(new AspectSetSourceUnionDynamic(this));
         }
@@ -290,14 +318,19 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                 for (var v : tu.variants) {
                     var tArt = erb.mustEr(Exporters.exportType(xx, loc, v.type));
                     if (tArt.optIsSome()) {
-                        variantsOut.add(new ArtifactDataSourceUnionVariant(v.tag, tArt.optUnwrap()));
+                        variantsOut.add(new ArtifactDataSourceUnionVariant(
+                                v.tag,
+                                tArt.optUnwrap(),
+                                v.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId)));
                     }
                 }
+                var metadataArt = erb.mustEr(tu.metadataOf().typeMetadataExport(xx, loc));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataSourceUnion(
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         tu.identity,
+                        metadataArt.optUnwrap(),
                         variantsOut,
                         tu.baseBinaryName,
                         tu.compiled.base.optMap(ArtifactJavaClassCompiled::fromCompiled),
@@ -337,9 +370,13 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                                 body.compiledVariants().optMap(ArtifactJavaClassCompiled::toCompiledList);
                         tu.compiled.constructor =
                                 body.compiledConstructor().optMap(ArtifactJavaClassCompiled::toCompiled);
+                        tu.metadataImport(body.metadata());
                         for (var v : body.variants()) {
                             tu.active.add(tu.variants.size());
-                            tu.variants.add(new SourceUnionVariant(v.tag(), GenType.dynamicType()));
+                            tu.variants.add(new SourceUnionVariant(
+                                    v.tag(),
+                                    GenType.dynamicType(),
+                                    v.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId)));
                         }
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());
@@ -368,7 +405,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                                                 "TypeSourceUnionDynamic::finalizer variant type: "
                                                         + result.failedErrors());
                                 };
-                                tu.variants.set(i, new SourceUnionVariant(v.tag, tVal));
+                                tu.variants.set(i, new SourceUnionVariant(v.tag, tVal, v.keyLiteral));
                             }
                             return tu;
                         };

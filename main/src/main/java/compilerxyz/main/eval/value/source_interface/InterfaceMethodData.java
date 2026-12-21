@@ -4,6 +4,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.CallTarget;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -26,6 +27,7 @@ public final class InterfaceMethodData implements CallTarget {
     public final String jvmName;
     public final JavaMethodDescriptor jvmDescriptor;
     public final Opt<StatementSite> site;
+    public final Opt<QExprId> keyLiteral;
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
 
     public InterfaceMethodData(
@@ -35,7 +37,8 @@ public final class InterfaceMethodData implements CallTarget {
             Opt<Type> exceptionType,
             String jvmName,
             JavaMethodDescriptor jvmDescriptor,
-            Opt<StatementSite> site) {
+            Opt<StatementSite> site,
+            Opt<QExprId> keyLiteral) {
         this.key = key;
         this.argType = argType;
         this.retType = retType;
@@ -43,6 +46,7 @@ public final class InterfaceMethodData implements CallTarget {
         this.jvmName = jvmName;
         this.jvmDescriptor = jvmDescriptor;
         this.site = site;
+        this.keyLiteral = keyLiteral;
     }
 
     @Override

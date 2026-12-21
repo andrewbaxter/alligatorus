@@ -132,8 +132,15 @@ public final class JavaAspectExtractor {
             var needsEvalContext = injectsEvalContext(m, params, simpleName + "." + m.getNameAsString());
             var needsCallSite =
                     injectsCallSite(m, params, needsEvalContext ? 1 : 0, simpleName + "." + m.getNameAsString());
+            var needsKeyOrigin = injectsKeyOrigin(
+                    m,
+                    params,
+                    (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0),
+                    simpleName + "." + m.getNameAsString());
             var methodParams = new TList<Param>();
-            for (int i = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0); i < params.size(); i++) {
+            for (int i = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0) + (needsKeyOrigin ? 1 : 0);
+                    i < params.size();
+                    i++) {
                 var p = params.get(i);
                 var langName = NameDerivation.snakeCase(p.getNameAsString());
                 requireNotSelf(langName, simpleName + "." + m.getNameAsString());
@@ -147,6 +154,7 @@ public final class JavaAspectExtractor {
                     true,
                     needsEvalContext,
                     needsCallSite,
+                    needsKeyOrigin,
                     throwsCompileErrors(m)));
         }
         {
@@ -225,8 +233,15 @@ public final class JavaAspectExtractor {
             var needsEvalContext = injectsEvalContext(m, params, simpleName + "." + m.getNameAsString());
             var needsCallSite =
                     injectsCallSite(m, params, needsEvalContext ? 1 : 0, simpleName + "." + m.getNameAsString());
+            var needsKeyOrigin = injectsKeyOrigin(
+                    m,
+                    params,
+                    (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0),
+                    simpleName + "." + m.getNameAsString());
             var methodParams = new TList<Param>();
-            for (int i = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0); i < params.size(); i++) {
+            for (int i = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0) + (needsKeyOrigin ? 1 : 0);
+                    i < params.size();
+                    i++) {
                 var p = params.get(i);
                 var langName = NameDerivation.snakeCase(p.getNameAsString());
                 requireNotSelf(langName, simpleName + "." + m.getNameAsString());
@@ -240,6 +255,7 @@ public final class JavaAspectExtractor {
                     true,
                     needsEvalContext,
                     needsCallSite,
+                    needsKeyOrigin,
                     throwsCompileErrors(m)));
         }
         return Opt.some(new BuiltinInterfacesGen.BuiltinSpec(
@@ -301,6 +317,22 @@ public final class JavaAspectExtractor {
         if (params.size() <= index || !params.get(index).getType().asString().endsWith("QExprId")) {
             throw new IllegalStateException("@BuiltinCallSite on " + where
                     + " requires a QExprId parameter after the injected EvalContext (if any)");
+        }
+        return true;
+    }
+
+    public static boolean injectsKeyOrigin(NodeWithAnnotations<?> m, List<Parameter> params, int index, String where) {
+        boolean annotated = m.getAnnotationByName("BuiltinKeyOrigin").isPresent()
+                || m.getAnnotationByName("compilerxyz.prelude.annotations.BuiltinKeyOrigin")
+                        .isPresent();
+        if (!annotated) return false;
+        if (params.size() <= index || !params.get(index).getType().asString().startsWith("Opt<")) {
+            throw new IllegalStateException("@BuiltinKeyOrigin on " + where
+                    + " requires an Opt<QExprId> parameter after the injected EvalContext and QExprId (if any)");
+        }
+        if (params.size() <= index + 1) {
+            throw new IllegalStateException(
+                    "@BuiltinKeyOrigin on " + where + " requires a key parameter after the injected origin");
         }
         return true;
     }

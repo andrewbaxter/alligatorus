@@ -17,11 +17,15 @@ import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.LogEntry;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.StatementSite;
+import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
+import compilerxyz.main.gen.codec.TraceEntryCodec;
+import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.Sources.SourceData;
 import compilerxyz.main.langhelp.Sources.SourceResolved;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueNumberInt;
@@ -286,6 +290,7 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             st.executeUpdate("DROP TABLE IF EXISTS local_sources");
             st.executeUpdate("DROP TABLE IF EXISTS compile_config_sources");
             st.executeUpdate("DROP TABLE IF EXISTS compile_binds");
+            st.executeUpdate("DROP TABLE IF EXISTS compile_traces");
             st.executeUpdate("DROP TABLE IF EXISTS compile_fetches");
             st.executeUpdate("DROP TABLE IF EXISTS runs");
             st.executeUpdate("DROP TABLE IF EXISTS run_compiles");
@@ -347,6 +352,9 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_config_sources_by_config"
                         + " ON compile_config_sources (compile_config)");
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_data_by_path ON compile_data (path)");
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_traces ("
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, body TEXT NOT NULL,"
+                        + " PRIMARY KEY (compile_config, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_deps ("
                         + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL,"
                         + " dep_compile_config INTEGER NOT NULL, dep_source INTEGER NOT NULL,"
@@ -870,6 +878,28 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 return new CompileConfigId(id);
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.compileConfigsIntern", e);
+            }
+        }
+    }
+
+    public Opt<TList<TraceEntry>> compilesTraceGet(CompileId id) {
+        synchronized (dbLock) {
+            try (var ps =
+                    conn.prepareStatement("SELECT body FROM compile_traces WHERE compile_config = ? AND source = ?")) {
+                ps.setLong(1, id.compileConfig().value());
+                ps.setLong(2, id.source().value());
+                try (var rs = ps.executeQuery()) {
+                    if (!rs.next()) return Opt.none();
+                    var out = new TList<TraceEntry>();
+                    for (var element : ((JsonValueArray) parseJson(rs.getString(1))).elements()) {
+                        out.add(TraceEntryCodec.fromValue(element));
+                    }
+                    return Opt.some(out);
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.compilesTraceGet", e);
+            } catch (Json.DeserializationException e) {
+                throw new CacheDamaged("compile trace: " + e.getMessage());
             }
         }
     }
@@ -1502,6 +1532,7 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             "compile_deps",
             "compile_data",
             "compile_binds",
+            "compile_traces",
             "compile_fetches",
             "compile_config_sources");
 
@@ -1880,8 +1911,9 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                                 }
                             }
                         }
-                        for (var table :
-                                new String[] {"compile_deps", "compile_data", "compile_binds", "compile_fetches"}) {
+                        for (var table : new String[] {
+                            "compile_deps", "compile_data", "compile_binds", "compile_traces", "compile_fetches"
+                        }) {
                             try (var ps = conn.prepareStatement(
                                     "DELETE FROM " + table + " WHERE compile_config = ? AND source = ?")) {
                                 ps.setLong(1, id.compileConfig().value());
@@ -1932,6 +1964,15 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                                 ps.addBatch();
                             }
                             ps.executeBatch();
+                        }
+                        try (var ps = conn.prepareStatement(
+                                "INSERT INTO compile_traces (compile_config, source, body) VALUES (?, ?, ?)")) {
+                            var entries = new TList<JsonValue>();
+                            for (var entry : product.trace()) entries.add(TraceEntryCodec.toValue(entry));
+                            ps.setLong(1, id.compileConfig().value());
+                            ps.setLong(2, id.source().value());
+                            ps.setString(3, JsonValues.serialize(new JsonValueArray(entries)));
+                            ps.executeUpdate();
                         }
                         try (var ps = conn.prepareStatement(
                                 "INSERT INTO compile_binds (compile_config, source, binds, statements, functions, bodies,"

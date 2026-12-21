@@ -122,6 +122,10 @@ public final class BuiltinPathScanner {
                 }
                 var needsCallSite = JavaAspectExtractor.injectsCallSite(m, params, firstArgIndex, mpath);
                 if (needsCallSite) firstArgIndex++;
+                if (m.getAnnotationByName("BuiltinKeyOrigin").isPresent()) {
+                    throw new IllegalStateException("@BuiltinKeyOrigin on " + mpath
+                            + " is only supported on builtin object methods, not on path functions");
+                }
                 for (int i = firstArgIndex; i < params.size(); i++) {
                     var p = params.get(i);
                     String s = p.getNameAsString();

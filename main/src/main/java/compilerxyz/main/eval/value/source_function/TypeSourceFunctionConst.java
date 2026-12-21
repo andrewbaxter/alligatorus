@@ -199,6 +199,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                 case ArtifactExternal.Graft artifactExternal -> deps.add(artifactExternal.artifact());
                                 case ArtifactExternal.UniqueRef artifactExternal -> {}
                                 case ArtifactExternal.Loc artifactExternal -> {}
+                                case ArtifactExternal.Origin artifactExternal -> {}
                             }
                         }
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {

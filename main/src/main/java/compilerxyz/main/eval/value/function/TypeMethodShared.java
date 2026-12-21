@@ -19,6 +19,7 @@ import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -39,7 +40,8 @@ public final class TypeMethodShared {
             JavaMethodDescriptor descriptor,
             boolean isInterface,
             boolean needsEvalContext,
-            boolean needsCallSite) {
+            boolean needsCallSite,
+            boolean needsKeyOrigin) {
         var erb = new Erb(loc);
         var receiverDynOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
         Opt<DynUtil.Positional> positionalOpt;
@@ -62,12 +64,19 @@ public final class TypeMethodShared {
             regs.add(b.external(EvalContext.ExternalEntry.of(
                     xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)))));
         }
+        if (needsKeyOrigin) {
+            regs.add(b.external(EvalContext.ExternalEntry.of(
+                    xx,
+                    new BindingId(),
+                    GenOptions.optionDynamic(xx, GenQExprId.dynamicType()),
+                    new External(new ExternalHost.Origin(DynUtil.keyOrigin(xx, argType, argument))))));
+        }
         var positional = positionalOpt.optUnwrap();
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var args = positional.args();
         var paramDescs = descriptor.argumentDescriptors();
-        var paramOffset = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0);
+        var paramOffset = (needsEvalContext ? 1 : 0) + (needsCallSite ? 1 : 0) + (needsKeyOrigin ? 1 : 0);
         for (int i = 0; i < args.size(); i++) {
             var reg = b.reg(args.get(i));
             var pi = i + paramOffset;

@@ -16,6 +16,7 @@ import compilerxyz.main.eval.value.source_interface.TypeSourceInterfaceDynamic;
 import compilerxyz.prelude.annotations.BuiltinCallSite;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinKeyOrigin;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinFull(uniqueId = 6346L)
@@ -43,11 +44,20 @@ public final class SourceInterfaceResult {
             building.aspectId = Opt.some(DynRuntime.freshUnique(vx, site));
         }
         building.description = description;
+        this.type.cell().interfaceCellMetadataDrop();
     }
 
     @BuiltinEvalContext
     @BuiltinCallSite
-    public void func(EvalContext vx, QExprId site, ConstKey name, Type arg, Opt<Type> ret, Opt<Type> exceptionType) {
+    @BuiltinKeyOrigin
+    public void func(
+            EvalContext vx,
+            QExprId site,
+            Opt<QExprId> keyOrigin,
+            ConstKey name,
+            Type arg,
+            Opt<Type> ret,
+            Opt<Type> exceptionType) {
         this.set.requireOpen("add the method " + name.constKeyToCanonical() + " to an interface");
         var building = this.type.cell().building();
         if (building.implemented) {
@@ -72,7 +82,10 @@ public final class SourceInterfaceResult {
                 ret,
                 exceptionType,
                 InterfaceMethodData.deriveDescriptor(builderXx, arg, ret),
-                CallRecords.siteOf(site)));
+                CallRecords.siteOf(site),
+                keyOrigin));
+        this.type.cell().interfaceCellMetadataDrop();
+        vx.ix.trace.fieldDef(site, this.type.cell().identity, name, keyOrigin);
     }
 
     public Unique aspectId() {

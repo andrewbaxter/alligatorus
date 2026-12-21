@@ -205,6 +205,13 @@ public final class ExprArtifacts {
                     case EResult.Failed<Expr> result -> result.failedReerr();
                 };
             }
+            case ArtifactExpr.Variant.RegisterMetadataSupplementer variant -> {
+                return switch (exprFromArtifact(xx, variant.body())) {
+                    case EResult.Ok<Expr> result ->
+                        EResult.ok(new Expr(loc, new Expr.RegisterMetadataSupplementer(result.value())));
+                    case EResult.Failed<Expr> result -> result.failedReerr();
+                };
+            }
             case ArtifactExpr.Variant.Try variant -> {
                 var erb = new Erb(loc);
                 var body = erb.mustEr(exprFromArtifact(xx, variant.body()));
@@ -456,6 +463,14 @@ public final class ExprArtifacts {
                 return switch (exprToArtifact(xx, variant.body())) {
                     case EResult.Ok<ArtifactExpr> result ->
                         EResult.ok(new ArtifactExpr(loc, new ArtifactExpr.Variant.ImportOverride(result.value())));
+                    case EResult.Failed<ArtifactExpr> result -> result.failedReerr();
+                };
+            }
+            case Expr.RegisterMetadataSupplementer variant -> {
+                return switch (exprToArtifact(xx, variant.body())) {
+                    case EResult.Ok<ArtifactExpr> result ->
+                        EResult.ok(new ArtifactExpr(
+                                loc, new ArtifactExpr.Variant.RegisterMetadataSupplementer(result.value())));
                     case EResult.Failed<ArtifactExpr> result -> result.failedReerr();
                 };
             }

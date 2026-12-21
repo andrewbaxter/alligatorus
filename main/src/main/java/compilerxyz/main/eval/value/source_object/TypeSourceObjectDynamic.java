@@ -20,6 +20,7 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -51,6 +52,7 @@ import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
+import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
@@ -88,6 +90,26 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
 
     public final TList<SourceDataMethodData> methods;
     public final TList<SourceObjectInterfaceImplData> interfaceImpls;
+    private Opt<TypeMetadata> metadata = Opt.none();
+
+    public TypeMetadata metadataOf() {
+        if (metadata.optIsNone()) {
+            var fields = new TList<TypeMetadata.Field>(methods.size());
+            for (var method : methods) {
+                fields.add(new TypeMetadata.Field(method.key, method.display(), Opt.none(), method.keyLiteral));
+            }
+            metadata = Opt.some(TypeMetadata.of(typeDesc(), fields));
+        }
+        return metadata.optUnwrap();
+    }
+
+    public void metadataDrop() {
+        metadata = Opt.none();
+    }
+
+    public void metadataImport(Artifact artifact) {
+        metadata = Opt.some(TypeMetadata.imported(artifact));
+    }
 
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
     public final ArtifactSupport.ArtifactIdHolder newArtifactIdCell = new ArtifactSupport.ArtifactIdHolder();
@@ -196,6 +218,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicSourceObjectDynamic(this));
+        }
+        if (key.equals(GenAspectEnumerate.AspectId)) {
+            return Opt.some(new AspectEnumerateSourceObjectDynamic(this));
         }
         if (key.equals(GenAspectElementUseDynamic.AspectId)) {
             return Opt.some(new AspectElementUseDynamicDefault(this));
@@ -427,7 +452,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                             excArt,
                             m.jvmMethodName,
                             ext.optUnwrap(),
-                            ArtifactExpr.ArtifactQExprId.fromQExprId(m.declaration)));
+                            ArtifactExpr.ArtifactQExprId.fromQExprId(m.declaration),
+                            m.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId)));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
@@ -453,12 +479,14 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                             methodImpls,
                             ArtifactExpr.ArtifactQExprId.fromQExprId(impl.declaration)));
                 }
+                var metadataArt = erb.mustEr(dt.metadataOf().typeMetadataExport(xx, loc));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetObject(
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         dt.name,
                         dt.identity,
+                        metadataArt.optUnwrap(),
                         underlyingArt.optUnwrap(),
                         methods,
                         ifaceImpls,
@@ -499,9 +527,13 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         dt.compiledClass = body.compiledClass().optMap(ArtifactJavaClassCompiled::toCompiled);
                         dt.compiledExporterClass =
                                 body.compiledExporterClass().optMap(ArtifactJavaClassCompiled::toCompiled);
+                        dt.metadataImport(body.metadata());
                         for (var m : body.methods()) {
                             var md = new SourceDataMethodData(
-                                    m.key(), m.jvmMethodName(), m.declaration().toQExprId());
+                                    m.key(),
+                                    m.jvmMethodName(),
+                                    m.declaration().toQExprId(),
+                                    m.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId));
                             dt.methods.add(md);
                         }
 
@@ -531,6 +563,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                         deps.add(artifactExternal.artifact());
                                     case ArtifactExternal.UniqueRef artifactExternal -> {}
                                     case ArtifactExternal.Loc artifactExternal -> {}
+                                    case ArtifactExternal.Origin artifactExternal -> {}
                                 }
                             }
                         }
@@ -556,6 +589,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                             deps.add(artifactExternal.artifact());
                                         case ArtifactExternal.UniqueRef artifactExternal -> {}
                                         case ArtifactExternal.Loc artifactExternal -> {}
+                                        case ArtifactExternal.Origin artifactExternal -> {}
                                     }
                                 }
                             }

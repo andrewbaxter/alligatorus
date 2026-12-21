@@ -7,5 +7,5 @@ import compilerxyz.main.safejson.SafeJsonSerializable;
 import compilerxyz.prelude.util.TOrderedMap;
 
 public record ArtifactDataSourceRecord(
-        Artifact defSet, Unique identity, String name, TOrderedMap<ConstKey, Artifact> fields)
+        Artifact defSet, Unique identity, Artifact metadata, String name, TOrderedMap<ConstKey, Artifact> fields)
         implements SafeJsonSerializable {}

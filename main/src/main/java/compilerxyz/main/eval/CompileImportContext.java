@@ -31,6 +31,7 @@ public final class CompileImportContext {
     public final ExecSandboxes execSandboxes;
     final GlobalContext gx;
     public final CompileConfigId compileConfig;
+    public final CompileTrace trace = new CompileTrace();
     final TSet<DefSetId> installedDefSets = new TSet<>();
     public Opt<DefinitionSet> definitionSetOpen = Opt.none();
 
@@ -69,6 +70,10 @@ public final class CompileImportContext {
 
     public CompileId compileId() {
         return new CompileId(compileConfig, sourceId);
+    }
+
+    public QExprId rootLoc() {
+        return QExprId.root(sourceId, Opt.none());
     }
 
     public synchronized CreationId creationNext(QExprId loc) {

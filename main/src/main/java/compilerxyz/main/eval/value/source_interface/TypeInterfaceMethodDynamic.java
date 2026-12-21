@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
@@ -137,7 +138,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                         argArt.optUnwrap(),
                         retArt,
                         excArt,
-                        method.site.optUnwrap());
+                        method.site.optUnwrap(),
+                        method.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId));
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -250,7 +252,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                             excVal,
                                             user.jvmName(),
                                             InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal),
-                                            Opt.some(user.site()));
+                                            Opt.some(user.site()),
+                                            user.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId));
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };

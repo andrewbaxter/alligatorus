@@ -3,6 +3,7 @@ package compilerxyz.main.gen;
 import static compilerxyz.prelude.util.MustCast.mustCast;
 
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
@@ -15,7 +16,9 @@ import compilerxyz.main.eval.value.source_object.SourceObjectInterfaceImplData;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_object_new.TypeSourceObjectNewDynamic;
 import compilerxyz.prelude.annotations.BuiltinCallSite;
+import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinKeyOrigin;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -43,13 +46,17 @@ public final class SourceObjectBuilder {
         this.object.description = description;
     }
 
+    @BuiltinEvalContext
     @BuiltinCallSite
-    public SourceObjectMethodResult func(QExprId site, ConstKey name) {
+    @BuiltinKeyOrigin
+    public SourceObjectMethodResult func(EvalContext vx, QExprId site, Opt<QExprId> keyOrigin, ConstKey name) {
         var dtData = this.object;
         dtData.set.requireOpen("add the method " + name.constKeyToCanonical() + " to the object '"
                 + dtData.name.optUnwrapOr("(unnamed)") + "'");
-        var method = new SourceDataMethodData(name, "_" + dtData.methods.size(), site);
+        var method = new SourceDataMethodData(name, "_" + dtData.methods.size(), site, keyOrigin);
         dtData.methods.add(method);
+        dtData.metadataDrop();
+        vx.ix.trace.fieldDef(site, dtData.identity, name, keyOrigin);
         return new SourceObjectMethodResult(method, dtData.set);
     }
 

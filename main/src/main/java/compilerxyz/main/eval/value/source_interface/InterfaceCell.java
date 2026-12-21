@@ -1,10 +1,13 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.object.ObjectAspectSource;
@@ -31,6 +34,67 @@ public final class InterfaceCell {
     public Opt<byte[]> compiledBytecode = Opt.none();
 
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
+
+    private Opt<TypeMetadata> metadata = Opt.none();
+
+    TypeMetadata metadataOf() {
+        if (metadata.optIsNone()) {
+            var fields = new TList<TypeMetadata.Field>();
+            switch (state) {
+                case State.Building stateVariant -> {
+                    for (var method : stateVariant.building().methods) {
+                        fields.add(new TypeMetadata.Field(
+                                method.key,
+                                methodDisplay(method.argType, method.retType),
+                                Opt.none(),
+                                method.keyLiteral));
+                    }
+                }
+                case State.Frozen stateVariant -> {
+                    for (var method : stateVariant.data().methods) {
+                        fields.add(new TypeMetadata.Field(
+                                method.key,
+                                methodDisplay(method.argType, method.retType),
+                                Opt.none(),
+                                method.keyLiteral));
+                    }
+                }
+            }
+            metadata = Opt.some(TypeMetadata.of(description().optUnwrapOr("interface"), fields));
+        }
+        return metadata.optUnwrap();
+    }
+
+    private static String methodDisplay(Type argType, Opt<Type> retType) {
+        var out = new StringBuilder("func(").append(argType.typeDesc()).append(')');
+        if (retType.optIsSome()) out.append(" -> ").append(retType.optUnwrap().typeDesc());
+        return out.toString();
+    }
+
+    public void interfaceCellMetadataDrop() {
+        metadata = Opt.none();
+    }
+
+    void metadataImport(Artifact artifact) {
+        metadata = Opt.some(TypeMetadata.imported(artifact));
+    }
+
+    Opt<QExprId> methodKeyLiteral(ConstKey key) {
+        return switch (state) {
+            case State.Building stateVariant -> {
+                for (var method : stateVariant.building().methods) {
+                    if (method.key.equals(key)) yield method.keyLiteral;
+                }
+                yield Opt.none();
+            }
+            case State.Frozen stateVariant -> {
+                for (var method : stateVariant.data().methods) {
+                    if (method.key.equals(key)) yield method.keyLiteral;
+                }
+                yield Opt.none();
+            }
+        };
+    }
 
     public InterfaceCell(Opt<DefinitionSet> set, Unique identity, String binaryName, State state) {
         this.set = set;
@@ -99,6 +163,7 @@ public final class InterfaceCell {
     }
 
     public void freeze(InterfaceData data) {
+        metadata = Opt.none();
         switch (state) {
             case State.Building stateVariant -> state = new State.Frozen(data);
             case State.Frozen stateVariant -> throw new IllegalStateException("InterfaceCell::freeze: already frozen");

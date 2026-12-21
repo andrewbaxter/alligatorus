@@ -20,7 +20,7 @@ public sealed interface ScopeLevel {
         public long state;
         public long dropState;
         final Emission emission;
-        final Opt<BindSite> site;
+        final Opt<QExprId> site;
 
         public Entry(
                 Opt<ConstKey> name,
@@ -29,7 +29,7 @@ public sealed interface ScopeLevel {
                 long state,
                 long dropState,
                 Emission emission,
-                Opt<BindSite> site) {
+                Opt<QExprId> site) {
             this.name = name;
             this.binding = binding;
             this.stackOnly = stackOnly;

@@ -190,6 +190,11 @@ public final class DynRuntime {
                         loc,
                         new Expr.ImportOverride(
                                 cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
+            case Expr.RegisterMetadataSupplementer variant ->
+                new Expr(
+                        loc,
+                        new Expr.RegisterMetadataSupplementer(
+                                cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
             case Expr.Graft variant -> {
                 Expr.Graft next = switch (variant) {
                     case Expr.Graft.Pending graftVariant -> {

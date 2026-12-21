@@ -49,6 +49,7 @@ public final class SourceDataMethodData implements CallTarget {
     public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
     public final QExprId declaration;
+    public final Opt<QExprId> keyLiteral;
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;
@@ -58,11 +59,20 @@ public final class SourceDataMethodData implements CallTarget {
     public Opt<TList<ArgSignatureSlot>> compiledArgSlots = Opt.none();
     public Opt<TList<BindingId>> compiledArgSlotIds = Opt.none();
 
-    public SourceDataMethodData(ConstKey key, String jvmMethodName, QExprId declaration) {
+    public SourceDataMethodData(ConstKey key, String jvmMethodName, QExprId declaration, Opt<QExprId> keyLiteral) {
         this.key = key;
         this.declaration = declaration;
+        this.keyLiteral = keyLiteral;
         this.jvmMethodName = jvmMethodName;
         this.capturedExternals = new TList<>();
+    }
+
+    public String display() {
+        var out = new StringBuilder("func(");
+        out.append(argType.optMap(Type::typeDesc).optUnwrapOr("()"));
+        out.append(')');
+        if (retType.optIsSome()) out.append(" -> ").append(retType.optUnwrap().typeDesc());
+        return out.toString();
     }
 
     @Override

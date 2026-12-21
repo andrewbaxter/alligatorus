@@ -26,7 +26,7 @@ public final class Scope {
         return switch (vx.body) {
             case Opt.Some<StatementSite> body ->
                 QExprId.root(body.value().source(), Opt.some(body.value().expr()));
-            case Opt.None<StatementSite> body -> QExprId.root(vx.ix.sourceId, Opt.none());
+            case Opt.None<StatementSite> body -> vx.ix.rootLoc();
         };
     }
 
@@ -83,11 +83,11 @@ public final class Scope {
         return pushEntry(name, binding, Opt.none());
     }
 
-    ScopeLevel.Entry pushBound(ConstKey name, Binding binding, BindSite site) {
+    ScopeLevel.Entry pushBound(ConstKey name, Binding binding, QExprId site) {
         return pushEntry(name, binding, Opt.some(site));
     }
 
-    private ScopeLevel.Entry pushEntry(ConstKey name, Binding binding, Opt<BindSite> site) {
+    private ScopeLevel.Entry pushEntry(ConstKey name, Binding binding, Opt<QExprId> site) {
         var id = vx.nextDropState();
         var entry = new ScopeLevel.Entry(
                 Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()), site);

@@ -14,6 +14,7 @@ public sealed interface ArtifactDataDefSetInterface extends SafeJsonSerializable
             Artifact defSet,
             DefSetId defSetId,
             Unique identity,
+            Artifact metadata,
             Opt<String> description,
             boolean isAspect,
             Opt<Unique> aspectId,

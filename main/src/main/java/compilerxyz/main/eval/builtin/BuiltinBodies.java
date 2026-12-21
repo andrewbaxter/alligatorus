@@ -251,6 +251,11 @@ public final class BuiltinBodies {
         return EvalContext.evalContextSibling(vx);
     }
 
+    @BuiltinPath(value = "eval.const_origin", scopeId = 5141L)
+    public static Opt<QExprId> constOrigin(ExprContext xx, Value value) {
+        return DynUtil.literalOrigin(xx, new CodeValue(Code.none(xx.vx.ix.rootLoc()), EvalOutcome.ofValue(value)));
+    }
+
     @BuiltinPath(value = "eval.fresh_unique", scopeId = 5016L)
     @BuiltinEvalContext
     @BuiltinCallSite

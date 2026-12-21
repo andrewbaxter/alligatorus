@@ -6,6 +6,7 @@ import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.SiteRecords;
+import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
@@ -27,7 +28,8 @@ public interface Compiles {
             TList<RemoteOrigin> fetches,
             TList<LocalMeta> localData,
             TMap<BindSite, BindUse> binds,
-            SiteRecords sites) {}
+            SiteRecords sites,
+            TList<TraceEntry> trace) {}
 
     record LocalMeta(String path, long timestampMs) {
         public static final long ABSENT = -1;

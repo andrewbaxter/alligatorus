@@ -58,6 +58,7 @@ public final class InterfaceData {
                     Opt.none(),
                     mt.methodName(),
                     mt.descriptor(),
+                    Opt.none(),
                     Opt.none()));
         }
         return new InterfaceData(

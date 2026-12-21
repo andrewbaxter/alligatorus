@@ -14,6 +14,7 @@ import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.SourceId;
+import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compile.CompileResult;
@@ -304,6 +305,7 @@ public final class Helpers {
             Opt<CompileRes> value = Opt.none();
             TList<CompileId> deps = new TList<>();
             TMap<BindSite, BindUse> binds = new TMap<>();
+            TList<TraceEntry> trace = new TList<>();
         }
 
         @Override
@@ -326,10 +328,22 @@ public final class Helpers {
                 e.value = Opt.some(product.res());
                 e.deps = product.deps();
                 e.binds = product.binds();
+                e.trace = product.trace();
                 return product.res();
             } finally {
                 e.lock.unlock();
             }
+        }
+
+        public TList<TraceEntry> compilesTracesMerged() {
+            var out = new TList<TraceEntry>();
+            mapLock.lock();
+            try {
+                for (var e : entries.entrySet()) out.addAll(e.getValue().trace);
+            } finally {
+                mapLock.unlock();
+            }
+            return out;
         }
 
         public TMap<BindSite, BindUse> compilesBindsMerged() {

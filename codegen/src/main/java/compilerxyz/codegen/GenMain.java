@@ -351,6 +351,7 @@ public final class GenMain {
                                                 true,
                                                 false,
                                                 false,
+                                                false,
                                                 false));
                                     }
                                     var permitted = new TList<String>();
@@ -825,8 +826,18 @@ public final class GenMain {
                                         BuiltinMethodEmit.JAVA_DATA_DESCRIPTOR,
                                         ClassName.get("compilerxyz.main.eval", "QExprId"));
                             }
+                            if (method.needsKeyOrigin()) {
+                                if (method.needsEvalContext() || method.needsCallSite()) argClassBuilder.add(", ");
+                                argClassBuilder.add(
+                                        "$T.fromClass($T.class)",
+                                        BuiltinMethodEmit.JAVA_DATA_DESCRIPTOR,
+                                        BuiltinMethodEmit.OPT);
+                            }
                             for (int i = 0; i < paramRawClasses.size(); i++) {
-                                if (i > 0 || method.needsEvalContext() || method.needsCallSite()) {
+                                if (i > 0
+                                        || method.needsEvalContext()
+                                        || method.needsCallSite()
+                                        || method.needsKeyOrigin()) {
                                     argClassBuilder.add(", ");
                                 }
                                 argClassBuilder.add(
@@ -850,7 +861,7 @@ public final class GenMain {
                             var methodVar = "method_" + suffix;
                             dispatchRoots.add(hostClass.reflectionName() + "#" + method.hostMethodName());
                             b.addStatement(
-                                    "var $L = new $T($N, $L, $L, $L, $S, $L, $T.class.isInterface(), $L, $L, $L)",
+                                    "var $L = new $T($N, $L, $L, $L, $S, $L, $T.class.isInterface(), $L, $L, $L, $L)",
                                     methodVar,
                                     BuiltinMethodEmit.TYPE_METHOD_DYNAMIC,
                                     receiverVar,
@@ -862,6 +873,7 @@ public final class GenMain {
                                     hostClass,
                                     method.needsEvalContext(),
                                     method.needsCallSite(),
+                                    method.needsKeyOrigin(),
                                     method.throwsCompileErrors());
                             b.addStatement(
                                     "$L.add(new $T($S, $L))",
