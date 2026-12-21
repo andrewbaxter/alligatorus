@@ -18,16 +18,12 @@ import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.binding.BindingValue;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
-import compilerxyz.main.eval.value.composite.CompositeSource;
-import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
-import compilerxyz.main.eval.value.composite.ValueCompositeDynamic;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectDynamic;
@@ -574,33 +570,6 @@ public final class DynUtil {
                 .typeAspect(xx, GenTrivialIdentityAspects.TYPE_STRING_CONST_IDENTITY)
                 .optIsNone()) return Opt.none();
         return MustCast.mustCast(ValueObjectConst.class, value).origin();
-    }
-
-    public static Opt<QExprId> keyOrigin(ExprContext xx, Type argType, CodeValue argument) {
-        var recordOpt = GenAspectRecord.getMaybe(xx, argType);
-        if (recordOpt.optIsNone()) return literalOrigin(xx, argument);
-        var keys = recordOpt.optUnwrap().aspectRecordFieldTypes().keySet();
-        if (keys.isEmpty() || argument.value().optIsNone()) return Opt.none();
-        var key = keys.iterator().next();
-        var value = argument.value().optUnwrap();
-        if (AspectLookup.getMaybe(
-                        xx,
-                        value.valueType(),
-                        GenTrivialIdentityAspects.TYPE_COMPOSITE_DYNAMIC_IDENTITY,
-                        TypeCompositeDynamic.class)
-                .optIsNone()) return Opt.none();
-        return switch (MustCast.mustCast(ValueCompositeDynamic.class, value).source()) {
-            case CompositeSource.Parts source -> {
-                var part = source.parts().getOpt(key);
-                if (part.optIsNone()) yield Opt.none();
-                yield switch (part.optUnwrap()) {
-                    case EResult.Ok<CodeValue> result -> literalOrigin(xx, result.value());
-                    case EResult.Mixed<CodeValue> result -> literalOrigin(xx, result.value());
-                    case EResult.Errs<CodeValue> result -> Opt.none();
-                };
-            }
-            case CompositeSource.Whole source -> Opt.none();
-        };
     }
 
     public record MethodRefArg(CodeValue receiver, CodeValue methodArgs) {}

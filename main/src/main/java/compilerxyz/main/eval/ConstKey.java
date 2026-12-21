@@ -138,8 +138,21 @@ public sealed interface ConstKey {
             case Unique.Source unique ->
                 switch (b) {
                     case Unique.Builtin uniqueVariant -> 1;
-                    case Unique.Source uniqueVariant ->
-                        CreationId.creationIdCompare(unique.creation(), uniqueVariant.creation());
+                    case Unique.Source uniqueVariant -> {
+                        var creationA = unique.creation();
+                        var creationB = uniqueVariant.creation();
+                        int c = Long.compare(
+                                creationA.compileId().compileConfig().value(),
+                                creationB.compileId().compileConfig().value());
+                        if (c != 0) yield c;
+                        c = Long.compare(
+                                creationA.compileId().source().value(),
+                                creationB.compileId().source().value());
+                        if (c != 0) yield c;
+                        c = CreationId.locCompare(creationA.loc(), creationB.loc());
+                        if (c != 0) yield c;
+                        yield Long.compare(creationA.ordinal(), creationB.ordinal());
+                    }
                 };
         };
     }

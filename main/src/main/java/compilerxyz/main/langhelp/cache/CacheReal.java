@@ -882,6 +882,16 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         }
     }
 
+    public TList<CompileId> compilesTraceUnits() {
+        synchronized (dbLock) {
+            try (var ps = conn.prepareStatement("SELECT compile_config, source FROM compile_traces")) {
+                return compileIdRows(ps);
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.compilesTraceUnits", e);
+            }
+        }
+    }
+
     public Opt<TList<TraceEntry>> compilesTraceGet(CompileId id) {
         synchronized (dbLock) {
             try (var ps =
@@ -1532,7 +1542,6 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             "compile_deps",
             "compile_data",
             "compile_binds",
-            "compile_traces",
             "compile_fetches",
             "compile_config_sources");
 

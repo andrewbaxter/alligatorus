@@ -74,6 +74,7 @@ public sealed interface ScopeLevel {
         public final JumpKey end;
         public final Landing landing;
         final Emission emission;
+        public final QExprId at;
 
         public Labeled(
                 Opt<String> label,
@@ -81,13 +82,15 @@ public sealed interface ScopeLevel {
                 boolean function,
                 JumpKey end,
                 Landing landing,
-                Emission emission) {
+                Emission emission,
+                QExprId at) {
             this.label = label;
             this.returnStop = returnStop;
             this.function = function;
             this.end = end;
             this.landing = landing;
             this.emission = emission;
+            this.at = at;
         }
 
         @Override
@@ -101,11 +104,13 @@ public sealed interface ScopeLevel {
         public final JumpKey handler;
         final Emission emission;
         public final LandingCatch landing;
+        public final QExprId at;
 
-        public Catch(JumpKey handler, Emission emission, LandingCatch landing) {
+        public Catch(JumpKey handler, Emission emission, LandingCatch landing, QExprId at) {
             this.handler = handler;
             this.emission = emission;
             this.landing = landing;
+            this.at = at;
         }
 
         @Override

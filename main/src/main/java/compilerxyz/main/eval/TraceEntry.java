@@ -9,10 +9,18 @@ public record TraceEntry(ArtifactExpr.ArtifactQExprId loc, Variant variant) impl
     public record Supplement(String supplementer, Artifact artifact) {}
 
     public sealed interface Variant {
-        record Bind(Opt<Unique> typeId, String display, Opt<Artifact> metadata, TList<Supplement> supplements)
+        record Bind(
+                Opt<ArtifactExpr.ArtifactQExprId> keyLiteral,
+                Opt<Unique> typeId,
+                String display,
+                Opt<Artifact> metadata,
+                TList<Supplement> supplements)
                 implements Variant {}
 
-        record ScopeUse(ArtifactExpr.ArtifactQExprId bind) implements Variant {}
+        record ScopeUse(ArtifactExpr.ArtifactQExprId bind, Opt<ArtifactExpr.ArtifactQExprId> keyLiteral)
+                implements Variant {}
+
+        record Flow(TraceFlow flow) implements Variant {}
 
         record FieldDef(Unique typeId, ConstKey key, Opt<ArtifactExpr.ArtifactQExprId> keyLiteral) implements Variant {}
 

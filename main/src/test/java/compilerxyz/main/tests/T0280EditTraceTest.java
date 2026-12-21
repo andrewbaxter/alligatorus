@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.TraceEntry;
+import compilerxyz.main.eval.TraceFlow;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
@@ -28,7 +29,7 @@ public final class T0280EditTraceTest {
         var e = new TestMbShorthand();
         var methodName = e.mb.str("used");
         var useKey = e.mb.str("used");
-        var holder = e.lower(e.seq(
+        var holderSeq = e.seq(
                 e.let("d", e.define()),
                 e.let("obj", e.defObject(e.v("d"), "holder")),
                 e.objectImpl(e.v("obj"), e.rec(e.p("out", e.strListType()))),
@@ -50,7 +51,8 @@ public final class T0280EditTraceTest {
                                 e.lower(e.fld(e.v("obj"), "new")),
                                 e.rec(e.p("out", e.listNew(e.mb.typesString(), e.s("start"))))))),
                 e.finish(e.v("d")),
-                e.ret(e.fld(e.v("mk"), "func"))));
+                e.ret(e.fld(e.v("mk"), "func")));
+        var holder = e.lower(holderSeq);
         var mkBind = e.let("mk", holder);
         var hUse = e.v("mk");
         var hBind = e.let("h", e.call(hUse, e.tup()));
@@ -72,6 +74,8 @@ public final class T0280EditTraceTest {
         var defsOfUsed = new TList<Opt<Long>>();
         var defTypeIds = new TList<Opt<Unique>>();
         var defEntries = new TList<String>();
+        var flowsAtHolder = new TList<TraceFlow>();
+        var bindKeyLiterals = new TList<Boolean>();
         var bindTypeIds = new TList<Opt<Unique>>();
         var usesOfUsed = new TList<Opt<Long>>();
         for (var entry : trace) {
@@ -79,6 +83,9 @@ public final class T0280EditTraceTest {
                 case TraceEntry.Variant.Bind variant -> {
                     if (entry.loc().expr().equals(Opt.some(id(xBind)))) bindsAtX.add(variant.display());
                     if (entry.loc().expr().equals(Opt.some(id(hBind)))) bindTypeIds.add(variant.typeId());
+                    if (entry.loc().expr().equals(Opt.some(id(xBind)))) {
+                        bindKeyLiterals.add(variant.keyLiteral().optIsSome());
+                    }
                 }
                 case TraceEntry.Variant.ScopeUse variant -> {
                     if (entry.loc().expr().equals(Opt.some(id(hUse))))
@@ -96,6 +103,11 @@ public final class T0280EditTraceTest {
                         usesOfUsed.add(variant.keyLiteral().optMap(l -> l.expr().optUnwrap()));
                     }
                 }
+                case TraceEntry.Variant.Flow variant -> {
+                    if (entry.loc().expr().equals(Opt.some(id(holderSeq)))) {
+                        flowsAtHolder.add(variant.flow());
+                    }
+                }
             }
         }
         assertIterableEquals(TList.of("dynamic string"), bindsAtX, bindsAtX.toString());
@@ -103,6 +115,17 @@ public final class T0280EditTraceTest {
         assertIterableEquals(TList.of(Opt.some(id(methodName))), defsOfUsed, defEntries.toString());
         assertIterableEquals(defTypeIds, bindTypeIds, bindTypeIds.toString());
         assertIterableEquals(TList.of(Opt.some(id(useKey))), usesOfUsed, usesOfUsed.toString());
+        assertIterableEquals(TList.of(true), bindKeyLiterals, bindKeyLiterals.toString());
+        assertEquals(1, flowsAtHolder.size(), flowsAtHolder.toString());
+        switch (flowsAtHolder.get(0)) {
+            case TraceFlow.Seq flow -> assertEquals(8, flow.steps().size(), flow.toString());
+            case TraceFlow.Branches flow -> throw new AssertionError(flow.toString());
+            case TraceFlow.Loop flow -> throw new AssertionError(flow.toString());
+            case TraceFlow.Labeled flow -> throw new AssertionError(flow.toString());
+            case TraceFlow.Exit flow -> throw new AssertionError(flow.toString());
+            case TraceFlow.Try flow -> throw new AssertionError(flow.toString());
+            case TraceFlow.Throws flow -> throw new AssertionError(flow.toString());
+        }
         assertTrue(trace.size() > 4);
     }
 }

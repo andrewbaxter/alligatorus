@@ -34,8 +34,9 @@ public final class TypeMetadata {
 
     public static TypeMetadata imported(Artifact artifact) {
         ArtifactIdSource id = switch (artifact) {
-            case Artifact.Ref ref -> ref.id();
-            case Artifact.Inline inline -> throw new CacheDamaged("type metadata must be an artifact reference");
+            case Artifact.Ref artifactVariant -> artifactVariant.id();
+            case Artifact.Inline artifactVariant ->
+                throw new CacheDamaged("type metadata must be an artifact reference");
         };
         var out = new TypeMetadata(Opt.none());
         out.cell.set(id);
@@ -53,8 +54,8 @@ public final class TypeMetadata {
             var metadata = MustCast.mustCast(TypeMetadata.class, self);
             return ArtifactSupport.implExportIndependentArtifact(xx, metadata.cell, () -> {
                 var content = switch (metadata.content) {
-                    case Opt.Some<Content> some -> some.value();
-                    case Opt.None<Content> none ->
+                    case Opt.Some<Content> opt -> opt.value();
+                    case Opt.None<Content> opt ->
                         throw new IllegalStateException("imported type metadata exports through its reference");
                 };
                 var erb = new Erb(loc);

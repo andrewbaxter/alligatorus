@@ -44,12 +44,12 @@ public final class CompileConfigRegistry {
         while (state.value() != ROOT.value()) {
             var entry = entryOf(state);
             switch (entry) {
-                case CompileConfigEntry.ImportOverride override -> {
+                case CompileConfigEntry.ImportOverride compileConfigEntry -> {
                     var raw = invoke(
                             xx,
                             loc,
-                            override.set(),
-                            override.function(),
+                            compileConfigEntry.set(),
+                            compileConfigEntry.function(),
                             ImportRequest.class,
                             current,
                             "import override");
@@ -61,7 +61,7 @@ public final class CompileConfigRegistry {
                         }
                     }
                 }
-                case CompileConfigEntry.MetadataSupplementer supplementer -> {}
+                case CompileConfigEntry.MetadataSupplementer compileConfigEntry -> {}
             }
             state = entry.compileConfigEntryParent();
         }
@@ -75,20 +75,21 @@ public final class CompileConfigRegistry {
         while (state.value() != ROOT.value()) {
             var entry = entryOf(state);
             switch (entry) {
-                case CompileConfigEntry.ImportOverride override -> {}
-                case CompileConfigEntry.MetadataSupplementer supplementer -> {
+                case CompileConfigEntry.ImportOverride compileConfigEntry -> {}
+                case CompileConfigEntry.MetadataSupplementer compileConfigEntry -> {
                     var raw = invoke(
                             xx,
                             loc,
-                            supplementer.set(),
-                            supplementer.function(),
+                            compileConfigEntry.set(),
+                            compileConfigEntry.function(),
                             CodeValue.class,
                             value,
                             "metadata supplementer");
                     switch (raw) {
                         case EResult.Ok<Object> result ->
                             out.add(new TraceEntry.Supplement(
-                                    supplementer.supplementer(), MustCast.mustCast(Artifact.class, result.value())));
+                                    compileConfigEntry.supplementer(),
+                                    MustCast.mustCast(Artifact.class, result.value())));
                         case EResult.Failed<Object> result -> {
                             return result.failedReerr();
                         }

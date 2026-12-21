@@ -9,6 +9,7 @@ import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.SourceId;
+import compilerxyz.main.gen.codec.TraceEntryCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
@@ -29,13 +30,17 @@ import compilerxyz.main.langserver.FileState;
 import compilerxyz.main.langserver.Location;
 import compilerxyz.main.langserver.Log;
 import compilerxyz.main.langserver.Related;
+import compilerxyz.main.langserver.RenameEdit;
+import compilerxyz.main.langserver.RenameUncovered;
 import compilerxyz.main.langserver.RequestExportList;
 import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
+import compilerxyz.main.langserver.RequestRename;
 import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
+import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseExportList;
 import compilerxyz.main.langserver.ResponseExportRead;
@@ -43,13 +48,18 @@ import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
+import compilerxyz.main.langserver.ResponseRename;
 import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
+import compilerxyz.main.langserver.ResponseTrace;
 import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
 import compilerxyz.main.langserver.Source;
 import compilerxyz.main.langserver.SourceLocal;
 import compilerxyz.main.langserver.SourceRemote;
+import compilerxyz.main.safejson.JsonValue;
+import compilerxyz.main.safejson.JsonValueArray;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
@@ -191,12 +201,56 @@ public final class ServeCompiler {
                                 case Result.Err<Artifact, String> artifact -> new ResponseFailed(artifact.error());
                             };
                         }
-                        case RequestSourceRead request -> {
-                            var spec = switch (request.source()) {
-                                case SourceLocal source -> new SourceSpecAbsolute.Local(source.path());
-                                case SourceRemote source ->
-                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(source.spec());
+                        case RequestTrace request -> {
+                            var spec = spec(request.source());
+                            var unit =
+                                    new CompileId(new CompileConfigId(request.importState()), cache.sourcesIdFor(spec));
+                            var entries = cache.compilesTraceGet(unit);
+                            if (entries.optIsNone()) {
+                                yield new ResponseFailed("the source has no trace under that compile config");
+                            }
+                            var stale = cache.compilesGet(unit).optIsNone()
+                                    || switch (spec) {
+                                        case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                                            dirty.contains(Path.of(sourceSpecAbsolute.path()));
+                                        case SourceSpecAbsolute.Remote sourceSpecAbsolute -> false;
+                                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
+                                    };
+                            var json = new TList<JsonValue>();
+                            for (var entry : entries.optUnwrap()) json.add(TraceEntryCodec.toValue(entry));
+                            yield new ResponseTrace(JsonValues.serialize(new JsonValueArray(json)), stale);
+                        }
+                        case RequestRename request -> {
+                            var spec = spec(request.source());
+                            var unit =
+                                    new CompileId(new CompileConfigId(request.importState()), cache.sourcesIdFor(spec));
+                            yield switch (ServeRename.rename(cache, unit, request.expr(), request.name())) {
+                                case Result.Ok<ServeRename.Renamed, String> result -> {
+                                    var edits = new ArrayList<RenameEdit>();
+                                    for (var edit : result.value().edits()) {
+                                        edits.add(new RenameEdit(
+                                                new Location(Optional.of(edit.expr()), source(edit.source())),
+                                                edit.to()));
+                                    }
+                                    var uncovered = new ArrayList<RenameUncovered>();
+                                    for (var site : result.value().uncovered()) {
+                                        uncovered.add(new RenameUncovered(
+                                                new Location(
+                                                        site.expr().optIsSome()
+                                                                ? Optional.of(site.expr()
+                                                                        .optUnwrap())
+                                                                : Optional.empty(),
+                                                        source(site.source())),
+                                                site.reason()));
+                                    }
+                                    yield new ResponseRename(edits, uncovered);
+                                }
+                                case Result.Err<ServeRename.Renamed, String> result ->
+                                    new ResponseFailed(result.error());
                             };
+                        }
+                        case RequestSourceRead request -> {
+                            var spec = spec(request.source());
                             yield new ResponseSourceRead(
                                     switch (cache.sourcesGetText(spec)) {
                                         case Result.Ok<String, String> result -> Optional.of(result.value());
@@ -211,11 +265,15 @@ public final class ServeCompiler {
         }
     }
 
-    private Result<Artifact, String> exportArtifact(Source source, long compileConfig) {
-        var spec = switch (source) {
+    private static SourceSpecAbsolute spec(Source source) {
+        return switch (source) {
             case SourceLocal sourceVariant -> new SourceSpecAbsolute.Local(sourceVariant.path());
             case SourceRemote sourceVariant -> SourceSpecAbsolute.sourceSpecAbsoluteParseKey(sourceVariant.spec());
         };
+    }
+
+    private Result<Artifact, String> exportArtifact(Source source, long compileConfig) {
+        var spec = spec(source);
         var unit = new CompileId(new CompileConfigId(compileConfig), cache.sourcesIdFor(spec));
         var stored = cache.compilesGet(unit);
         if (stored.optIsNone()) return Result.err("the source has no compile under that compile config");

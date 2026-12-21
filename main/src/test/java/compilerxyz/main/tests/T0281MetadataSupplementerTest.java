@@ -9,7 +9,6 @@ import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.safejson.JsonValueString;
-import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.MustCast;
@@ -20,22 +19,19 @@ import compilerxyz.prelude.util.TMap;
 import org.junit.jupiter.api.Test;
 
 public final class T0281MetadataSupplementerTest {
-    private static SourceExpr supplementer(TestMbShorthand e) {
-        return e.mb.registerMetadataSupplementer(e.seq(e.ret(e.call(
+    @Test
+    public void test00000SupplementerRunsAtBindsInsideItsBlockOnly() {
+        var e = new TestMbShorthand();
+        var before = e.let("before", e.s("a"));
+        var after = e.let("after", e.s("b"));
+        var supplementer = e.mb.registerMetadataSupplementer(e.seq(e.ret(e.call(
                 e.evalBuiltin("artifact_inline"),
                 e.call(
                         e.evalBuiltin("artifact_body"),
                         e.rec(
                                 e.p("data", e.call(e.evalBuiltin("json_string"), e.s("supplied"))),
                                 e.p("exporter", e.call(e.evalBuiltin("artifact_body_exporter_root"), e.tup()))))))));
-    }
-
-    @Test
-    public void test00000SupplementerRunsAtBindsInsideItsBlockOnly() {
-        var e = new TestMbShorthand();
-        var before = e.let("before", e.s("a"));
-        var after = e.let("after", e.s("b"));
-        var main = TList.of(before, supplementer(e), after, e.call(e.mb.log(), e.v("after")));
+        var main = TList.of(before, supplementer, after, e.call(e.mb.log(), e.v("after")));
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(main));
         var gx = Helpers.newGx(modules);
@@ -61,6 +57,7 @@ public final class T0281MetadataSupplementerTest {
                 case TraceEntry.Variant.ScopeUse variant -> {}
                 case TraceEntry.Variant.FieldDef variant -> {}
                 case TraceEntry.Variant.FieldUse variant -> {}
+                case TraceEntry.Variant.Flow variant -> {}
             }
         }
         assertEquals(0, beforeSupplements.size());

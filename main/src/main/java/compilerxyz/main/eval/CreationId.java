@@ -19,59 +19,44 @@ public record CreationId(CompileId compileId, QExprId loc, long ordinal) {
     private static void locMangle(StringBuilder sb, QExprId at) {
         sb.append(at.source().value()).append('e');
         switch (at.expr()) {
-            case Opt.Some<Long> expr -> sb.append(expr.value());
-            case Opt.None<Long> expr -> sb.append('m');
+            case Opt.Some<Long> opt -> sb.append(opt.value());
+            case Opt.None<Long> opt -> sb.append('m');
         }
         switch (at.site()) {
-            case Opt.Some<QExprId> site -> {
+            case Opt.Some<QExprId> opt -> {
                 sb.append('s');
-                locMangle(sb, site.value());
+                locMangle(sb, opt.value());
             }
-            case Opt.None<QExprId> site -> {}
+            case Opt.None<QExprId> opt -> {}
         }
-    }
-
-    public static int creationIdCompare(CreationId a, CreationId b) {
-        int c = Long.compare(
-                a.compileId.compileConfig().value(), b.compileId.compileConfig().value());
-        if (c != 0) return c;
-        c = Long.compare(a.compileId.source().value(), b.compileId.source().value());
-        if (c != 0) return c;
-        c = locCompare(a.loc, b.loc);
-        if (c != 0) return c;
-        return Long.compare(a.ordinal, b.ordinal);
     }
 
     public static int locCompare(QExprId a, QExprId b) {
         int c = Long.compare(a.source().value(), b.source().value());
         if (c != 0) return c;
-        c = optLongCompare(a.expr(), b.expr());
-        if (c != 0) return c;
-        return switch (a.site()) {
-            case Opt.Some<QExprId> aSite ->
-                switch (b.site()) {
-                    case Opt.Some<QExprId> bSite -> locCompare(aSite.value(), bSite.value());
-                    case Opt.None<QExprId> bSite -> 1;
+        c = switch (a.expr()) {
+            case Opt.Some<Long> opt ->
+                switch (b.expr()) {
+                    case Opt.Some<Long> optB -> Long.compare(opt.value(), optB.value());
+                    case Opt.None<Long> optB -> 1;
                 };
-            case Opt.None<QExprId> aSite ->
-                switch (b.site()) {
-                    case Opt.Some<QExprId> bSite -> -1;
-                    case Opt.None<QExprId> bSite -> 0;
+            case Opt.None<Long> opt ->
+                switch (b.expr()) {
+                    case Opt.Some<Long> optB -> -1;
+                    case Opt.None<Long> optB -> 0;
                 };
         };
-    }
-
-    private static int optLongCompare(Opt<Long> a, Opt<Long> b) {
-        return switch (a) {
-            case Opt.Some<Long> aVal ->
-                switch (b) {
-                    case Opt.Some<Long> bVal -> Long.compare(aVal.value(), bVal.value());
-                    case Opt.None<Long> bVal -> 1;
+        if (c != 0) return c;
+        return switch (a.site()) {
+            case Opt.Some<QExprId> opt ->
+                switch (b.site()) {
+                    case Opt.Some<QExprId> optB -> locCompare(opt.value(), optB.value());
+                    case Opt.None<QExprId> optB -> 1;
                 };
-            case Opt.None<Long> aVal ->
-                switch (b) {
-                    case Opt.Some<Long> bVal -> -1;
-                    case Opt.None<Long> bVal -> 0;
+            case Opt.None<QExprId> opt ->
+                switch (b.site()) {
+                    case Opt.Some<QExprId> optB -> -1;
+                    case Opt.None<QExprId> optB -> 0;
                 };
         };
     }

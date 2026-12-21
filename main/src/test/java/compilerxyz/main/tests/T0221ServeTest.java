@@ -23,12 +23,14 @@ import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
 import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
+import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
 import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
+import compilerxyz.main.langserver.ResponseTrace;
 import compilerxyz.main.langserver.ServerMessage;
 import compilerxyz.main.langserver.ServerMessageCodec;
 import compilerxyz.main.langserver.ServerMessageEv;
@@ -345,6 +347,47 @@ public final class T0221ServeTest {
             var remote = sourceText(h.request(new RequestSourceRead(
                     new SourceRemote("remote:git:https://example.invalid/x@" + "0".repeat(40) + "!m.at"))));
             assertTrue(remote.optIsNone());
+        }
+    }
+
+    private static ResponseTrace traceOf(Response response) {
+        return switch (response) {
+            case ResponseTrace trace -> trace;
+            default -> throw new AssertionError("expected a trace reply, got " + response);
+        };
+    }
+
+    @Test
+    public void test00150TraceIsServedAndFlaggedStale(@TempDir Path tmp) throws Exception {
+        var mb = new TestMb();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var a = src.resolve("a.at").toString();
+        var b = src.resolve("b.at").toString();
+        writeModule(Path.of(b), TList.of(mb.return_(mb.str("v1"))));
+        writeModule(
+                Path.of(a),
+                TList.of(mb.bind(
+                        "v",
+                        mb.field(
+                                mb.importRecord(TList.of(
+                                        new SourceExpr.RecordEntry(mb.str("v"), mb.sourceLocal(mb.str("b.at"))))),
+                                mb.str("v")))));
+        try (var h = new Harness(src, tmp.resolve("cache"))) {
+            h.roots(a);
+            var fresh = traceOf(h.request(new RequestTrace(0, new SourceLocal(a))));
+            assertTrue(!fresh.stale());
+            assertTrue(fresh.entriesJson().contains("\"bind\""), fresh.entriesJson());
+            assertEquals(new ResponsePause(), h.request(new RequestPause(true)));
+            writeModule(Path.of(b), TList.of(mb.return_(mb.str("v2"))));
+            h.readUntil(x -> dirty(x, a));
+            var stale = traceOf(h.request(new RequestTrace(0, new SourceLocal(a))));
+            assertTrue(stale.stale());
+            assertEquals(fresh.entriesJson(), stale.entriesJson());
+            var reply = new ArrayList<Response>();
+            h.requestAnnouncing(new RequestPause(false), reply);
+            var again = traceOf(h.request(new RequestTrace(0, new SourceLocal(a))));
+            assertTrue(!again.stale());
         }
     }
 
