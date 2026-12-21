@@ -89,7 +89,7 @@ public final class ExternalCodec {
                     if (sourceTypeOpt.optIsNone()) continue;
                     var sourceType = sourceTypeOpt.optUnwrap();
                     var liftCell = new StageLiftCell(
-                            loc, xx.vx, xx.importState, xx.scope, sourceType, xx.currentExceptionType, xx.target);
+                            loc, xx.vx, xx.compileConfig, xx.scope, sourceType, xx.currentExceptionType, xx.target);
                     out.add(EvalContext.ExternalEntry.of(
                             xx, new BindingId(), sourceType, new External(new ExternalHost.Lift(liftCell))));
                 }

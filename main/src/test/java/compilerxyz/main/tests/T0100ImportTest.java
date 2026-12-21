@@ -227,17 +227,7 @@ public final class T0100ImportTest {
                         jsonField("def_set", artifactRef(1)),
                         jsonField("def_set_id", defSetIdJson()),
                         jsonField("name", jsonObj(jsonField("some", jsonStr("upper")))),
-                        jsonField(
-                                "identity",
-                                jsonObj(jsonField(
-                                        "source",
-                                        jsonObj(
-                                                jsonField(
-                                                        "compile_id",
-                                                        jsonObj(
-                                                                jsonField("import_state", jsonNum(0)),
-                                                                jsonField("source", jsonNum(0)))),
-                                                jsonField("id", jsonNum(1)))))),
+                        jsonField("identity", jsonObj(jsonField("source", creationJson(528)))),
                         jsonField("underlying_type", typeArtifact("string_dynamic")),
                         jsonField(
                                 "methods",
@@ -310,7 +300,7 @@ public final class T0100ImportTest {
                                                         "_iface4_method0",
                                                         externalType(),
                                                         externalUnique(1015))))),
-                        jsonField("binary_name", jsonStr("SourceObject$0_0_0_0")),
+                        jsonField("binary_name", jsonStr("SourceObject$0_0_0e520_0_0")),
                         jsonField(
                                 "compiled_class",
                                 jsonObj(jsonField(
@@ -359,10 +349,21 @@ public final class T0100ImportTest {
     }
 
     private static JsonValue defSetIdJson() {
+        return creationJson(520);
+    }
+
+    private static JsonValue creationJson(long expr) {
         return jsonObj(
                 jsonField(
-                        "compile_id", jsonObj(jsonField("import_state", jsonNum(0)), jsonField("source", jsonNum(0)))),
-                jsonField("index", jsonNum(0)));
+                        "compile_id",
+                        jsonObj(jsonField("compile_config", jsonNum(0)), jsonField("source", jsonNum(0)))),
+                jsonField(
+                        "loc",
+                        jsonObj(
+                                jsonField("source", jsonNum(0)),
+                                jsonField("expr", jsonObj(jsonField("some", jsonNum(expr)))),
+                                jsonField("site", jsonObj(jsonField("none", new JsonValueNull()))))),
+                jsonField("ordinal", jsonNum(0)));
     }
 
     private static JsonValue artifactRef(long index) {
@@ -371,7 +372,7 @@ public final class T0100ImportTest {
                 jsonObj(
                         jsonField(
                                 "compile_id",
-                                jsonObj(jsonField("import_state", jsonNum(0)), jsonField("source", jsonNum(0)))),
+                                jsonObj(jsonField("compile_config", jsonNum(0)), jsonField("source", jsonNum(0)))),
                         jsonField("index", jsonNum(index)))));
     }
 

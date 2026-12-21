@@ -50,6 +50,7 @@ public final class BuiltinPathScanner {
             String methodName,
             String ownerInternalName,
             boolean needsEvalContext,
+            boolean needsCallSite,
             TList<NamedTypeRef> args,
             Opt<TypeRef> retType)
             implements Entry {}
@@ -115,14 +116,12 @@ public final class BuiltinPathScanner {
                 var params = m.getParameters();
                 var needsEvalContext = false;
                 var firstArgIndex = 0;
-                if (m.getAnnotationByName("BuiltinCallSite").isPresent()) {
-                    throw new IllegalStateException("@BuiltinCallSite on " + mpath
-                            + " is only supported on builtin object methods, not on path functions");
-                }
                 if (JavaAspectExtractor.injectsEvalContext(m, params, mpath)) {
                     needsEvalContext = true;
                     firstArgIndex = 1;
                 }
+                var needsCallSite = JavaAspectExtractor.injectsCallSite(m, params, firstArgIndex, mpath);
+                if (needsCallSite) firstArgIndex++;
                 for (int i = firstArgIndex; i < params.size(); i++) {
                     var p = params.get(i);
                     String s = p.getNameAsString();
@@ -148,7 +147,14 @@ public final class BuiltinPathScanner {
                         ? Opt.none()
                         : Opt.some(typeRefOf(m.getType(), imports, sourcePkg, scannedLeaves));
                 out.add(new FunctionLeaf(
-                        mpath, scopeId, m.getNameAsString(), ownerInternalName, needsEvalContext, args, retType));
+                        mpath,
+                        scopeId,
+                        m.getNameAsString(),
+                        ownerInternalName,
+                        needsEvalContext,
+                        needsCallSite,
+                        args,
+                        retType));
             }
         }
         for (var member : t.getMembers()) {

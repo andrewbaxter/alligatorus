@@ -12,7 +12,7 @@ public final class GlobalContext {
     public final Artifacts artifacts;
     public final Compiles compiles;
     public final Sources sources;
-    public final ImportStates importStates;
+    public final CompileConfigs compileConfigs;
     public final ImportOverrides importOverrides = new ImportOverrides();
     public final ImportCredentials importCredentials;
     public boolean captureBytecode;
@@ -25,12 +25,12 @@ public final class GlobalContext {
             Sources sources,
             Artifacts artifacts,
             Compiles compiles,
-            ImportStates importStates,
+            CompileConfigs compileConfigs,
             ImportCredentials importCredentials) {
         this.sources = sources;
         this.artifacts = artifacts;
         this.compiles = compiles;
-        this.importStates = importStates;
+        this.compileConfigs = compileConfigs;
         this.importCredentials = importCredentials;
     }
 
@@ -48,8 +48,8 @@ public final class GlobalContext {
             Sources sources,
             Artifacts artifacts,
             Compiles compiles,
-            ImportStates importStates,
+            CompileConfigs compileConfigs,
             ImportCredentials importCredentials) {
-        return new GlobalContext(sources, artifacts, compiles, importStates, importCredentials);
+        return new GlobalContext(sources, artifacts, compiles, compileConfigs, importCredentials);
     }
 }

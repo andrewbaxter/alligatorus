@@ -18,8 +18,16 @@ public final class Scope {
 
     public Scope(EvalContext vx) {
         this.vx = vx;
-        this.body = vx.ix.uniqueNext();
+        this.body = vx.ix.uniqueNext(bodyLoc(vx));
         this.id = vx.ix.scopeIdNext();
+    }
+
+    private static QExprId bodyLoc(EvalContext vx) {
+        return switch (vx.body) {
+            case Opt.Some<StatementSite> body ->
+                QExprId.root(body.value().source(), Opt.some(body.value().expr()));
+            case Opt.None<StatementSite> body -> QExprId.root(vx.ix.sourceId, Opt.none());
+        };
     }
 
     public Scope(EvalContext vx, Unique body) {

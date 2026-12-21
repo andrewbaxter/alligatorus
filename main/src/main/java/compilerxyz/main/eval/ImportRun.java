@@ -43,12 +43,12 @@ public final class ImportRun {
             }
         }
         var resolved = resolvedResOk.value();
-        var importState = xx.importState;
+        var compileConfig = xx.compileConfig;
         return switch (resolved) {
             case Sources.SourceResolved.Bundle sourceResolved ->
                 EResult.ok(new SpecOutcome.BundleOut(sourceResolved.base()));
             case Sources.SourceResolved.Module sourceResolved -> {
-                var compileId = new CompileId(importState, sourceResolved.id());
+                var compileId = new CompileId(compileConfig, sourceResolved.id());
                 if (ix.compilePath.contains(compileId)) {
                     yield EResult.errs(TList.of(ExprErr.importFailed(loc, abs, "import cycle")));
                 }
@@ -57,7 +57,7 @@ public final class ImportRun {
                 var compileRes = gx.compiles.compilesGetOrCompute(compileId, abs, () -> {
                     var module =
                             SourceModuleToModule.sourceModuleToModule(sourceResolved.id(), sourceResolved.module());
-                    var cir = CompileModule.compileModuleId(gx, importState, module, newPath, abs);
+                    var cir = CompileModule.compileModuleId(gx, compileConfig, module, newPath, abs);
                     return new Compiles.CompileProduct(
                             cir.res(),
                             sourceResolved.local(),

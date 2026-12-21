@@ -30,7 +30,8 @@ public final class SourceInterfaceResult {
     }
 
     @BuiltinEvalContext
-    public void impl(EvalContext vx, boolean isAspect, Opt<String> description) {
+    @BuiltinCallSite
+    public void impl(EvalContext vx, QExprId site, boolean isAspect, Opt<String> description) {
         this.set.requireOpen("implement an interface");
         var building = this.type.cell().building();
         if (building.implProvided) {
@@ -39,7 +40,7 @@ public final class SourceInterfaceResult {
         building.implProvided = true;
         building.isAspect = isAspect;
         if (isAspect) {
-            building.aspectId = Opt.some(DynRuntime.freshUnique(vx));
+            building.aspectId = Opt.some(DynRuntime.freshUnique(vx, site));
         }
         building.description = description;
     }

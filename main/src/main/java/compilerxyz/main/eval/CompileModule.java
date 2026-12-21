@@ -49,7 +49,7 @@ public final class CompileModule {
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
-            ImportStateId importState,
+            CompileConfigId compileConfig,
             Expr.Module source,
             TList<CompileId> compilePath,
             SourceSpecAbsolute currentSpec) {
@@ -62,8 +62,8 @@ public final class CompileModule {
         };
         var extendedPath = new TList<CompileId>(compilePath.size() + 1);
         extendedPath.addAll(compilePath);
-        extendedPath.add(new CompileId(importState, sourceId));
-        var cix = new CompileImportContext(gx, importState, sourceId, extendedPath, currentSpec);
+        extendedPath.add(new CompileId(compileConfig, sourceId));
+        var cix = new CompileImportContext(gx, compileConfig, sourceId, extendedPath, currentSpec);
         var previousRunning = gx.evalRunningSwap(Opt.none());
         try {
             var excess = lowerExcess(rootExpr, 0, 0);
@@ -118,11 +118,11 @@ public final class CompileModule {
                             evalRootScope,
                             evalTarget,
                             evalVx,
-                            cix.importState,
+                            cix.compileConfig,
                             Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType())),
                             Opt.none());
                     Binding binding;
-                    switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState)) {
+                    switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, compileConfig)) {
                         case EResult.Ok<Binding> resultVariant -> binding = resultVariant.value();
                         case EResult.Failed<Binding> resultVariant -> {
                             evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
@@ -301,7 +301,7 @@ public final class CompileModule {
                                     rootScope,
                                     target,
                                     vx,
-                                    cix.importState,
+                                    cix.compileConfig,
                                     Opt.some(new TypeStringDynamic()),
                                     Opt.none());
                             if (evalOutcome.value().optIsNone()) {

@@ -7,17 +7,17 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 public final class ImportOverrides {
-    public static final ImportStateId ROOT = new ImportStateId(0);
+    public static final CompileConfigId ROOT = new CompileConfigId(0);
 
-    private final TMap<ImportStateId, ImportOverride> overrides = new TMap<>();
+    private final TMap<CompileConfigId, ImportOverride> overrides = new TMap<>();
 
-    public synchronized boolean importOverridesRegistered(ImportStateId id) {
+    public synchronized boolean importOverridesRegistered(CompileConfigId id) {
         return overrides.getOpt(id).optIsSome();
     }
 
-    public synchronized void importOverridesRegister(ImportStateId id, ImportOverride override) {
+    public synchronized void importOverridesRegister(CompileConfigId id, ImportOverride override) {
         if (overrides.getOpt(id).optIsSome()) {
-            throw new IllegalStateException("import state " + id.value() + " registered twice");
+            throw new IllegalStateException("compile config " + id.value() + " registered twice");
         }
         overrides.put(id, override);
     }
@@ -27,14 +27,14 @@ public final class ImportOverrides {
     }
 
     public EResult<ImportRequest> importOverridesApply(ExprContext xx, QExprId loc, SourceSpecAbsolute abs) {
-        var state = xx.importState;
+        var state = xx.compileConfig;
         var current = ImportRequest.plain(abs);
         while (state.value() != ROOT.value()) {
             ImportOverride override;
             synchronized (this) {
                 var found = overrides.getOpt(state);
                 if (found.optIsNone()) {
-                    throw new IllegalStateException("import state " + state.value() + " has no registered override");
+                    throw new IllegalStateException("compile config " + state.value() + " has no registered override");
                 }
                 override = found.optUnwrap();
             }

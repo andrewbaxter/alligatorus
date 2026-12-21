@@ -7,20 +7,20 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compile.CompileResult;
+import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.ImportCredentials;
-import compilerxyz.main.langhelp.ImportStates;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.safejson.JsonValue;
@@ -250,23 +250,23 @@ public final class Helpers {
         var artifacts = new TestArtifacts();
         var testSources = new TestSources(sources);
         var gx = GlobalContext.newContext(
-                testSources, artifacts, new TestCompiles(), new TestImportStates(), importCredentials);
+                testSources, artifacts, new TestCompiles(), new TestCompileConfigs(), importCredentials);
 
         return new GxAndArtifacts(gx, artifacts, testSources);
     }
 
     public record GxAndArtifacts(GlobalContext gx, TestArtifacts artifacts, TestSources sources) {}
 
-    public static final class TestImportStates implements ImportStates {
-        private final TMap<String, ImportStateId> ids = new TMap<>();
+    public static final class TestCompileConfigs implements CompileConfigs {
+        private final TMap<String, CompileConfigId> ids = new TMap<>();
         private long next = 1;
 
         @Override
-        public synchronized ImportStateId importStatesIntern(ImportStateId parent, String key, SourceId minting) {
+        public synchronized CompileConfigId compileConfigsIntern(CompileConfigId parent, String key, SourceId minting) {
             var mapKey = parent.value() + ":" + key;
             var found = ids.getOpt(mapKey);
             if (found.optIsSome()) return found.optUnwrap();
-            var id = new ImportStateId(next);
+            var id = new CompileConfigId(next);
             next++;
             ids.put(mapKey, id);
             return id;

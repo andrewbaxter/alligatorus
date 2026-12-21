@@ -38,7 +38,7 @@ public final class DefinitionSetBuilder {
     public SourceFuncResult func(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the function '" + name + "'");
         var data = new SourceFunctionData(
-                name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size(), site);
+                name, this.inner, DynRuntime.freshUnique(vx, site), "_" + this.inner.functions.size(), site);
         this.inner.functions.add(data);
         return new SourceFuncResult(new TypeSourceFunctionConst(data));
     }
@@ -48,16 +48,17 @@ public final class DefinitionSetBuilder {
     public SourceMacroResult constFunc(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the const function '" + name + "'");
         var function = new SourceFunctionData(
-                name, this.inner, DynRuntime.freshUnique(vx), "_" + this.inner.functions.size(), site);
+                name, this.inner, DynRuntime.freshUnique(vx, site), "_" + this.inner.functions.size(), site);
         this.inner.functions.add(function);
         return new SourceMacroResult(
-                new TypeSourceMacroConst(new SourceMacroData(DynRuntime.freshUnique(vx), function)));
+                new TypeSourceMacroConst(new SourceMacroData(DynRuntime.freshUnique(vx, site), function)));
     }
 
     @BuiltinEvalContext
-    public SourceObjectBuilder object(EvalContext vx, String name) {
+    @BuiltinCallSite
+    public SourceObjectBuilder object(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the object '" + name + "'");
-        var identity = DynRuntime.freshUnique(vx);
+        var identity = DynRuntime.freshUnique(vx, site);
         var data = new TypeSourceObjectDynamic(
                 this.inner.defSetId,
                 name,
@@ -69,18 +70,20 @@ public final class DefinitionSetBuilder {
     }
 
     @BuiltinEvalContext
-    public SourceRecordBuilder record(EvalContext vx, String name) {
+    @BuiltinCallSite
+    public SourceRecordBuilder record(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the record '" + name + "'");
-        var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx), name);
+        var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx, site), name);
         data.set = Opt.some(this.inner);
         this.inner.records.add(data);
         return new SourceRecordBuilder(data, this.inner);
     }
 
     @BuiltinEvalContext
-    public SourceUnionBuilder union(EvalContext vx) {
+    @BuiltinCallSite
+    public SourceUnionBuilder union(EvalContext vx, QExprId site) {
         this.inner.requireOpen("define a union");
-        var identity = DynRuntime.freshUnique(vx);
+        var identity = DynRuntime.freshUnique(vx, site);
         var data = new TypeSourceUnionDynamic(
                 this.inner, identity, "SourceUnion$" + setNameSuffix() + this.inner.unions.size());
         this.inner.unions.add(data);
@@ -88,9 +91,10 @@ public final class DefinitionSetBuilder {
     }
 
     @BuiltinEvalContext
-    public SourceInterfaceResult interface_(EvalContext vx) {
+    @BuiltinCallSite
+    public SourceInterfaceResult interface_(EvalContext vx, QExprId site) {
         this.inner.requireOpen("define an interface");
-        var identity = DynRuntime.freshUnique(vx);
+        var identity = DynRuntime.freshUnique(vx, site);
         var iface = new InterfaceCell(
                 Opt.some(this.inner),
                 identity,
@@ -101,9 +105,7 @@ public final class DefinitionSetBuilder {
     }
 
     private String setNameSuffix() {
-        var compileId = this.inner.defSetId.compileId();
-        return compileId.importState().value() + "_" + compileId.source().value() + "_" + this.inner.defSetId.index()
-                + "_";
+        return this.inner.defSetId.creation().creationIdMangle() + "_";
     }
 
     @BuiltinEvalContext
@@ -122,7 +124,7 @@ public final class DefinitionSetBuilder {
                 new Scope(builderVx),
                 new TargetDynamic(Opt.none()),
                 builderVx,
-                vx.ix.importState,
+                vx.ix.compileConfig,
                 Opt.none(),
                 Opt.none());
     }

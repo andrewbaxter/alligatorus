@@ -171,7 +171,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     (body) -> {
                         var funcData = new SourceFunctionData(
                                 body.name(),
-                                DynRuntime.freshUnique(xx.vx),
+                                DynRuntime.freshUnique(xx.vx, loc),
                                 body.jvmMethodName(),
                                 body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);

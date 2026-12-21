@@ -196,7 +196,7 @@ public final class ScopeChains {
     }
 
     private static ExprContext forkedContext(ExprContext xx) {
-        return new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+        return new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, xx.site);
     }
 
     @BuiltinPath(value = "eval.drop_scope", scopeId = 5125L)

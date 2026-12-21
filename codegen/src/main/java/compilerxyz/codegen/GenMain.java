@@ -1581,14 +1581,15 @@ public final class GenMain {
                             dispatchRoots.add(entryVariant.ownerInternalName().replace('/', '.') + "#"
                                     + entryVariant.methodName());
                             var innerExpr = CodeBlock.of(
-                                    "new $T($L, $L, $T.of($S), $S, $L)",
+                                    "new $T($L, $L, $T.of($S), $S, $L, $L)",
                                     BuiltinTreeGen.TYPE_FUNCTION_DYNAMIC,
                                     rParamsExpr,
                                     retExpr,
                                     BuiltinTreeGen.JAVA_INTERNAL_NAME,
                                     entryVariant.ownerInternalName(),
                                     entryVariant.methodName(),
-                                    entryVariant.needsEvalContext());
+                                    entryVariant.needsEvalContext(),
+                                    entryVariant.needsCallSite());
                             yield new BuiltinTreeGen.LeafSpec(innerExpr, BuiltinTreeGen.TYPE_OF_TYPES_EXPR, true);
                         }
                     };
@@ -1881,7 +1882,7 @@ public final class GenMain {
                                 .build())
                         .addParameter(ParameterSpec.builder(BuiltinTreeGen.QEXPR_ID, "loc")
                                 .build())
-                        .addParameter(ParameterSpec.builder(BuiltinTreeGen.IMPORT_STATE_ID, "importState")
+                        .addParameter(ParameterSpec.builder(BuiltinTreeGen.COMPILE_CONFIG_ID, "compileConfig")
                                 .build());
 
                 for (var linkName : linkClassNames) {

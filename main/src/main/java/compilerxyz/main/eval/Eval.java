@@ -149,7 +149,7 @@ public final class Eval {
 
     private static ExprContext dropContext(ExprContext xx, int dropLevel) {
         var scope = xx.scope.dropView(dropLevel);
-        return new ExprContext(scope, xx.target, xx.vx, xx.importState, Opt.none(), xx.site);
+        return new ExprContext(scope, xx.target, xx.vx, xx.compileConfig, Opt.none(), xx.site);
     }
 
     public static EResult<CodeValue> typecheckConvert(ExprContext xx, QExprId loc, Type destType, CodeValue source) {

@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.artifact.ArtifactJson;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileModule;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.SourceModuleToModule;
@@ -92,7 +92,7 @@ public final class T0261CacheConcurrentCompileTest {
         try (var first = new CacheReal(cacheDir);
                 var second = new CacheReal(cacheDir);
                 var firstSession = first.cacheSession()) {
-            defsId = new CompileId(new ImportStateId(0), first.sourcesIdFor(defsSpec));
+            defsId = new CompileId(new CompileConfigId(0), first.sourcesIdFor(defsSpec));
             var storedBySecond = new TList<String>();
             var usedByFirst = firstSession.compilesGetOrCompute(defsId, defsSpec, () -> {
                 expectOk(Helpers.compile(Helpers.newGxReal(second), midSpec));
@@ -104,7 +104,7 @@ public final class T0261CacheConcurrentCompileTest {
                 };
                 var module = SourceModuleToModule.sourceModuleToModule(resolved.id(), resolved.module());
                 var cir = CompileModule.compileModuleId(
-                        Helpers.newGxReal(first), new ImportStateId(0), module, new TList<>(), defsSpec);
+                        Helpers.newGxReal(first), new CompileConfigId(0), module, new TList<>(), defsSpec);
                 return new Compiles.CompileProduct(
                         cir.res(),
                         resolved.local(),

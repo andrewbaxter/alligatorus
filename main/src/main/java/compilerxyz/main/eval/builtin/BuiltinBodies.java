@@ -70,6 +70,7 @@ import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.annotations.BuiltinCallSite;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IOrderedMap;
@@ -130,11 +131,12 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "define", scopeId = 5002L)
     @BuiltinEvalContext
-    public static DefinitionSetBuilder define(EvalContext vx) {
+    @BuiltinCallSite
+    public static DefinitionSetBuilder define(EvalContext vx, QExprId site) {
         if (vx.ix.definitionSetOpen.optIsSome() && !vx.ix.definitionSetOpen.optUnwrap().finished) {
             throw new DynPanic("Cannot open a definition set while another one is open: finish that one first");
         }
-        var set = new DefinitionSet(vx.ix.defSetIdNext());
+        var set = new DefinitionSet(vx.ix.defSetIdNext(site));
         vx.ix.definitionSetOpen = Opt.some(set);
         return new DefinitionSetBuilder(set);
     }
@@ -251,8 +253,9 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "eval.fresh_unique", scopeId = 5016L)
     @BuiltinEvalContext
-    public static Unique freshUnique(EvalContext vx) {
-        return DynRuntime.freshUnique(vx);
+    @BuiltinCallSite
+    public static Unique freshUnique(EvalContext vx, QExprId site) {
+        return DynRuntime.freshUnique(vx, site);
     }
 
     @BuiltinPath(value = "eval.str_to_json", scopeId = 5003L)
@@ -474,7 +477,8 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.const_eval", scopeId = 5008L)
     public static EResult<CodeValue> constEval(ExprContext xx, QExprId loc, StagedExprCell staged) {
         var exprAst = MustCast.mustCast(Expr.class, staged.value());
-        var sited = new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, Opt.some(loc));
+        var sited =
+                new ExprContext(xx.scope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, Opt.some(loc));
         return constEvalResult(ConstEval.constEvalAt(sited, exprAst.loc().withSite(sited.site), exprAst));
     }
 
@@ -488,7 +492,7 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "eval.expr_context", scopeId = 5017L)
     public static ExprContext exprContext(Scope scope, Target target, EvalContext vx, Opt<Type> exceptionType) {
-        return new ExprContext(scope, target, vx, vx.ix.importState, exceptionType, Opt.none());
+        return new ExprContext(scope, target, vx, vx.ix.compileConfig, exceptionType, Opt.none());
     }
 
     @BuiltinPath(value = "eval.target_dynamic", scopeId = 5081L)

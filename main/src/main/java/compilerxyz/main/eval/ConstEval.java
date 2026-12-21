@@ -75,7 +75,7 @@ public final class ConstEval {
     public static EResult<EvalRes> constEval(ExprContext xx, Expr expr) {
         var loc = exprLoc(xx, expr);
         var sited = expr.loc().site().optIsSome()
-                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
+                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, loc.site())
                 : xx;
         return constEvalAt(sited, loc, expr);
     }
@@ -472,7 +472,7 @@ public final class ConstEval {
                                 .optIsSome()) {
                     var refScope = xx.scope.fork();
                     var refXx = new ExprContext(
-                            refScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                            refScope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, xx.site);
                     ropt = erb.mustCv(refXx, constEvalOperand(refXx, variant.reference()));
                     if (ropt.optIsSome()) {
                         var mergeRes = refScope.merge(xx, loc, TList.of(xx.scope));
@@ -624,7 +624,7 @@ public final class ConstEval {
                     var erb = new Erb(loc);
                     var bodyScope = xx.scope.fork();
                     var bodyXx = new ExprContext(
-                            bodyScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                            bodyScope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, xx.site);
                     xx.vx.ix.statementNote(variant.body());
                     var bodyResultKept = erb.mustErKeep(constEval(bodyXx, variant.body()));
                     if (bodyResultKept.optIsNone()) {
@@ -838,7 +838,7 @@ public final class ConstEval {
                                 initialScope.fork(),
                                 xx.target,
                                 xx.vx,
-                                xx.importState,
+                                xx.compileConfig,
                                 xx.currentExceptionType,
                                 xx.site);
                         var testResOk = erb.mustEr(union.aspectUnionTest(caseXx, loc, baseValue, variantIdx));
@@ -876,7 +876,7 @@ public final class ConstEval {
                                     initialScope.fork(),
                                     xx.target,
                                     xx.vx,
-                                    xx.importState,
+                                    xx.compileConfig,
                                     xx.currentExceptionType,
                                     xx.site);
                             var fallbackValueResOk =
@@ -1051,7 +1051,7 @@ public final class ConstEval {
                                 initialScope.fork(),
                                 xx.target,
                                 xx.vx,
-                                xx.importState,
+                                xx.compileConfig,
                                 xx.currentExceptionType,
                                 xx.site);
                         xx.vx.ix.statementNote(ie.body);
@@ -1078,7 +1078,7 @@ public final class ConstEval {
                                     initialScope.fork(),
                                     xx.target,
                                     xx.vx,
-                                    xx.importState,
+                                    xx.compileConfig,
                                     xx.currentExceptionType,
                                     xx.site);
                             xx.vx.ix.statementNote(variant.else_().optUnwrap());
@@ -1179,7 +1179,7 @@ public final class ConstEval {
                     handlerKey = new JumpKey();
                     catchLevel = xx.scope.pushCatch(handlerKey);
                 }
-                var bodyXx = new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.importState, bodyExcType, xx.site);
+                var bodyXx = new ExprContext(xx.scope.fork(), xx.target, xx.vx, xx.compileConfig, bodyExcType, xx.site);
                 var bodyResultKept = erb.mustErKeep(constEval(bodyXx, variant.body()));
                 if (bodyResultKept.optIsNone()) {
                     if (catchLevel != null) {
@@ -1286,7 +1286,7 @@ public final class ConstEval {
                         for (int ai = 1; ai < arrivals.size(); ai++) siteRest.add(arrivals.get(ai));
                         if (!erb.mustMerge(siteScope.merge(xx, loc, siteRest))) yield EResult.errs(erb.errors());
                         var siteXx = new ExprContext(
-                                siteScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+                                siteScope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, xx.site);
                         var siteOpt = constEvalFinally(siteXx, loc, finExpr, erb);
                         if (siteOpt.optIsNone()) yield EResult.errs(erb.errors());
                         var nextOpt = erb.mustEr(ScopeChains.exitDest(siteXx, loc, pendingEntry.exit));
@@ -1637,16 +1637,16 @@ public final class ConstEval {
                 } catch (NoSuchAlgorithmException noSha) {
                     throw new RuntimeException("SHA-256 unavailable", noSha);
                 }
-                var parentState = sx.importState;
-                var nextState =
-                        declaringIx.gx.importStates.importStatesIntern(parentState, overrideKey, declaringIx.sourceId);
+                var parentState = sx.compileConfig;
+                var nextState = declaringIx.gx.compileConfigs.compileConfigsIntern(
+                        parentState, overrideKey, declaringIx.sourceId);
                 if (declaringIx.gx.importOverrides.importOverridesRegistered(nextState)) {
                     sx = new ExprContext(xx.scope, xx.target, xx.vx, nextState, xx.currentExceptionType, xx.site);
                     continue;
                 }
-                var overrideSet = new DefinitionSet(declaringIx.defSetIdNext());
+                var overrideSet = new DefinitionSet(declaringIx.defSetIdNext(overrideLoc));
                 var overrideFunction = new SourceFunctionData(
-                        "import_override", overrideSet, DynRuntime.freshUnique(sx.vx), "_0", overrideLoc);
+                        "import_override", overrideSet, DynRuntime.freshUnique(sx.vx, overrideLoc), "_0", overrideLoc);
                 overrideSet.functions.add(overrideFunction);
                 var requestType = GenImportRequest.dynamicType();
                 overrideFunction.argType = Opt.some(requestType);
@@ -1841,7 +1841,8 @@ public final class ConstEval {
     public static EResult<CodeValue> scopeWith(
             ExprContext xx, QExprId loc, TOrderedMap<ConstKey, Binding> entries, StagedExprCell staged) {
         var exprAst = MustCast.mustCast(Expr.class, staged.value());
-        var sited = new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, Opt.some(loc));
+        var sited =
+                new ExprContext(xx.scope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, Opt.some(loc));
         var pushed = new TList<ScopeLevel.Entry>(entries.size());
         for (var entry : entries.entrySet()) pushed.add(xx.scope.pushNamed(entry.getKey(), entry.getValue()));
         var erb = new Erb(loc);
@@ -1923,7 +1924,7 @@ public final class ConstEval {
         var expr = splicedInner(spliced);
         var loc = exprLoc(xx, expr);
         var sited = expr.loc().site().optIsSome()
-                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, loc.site())
+                ? new ExprContext(xx.scope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, loc.site())
                 : xx;
         var res = switch (expr.variant()) {
             case Expr.Seq seq -> constEvalSeq(sited, loc, seq, true);
@@ -2110,7 +2111,7 @@ public final class ConstEval {
         if (bodyCv.controlEnded()) {
             drop = Code.none(loc);
         } else {
-            var ranXx = new ExprContext(ranScope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+            var ranXx = new ExprContext(ranScope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, xx.site);
             var dropResOk = erb.mustEr(Eval.dropBinding(ranXx, loc, current.binding, ranScope.levelCount() - 1));
             if (dropResOk.optIsNone()) {
                 return Opt.none();
@@ -2147,7 +2148,7 @@ public final class ConstEval {
     }
 
     private static ExprContext armContext(ExprContext xx, Scope scope) {
-        return new ExprContext(scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, xx.site);
+        return new ExprContext(scope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, xx.site);
     }
 
     private static CodeValue siteValue(CodeValue land, Opt<Value> value, Opt<Type> argument) {

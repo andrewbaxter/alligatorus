@@ -8,18 +8,18 @@ import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.LogEntry;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
+import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
-import compilerxyz.main.langhelp.ImportStates;
 import compilerxyz.main.langhelp.Sources.SourceData;
 import compilerxyz.main.langhelp.Sources.SourceResolved;
 import compilerxyz.main.safejson.JsonValue;
@@ -75,8 +75,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
-public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
-    private static final int SCHEMA_VERSION = 151;
+public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable {
+    private static final int SCHEMA_VERSION = 152;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
     private static final long BIND_READ = 2;
@@ -277,14 +277,14 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
             st.executeUpdate("DROP TABLE IF EXISTS sources");
             st.executeUpdate("DROP TABLE IF EXISTS artifact_ids");
             st.executeUpdate("DROP TABLE IF EXISTS source_ids");
-            st.executeUpdate("DROP TABLE IF EXISTS import_states");
+            st.executeUpdate("DROP TABLE IF EXISTS compile_configs");
             st.executeUpdate("DROP TABLE IF EXISTS remote_bytes");
             st.executeUpdate("DROP TABLE IF EXISTS artifacts");
             st.executeUpdate("DROP TABLE IF EXISTS compiles");
             st.executeUpdate("DROP TABLE IF EXISTS compile_deps");
             st.executeUpdate("DROP TABLE IF EXISTS compile_data");
             st.executeUpdate("DROP TABLE IF EXISTS local_sources");
-            st.executeUpdate("DROP TABLE IF EXISTS import_state_sources");
+            st.executeUpdate("DROP TABLE IF EXISTS compile_config_sources");
             st.executeUpdate("DROP TABLE IF EXISTS compile_binds");
             st.executeUpdate("DROP TABLE IF EXISTS compile_fetches");
             st.executeUpdate("DROP TABLE IF EXISTS runs");
@@ -321,51 +321,51 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
                 st.executeUpdate(
                         "CREATE TABLE IF NOT EXISTS artifact_ids ("
-                                + "idx INTEGER PRIMARY KEY AUTOINCREMENT, import_state INTEGER NOT NULL, source INTEGER NOT NULL)");
+                                + "idx INTEGER PRIMARY KEY AUTOINCREMENT, compile_config INTEGER NOT NULL, source INTEGER NOT NULL)");
                 st.executeUpdate(
-                        "CREATE INDEX IF NOT EXISTS artifact_ids_by_compile ON artifact_ids (import_state, source)");
+                        "CREATE INDEX IF NOT EXISTS artifact_ids_by_compile ON artifact_ids (compile_config, source)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS source_ids ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, spec_key TEXT NOT NULL UNIQUE)");
-                st.executeUpdate("CREATE TABLE IF NOT EXISTS import_states ("
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_configs ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, parent INTEGER NOT NULL, override_key TEXT NOT NULL,"
                         + " UNIQUE (parent, override_key))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS artifacts ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, idx INTEGER NOT NULL,"
-                        + " body TEXT NOT NULL, PRIMARY KEY (import_state, source, idx))");
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, idx INTEGER NOT NULL,"
+                        + " body TEXT NOT NULL, PRIMARY KEY (compile_config, source, idx))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compiles ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                        + " import_state INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
-                        + " local INTEGER NOT NULL, UNIQUE (import_state, source))");
+                        + " compile_config INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
+                        + " local INTEGER NOT NULL, UNIQUE (compile_config, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_data ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, path TEXT NOT NULL,"
-                        + " PRIMARY KEY (import_state, source, path))");
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, path TEXT NOT NULL,"
+                        + " PRIMARY KEY (compile_config, source, path))");
                 st.executeUpdate(
                         "CREATE TABLE IF NOT EXISTS local_sources (path TEXT PRIMARY KEY, mtime INTEGER NOT NULL)");
                 st.executeUpdate(
-                        "CREATE TABLE IF NOT EXISTS import_state_sources ("
-                                + "source INTEGER NOT NULL, import_state INTEGER NOT NULL, PRIMARY KEY (source, import_state))");
-                st.executeUpdate("CREATE INDEX IF NOT EXISTS import_state_sources_by_state"
-                        + " ON import_state_sources (import_state)");
+                        "CREATE TABLE IF NOT EXISTS compile_config_sources ("
+                                + "source INTEGER NOT NULL, compile_config INTEGER NOT NULL, PRIMARY KEY (source, compile_config))");
+                st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_config_sources_by_config"
+                        + " ON compile_config_sources (compile_config)");
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_data_by_path ON compile_data (path)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_deps ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL,"
-                        + " dep_import_state INTEGER NOT NULL, dep_source INTEGER NOT NULL,"
-                        + " PRIMARY KEY (import_state, source, dep_import_state, dep_source))");
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL,"
+                        + " dep_compile_config INTEGER NOT NULL, dep_source INTEGER NOT NULL,"
+                        + " PRIMARY KEY (compile_config, source, dep_compile_config, dep_source))");
                 st.executeUpdate(
-                        "CREATE INDEX IF NOT EXISTS compile_deps_by_dep ON compile_deps (dep_source, dep_import_state)");
+                        "CREATE INDEX IF NOT EXISTS compile_deps_by_dep ON compile_deps (dep_source, dep_compile_config)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_binds ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, binds TEXT NOT NULL,"
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, binds TEXT NOT NULL,"
                         + " statements TEXT NOT NULL, functions TEXT NOT NULL, bodies TEXT NOT NULL,"
                         + " interface_methods TEXT NOT NULL, root_calls TEXT NOT NULL, calls TEXT NOT NULL, interrupted TEXT NOT NULL,"
-                        + " PRIMARY KEY (import_state, source))");
+                        + " PRIMARY KEY (compile_config, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_fetches ("
-                        + "import_state INTEGER NOT NULL, source INTEGER NOT NULL, origin_key TEXT NOT NULL,"
-                        + " PRIMARY KEY (import_state, source, origin_key))");
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, origin_key TEXT NOT NULL,"
+                        + " PRIMARY KEY (compile_config, source, origin_key))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS runs ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER NOT NULL, lock TEXT NOT NULL)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS run_compiles ("
-                        + "run INTEGER NOT NULL, import_state INTEGER NOT NULL, source INTEGER NOT NULL,"
-                        + " PRIMARY KEY (run, import_state, source))");
+                        + "run INTEGER NOT NULL, compile_config INTEGER NOT NULL, source INTEGER NOT NULL,"
+                        + " PRIMARY KEY (run, compile_config, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS run_fetches ("
                         + "run INTEGER NOT NULL, origin_key TEXT NOT NULL, PRIMARY KEY (run, origin_key))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS universe_generations ("
@@ -373,8 +373,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         + " complete INTEGER NOT NULL, PRIMARY KEY (universe, generation))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS universe_roots ("
                         + "universe TEXT NOT NULL, generation INTEGER NOT NULL,"
-                        + " import_state INTEGER NOT NULL, source INTEGER NOT NULL,"
-                        + " PRIMARY KEY (universe, generation, import_state, source))");
+                        + " compile_config INTEGER NOT NULL, source INTEGER NOT NULL,"
+                        + " PRIMARY KEY (universe, generation, compile_config, source))");
                 for (var table : COMPILE_KEYED_TABLES) {
                     st.executeUpdate("CREATE INDEX IF NOT EXISTS " + table + "_by_source ON " + table + " (source)");
                 }
@@ -491,11 +491,11 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     public void universeRoot(UniverseRun run, CompileId root) {
         synchronized (dbLock) {
             try (var ps = conn.prepareStatement("INSERT OR IGNORE INTO universe_roots"
-                    + " (universe, generation, import_state, source) SELECT ?, ?, ?, ?"
+                    + " (universe, generation, compile_config, source) SELECT ?, ?, ?, ?"
                     + " WHERE EXISTS (SELECT 1 FROM universe_generations WHERE universe = ? AND generation = ?)")) {
                 ps.setString(1, run.universe());
                 ps.setLong(2, run.generation());
-                ps.setLong(3, root.importState().value());
+                ps.setLong(3, root.compileConfig().value());
                 ps.setLong(4, root.source().value());
                 ps.setString(5, run.universe());
                 ps.setLong(6, run.generation());
@@ -564,7 +564,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 }
                 TList<CompileId> roots;
                 try (var ps = conn.prepareStatement(
-                        "SELECT import_state, source FROM universe_roots WHERE universe = ? AND generation = ?")) {
+                        "SELECT compile_config, source FROM universe_roots WHERE universe = ? AND generation = ?")) {
                     ps.setString(1, universe);
                     ps.setLong(2, generation);
                     roots = compileIdRows(ps);
@@ -572,9 +572,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 var compiles = closureLocked(roots);
                 var failedCompiles = new TSet<CompileId>();
                 var failed = new TSet<SourceId>();
-                try (var ps = conn.prepareStatement("SELECT 1 FROM compiles WHERE import_state = ? AND source = ?")) {
+                try (var ps = conn.prepareStatement("SELECT 1 FROM compiles WHERE compile_config = ? AND source = ?")) {
                     for (var id : compiles) {
-                        ps.setLong(1, id.importState().value());
+                        ps.setLong(1, id.compileConfig().value());
                         ps.setLong(2, id.source().value());
                         try (var rs = ps.executeQuery()) {
                             if (!rs.next()) {
@@ -594,16 +594,18 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 var rootCalls = new TSet<StatementSite>();
                 var calls = new TMap<StatementSite, TSet<StatementSite>>();
                 var interrupted = new TSet<StatementSite>();
-                try (var ps = conn.prepareStatement("SELECT binds, statements, functions, bodies, interface_methods,"
-                        + " root_calls, calls, interrupted FROM compile_binds WHERE import_state = ? AND source = ?")) {
+                try (var ps = conn.prepareStatement(
+                        "SELECT binds, statements, functions, bodies, interface_methods,"
+                                + " root_calls, calls, interrupted FROM compile_binds WHERE compile_config = ? AND source = ?")) {
                     for (var id : compiles) {
-                        ps.setLong(1, id.importState().value());
+                        ps.setLong(1, id.compileConfig().value());
                         ps.setLong(2, id.source().value());
                         try (var rs = ps.executeQuery()) {
                             if (!rs.next()) {
                                 return Result.err("universe " + universe + " is stale: "
                                         + sourcesSpecOf(id.source()).optUnwrap().sourceSpecAbsoluteSpecKey()
-                                        + " (import state " + id.importState().value()
+                                        + " (compile config "
+                                        + id.compileConfig().value()
                                         + ") has no stored compile since its sources changed; rerun the universe");
                             }
                             for (var element : ((JsonValueArray) parseJson(rs.getString(1))).elements()) {
@@ -704,11 +706,11 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         var pending = new ArrayDeque<CompileId>();
         for (var start : starts) pending.add(start);
         try (var ps = conn.prepareStatement(
-                "SELECT dep_import_state, dep_source FROM compile_deps WHERE import_state = ? AND source = ?")) {
+                "SELECT dep_compile_config, dep_source FROM compile_deps WHERE compile_config = ? AND source = ?")) {
             while (!pending.isEmpty()) {
                 var id = pending.poll();
                 if (!out.add(id)) continue;
-                ps.setLong(1, id.importState().value());
+                ps.setLong(1, id.compileConfig().value());
                 ps.setLong(2, id.source().value());
                 for (var dep : compileIdRows(ps)) pending.add(dep);
             }
@@ -759,19 +761,19 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                     }
                     var starts = new TList<CompileId>();
                     try (var ps = conn.prepareStatement(
-                            "SELECT roots.import_state, roots.source FROM universe_roots roots"
+                            "SELECT roots.compile_config, roots.source FROM universe_roots roots"
                                     + " JOIN universe_generations generations ON generations.universe = roots.universe"
                                     + " AND generations.generation = roots.generation WHERE generations.complete = 1")) {
                         starts.addAll(compileIdRows(ps));
                     }
-                    try (var ps = conn.prepareStatement("SELECT import_state, source FROM run_compiles")) {
+                    try (var ps = conn.prepareStatement("SELECT compile_config, source FROM run_compiles")) {
                         starts.addAll(compileIdRows(ps));
                     }
                     var keep = closureLocked(starts);
                     var stored = new TSet<CompileId>();
                     long compiles = 0;
                     for (var table : COMPILE_KEYED_TABLES) {
-                        try (var ps = conn.prepareStatement("SELECT DISTINCT import_state, source FROM " + table)) {
+                        try (var ps = conn.prepareStatement("SELECT DISTINCT compile_config, source FROM " + table)) {
                             for (var id : compileIdRows(ps)) {
                                 if (!keep.contains(id) && stored.add(id)) compiles++;
                             }
@@ -779,9 +781,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                     }
                     for (var table : COMPILE_KEYED_TABLES) {
                         try (var ps = conn.prepareStatement(
-                                "DELETE FROM " + table + " WHERE import_state = ? AND source = ?")) {
+                                "DELETE FROM " + table + " WHERE compile_config = ? AND source = ?")) {
                             for (var id : stored) {
-                                ps.setLong(1, id.importState().value());
+                                ps.setLong(1, id.compileConfig().value());
                                 ps.setLong(2, id.source().value());
                                 ps.addBatch();
                             }
@@ -840,34 +842,34 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     }
 
     @Override
-    public ImportStateId importStatesIntern(ImportStateId parent, String key, SourceId minting) {
+    public CompileConfigId compileConfigsIntern(CompileConfigId parent, String key, SourceId minting) {
         synchronized (dbLock) {
             try {
                 try (var ps = conn.prepareStatement(
-                        "INSERT OR IGNORE INTO import_states (parent, override_key) VALUES (?, ?)")) {
+                        "INSERT OR IGNORE INTO compile_configs (parent, override_key) VALUES (?, ?)")) {
                     ps.setLong(1, parent.value());
                     ps.setString(2, key);
                     ps.executeUpdate();
                 }
                 long id;
                 try (var ps =
-                        conn.prepareStatement("SELECT id FROM import_states WHERE parent = ? AND override_key = ?")) {
+                        conn.prepareStatement("SELECT id FROM compile_configs WHERE parent = ? AND override_key = ?")) {
                     ps.setLong(1, parent.value());
                     ps.setString(2, key);
                     try (var rs = ps.executeQuery()) {
-                        if (!rs.next()) throw new IllegalStateException("import state missing after insert: " + key);
+                        if (!rs.next()) throw new IllegalStateException("compile config missing after insert: " + key);
                         id = rs.getLong(1);
                     }
                 }
                 try (var ps = conn.prepareStatement(
-                        "INSERT OR IGNORE INTO import_state_sources (source, import_state) VALUES (?, ?)")) {
+                        "INSERT OR IGNORE INTO compile_config_sources (source, compile_config) VALUES (?, ?)")) {
                     ps.setLong(1, minting.value());
                     ps.setLong(2, id);
                     ps.executeUpdate();
                 }
-                return new ImportStateId(id);
+                return new CompileConfigId(id);
             } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.importStatesIntern", e);
+                throw new RuntimeException("CacheReal.compileConfigsIntern", e);
             }
         }
     }
@@ -1398,8 +1400,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         }
         synchronized (dbLock) {
             try (var ps = conn.prepareStatement(
-                    "SELECT body FROM artifacts WHERE import_state = ? AND source = ? AND idx = ?")) {
-                ps.setLong(1, id.compileId().importState().value());
+                    "SELECT body FROM artifacts WHERE compile_config = ? AND source = ? AND idx = ?")) {
+                ps.setLong(1, id.compileId().compileConfig().value());
                 ps.setLong(2, id.compileId().source().value());
                 ps.setLong(3, id.index());
                 try (var rs = ps.executeQuery()) {
@@ -1418,8 +1420,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     public ArtifactIdSource artifactsReserveId(CompileId compileId) {
         synchronized (dbLock) {
             try (var ps = conn.prepareStatement(
-                    "INSERT INTO artifact_ids (import_state, source) VALUES (?, ?)", Statement.RETURN_GENERATED_KEYS)) {
-                ps.setLong(1, compileId.importState().value());
+                    "INSERT INTO artifact_ids (compile_config, source) VALUES (?, ?)",
+                    Statement.RETURN_GENERATED_KEYS)) {
+                ps.setLong(1, compileId.compileConfig().value());
                 ps.setLong(2, compileId.source().value());
                 ps.executeUpdate();
                 try (var rs = ps.getGeneratedKeys()) {
@@ -1500,7 +1503,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
             "compile_data",
             "compile_binds",
             "compile_fetches",
-            "import_state_sources");
+            "compile_config_sources");
 
     private TList<Long> longColumn(String sql, long arg) throws SQLException {
         var out = new TList<Long>();
@@ -1562,7 +1565,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         var statesOrder = new TList<Long>();
         var pendingStates = new ArrayDeque<Long>();
         for (var source : affectedOrder) {
-            for (var state : longColumn("SELECT import_state FROM import_state_sources WHERE source = ?", source)) {
+            for (var state : longColumn("SELECT compile_config FROM compile_config_sources WHERE source = ?", source)) {
                 pendingStates.add(state);
             }
         }
@@ -1570,7 +1573,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
             var state = pendingStates.poll();
             if (!states.add(state)) continue;
             statesOrder.add(state);
-            for (var child : longColumn("SELECT id FROM import_states WHERE parent = ?", state)) {
+            for (var child : longColumn("SELECT id FROM compile_configs WHERE parent = ?", state)) {
                 pendingStates.add(child);
             }
         }
@@ -1584,15 +1587,15 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
             for (var table : COMPILE_TABLES) deleteWhere(table, "source", source);
         }
         for (var state : statesOrder) {
-            for (var table : COMPILE_TABLES) deleteWhere(table, "import_state", state);
-            deleteWhere("import_states", "id", state);
+            for (var table : COMPILE_TABLES) deleteWhere(table, "compile_config", state);
+            deleteWhere("compile_configs", "id", state);
         }
         compileMapLock.lock();
         try {
             var dropped = new TList<CompileId>();
             for (var id : compileMem.keySet()) {
                 if (affected.contains(id.source().value())
-                        || states.contains(id.importState().value())) dropped.add(id);
+                        || states.contains(id.compileConfig().value())) dropped.add(id);
             }
             for (var id : dropped) {
                 compileMem.getOpt(id).optUnwrap().detached = true;
@@ -1609,8 +1612,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     public TList<CompileId> compilesDependencies(CompileId id) {
         synchronized (dbLock) {
             try (var ps = conn.prepareStatement(
-                    "SELECT dep_import_state, dep_source FROM compile_deps WHERE import_state = ? AND source = ?")) {
-                ps.setLong(1, id.importState().value());
+                    "SELECT dep_compile_config, dep_source FROM compile_deps WHERE compile_config = ? AND source = ?")) {
+                ps.setLong(1, id.compileConfig().value());
                 ps.setLong(2, id.source().value());
                 return compileIdRows(ps);
             } catch (SQLException e) {
@@ -1621,7 +1624,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
 
     public TList<CompileId> compilesUnitsOf(SourceId source) {
         synchronized (dbLock) {
-            try (var ps = conn.prepareStatement("SELECT import_state, source FROM compiles WHERE source = ?")) {
+            try (var ps = conn.prepareStatement("SELECT compile_config, source FROM compiles WHERE source = ?")) {
                 ps.setLong(1, source.value());
                 return compileIdRows(ps);
             } catch (SQLException e) {
@@ -1634,7 +1637,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         var out = new TList<CompileId>();
         try (var rs = ps.executeQuery()) {
             while (rs.next()) {
-                out.add(new CompileId(new ImportStateId(rs.getLong(1)), new SourceId(rs.getLong(2))));
+                out.add(new CompileId(new CompileConfigId(rs.getLong(1)), new SourceId(rs.getLong(2))));
             }
         }
         return out;
@@ -1658,9 +1661,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
     }
 
     private Opt<StoredCompile> storedRowLocked(CompileId id) {
-        try (var ps =
-                conn.prepareStatement("SELECT result, local, id FROM compiles WHERE import_state = ? AND source = ?")) {
-            ps.setLong(1, id.importState().value());
+        try (var ps = conn.prepareStatement(
+                "SELECT result, local, id FROM compiles WHERE compile_config = ? AND source = ?")) {
+            ps.setLong(1, id.compileConfig().value());
             ps.setLong(2, id.source().value());
             try (var rs = ps.executeQuery()) {
                 if (!rs.next()) return Opt.none();
@@ -1734,9 +1737,9 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
         synchronized (dbLock) {
             if (runCompilesNoted.add(id)) {
                 try (var ps = conn.prepareStatement(
-                        "INSERT OR IGNORE INTO run_compiles (run, import_state, source) VALUES (?, ?, ?)")) {
+                        "INSERT OR IGNORE INTO run_compiles (run, compile_config, source) VALUES (?, ?, ?)")) {
                     ps.setLong(1, runId);
-                    ps.setLong(2, id.importState().value());
+                    ps.setLong(2, id.compileConfig().value());
                     ps.setLong(3, id.source().value());
                     ps.executeUpdate();
                 } catch (SQLException e) {
@@ -1771,8 +1774,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                 slot.generation = Opt.some(fromDb.optUnwrap().generation());
                 return fromDb.optUnwrap().res();
             }
-            var module = spec.sourceSpecAbsoluteSpecKey() + " (import state "
-                    + id.importState().value() + ")";
+            var module = spec.sourceSpecAbsoluteSpecKey() + " (compile config "
+                    + id.compileConfig().value() + ")";
             System.err.println("compile start " + module);
             var product = compute.get();
             for (var log : product.res().logs()) {
@@ -1796,7 +1799,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         if (stored.optIsSome()) return new StoreOutcome.Meanwhile(stored.optUnwrap());
                         var changed = new TList<String>();
                         try (var ps = conn.prepareStatement(
-                                "SELECT id FROM compiles WHERE import_state = ? AND source = ?")) {
+                                "SELECT id FROM compiles WHERE compile_config = ? AND source = ?")) {
                             for (var depId : product.deps()) {
                                 Opt<Long> held;
                                 compileMapLock.lock();
@@ -1806,7 +1809,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                 } finally {
                                     compileMapLock.unlock();
                                 }
-                                ps.setLong(1, depId.importState().value());
+                                ps.setLong(1, depId.compileConfig().value());
                                 ps.setLong(2, depId.source().value());
                                 Opt<Long> current;
                                 try (var rs = ps.executeQuery()) {
@@ -1815,8 +1818,8 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                 if (!held.equals(current)) {
                                     changed.add(sourcesSpecOf(depId.source())
                                                     .optUnwrap()
-                                                    .sourceSpecAbsoluteSpecKey() + " (import state "
-                                            + depId.importState().value() + ")");
+                                                    .sourceSpecAbsoluteSpecKey() + " (compile config "
+                                            + depId.compileConfig().value() + ")");
                                 }
                             }
                         }
@@ -1826,11 +1829,12 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             case CompileResResult.Err compileResResult -> {}
                             case CompileResResult.Ok compileResResult -> {
                                 try (var ps = conn.prepareStatement(
-                                        "INSERT OR REPLACE INTO artifacts (import_state, source, idx, body) VALUES (?, ?, ?, ?)")) {
+                                        "INSERT OR REPLACE INTO artifacts (compile_config, source, idx, body) VALUES (?, ?, ?, ?)")) {
                                     for (var e : artifacts.entrySet()) {
                                         var aid = e.getKey();
                                         ps.setLong(
-                                                1, aid.compileId().importState().value());
+                                                1,
+                                                aid.compileId().compileConfig().value());
                                         ps.setLong(2, aid.compileId().source().value());
                                         ps.setLong(3, aid.index());
                                         ps.setString(4, e.getValue());
@@ -1840,10 +1844,10 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                 }
                                 try (var ps = conn.prepareStatement(
                                         "INSERT OR REPLACE INTO compiles"
-                                                + " (import_state, source, result, local) VALUES (?, ?, ?, ?)",
+                                                + " (compile_config, source, result, local) VALUES (?, ?, ?, ?)",
                                         Statement.RETURN_GENERATED_KEYS)) {
                                     ps.setLong(4, product.res().local() ? 1 : 0);
-                                    ps.setLong(1, id.importState().value());
+                                    ps.setLong(1, id.compileConfig().value());
                                     ps.setLong(2, id.source().value());
                                     {
                                         var res = product.res();
@@ -1879,16 +1883,16 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                         for (var table :
                                 new String[] {"compile_deps", "compile_data", "compile_binds", "compile_fetches"}) {
                             try (var ps = conn.prepareStatement(
-                                    "DELETE FROM " + table + " WHERE import_state = ? AND source = ?")) {
-                                ps.setLong(1, id.importState().value());
+                                    "DELETE FROM " + table + " WHERE compile_config = ? AND source = ?")) {
+                                ps.setLong(1, id.compileConfig().value());
                                 ps.setLong(2, id.source().value());
                                 ps.executeUpdate();
                             }
                         }
                         try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compile_data"
-                                + " (import_state, source, path) VALUES (?, ?, ?)")) {
+                                + " (compile_config, source, path) VALUES (?, ?, ?)")) {
                             for (var data : product.localData()) {
-                                ps.setLong(1, id.importState().value());
+                                ps.setLong(1, id.compileConfig().value());
                                 ps.setLong(2, id.source().value());
                                 ps.setString(3, data.path());
                                 ps.addBatch();
@@ -1909,20 +1913,20 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             ps.executeBatch();
                         }
                         try (var ps = conn.prepareStatement("INSERT OR IGNORE INTO compile_deps"
-                                + " (import_state, source, dep_import_state, dep_source) VALUES (?, ?, ?, ?)")) {
+                                + " (compile_config, source, dep_compile_config, dep_source) VALUES (?, ?, ?, ?)")) {
                             for (var depId : product.deps()) {
-                                ps.setLong(1, id.importState().value());
+                                ps.setLong(1, id.compileConfig().value());
                                 ps.setLong(2, id.source().value());
-                                ps.setLong(3, depId.importState().value());
+                                ps.setLong(3, depId.compileConfig().value());
                                 ps.setLong(4, depId.source().value());
                                 ps.addBatch();
                             }
                             ps.executeBatch();
                         }
                         try (var ps = conn.prepareStatement("INSERT OR IGNORE INTO compile_fetches"
-                                + " (import_state, source, origin_key) VALUES (?, ?, ?)")) {
+                                + " (compile_config, source, origin_key) VALUES (?, ?, ?)")) {
                             for (var origin : product.fetches()) {
-                                ps.setLong(1, id.importState().value());
+                                ps.setLong(1, id.compileConfig().value());
                                 ps.setLong(2, id.source().value());
                                 ps.setString(3, origin.remoteOriginKey());
                                 ps.addBatch();
@@ -1930,7 +1934,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                             ps.executeBatch();
                         }
                         try (var ps = conn.prepareStatement(
-                                "INSERT INTO compile_binds (import_state, source, binds, statements, functions, bodies,"
+                                "INSERT INTO compile_binds (compile_config, source, binds, statements, functions, bodies,"
                                         + " interface_methods, root_calls, calls, interrupted)"
                                         + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                             var binds = new TList<JsonValue>();
@@ -1944,7 +1948,7 @@ public final class CacheReal implements Artifacts, ImportStates, AutoCloseable {
                                                 | (use.read() ? BIND_READ : 0)
                                                 | (use.dropped() ? BIND_DROPPED : 0)))));
                             }
-                            ps.setLong(1, id.importState().value());
+                            ps.setLong(1, id.compileConfig().value());
                             ps.setLong(2, id.source().value());
                             ps.setString(3, JsonValues.serialize(new JsonValueArray(binds)));
                             ps.setString(4, sitesJson(product.sites().statements()));

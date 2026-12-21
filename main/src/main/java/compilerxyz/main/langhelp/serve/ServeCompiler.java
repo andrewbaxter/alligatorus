@@ -1,13 +1,13 @@
 package compilerxyz.main.langhelp.serve;
 
 import compilerxyz.main.artifact.Artifact;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileModule;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.Compiles;
@@ -211,14 +211,14 @@ public final class ServeCompiler {
         }
     }
 
-    private Result<Artifact, String> exportArtifact(Source source, long importState) {
+    private Result<Artifact, String> exportArtifact(Source source, long compileConfig) {
         var spec = switch (source) {
             case SourceLocal sourceVariant -> new SourceSpecAbsolute.Local(sourceVariant.path());
             case SourceRemote sourceVariant -> SourceSpecAbsolute.sourceSpecAbsoluteParseKey(sourceVariant.spec());
         };
-        var unit = new CompileId(new ImportStateId(importState), cache.sourcesIdFor(spec));
+        var unit = new CompileId(new CompileConfigId(compileConfig), cache.sourcesIdFor(spec));
         var stored = cache.compilesGet(unit);
-        if (stored.optIsNone()) return Result.err("the source has no compile under that import state");
+        if (stored.optIsNone()) return Result.err("the source has no compile under that compile config");
         Opt<Artifact> artifact = switch (stored.optUnwrap().result()) {
             case CompileResResult.Ok compileResResult -> compileResResult.artifact();
             case CompileResResult.Err compileResResult -> Opt.none();
@@ -306,12 +306,12 @@ public final class ServeCompiler {
                     }
                 }
             }
-            var rootId = new CompileId(new ImportStateId(0), module.id());
+            var rootId = new CompileId(new CompileConfigId(0), module.id());
             var gx = GlobalContext.newContext(session, cache, session, cache, importCredentials);
             try {
                 session.compilesGetOrCompute(rootId, spec, () -> {
                     var m = SourceModuleToModule.sourceModuleToModule(module.id(), module.module());
-                    var cir = CompileModule.compileModuleId(gx, new ImportStateId(0), m, new TList<>(), spec);
+                    var cir = CompileModule.compileModuleId(gx, new CompileConfigId(0), m, new TList<>(), spec);
                     return new Compiles.CompileProduct(
                             cir.res(),
                             module.local(),
@@ -394,7 +394,7 @@ public final class ServeCompiler {
         var logs = new ArrayList<Log>();
         for (var log : res.logs()) logs.add(new Log(log.timestampMs(), log.message()));
         return new Compiled(
-                res.endMs(), errors, export, unit.importState().value(), logs, source(unit.source()), res.startMs());
+                res.endMs(), errors, export, unit.compileConfig().value(), logs, source(unit.source()), res.startMs());
     }
 
     private Source source(SourceId id) {

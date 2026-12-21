@@ -11,8 +11,11 @@ import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingValue;
@@ -36,6 +39,7 @@ import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
@@ -84,10 +88,15 @@ public final class DynUtil {
             String methodName,
             JavaMethodDescriptor desc,
             boolean needsEvalContext,
+            boolean needsCallSite,
             TList<CodeDynamicReg> args) {
         var regs = new TList<JavaBytecodeReg>();
         if (needsEvalContext) {
             regs.add(b.reg(EvalRootEmitter.loadEvalContext(loc, xx)));
+        }
+        if (needsCallSite) {
+            regs.add(b.external(EvalContext.ExternalEntry.of(
+                    xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)))));
         }
         for (var arg : args) regs.add(b.reg(arg));
         return b.invoke(Opcodes.INVOKESTATIC, klass, methodName, desc, false, regs);

@@ -146,7 +146,7 @@ public final class SourceDataMethodData implements CallTarget {
                 bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
             }
         }
-        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, exceptionType, Opt.none());
+        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.compileConfig, exceptionType, Opt.none());
 
         var implEvOpt = erb.mustEr(ConstEval.constEval(methodXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());

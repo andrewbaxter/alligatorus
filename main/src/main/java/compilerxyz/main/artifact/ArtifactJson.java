@@ -1,7 +1,7 @@
 package compilerxyz.main.artifact;
 
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
@@ -73,8 +73,8 @@ public final class ArtifactJson {
         var m = new TOrderedMap<String, JsonValue>();
         var ci = new TOrderedMap<String, JsonValue>();
         ci.put(
-                "import_state",
-                new JsonValueNumberInt(id.compileId().importState().value()));
+                "compile_config",
+                new JsonValueNumberInt(id.compileId().compileConfig().value()));
         ci.put("source", new JsonValueNumberInt(id.compileId().source().value()));
         m.put("compile_id", new JsonValueObject(ci));
         m.put("index", new JsonValueNumberInt(id.index()));
@@ -86,7 +86,7 @@ public final class ArtifactJson {
         var ci = object(field(obj, "compile_id", "decodeArtifactIdSource"), "decodeArtifactIdSource compile_id");
         return new ArtifactIdSource(
                 new CompileId(
-                        new ImportStateId(number(ci, "import_state", "decodeArtifactIdSource")),
+                        new CompileConfigId(number(ci, "compile_config", "decodeArtifactIdSource")),
                         new SourceId(number(ci, "source", "decodeArtifactIdSource"))),
                 number(obj, "index", "decodeArtifactIdSource"));
     }

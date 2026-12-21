@@ -80,9 +80,7 @@ public sealed interface ConstKey {
         public String constKeyToCanonical() {
             return switch (value) {
                 case Unique.Builtin unique -> "uniq(builtin " + unique.id() + ")";
-                case Unique.Source unique ->
-                    "uniq(" + unique.compileId().importState().value() + " "
-                            + unique.compileId().source().value() + " " + unique.id() + ")";
+                case Unique.Source unique -> "uniq(" + unique.creation().creationIdMangle() + ")";
             };
         }
 
@@ -140,17 +138,8 @@ public sealed interface ConstKey {
             case Unique.Source unique ->
                 switch (b) {
                     case Unique.Builtin uniqueVariant -> 1;
-                    case Unique.Source uniqueVariant -> {
-                        int c = Long.compare(
-                                unique.compileId().importState().value(),
-                                uniqueVariant.compileId().importState().value());
-                        if (c != 0) yield c;
-                        c = Long.compare(
-                                unique.compileId().source().value(),
-                                uniqueVariant.compileId().source().value());
-                        if (c != 0) yield c;
-                        yield Long.compare(unique.id(), uniqueVariant.id());
-                    }
+                    case Unique.Source uniqueVariant ->
+                        CreationId.creationIdCompare(unique.creation(), uniqueVariant.creation());
                 };
         };
     }

@@ -38,7 +38,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, argType, argument));
         if (convertedOpt.optIsNone()) return erb.failed();
         var positionalOpt = erb.mustEr(DynUtil.destructurePositional(xx, loc, argType, convertedOpt.optUnwrap()));
-        var descOpt = erb.mustEr(TypeFunctionConst.descriptorFor(xx, argType, retType, false));
+        var descOpt = erb.mustEr(TypeFunctionConst.descriptorFor(xx, argType, retType, false, false));
         if (positionalOpt.optIsNone() || descOpt.optIsNone()) return erb.failed();
         var positional = positionalOpt.optUnwrap();
 
@@ -47,7 +47,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var invocation = DynUtil.invokeStaticFunction(
-                xx, loc, b, klass, methodName, descOpt.optUnwrap(), false, positional.args());
+                xx, loc, b, klass, methodName, descOpt.optUnwrap(), false, false, positional.args());
         if (retType.optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }

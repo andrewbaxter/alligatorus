@@ -44,7 +44,7 @@ public final class BuiltinTreeGen {
     public static final CodeBlock TUC_TYPE_EXPR = CodeBlock.of("new $T()", TYPE_UNIQUE_CONST);
     public static final ClassName TYPE_FUNCTION_DYNAMIC =
             ClassName.get("compilerxyz.main.eval.value.function", "TypeFunctionConst");
-    public static final ClassName IMPORT_STATE_ID = ClassName.get("compilerxyz.main.eval", "ImportStateId");
+    public static final ClassName COMPILE_CONFIG_ID = ClassName.get("compilerxyz.main.eval", "CompileConfigId");
     public static final ClassName TYPE = ClassName.get("compilerxyz.main.eval", "Type");
     public static final ClassName TLIST = ClassName.get("compilerxyz.prelude.util", "TList");
     public static final ClassName EXPR_CONTEXT = ClassName.get("compilerxyz.main.eval", "ExprContext");

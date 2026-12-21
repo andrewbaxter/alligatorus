@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.Sources;
@@ -67,7 +67,7 @@ public final class T0277CacheSessionLifetimeTest {
 
     private static TList<WeakReference<Object>> rootsCompiled(CacheReal cache, Path src) {
         var released = new TList<WeakReference<Object>>();
-        var libId = new CompileId(new ImportStateId(0), cache.sourcesIdFor(spec(src.resolve("lib.at"))));
+        var libId = new CompileId(new CompileConfigId(0), cache.sourcesIdFor(spec(src.resolve("lib.at"))));
         for (int i = 0; i < ROOTS; i++) {
             var root = src.resolve("root" + i + ".at");
             try (var session = cache.cacheSession()) {
@@ -102,7 +102,7 @@ public final class T0277CacheSessionLifetimeTest {
     public void test00200ResultHeldWhileAnySessionNeedsIt(@TempDir Path tmp) throws IOException {
         var src = writeRoots(tmp);
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
-            var libId = new CompileId(new ImportStateId(0), cache.sourcesIdFor(spec(src.resolve("lib.at"))));
+            var libId = new CompileId(new CompileConfigId(0), cache.sourcesIdFor(spec(src.resolve("lib.at"))));
             var first = cache.cacheSession();
             compiled(cache, first, src.resolve("root0.at"));
             var second = cache.cacheSession();

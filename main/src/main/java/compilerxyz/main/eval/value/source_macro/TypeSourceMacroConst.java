@@ -139,7 +139,7 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
                                                     "TypeSourceMacroConst::finalizer function artifact: "
                                                             + result.failedErrors());
                                     });
-                            var macroData = new SourceMacroData(DynRuntime.freshUnique(xx2.vx), function.data());
+                            var macroData = new SourceMacroData(DynRuntime.freshUnique(xx2.vx, loc2), function.data());
                             macroData.artifactIdCell.set(idValue);
                             if (body.exceptionType().optIsSome()) {
                                 var exceptionRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
