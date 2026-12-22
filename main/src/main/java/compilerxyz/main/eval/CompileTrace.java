@@ -14,12 +14,14 @@ public final class CompileTrace {
     private final TList<TraceEntry> entries = new TList<>();
     private final TSet<TraceEntry> seen = new TSet<>();
     private final TMap<QExprId, String> bindLast = new TMap<>();
+    private final TSet<QExprId> calls = new TSet<>();
 
     synchronized void bind(
             QExprId loc,
             Opt<QExprId> keyLiteral,
             Opt<Unique> typeId,
             Opt<Unique> stateId,
+            Opt<Unique> valueTypeId,
             String display,
             Opt<Artifact> metadata,
             TList<TraceEntry.Supplement> supplements) {
@@ -27,6 +29,7 @@ public final class CompileTrace {
                 keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
                 typeId,
                 stateId,
+                valueTypeId,
                 display,
                 metadata,
                 supplements);
@@ -43,6 +46,21 @@ public final class CompileTrace {
                 new TraceEntry.Variant.ScopeUse(
                         ArtifactExpr.ArtifactQExprId.fromQExprId(bind),
                         keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId))));
+    }
+
+    synchronized boolean callSeen(QExprId loc) {
+        return calls.contains(loc);
+    }
+
+    synchronized void call(QExprId loc, Opt<Unique> calleeTypeId, Artifact callee, Opt<QExprId> self, QExprId arg) {
+        calls.add(loc);
+        once(new TraceEntry(
+                ArtifactExpr.ArtifactQExprId.fromQExprId(loc),
+                new TraceEntry.Variant.Call(
+                        calleeTypeId,
+                        callee,
+                        self.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
+                        ArtifactExpr.ArtifactQExprId.fromQExprId(arg))));
     }
 
     synchronized void flow(QExprId loc, TraceFlow flow) {

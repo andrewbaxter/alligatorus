@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.eval.TraceFlow;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.langhelp.Compile;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -56,10 +58,13 @@ public final class T0280EditTraceTest {
         var holder = e.lower(holderSeq);
         var mkBind = e.let("mk", holder);
         var hUse = e.v("mk");
-        var hBind = e.let("h", e.call(hUse, e.tup()));
+        var hArg = e.tup();
+        var hCall = e.call(hUse, hArg);
+        var hBind = e.let("h", hCall);
         var useField = e.mb.field(e.v("h"), useKey);
         var xBind = e.let("x", e.call(useField, e.tup()));
-        var main = TList.of(mkBind, hBind, xBind, e.call(e.mb.log(), e.v("x")));
+        var logCall = e.call(e.mb.log(), e.v("x"));
+        var main = TList.of(mkBind, hBind, xBind, logCall);
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(main));
         var gx = Helpers.newGx(modules);
@@ -80,6 +85,8 @@ public final class T0280EditTraceTest {
         var bindTypeIds = new TList<Opt<Unique>>();
         var bindStateIds = new TList<Opt<Unique>>();
         var usesOfUsed = new TList<Opt<Long>>();
+        var callsAtH = new TList<TraceEntry.Variant.Call>();
+        var callsAtLog = new TList<TraceEntry.Variant.Call>();
         for (var entry : trace) {
             switch (entry.variant()) {
                 case TraceEntry.Variant.Bind variant -> {
@@ -113,6 +120,10 @@ public final class T0280EditTraceTest {
                         flowsAtHolder.add(variant.flow());
                     }
                 }
+                case TraceEntry.Variant.Call variant -> {
+                    if (entry.loc().expr().equals(Opt.some(id(hCall)))) callsAtH.add(variant);
+                    if (entry.loc().expr().equals(Opt.some(id(logCall)))) callsAtLog.add(variant);
+                }
             }
         }
         assertIterableEquals(TList.of("dynamic string"), bindsAtX, bindsAtX.toString());
@@ -138,6 +149,64 @@ public final class T0280EditTraceTest {
             case TraceFlow.Try flow -> throw new AssertionError(flow.toString());
             case TraceFlow.Throws flow -> throw new AssertionError(flow.toString());
         }
+        assertEquals(1, callsAtH.size(), callsAtH.toString());
+        assertTrue(callsAtH.get(0).calleeTypeId().optIsSome(), callsAtH.toString());
+        assertEquals(Opt.none(), callsAtH.get(0).self(), callsAtH.toString());
+        assertEquals(Opt.some(id(hArg)), callsAtH.get(0).arg().expr(), callsAtH.toString());
+        var hCallee = switch (callsAtH.get(0).callee()) {
+            case Artifact.Inline artifact ->
+                JsonValues.serialize(artifact.body().data());
+            case Artifact.Ref artifact -> throw new AssertionError(artifact.toString());
+        };
+        assertTrue(hCallee.startsWith("{\"type_function\":"), hCallee);
+        assertEquals(1, callsAtLog.size(), callsAtLog.toString());
+        assertEquals(Opt.none(), callsAtLog.get(0).calleeTypeId(), callsAtLog.toString());
         assertTrue(trace.size() > 4);
+    }
+
+    @Test
+    public void test00100BindOfATypeRecordsTheDenotedTypeIdentity() {
+        var e = new TestMbShorthand();
+        var tBind = e.let("t", e.mb.builtin("types", "artifact"));
+        var dynBind = e.let("dyn", e.fld(e.v("obj"), "type"));
+        var main = TList.of(
+                e.let("d", e.define()),
+                e.let("obj", e.defObject(e.v("d"), "holder")),
+                e.objectImpl(e.v("obj"), e.rec(e.p("out", e.strListType()))),
+                e.finish(e.v("d")),
+                tBind,
+                dynBind,
+                e.call(e.mb.log(), e.s("done")));
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(main));
+        var gx = Helpers.newGx(modules);
+        var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
+        switch (res) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals("done", result.value().logs().get(0).message());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
+        }
+        var trace = MustCast.mustCast(Helpers.TestCompiles.class, gx.compiles).compilesTracesMerged();
+        var valueTypeIds = new TList<Opt<Unique>>();
+        var dynValueTypeIds = new TList<Opt<Unique>>();
+        var entries = new TList<String>();
+        for (var entry : trace) {
+            switch (entry.variant()) {
+                case TraceEntry.Variant.Bind variant -> {
+                    if (entry.loc().expr().equals(Opt.some(id(tBind)))) {
+                        entries.add(entry.toString());
+                        valueTypeIds.add(variant.valueTypeId());
+                    }
+                    if (entry.loc().expr().equals(Opt.some(id(dynBind)))) dynValueTypeIds.add(variant.valueTypeId());
+                }
+                case TraceEntry.Variant.ScopeUse variant -> {}
+                case TraceEntry.Variant.FieldDef variant -> {}
+                case TraceEntry.Variant.FieldUse variant -> {}
+                case TraceEntry.Variant.Flow variant -> {}
+                case TraceEntry.Variant.Call variant -> {}
+            }
+        }
+        assertIterableEquals(TList.of(Opt.some(new Unique.Builtin(6418L))), valueTypeIds, entries.toString());
+        assertIterableEquals(TList.of(Opt.none()), dynValueTypeIds, dynValueTypeIds.toString());
     }
 }

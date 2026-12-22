@@ -42,10 +42,10 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
-import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectState;
@@ -87,9 +87,12 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
             for (var index : active) {
                 var variant = variants.get(index);
                 fields.add(new TypeMetadata.Field(
-                        variant.tag, variant.type.typeDesc(), Opt.some(variant.type), variant.keyLiteral));
+                        variant.tag,
+                        variant.type.typeDesc(),
+                        Opt.some(new TypeMetadata.Nested.OfType(variant.type)),
+                        variant.keyLiteral));
             }
-            metadata = Opt.some(TypeMetadata.of(typeDesc(), fields));
+            metadata = Opt.some(TypeMetadata.shared(new TypeMetadata.Content.TypeUnion(typeDesc(), fields)));
         }
         return metadata.optUnwrap();
     }
@@ -221,8 +224,8 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(new AspectUnionSourceUnionDynamic(this));
         }
-        if (key.equals(GenAspectEnumerate.AspectId)) {
-            return Opt.some(new AspectEnumerateSourceUnionDynamic(this));
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceUnionDynamic(this));
         }
         if (key.equals(GenAspectState.AspectId)) {
             return Opt.some(new AspectStateSourceUnionDynamic(this));

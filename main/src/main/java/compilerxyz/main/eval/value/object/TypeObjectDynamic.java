@@ -7,12 +7,14 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeAspect;
 import compilerxyz.main.eval.TypeImmutable;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -42,6 +44,7 @@ import compilerxyz.main.gen.GenAspectFieldTypeValue;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
@@ -157,6 +160,42 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         return meta.typeDesc();
     }
 
+    public Unique identity() {
+        return meta.identity();
+    }
+
+    public TypeMetadata.Content metadataContent() {
+        if (unionVariants.optIsSome()) {
+            var variants =
+                    new TList<TypeMetadata.Field>(unionVariants.optUnwrap().size());
+            for (var variant : unionVariants.optUnwrap()) {
+                variants.add(new TypeMetadata.Field(
+                        variant.key(),
+                        variant.type().typeDesc(),
+                        Opt.some(new TypeMetadata.Nested.OfType(variant.type())),
+                        Opt.none()));
+            }
+            return new TypeMetadata.Content.TypeUnion(typeDesc(), variants);
+        }
+        var fields = new TList<TypeMetadata.Field>(dataFields().size());
+        for (var field : dataFields()) {
+            fields.add(new TypeMetadata.Field(
+                    new ConstKey.Str(field.langName()),
+                    field.fieldType().typeDesc(),
+                    Opt.some(new TypeMetadata.Nested.OfType(field.fieldType())),
+                    Opt.none()));
+        }
+        var methods = new TList<TypeMetadata.Field>(methods().size());
+        for (var method : methods()) {
+            methods.add(new TypeMetadata.Field(
+                    new ConstKey.Str(method.langName()),
+                    method.funcType().typeDesc(),
+                    Opt.some(new TypeMetadata.Nested.OfType(method.funcType())),
+                    Opt.none()));
+        }
+        return new TypeMetadata.Content.TypeObject(typeDesc(), fields, methods, new TList<>());
+    }
+
     public IList<Unique> trivialIdentityAspects() {
         return meta.trivialIdentityAspects();
     }
@@ -244,6 +283,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataObjectDynamic(this));
+        }
         if (key.equals(GenAspectDynamicConst.AspectId)) {
             return Opt.some(new AspectDynamicConstOf(pairedConst()));
         }

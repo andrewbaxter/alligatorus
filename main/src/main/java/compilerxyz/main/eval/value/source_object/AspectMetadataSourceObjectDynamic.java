@@ -6,17 +6,17 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Unique;
-import compilerxyz.main.gen.AspectEnumerate;
+import compilerxyz.main.gen.AspectMetadata;
 import compilerxyz.prelude.util.Opt;
 
-public record AspectEnumerateSourceObjectDynamic(TypeSourceObjectDynamic type) implements AspectEnumerate {
+public record AspectMetadataSourceObjectDynamic(TypeSourceObjectDynamic type) implements AspectMetadata {
     @Override
-    public Unique aspectEnumerateTypeId() {
-        return type.identity;
+    public Opt<Unique> aspectMetadataTypeId() {
+        return Opt.some(type.identity);
     }
 
     @Override
-    public Opt<QExprId> aspectEnumerateDefinition(ConstKey key) {
+    public Opt<QExprId> aspectMetadataDefinition(ConstKey key) {
         for (var method : type.methods) {
             if (method.key.equals(key)) return method.keyLiteral;
         }
@@ -24,7 +24,7 @@ public record AspectEnumerateSourceObjectDynamic(TypeSourceObjectDynamic type) i
     }
 
     @Override
-    public EResult<Artifact> aspectEnumerateMetadata(ExprContext xx, QExprId loc) {
+    public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
         return type.metadataOf().typeMetadataExport(xx, loc);
     }
 }

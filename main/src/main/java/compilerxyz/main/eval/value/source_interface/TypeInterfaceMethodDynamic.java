@@ -21,6 +21,7 @@ import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
@@ -55,6 +56,9 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataInterfaceMethodDynamic(this));
+        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);
         }

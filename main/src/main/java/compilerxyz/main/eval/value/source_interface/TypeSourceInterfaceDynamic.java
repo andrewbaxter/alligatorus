@@ -35,9 +35,9 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
-import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectState;
@@ -101,8 +101,8 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceInterfaceDynamic(this));
         }
-        if (key.equals(GenAspectEnumerate.AspectId)) {
-            return Opt.some(new AspectEnumerateSourceInterfaceDynamic(cell));
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceInterfaceDynamic(cell));
         }
         if (key.equals(GenAspectState.AspectId)) {
             return Opt.some(new AspectStateSourceInterfaceDynamic(cell));

@@ -18,10 +18,10 @@ import compilerxyz.main.gen.GenArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBoolConst;
 import compilerxyz.main.gen.GenAspectBoolDynamic;
-import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectLower;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectNumericConst;
 import compilerxyz.main.gen.GenAspectNumericDynamic;
 import compilerxyz.main.gen.GenAspectOperatorAdd;
@@ -128,7 +128,8 @@ public final class ConstEval {
                 var operandCodes = new TList<Code>();
                 var func = codeHoisted(loc, operandCodes, fopt.optUnwrap());
                 var arg = codeHoisted(loc, operandCodes, aopt.optUnwrap());
-                var callOut = callValues(xx, loc, erb, operandCodes, func, arg, pendingBlocks);
+                var callOut = callValues(
+                        xx, loc, erb, operandCodes, func, arg, Opt.none(), exprLoc(xx, variant.arg()), pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
             }
@@ -175,7 +176,16 @@ public final class ConstEval {
                     }
                     combinedCv = xx.target.targetRecord(xx, loc, Code.none(loc), fields);
                 }
-                var callOut = callValues(xx, loc, erb, operandCodes, func, combinedCv, pendingBlocks);
+                var callOut = callValues(
+                        xx,
+                        loc,
+                        erb,
+                        operandCodes,
+                        func,
+                        combinedCv,
+                        Opt.some(exprLoc(xx, variant.self())),
+                        exprLoc(xx, variant.arg()),
+                        pendingBlocks);
                 if (callOut.optIsNone()) yield EResult.errs(erb.errors());
                 yield EResult.ok(EvalRes.of(callOut.optUnwrap(), xx.scope));
             }
@@ -1517,9 +1527,24 @@ public final class ConstEval {
             TList<Code> operandCodes,
             CodeValue func,
             CodeValue arg,
+            Opt<QExprId> selfLoc,
+            QExprId argLoc,
             TList<Code> pendingBlocks) {
         var fv = (Opt.Some<Value>) func.value();
         var funcType = fv.value().valueType();
+        if (!xx.vx.ix.trace.callSeen(loc)) {
+            var calleeMetadata = GenAspectMetadata.getMaybe(xx, funcType);
+            if (calleeMetadata.optIsSome()) {
+                var calleeArtifact = erb.mustEr(calleeMetadata.optUnwrap().aspectMetadataArtifact(xx, loc));
+                if (calleeArtifact.optIsNone()) return Opt.none();
+                xx.vx.ix.trace.call(
+                        loc,
+                        calleeMetadata.optUnwrap().aspectMetadataTypeId(),
+                        calleeArtifact.optUnwrap(),
+                        selfLoc,
+                        argLoc);
+            }
+        }
         var aspectFnOpt = erb.mustEr(GenAspectFunction.get(xx, loc, funcType));
         if (aspectFnOpt.optIsNone()) return Opt.none();
         var aspectFn = aspectFnOpt.optUnwrap();
@@ -1848,13 +1873,24 @@ public final class ConstEval {
                     var valType = value.value().optUnwrap().valueType();
                     Opt<Unique> bindTypeId = Opt.none();
                     Opt<Artifact> bindMetadata = Opt.none();
-                    var enumerate = GenAspectEnumerate.getMaybe(sx, valType);
-                    if (enumerate.optIsSome()) {
-                        bindTypeId = Opt.some(enumerate.optUnwrap().aspectEnumerateTypeId());
-                        bindMetadata = erb.mustEr(enumerate.optUnwrap().aspectEnumerateMetadata(sx, bindLoc));
+                    var metadataAspect = GenAspectMetadata.getMaybe(sx, valType);
+                    if (metadataAspect.optIsSome()) {
+                        bindTypeId = metadataAspect.optUnwrap().aspectMetadataTypeId();
+                        bindMetadata = erb.mustEr(metadataAspect.optUnwrap().aspectMetadataArtifact(sx, bindLoc));
                         if (bindMetadata.optIsNone()) break bound;
                     }
                     var bindStateId = GenAspectState.getMaybe(sx, valType).optMap(AspectState::aspectStateId);
+                    Opt<Unique> bindValueTypeId = Opt.none();
+                    var valueAsType = GenAspectType.getMaybe(sx, valType);
+                    if (valueAsType.optIsSome()) {
+                        var denoted = valueAsType
+                                .optUnwrap()
+                                .aspectTypeType(value.value().optUnwrap());
+                        var denotedMetadata = GenAspectMetadata.getMaybe(sx, denoted);
+                        if (denotedMetadata.optIsSome()) {
+                            bindValueTypeId = denotedMetadata.optUnwrap().aspectMetadataTypeId();
+                        }
+                    }
                     var supplements = erb.mustEr(sx.vx.ix.gx.compileConfigRegistry.compileConfigRegistrySupplement(
                             sx, bindLoc, new SupplementInput(value, bindTypeId, bindStateId, bindMetadata)));
                     if (supplements.optIsNone()) break bound;
@@ -1863,6 +1899,7 @@ public final class ConstEval {
                             DynUtil.literalOrigin(sx, base),
                             bindTypeId,
                             bindStateId,
+                            bindValueTypeId,
                             valType.typeDesc(),
                             bindMetadata,
                             supplements.optUnwrap());
@@ -2099,10 +2136,10 @@ public final class ConstEval {
         Opt<Unique> typeId = Opt.none();
         Opt<QExprId> definition = Opt.none();
         if (receiver.optIsSome()) {
-            var enumerate = GenAspectEnumerate.getMaybe(xx, receiver.optUnwrap());
-            if (enumerate.optIsSome()) {
-                typeId = Opt.some(enumerate.optUnwrap().aspectEnumerateTypeId());
-                definition = enumerate.optUnwrap().aspectEnumerateDefinition(key);
+            var metadataAspect = GenAspectMetadata.getMaybe(xx, receiver.optUnwrap());
+            if (metadataAspect.optIsSome()) {
+                typeId = metadataAspect.optUnwrap().aspectMetadataTypeId();
+                definition = metadataAspect.optUnwrap().aspectMetadataDefinition(key);
             }
         }
         xx.vx.ix.trace.fieldUse(loc, typeId, key, definition, DynUtil.literalOrigin(xx, keyCv));

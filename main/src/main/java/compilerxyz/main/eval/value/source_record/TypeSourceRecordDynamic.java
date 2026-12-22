@@ -42,11 +42,11 @@ import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
-import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
@@ -85,10 +85,13 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                 for (var entry : composite.optUnwrap().fields()) {
                     var fieldType = TypeCompositeDynamic.fieldType(entry.getValue());
                     fields.add(new TypeMetadata.Field(
-                            entry.getKey(), fieldType.typeDesc(), Opt.some(fieldType), Opt.none()));
+                            entry.getKey(),
+                            fieldType.typeDesc(),
+                            Opt.some(new TypeMetadata.Nested.OfType(fieldType)),
+                            Opt.none()));
                 }
             }
-            metadata = Opt.some(TypeMetadata.of(typeDesc(), fields));
+            metadata = Opt.some(TypeMetadata.shared(new TypeMetadata.Content.TypeRecord(typeDesc(), fields)));
         }
         return metadata.optUnwrap();
     }
@@ -142,8 +145,8 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceRecordDynamic(this));
         }
-        if (key.equals(GenAspectEnumerate.AspectId)) {
-            return Opt.some(new AspectEnumerateSourceRecordDynamic(this));
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceRecordDynamic(this));
         }
         if (key.equals(GenAspectState.AspectId)) {
             return Opt.some(new AspectStateSourceRecordDynamic(this));

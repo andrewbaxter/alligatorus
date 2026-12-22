@@ -58,6 +58,7 @@ public final class T0281MetadataSupplementerTest {
                 case TraceEntry.Variant.FieldDef variant -> {}
                 case TraceEntry.Variant.FieldUse variant -> {}
                 case TraceEntry.Variant.Flow variant -> {}
+                case TraceEntry.Variant.Call variant -> {}
             }
         }
         assertEquals(0, beforeSupplements.size());

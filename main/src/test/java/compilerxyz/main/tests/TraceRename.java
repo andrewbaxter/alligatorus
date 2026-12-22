@@ -207,6 +207,7 @@ public final class TraceRename {
                             ? Opt.<Target>some(new Target.Local(Site.of(variant.bind())))
                             : Opt.<Target>none();
                 case TraceEntry.Variant.Flow variant -> Opt.<Target>none();
+                case TraceEntry.Variant.Call variant -> Opt.<Target>none();
             };
         }
         if (targetOpt.optIsNone()) return Result.err("no renameable definition or use at this expression");
@@ -253,13 +254,14 @@ public final class TraceRename {
                                     collect.site(
                                             entry.loc(),
                                             Opt.none(),
-                                            "the receiver type does not enumerate, so the use cannot be tied to"
+                                            "the receiver type has no metadata, so the use cannot be tied to"
                                                     + " a definition");
                                 }
                             }
                             case TraceEntry.Variant.Bind variant -> {}
                             case TraceEntry.Variant.ScopeUse variant -> {}
                             case TraceEntry.Variant.Flow variant -> {}
+                            case TraceEntry.Variant.Call variant -> {}
                         }
                     }
                     case Target.Local targetVariant -> {
@@ -280,6 +282,7 @@ public final class TraceRename {
                             case TraceEntry.Variant.FieldDef variant -> {}
                             case TraceEntry.Variant.FieldUse variant -> {}
                             case TraceEntry.Variant.Flow variant -> {}
+                            case TraceEntry.Variant.Call variant -> {}
                         }
                     }
                 }

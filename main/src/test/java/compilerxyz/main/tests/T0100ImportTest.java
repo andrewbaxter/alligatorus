@@ -21,6 +21,7 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 public final class T0100ImportTest {
@@ -46,7 +47,7 @@ public final class T0100ImportTest {
     }
 
     @Test
-    public void test00200ImportDefinitionset() {
+    public void test00200ImportDefinitionset() throws IOException {
         var mb = new TestMb();
         var toStringBody = mb.call(mb.field(mb.scopeUse("inner"), mb.str("toUpperCase")), mb.tupleOf());
         var implConsumeDynamic = mb.call(
@@ -212,7 +213,7 @@ public final class T0100ImportTest {
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
         assertEquals(1, ok.logs().size());
         assertEquals("HELLO", ok.logs().get(0).message());
-        assertEquals(5, gxa.artifacts().data.size());
+        assertEquals(8, gxa.artifacts().data.size());
         var emptyArt = Helpers.artifactByTag(gxa.artifacts(), "record");
         assertEquals(
                 new ArtifactBodyExporter.Body(new ArtifactBody(jsonStr("record"), new ArtifactBodyExporter.Root())),
@@ -225,7 +226,7 @@ public final class T0100ImportTest {
                 objArt.exporter());
         assertJsonEquals(
                 jsonObj(
-                        jsonField("def_set", artifactRef(1)),
+                        jsonField("def_set", artifactRef(4)),
                         jsonField("def_set_id", defSetIdJson()),
                         jsonField("name", jsonObj(jsonField("some", jsonStr("upper")))),
                         jsonField("identity", jsonObj(jsonField("source", creationJson(528)))),
@@ -233,13 +234,13 @@ public final class T0100ImportTest {
                                 "state",
                                 jsonObj(jsonField(
                                         "source", creationJson(toStringDecl.id().value())))),
-                        jsonField("metadata", artifactRef(3)),
+                        jsonField("metadata", artifactRef(6)),
                         jsonField("underlying_type", typeArtifact("string_dynamic")),
                         jsonField(
                                 "methods",
                                 jsonArr(jsonObj(
                                         jsonField("key", jsonObj(jsonField("str", jsonStr("to_string")))),
-                                        jsonField("arg_type", artifactRef(2)),
+                                        jsonField("arg_type", artifactRef(5)),
                                         jsonField(
                                                 "ret_type", jsonObj(jsonField("some", typeArtifact("string_dynamic")))),
                                         jsonField("exception_type", jsonObj(jsonField("none", new JsonValueNull()))),
@@ -327,20 +328,26 @@ public final class T0100ImportTest {
                                                 jsonField("locs", jsonStr("LOCS")),
                                                 jsonField("companions", jsonArr())))))),
                 Helpers.jsonRedacted(objArt.data()));
-        var metadataArt = Helpers.artifactByTag(gxa.artifacts(), "type_metadata");
-        assertJsonEquals(
-                jsonObj(
-                        jsonField("display", jsonStr("object(upper)")),
-                        jsonField(
-                                "fields",
-                                jsonArr(jsonObj(
-                                        jsonField("key", jsonObj(jsonField("str", jsonStr("to_string")))),
-                                        jsonField("display", jsonStr("func(record()) -> dynamic string")),
-                                        jsonField("metadata", jsonObj(jsonField("none", new JsonValueNull()))),
-                                        jsonField(
-                                                "definition",
-                                                jsonObj(jsonField("some", declarationJson(toStringName)))))))),
-                metadataArt.data());
+        var metadataArts = Helpers.artifactsByTag(gxa.artifacts(), "type_metadata");
+        assertEquals(4, metadataArts.size());
+        var expectedMetadata =
+                JsonValues.parse("""
+                {"type_object": {"display": "object(upper)", "fields": [], "methods": [{"key": {"str": "to_string"},
+                "type": {"display": "func(record()) -> dynamic string", "type_id": {"none": null}, "metadata": {"some":
+                {"body": {"data": {"type_function": {"display": "func(record()) -> dynamic string", "param": {"some":
+                {"display": "record()", "type_id": {"none": null}, "metadata": {"some": {"body": {"data": {"type_record":
+                {"display": "record()", "fields": []}}, "exporter": {"body": {"data": "type_metadata", "exporter":
+                {"root": {}}}}}}}}}, "ret": {"some": {"display": "dynamic string", "type_id": {"none": null},
+                "metadata": {"none": null}}}}}, "exporter": {"body": {"data": "type_metadata", "exporter":
+                {"root": {}}}}}}}}, "definition": {"some": DEFINITION}}], "interfaces": [{"builtin": 4024},
+                {"builtin": 4068}, {"builtin": 4022}, {"builtin": 4023}, {"builtin": 4015}]}}
+                """.replace("DEFINITION", JsonValues.serialize(declarationJson(toStringName))));
+        var upperMetadata = new TList<JsonValue>();
+        for (var art : metadataArts) {
+            if (JsonValues.serialize(art.data()).contains("object(upper)")) upperMetadata.add(art.data());
+        }
+        assertEquals(1, upperMetadata.size());
+        assertJsonEquals(expectedMetadata, upperMetadata.get(0));
         var defSetArt = Helpers.artifactByTag(gxa.artifacts(), "definition_set");
         assertEquals(
                 new ArtifactBodyExporter.Body(
@@ -352,7 +359,7 @@ public final class T0100ImportTest {
                         jsonField("dependencies", jsonArr()),
                         jsonField("functions", jsonArr()),
                         jsonField("interfaces", jsonArr()),
-                        jsonField("objects", jsonArr(artifactRef(0))),
+                        jsonField("objects", jsonArr(artifactRef(3))),
                         jsonField("unions", jsonArr())),
                 defSetArt.data());
     }

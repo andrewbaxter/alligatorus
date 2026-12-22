@@ -52,11 +52,11 @@ import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
-import compilerxyz.main.gen.GenAspectEnumerate;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenCodegenDescriptors;
@@ -97,11 +97,15 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
 
     public TypeMetadata metadataOf() {
         if (metadata.optIsNone()) {
-            var fields = new TList<TypeMetadata.Field>(methods.size());
+            var methodFields = new TList<TypeMetadata.Field>(methods.size());
             for (var method : methods) {
-                fields.add(new TypeMetadata.Field(method.key, method.display(), Opt.none(), method.keyLiteral));
+                methodFields.add(TypeMetadata.function(
+                        method.key, method.display(), method.argType, method.retType, method.keyLiteral));
             }
-            metadata = Opt.some(TypeMetadata.of(typeDesc(), fields));
+            var interfaces = new TList<Unique>(interfaceImpls.size());
+            for (var impl : interfaceImpls) interfaces.add(impl.interface_.identity);
+            metadata = Opt.some(TypeMetadata.shared(
+                    new TypeMetadata.Content.TypeObject(typeDesc(), new TList<>(), methodFields, interfaces)));
         }
         return metadata.optUnwrap();
     }
@@ -226,8 +230,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicSourceObjectDynamic(this));
         }
-        if (key.equals(GenAspectEnumerate.AspectId)) {
-            return Opt.some(new AspectEnumerateSourceObjectDynamic(this));
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceObjectDynamic(this));
         }
         if (key.equals(GenAspectState.AspectId)) {
             return Opt.some(new AspectStateSourceObjectDynamic(this));

@@ -6,22 +6,22 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Unique;
-import compilerxyz.main.gen.AspectEnumerate;
+import compilerxyz.main.gen.AspectMetadata;
 import compilerxyz.prelude.util.Opt;
 
-public record AspectEnumerateSourceInterfaceDynamic(InterfaceCell cell) implements AspectEnumerate {
+public record AspectMetadataSourceInterfaceDynamic(InterfaceCell cell) implements AspectMetadata {
     @Override
-    public Unique aspectEnumerateTypeId() {
-        return cell.identity;
+    public Opt<Unique> aspectMetadataTypeId() {
+        return Opt.some(cell.identity);
     }
 
     @Override
-    public Opt<QExprId> aspectEnumerateDefinition(ConstKey key) {
+    public Opt<QExprId> aspectMetadataDefinition(ConstKey key) {
         return cell.methodKeyLiteral(key);
     }
 
     @Override
-    public EResult<Artifact> aspectEnumerateMetadata(ExprContext xx, QExprId loc) {
+    public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
         return cell.metadataOf().typeMetadataExport(xx, loc);
     }
 }

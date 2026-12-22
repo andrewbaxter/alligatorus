@@ -600,9 +600,10 @@ public final class GenMain {
                                     self);
                         }
                         b.addStatement(
-                                "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
-                                        + "$T.<$T>some(new $T($T.AspectId, $T.IdentityId)), false, $T.OBJECT, $L)",
+                                "var meta = new $T($T.IdentityId, $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
+                                        + "$T.<$T>of(), $T.<$T>some(new $T($T.AspectId, $T.IdentityId)), false, $T.OBJECT, $L)",
                                 BuiltinInterfacesGen.TYPE_OBJECT_META,
+                                self,
                                 typeDesc,
                                 BuiltinInterfacesGen.ILIST,
                                 BuiltinInterfacesGen.ILIST,
@@ -637,9 +638,11 @@ public final class GenMain {
                         }
                         BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
                         b.addStatement(
-                                "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
-                                        + "$T.<$T>none(), false, $T.$L, $L)",
+                                "var meta = new $T(new $T($LL), $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
+                                        + "$T.<$T>of(), $T.<$T>none(), false, $T.$L, $L)",
                                 BuiltinInterfacesGen.TYPE_OBJECT_META,
+                                BuiltinInterfacesGen.UNIQUE_BUILTIN,
+                                spec.uniqueId(),
                                 typeDesc,
                                 BuiltinInterfacesGen.ILIST,
                                 BuiltinInterfacesGen.ILIST,
@@ -673,9 +676,11 @@ public final class GenMain {
                         }
                         BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
                         b.addStatement(
-                                "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
-                                        + "$T.<$T>some(new $T(new $T($LL), new $T($LL))), $L, $T.$L, $L)",
+                                "var meta = new $T(new $T($LL), $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
+                                        + "$T.<$T>of(), $T.<$T>some(new $T(new $T($LL), new $T($LL))), $L, $T.$L, $L)",
                                 BuiltinInterfacesGen.TYPE_OBJECT_META,
+                                BuiltinInterfacesGen.UNIQUE_BUILTIN,
+                                spec.uniqueId(),
                                 typeDesc,
                                 BuiltinInterfacesGen.ILIST,
                                 BuiltinInterfacesGen.ILIST,

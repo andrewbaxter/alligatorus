@@ -12,11 +12,11 @@ import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 
 @BuiltinFull(uniqueId = 6612L, identityId = 4129L)
-@BuiltinPath("eval.aspect_enumerate")
-public interface AspectEnumerate extends Aspect {
-    Unique aspectEnumerateTypeId();
+@BuiltinPath("eval.aspect_metadata")
+public interface AspectMetadata extends Aspect {
+    Opt<Unique> aspectMetadataTypeId();
 
-    Opt<QExprId> aspectEnumerateDefinition(ConstKey key);
+    Opt<QExprId> aspectMetadataDefinition(ConstKey key);
 
-    EResult<Artifact> aspectEnumerateMetadata(ExprContext xx, QExprId loc);
+    EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc);
 }

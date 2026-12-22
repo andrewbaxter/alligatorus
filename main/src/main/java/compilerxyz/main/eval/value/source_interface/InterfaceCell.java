@@ -45,24 +45,27 @@ public final class InterfaceCell {
             switch (state) {
                 case State.Building stateVariant -> {
                     for (var method : stateVariant.building().methods) {
-                        fields.add(new TypeMetadata.Field(
+                        fields.add(TypeMetadata.function(
                                 method.key,
                                 methodDisplay(method.argType, method.retType),
-                                Opt.none(),
+                                Opt.some(method.argType),
+                                method.retType,
                                 method.keyLiteral));
                     }
                 }
                 case State.Frozen stateVariant -> {
                     for (var method : stateVariant.data().methods) {
-                        fields.add(new TypeMetadata.Field(
+                        fields.add(TypeMetadata.function(
                                 method.key,
                                 methodDisplay(method.argType, method.retType),
-                                Opt.none(),
+                                Opt.some(method.argType),
+                                method.retType,
                                 method.keyLiteral));
                     }
                 }
             }
-            metadata = Opt.some(TypeMetadata.of(description().optUnwrapOr("interface"), fields));
+            metadata = Opt.some(TypeMetadata.shared(
+                    new TypeMetadata.Content.TypeInterface(description().optUnwrapOr("interface"), fields)));
         }
         return metadata.optUnwrap();
     }
