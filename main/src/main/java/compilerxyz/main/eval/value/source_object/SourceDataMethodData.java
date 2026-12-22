@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_object;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.BodyDeclaration;
 import compilerxyz.main.eval.CallRecords;
@@ -49,6 +50,8 @@ public final class SourceDataMethodData implements CallTarget {
     public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
     public final QExprId declaration;
+    public final Opt<QExprId> keyLiteral;
+    public final ArtifactSupport.ArtifactIdHolder metadataIdCell = new ArtifactSupport.ArtifactIdHolder();
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;
@@ -58,11 +61,20 @@ public final class SourceDataMethodData implements CallTarget {
     public Opt<TList<ArgSignatureSlot>> compiledArgSlots = Opt.none();
     public Opt<TList<BindingId>> compiledArgSlotIds = Opt.none();
 
-    public SourceDataMethodData(ConstKey key, String jvmMethodName, QExprId declaration) {
+    public SourceDataMethodData(ConstKey key, String jvmMethodName, QExprId declaration, Opt<QExprId> keyLiteral) {
         this.key = key;
         this.declaration = declaration;
+        this.keyLiteral = keyLiteral;
         this.jvmMethodName = jvmMethodName;
         this.capturedExternals = new TList<>();
+    }
+
+    public String display() {
+        var out = new StringBuilder("func(");
+        out.append(argType.optMap(Type::typeDesc).optUnwrapOr("()"));
+        out.append(')');
+        if (retType.optIsSome()) out.append(" -> ").append(retType.optUnwrap().typeDesc());
+        return out.toString();
     }
 
     @Override
@@ -146,7 +158,7 @@ public final class SourceDataMethodData implements CallTarget {
                 bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
             }
         }
-        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, exceptionType, Opt.none());
+        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.compileConfig, exceptionType, Opt.none());
 
         var implEvOpt = erb.mustEr(ConstEval.constEval(methodXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());

@@ -6,6 +6,7 @@ import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
 
 public record TypeObjectMeta(
+        Unique identity,
         String typeDesc,
         IList<Unique> trivialIdentityAspects,
         IList<TypeObjectCastRule> castRules,

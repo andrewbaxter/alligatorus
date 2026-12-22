@@ -39,6 +39,7 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLower;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
@@ -240,6 +241,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataRecord(this));
+        }
         if (key.equals(GenTrivialIdentityAspects.RECORD_IDENTITY)) {
             return Opt.some(this);
         }

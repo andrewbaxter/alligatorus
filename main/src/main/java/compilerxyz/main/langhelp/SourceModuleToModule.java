@@ -34,8 +34,8 @@ public final class SourceModuleToModule {
                 new Expr.Lowered(
                         switch (sourceExprVariant.value()) {
                             case SourceLiteral.Str sourceLiteral ->
-                                new Expr.LoweredValue(
-                                        new ValueObjectConst(new TypeStringConst(), sourceLiteral.value()));
+                                new Expr.LoweredValue(new ValueObjectConst(
+                                        new TypeStringConst(), sourceLiteral.value(), Opt.some(loc)));
                             case SourceLiteral.Number sourceLiteral ->
                                 new Expr.LoweredValue(
                                         new ValueObjectConst(new TypeDoubleConst(), sourceLiteral.value()));
@@ -76,6 +76,10 @@ public final class SourceModuleToModule {
                 new Expr.Import(sourceExprToExpr(sourceId, sourceExprVariant.arg()));
             case SourceExpr.ImportOverride sourceExprVariant ->
                 new Expr.ImportOverride(sourceExprToExpr(sourceId, sourceExprVariant.body()));
+            case SourceExpr.RegisterMetadataSupplementer sourceExprVariant ->
+                new Expr.RegisterMetadataSupplementer(
+                        sourceExprToExpr(sourceId, sourceExprVariant.key()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.body()));
             case SourceExpr.Lower sourceExprVariant ->
                 new Expr.Lower(sourceExprToExpr(sourceId, sourceExprVariant.expr()));
             case SourceExpr.Graft sourceExprVariant ->

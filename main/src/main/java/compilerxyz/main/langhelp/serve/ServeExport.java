@@ -148,7 +148,7 @@ public final class ServeExport {
             Opt<Source> typeSource = switch (type.identity()) {
                 case Unique.Builtin unique -> Opt.none();
                 case Unique.Source unique ->
-                    cache.sourcesSpecOf(unique.compileId().source()).optMap(ServeCompiler::source);
+                    cache.sourcesSpecOf(unique.creation().compileId().source()).optMap(ServeCompiler::source);
             };
             return Opt.some(new Export(
                     tag,

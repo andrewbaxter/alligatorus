@@ -605,7 +605,7 @@ public final class TargetDynamic implements Target {
             } else {
                 var vtype = cv.value().optUnwrap().valueType();
                 var liftCell =
-                        new StageLiftCell(loc, xx.vx, xx.importState, xx.scope, vtype, xx.currentExceptionType, this);
+                        new StageLiftCell(loc, xx.vx, xx.compileConfig, xx.scope, vtype, xx.currentExceptionType, this);
                 var liftEntry = EvalContext.ExternalEntry.of(
                         xx, new BindingId(), vtype, new External(new ExternalHost.Lift(liftCell)));
                 CodeValue hostCv;

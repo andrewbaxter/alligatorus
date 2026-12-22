@@ -250,7 +250,7 @@ public final class T0010DefineFuncTest {
         assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
-        public final class compilerxyz/main/eval/gen/Functions$0_0_0 {
+        public final class compilerxyz/main/eval/gen/Functions$0_0_0e5_0 {
 
 
           // access flags 0x9
@@ -265,7 +265,7 @@ public final class T0010DefineFuncTest {
             MAXSTACK = 2
             MAXLOCALS = 1
         }
-        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0e5_0"));
         assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
@@ -278,7 +278,7 @@ public final class T0010DefineFuncTest {
           // access flags 0x9
           public static run()Ljava/lang/Object;
             LDC 2
-            INVOKESTATIC compilerxyz/main/eval/gen/Functions$0_0_0._0 (I)I
+            INVOKESTATIC compilerxyz/main/eval/gen/Functions$0_0_0e5_0._0 (I)I
             ISTORE 0
             ILOAD 0
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
@@ -425,7 +425,7 @@ public final class T0010DefineFuncTest {
         assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
-        public final class compilerxyz/main/eval/gen/Functions$0_0_0 {
+        public final class compilerxyz/main/eval/gen/Functions$0_0_0e5_0 {
 
 
           // access flags 0x9
@@ -450,6 +450,6 @@ public final class T0010DefineFuncTest {
             MAXSTACK = 1
             MAXLOCALS = 5
         }
-        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.Functions$0_0_0e5_0"));
     }
 }

@@ -44,7 +44,8 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
             argList.add(c);
         }
         JavaMethodDescriptor desc;
-        switch (TypeFunctionConst.descriptorFor(xx, type.arg(), type.ret(), type.needsEvalContext())) {
+        switch (TypeFunctionConst.descriptorFor(
+                xx, type.arg(), type.ret(), type.needsEvalContext(), type.needsCallSite())) {
             case EResult.Ok<JavaMethodDescriptor> result -> desc = result.value();
             case EResult.Failed<JavaMethodDescriptor> result -> {
                 return result.failedReerr();
@@ -54,7 +55,15 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var invocation = DynUtil.invokeStaticFunction(
-                xx, loc, b, type.klass(), type.methodName(), desc, type.needsEvalContext(), argList);
+                xx,
+                loc,
+                b,
+                type.klass(),
+                type.methodName(),
+                desc,
+                type.needsEvalContext(),
+                type.needsCallSite(),
+                argList);
         if (type.ret().optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }

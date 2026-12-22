@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
@@ -58,7 +59,9 @@ public final class InterfaceData {
                     Opt.none(),
                     mt.methodName(),
                     mt.descriptor(),
-                    Opt.none()));
+                    Opt.none(),
+                    Opt.none(),
+                    new ArtifactSupport.ArtifactIdHolder()));
         }
         return new InterfaceData(
                 Opt.some(type.typeDesc()),

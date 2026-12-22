@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.ExprErr;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.UniverseClean;
 import compilerxyz.main.langhelp.cache.CacheReal;
@@ -37,7 +37,7 @@ public final class T0276UniverseCleanTest {
     }
 
     private static CompileId rootId(CacheReal cache, Path root) {
-        return new CompileId(new ImportStateId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(pathOf(root))));
+        return new CompileId(new CompileConfigId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(pathOf(root))));
     }
 
     private static void universeRun(Path cacheDir, String universe, Path... roots) {

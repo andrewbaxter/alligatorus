@@ -23,15 +23,15 @@ public final class CompileImportContext {
     Opt<TOrderedMap<ConstKey, Binding>> builtinScopeEntries = Opt.none();
 
     final TList<CompileId> compilePath;
-    private final Counter defSetCounter = new Counter();
     final Counter evalRootCounter = new Counter();
-    private final Counter uniqueCounter = new Counter();
+    private final TMap<QExprId, Counter> creations = new TMap<>();
     public final Artifacts artifacts;
     public final ArtifactImportScope artifactImportScope = new ArtifactImportScope();
     public final AspectLiftScope aspectLiftScope = new AspectLiftScope();
     public final ExecSandboxes execSandboxes;
     final GlobalContext gx;
-    public final ImportStateId importState;
+    public final CompileConfigId compileConfig;
+    public final CompileTrace trace = new CompileTrace();
     final TSet<DefSetId> installedDefSets = new TSet<>();
     public Opt<DefinitionSet> definitionSetOpen = Opt.none();
 
@@ -54,14 +54,14 @@ public final class CompileImportContext {
 
     CompileImportContext(
             GlobalContext gx,
-            ImportStateId importState,
+            CompileConfigId compileConfig,
             SourceId sourceId,
             TList<CompileId> compilePath,
             SourceSpecAbsolute currentSpec) {
         this.gx = gx;
         this.artifacts = gx.artifacts;
         this.execSandboxes = gx.execSandboxes;
-        this.importState = importState;
+        this.compileConfig = compileConfig;
         this.sourceId = sourceId;
         this.compilePath = compilePath;
         this.currentSpec = currentSpec;
@@ -69,11 +69,22 @@ public final class CompileImportContext {
     }
 
     public CompileId compileId() {
-        return new CompileId(importState, sourceId);
+        return new CompileId(compileConfig, sourceId);
     }
 
-    public DefSetId defSetIdNext() {
-        return new DefSetId(compileId(), defSetCounter.next());
+    public QExprId rootLoc() {
+        return QExprId.root(sourceId, Opt.none());
+    }
+
+    public synchronized CreationId creationNext(QExprId loc) {
+        return new CreationId(
+                compileId(),
+                loc,
+                creations.computeIfAbsentT(loc, k -> new Counter()).next());
+    }
+
+    public DefSetId defSetIdNext(QExprId loc) {
+        return new DefSetId(creationNext(loc));
     }
 
     private long scopeIds = 0;
@@ -83,8 +94,8 @@ public final class CompileImportContext {
         return scopeIds;
     }
 
-    public Unique uniqueNext() {
-        return new Unique.Source(compileId(), uniqueCounter.next());
+    public Unique uniqueNext(QExprId loc) {
+        return new Unique.Source(creationNext(loc));
     }
 
     synchronized void dependencyAdd(CompileId id) {

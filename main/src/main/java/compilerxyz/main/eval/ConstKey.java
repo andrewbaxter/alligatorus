@@ -80,9 +80,7 @@ public sealed interface ConstKey {
         public String constKeyToCanonical() {
             return switch (value) {
                 case Unique.Builtin unique -> "uniq(builtin " + unique.id() + ")";
-                case Unique.Source unique ->
-                    "uniq(" + unique.compileId().importState().value() + " "
-                            + unique.compileId().source().value() + " " + unique.id() + ")";
+                case Unique.Source unique -> "uniq(" + unique.creation().creationIdMangle() + ")";
             };
         }
 
@@ -141,15 +139,19 @@ public sealed interface ConstKey {
                 switch (b) {
                     case Unique.Builtin uniqueVariant -> 1;
                     case Unique.Source uniqueVariant -> {
+                        var creationA = unique.creation();
+                        var creationB = uniqueVariant.creation();
                         int c = Long.compare(
-                                unique.compileId().importState().value(),
-                                uniqueVariant.compileId().importState().value());
+                                creationA.compileId().compileConfig().value(),
+                                creationB.compileId().compileConfig().value());
                         if (c != 0) yield c;
                         c = Long.compare(
-                                unique.compileId().source().value(),
-                                uniqueVariant.compileId().source().value());
+                                creationA.compileId().source().value(),
+                                creationB.compileId().source().value());
                         if (c != 0) yield c;
-                        yield Long.compare(unique.id(), uniqueVariant.id());
+                        c = CreationId.locCompare(creationA.loc(), creationB.loc());
+                        if (c != 0) yield c;
+                        yield Long.compare(creationA.ordinal(), creationB.ordinal());
                     }
                 };
         };

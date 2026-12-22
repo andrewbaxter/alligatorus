@@ -9,6 +9,7 @@ import compilerxyz.main.artifact.ArtifactSupport.ArtifactIdHolder;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
@@ -18,6 +19,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -43,8 +45,10 @@ import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
+import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
@@ -69,15 +73,44 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     public final String baseBinaryName;
 
     public final Unique identity;
+
+    public Unique state;
     public final TList<SourceUnionVariant> variants;
     public final TList<Integer> active;
     public final ArtifactIdHolder artifactIdCell;
     public final SourceUnionCompiled compiled;
+    private Opt<TypeMetadata> metadata = Opt.none();
 
-    public TypeSourceUnionDynamic(DefinitionSet set, Unique identity, String baseBinaryName) {
+    public TypeMetadata metadataOf() {
+        if (metadata.optIsNone()) {
+            var fields = new TList<TypeMetadata.Field>(active.size());
+            for (var index : active) {
+                var variant = variants.get(index);
+                fields.add(new TypeMetadata.Field(
+                        variant.tag,
+                        variant.type.typeDesc(),
+                        Opt.some(new TypeMetadata.Nested.OfType(variant.type)),
+                        variant.keyLiteral));
+            }
+            metadata = Opt.some(TypeMetadata.shared(new TypeMetadata.Content.TypeUnion(typeDesc(), fields)));
+        }
+        return metadata.optUnwrap();
+    }
+
+    public void mutated(Unique state) {
+        this.state = state;
+        metadata = Opt.none();
+    }
+
+    public void metadataImport(Artifact artifact) {
+        metadata = Opt.some(TypeMetadata.imported(artifact));
+    }
+
+    public TypeSourceUnionDynamic(DefinitionSet set, Unique identity, Unique state, String baseBinaryName) {
         this.set = set;
         this.baseBinaryName = baseBinaryName;
         this.identity = identity;
+        this.state = state;
         this.variants = new TList<>();
         this.active = new TList<>();
         this.artifactIdCell = new ArtifactIdHolder();
@@ -85,10 +118,11 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     }
 
     @SuppressWarnings("NullAway")
-    public TypeSourceUnionDynamic(Unique identity, String baseBinaryName) {
+    public TypeSourceUnionDynamic(Unique identity, Unique state, String baseBinaryName) {
         this.set = (DefinitionSet) null;
         this.baseBinaryName = baseBinaryName;
         this.identity = identity;
+        this.state = state;
         this.variants = new TList<>();
         this.active = new TList<>();
         this.artifactIdCell = new ArtifactIdHolder();
@@ -99,6 +133,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         this.set = base.set;
         this.baseBinaryName = base.baseBinaryName;
         this.identity = base.identity;
+        this.state = base.state;
         this.variants = base.variants;
         this.active = active;
         this.artifactIdCell = base.artifactIdCell;
@@ -188,6 +223,12 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(new AspectUnionSourceUnionDynamic(this));
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceUnionDynamic(this));
+        }
+        if (key.equals(GenAspectState.AspectId)) {
+            return Opt.some(new AspectStateSourceUnionDynamic(this));
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(new AspectSetSourceUnionDynamic(this));
@@ -290,14 +331,20 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                 for (var v : tu.variants) {
                     var tArt = erb.mustEr(Exporters.exportType(xx, loc, v.type));
                     if (tArt.optIsSome()) {
-                        variantsOut.add(new ArtifactDataSourceUnionVariant(v.tag, tArt.optUnwrap()));
+                        variantsOut.add(new ArtifactDataSourceUnionVariant(
+                                v.tag,
+                                tArt.optUnwrap(),
+                                v.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId)));
                     }
                 }
+                var metadataArt = erb.mustEr(tu.metadataOf().typeMetadataExport(xx, loc));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataSourceUnion(
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         tu.identity,
+                        tu.state,
+                        metadataArt.optUnwrap(),
                         variantsOut,
                         tu.baseBinaryName,
                         tu.compiled.base.optMap(ArtifactJavaClassCompiled::fromCompiled),
@@ -330,16 +377,20 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         return new Result.Ok<>(body);
                     },
                     (body) -> {
-                        var tu = new TypeSourceUnionDynamic(body.identity(), body.baseBinaryName());
+                        var tu = new TypeSourceUnionDynamic(body.identity(), body.state(), body.baseBinaryName());
                         tu.artifactIdCell.set(idValue);
                         tu.compiled.base = body.compiledBase().optMap(ArtifactJavaClassCompiled::toCompiled);
                         tu.compiled.variants =
                                 body.compiledVariants().optMap(ArtifactJavaClassCompiled::toCompiledList);
                         tu.compiled.constructor =
                                 body.compiledConstructor().optMap(ArtifactJavaClassCompiled::toCompiled);
+                        tu.metadataImport(body.metadata());
                         for (var v : body.variants()) {
                             tu.active.add(tu.variants.size());
-                            tu.variants.add(new SourceUnionVariant(v.tag(), GenType.dynamicType()));
+                            tu.variants.add(new SourceUnionVariant(
+                                    v.tag(),
+                                    GenType.dynamicType(),
+                                    v.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId)));
                         }
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());
@@ -368,7 +419,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                                                 "TypeSourceUnionDynamic::finalizer variant type: "
                                                         + result.failedErrors());
                                 };
-                                tu.variants.set(i, new SourceUnionVariant(v.tag, tVal));
+                                tu.variants.set(i, new SourceUnionVariant(v.tag, tVal, v.keyLiteral));
                             }
                             return tu;
                         };

@@ -20,18 +20,19 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
-import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -67,6 +68,9 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceFunctionConst(this));
+        }
         if (key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_FUNCTION_CONST_IDENTITY)) {
             return Opt.some(this);
         }
@@ -129,18 +133,27 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     excArt = erb.mustEr(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
                 }
                 var externals = erb.mustEr(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
+                var metadataArt = erb.mustEr(TypeMetadata.exportFunction(
+                        xx,
+                        loc,
+                        new TypeMetadata.Share.Cell(data.metadataIdCell),
+                        fc.typeDesc(),
+                        data.argType,
+                        data.retType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetFunction(
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         data.name,
+                        data.identity,
                         argArt.optUnwrap(),
                         retArt,
                         excArt,
                         data.jvmMethodName,
                         classArt.optUnwrap(),
                         externals.optUnwrap(),
-                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration));
+                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration),
+                        metadataArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
         }
@@ -171,10 +184,11 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     (body) -> {
                         var funcData = new SourceFunctionData(
                                 body.name(),
-                                DynRuntime.freshUnique(xx.vx),
+                                body.identity(),
                                 body.jvmMethodName(),
                                 body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);
+                        funcData.metadataIdCell.set(TypeMetadata.importedId(body.metadata()));
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());
@@ -199,6 +213,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                 case ArtifactExternal.Graft artifactExternal -> deps.add(artifactExternal.artifact());
                                 case ArtifactExternal.UniqueRef artifactExternal -> {}
                                 case ArtifactExternal.Loc artifactExternal -> {}
+                                case ArtifactExternal.Origin artifactExternal -> {}
                             }
                         }
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {

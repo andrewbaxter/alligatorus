@@ -20,7 +20,9 @@ import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectTypeObjectConstData;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.value.AspectMetadataTypeOfType;
 import compilerxyz.main.gen.GenAspectArtifact;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -57,6 +59,9 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataTypeOfType(typeDesc(), type));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(new AspectArtifactObjectConst(ArtifactExporterHostType.INSTANCE));

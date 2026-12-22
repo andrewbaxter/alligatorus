@@ -176,6 +176,7 @@ public final class UniverseClean {
             case SourceExpr.If variant -> false;
             case SourceExpr.Import variant -> false;
             case SourceExpr.ImportOverride variant -> false;
+            case SourceExpr.RegisterMetadataSupplementer variant -> false;
             case SourceExpr.Labeled variant -> false;
             case SourceExpr.Loop variant -> false;
             case SourceExpr.Literal variant -> false;
@@ -207,6 +208,7 @@ public final class UniverseClean {
             case SourceExpr.If variant -> Opt.<SourceExpr>none();
             case SourceExpr.Import variant -> Opt.<SourceExpr>none();
             case SourceExpr.ImportOverride variant -> Opt.<SourceExpr>none();
+            case SourceExpr.RegisterMetadataSupplementer variant -> Opt.<SourceExpr>none();
             case SourceExpr.Labeled variant -> Opt.<SourceExpr>none();
             case SourceExpr.Loop variant -> Opt.<SourceExpr>none();
             case SourceExpr.Literal variant -> Opt.<SourceExpr>none();
@@ -298,6 +300,7 @@ public final class UniverseClean {
             case SourceExpr.If variant -> false;
             case SourceExpr.Import variant -> false;
             case SourceExpr.ImportOverride variant -> false;
+            case SourceExpr.RegisterMetadataSupplementer variant -> false;
             case SourceExpr.Labeled variant -> false;
             case SourceExpr.Loop variant -> false;
             case SourceExpr.Literal variant -> false;
@@ -356,6 +359,10 @@ public final class UniverseClean {
             }
             case SourceExpr.Import variant -> out.add(new Child(variant.arg(), false));
             case SourceExpr.ImportOverride variant -> out.add(new Child(variant.body(), false));
+            case SourceExpr.RegisterMetadataSupplementer variant -> {
+                out.add(new Child(variant.key(), false));
+                out.add(new Child(variant.body(), false));
+            }
             case SourceExpr.Labeled variant -> out.add(new Child(variant.inner(), false));
             case SourceExpr.Loop variant -> out.add(new Child(variant.body(), true));
             case SourceExpr.Literal variant -> {}

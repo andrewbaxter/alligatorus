@@ -41,6 +41,7 @@ import compilerxyz.prelude.util.TOrderedMap;
 
 public final class SourceFunctionData implements CallTarget {
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
+    public final ArtifactIdHolder metadataIdCell = new ArtifactIdHolder();
     public final Unique identity;
 
     @SuppressWarnings("NullAway.Init")
@@ -155,7 +156,7 @@ public final class SourceFunctionData implements CallTarget {
             if (bOpt.optIsNone()) return Opt.some(erb.errors());
             bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
         }
-        var funcXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, exceptionType, Opt.none());
+        var funcXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.compileConfig, exceptionType, Opt.none());
 
         var implEvOpt = erb.mustEr(ConstEval.constEvalFunctionBody(funcXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());

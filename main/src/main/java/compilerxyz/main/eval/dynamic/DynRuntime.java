@@ -87,7 +87,7 @@ public final class DynRuntime {
                 liftCell.scope(),
                 liftCell.target(),
                 liftCell.vx(),
-                liftCell.importState(),
+                liftCell.compileConfig(),
                 liftCell.currentExceptionType(),
                 liftCell.loc().site());
         AspectLift liftAspect;
@@ -151,8 +151,8 @@ public final class DynRuntime {
         return map.containsKey(key);
     }
 
-    public static Unique freshUnique(EvalContext vx) {
-        return vx.ix.uniqueNext();
+    public static Unique freshUnique(EvalContext vx, QExprId site) {
+        return vx.ix.uniqueNext(site);
     }
 
     public sealed interface StageLowerValue {
@@ -189,6 +189,12 @@ public final class DynRuntime {
                 new Expr(
                         loc,
                         new Expr.ImportOverride(
+                                cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
+            case Expr.RegisterMetadataSupplementer variant ->
+                new Expr(
+                        loc,
+                        new Expr.RegisterMetadataSupplementer(
+                                cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts),
                                 cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
             case Expr.Graft variant -> {
                 Expr.Graft next = switch (variant) {

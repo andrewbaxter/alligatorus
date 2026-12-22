@@ -45,11 +45,12 @@ public final class CompileModule {
             TList<RemoteOrigin> fetches,
             TList<Compiles.LocalMeta> localData,
             TMap<BindSite, BindUse> binds,
-            SiteRecords sites) {}
+            SiteRecords sites,
+            TList<TraceEntry> trace) {}
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
-            ImportStateId importState,
+            CompileConfigId compileConfig,
             Expr.Module source,
             TList<CompileId> compilePath,
             SourceSpecAbsolute currentSpec) {
@@ -62,8 +63,8 @@ public final class CompileModule {
         };
         var extendedPath = new TList<CompileId>(compilePath.size() + 1);
         extendedPath.addAll(compilePath);
-        extendedPath.add(new CompileId(importState, sourceId));
-        var cix = new CompileImportContext(gx, importState, sourceId, extendedPath, currentSpec);
+        extendedPath.add(new CompileId(compileConfig, sourceId));
+        var cix = new CompileImportContext(gx, compileConfig, sourceId, extendedPath, currentSpec);
         var previousRunning = gx.evalRunningSwap(Opt.none());
         try {
             var excess = lowerExcess(rootExpr, 0, 0);
@@ -80,6 +81,7 @@ public final class CompileModule {
                     case Expr.Stage variant -> true;
                     case Expr.Import variant -> false;
                     case Expr.ImportOverride variant -> false;
+                    case Expr.RegisterMetadataSupplementer variant -> false;
                     case Expr.As variant -> false;
                     case Expr.Bind variant -> false;
                     case Expr.Call variant -> false;
@@ -118,11 +120,11 @@ public final class CompileModule {
                             evalRootScope,
                             evalTarget,
                             evalVx,
-                            cix.importState,
+                            cix.compileConfig,
                             Opt.some(TypeListDynamic.ofObject(GenExprErr.dynamicType())),
                             Opt.none());
                     Binding binding;
-                    switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, importState)) {
+                    switch (GenBuiltinTree.installRoot(evalXx, evalRootLoc, compileConfig)) {
                         case EResult.Ok<Binding> resultVariant -> binding = resultVariant.value();
                         case EResult.Failed<Binding> resultVariant -> {
                             evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
@@ -288,7 +290,8 @@ public final class CompileModule {
                                 cix.fetches,
                                 cix.localData,
                                 cix.binds,
-                                cix.siteRecords(evalOutcome.errors()));
+                                cix.siteRecords(evalOutcome.errors()),
+                                cix.trace.entries());
                     }
                     case EvalOutcome.Ok evalOutcome -> {
                         allLogs.addAll(evalOutcome.logs());
@@ -301,7 +304,7 @@ public final class CompileModule {
                                     rootScope,
                                     target,
                                     vx,
-                                    cix.importState,
+                                    cix.compileConfig,
                                     Opt.some(new TypeStringDynamic()),
                                     Opt.none());
                             if (evalOutcome.value().optIsNone()) {
@@ -316,7 +319,8 @@ public final class CompileModule {
                                         cix.fetches,
                                         cix.localData,
                                         cix.binds,
-                                        cix.siteRecords(TList.of()));
+                                        cix.siteRecords(TList.of()),
+                                        cix.trace.entries());
                             }
                             Artifact artifact;
                             switch (Exporters.exportValue(
@@ -334,7 +338,8 @@ public final class CompileModule {
                                             cix.fetches,
                                             cix.localData,
                                             cix.binds,
-                                            cix.siteRecords(resultVariant.failedErrors()));
+                                            cix.siteRecords(resultVariant.failedErrors()),
+                                            cix.trace.entries());
                                 }
                             }
                             return new CompileModuleResult(
@@ -348,7 +353,8 @@ public final class CompileModule {
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.siteRecords(TList.of()));
+                                    cix.siteRecords(TList.of()),
+                                    cix.trace.entries());
                         }
                         if (evalOutcome.value().optIsNone()) {
                             var stageErrors = TList.of(new ExprErr(
@@ -364,7 +370,8 @@ public final class CompileModule {
                                     cix.fetches,
                                     cix.localData,
                                     cix.binds,
-                                    cix.siteRecords(stageErrors));
+                                    cix.siteRecords(stageErrors),
+                                    cix.trace.entries());
                         }
                         rootExpr = mustCast(Expr.class, evalOutcome.value().optUnwrap());
                     }
@@ -393,6 +400,7 @@ public final class CompileModule {
             case Expr.Stage variant -> lowerExcess(variant.expr(), sd + 1, ld);
             case Expr.Import variant -> lowerExcess(variant.arg(), sd, ld);
             case Expr.ImportOverride variant -> lowerExcess(variant.body(), sd + 1, ld);
+            case Expr.RegisterMetadataSupplementer variant -> lowerExcess(variant.body(), sd + 1, ld);
             case Expr.Graft variant ->
                 switch (variant) {
                     case Expr.Graft.Pending graft -> lowerExcess(graft.expr(), sd, ld);

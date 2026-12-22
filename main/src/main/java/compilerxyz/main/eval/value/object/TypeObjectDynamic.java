@@ -7,12 +7,14 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeAspect;
 import compilerxyz.main.eval.TypeImmutable;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -22,12 +24,13 @@ import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
+import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.source_interface.InterfaceCell;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectAspect;
 import compilerxyz.main.gen.GenAspectBind;
@@ -42,11 +45,11 @@ import compilerxyz.main.gen.GenAspectFieldTypeValue;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
-import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenDynamicTypes;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -59,7 +62,6 @@ import compilerxyz.main.safejson.JsonValueNumber;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
-import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
@@ -157,6 +159,42 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
         return meta.typeDesc();
     }
 
+    public Unique identity() {
+        return meta.identity();
+    }
+
+    public TypeMetadata.Content metadataContent() {
+        if (unionVariants.optIsSome()) {
+            var variants =
+                    new TList<TypeMetadata.Field>(unionVariants.optUnwrap().size());
+            for (var variant : unionVariants.optUnwrap()) {
+                variants.add(new TypeMetadata.Field(
+                        variant.key(),
+                        variant.type().typeDesc(),
+                        Opt.some(new TypeMetadata.Nested.OfType(variant.type())),
+                        Opt.none()));
+            }
+            return new TypeMetadata.Content.TypeUnion(typeDesc(), variants);
+        }
+        var fields = new TList<TypeMetadata.Field>(dataFields().size());
+        for (var field : dataFields()) {
+            fields.add(new TypeMetadata.Field(
+                    new ConstKey.Str(field.langName()),
+                    field.fieldType().typeDesc(),
+                    Opt.some(new TypeMetadata.Nested.OfType(field.fieldType())),
+                    Opt.none()));
+        }
+        var methods = new TList<TypeMetadata.Field>(methods().size());
+        for (var method : methods()) {
+            methods.add(new TypeMetadata.Field(
+                    new ConstKey.Str(method.langName()),
+                    method.funcType().typeDesc(),
+                    Opt.some(new TypeMetadata.Nested.OfType(method.funcType())),
+                    Opt.none()));
+        }
+        return new TypeMetadata.Content.TypeObject(typeDesc(), fields, methods, new TList<>());
+    }
+
     public IList<Unique> trivialIdentityAspects() {
         return meta.trivialIdentityAspects();
     }
@@ -244,6 +282,9 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataObjectDynamic(this));
+        }
         if (key.equals(GenAspectDynamicConst.AspectId)) {
             return Opt.some(new AspectDynamicConstOf(pairedConst()));
         }
@@ -372,7 +413,11 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
                 }
             }
             var b = new JavaBytecodeBuilder(loc);
-            var out = b.invokeVirtual(GenCodegenDescriptors.TYPE_OBJECT_DYNAMIC_GET_INTERFACE_CELL, b.reg(source));
+            var xxReg = b.getStatic(
+                    TargetDynamic.evalRootOf(xx),
+                    EvalRootEmitter.EXPR_CONTEXT_FIELD,
+                    EvalRootEmitter.DESC_EXPR_CONTEXT);
+            var out = b.invokeStatic(GenCodegenDescriptors.INTERFACE_CELL_OF_TYPE, xxReg, b.reg(source));
             return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
         }
         for (var idAspect : trivialIdentityAspects()) {
@@ -391,25 +436,6 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
 
     public TypeObjectConst pairedConst() {
         return new TypeObjectConst(meta, hostClass);
-    }
-
-    @CodegenDescriptor
-    public InterfaceCell getInterfaceCell() {
-        var aspSrcOpt = aspectSource();
-        if (aspSrcOpt.optIsNone()) {
-            throw new IllegalStateException(typeDesc() + "::getInterfaceCell: missing aspect source");
-        }
-        ObjectAspectSource.Static staticSrc;
-        switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
-            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
-                throw new IllegalStateException(typeDesc() + "::getInterfaceCell: missing static aspect source");
-        }
-        var data = GenBuiltinInterfaces.byIdentity(staticSrc.identity());
-        if (data.optIsNone()) {
-            throw new IllegalStateException(typeDesc() + "::getInterfaceCell: not a builtin interface type");
-        }
-        return InterfaceCell.ofBuiltin(data.optUnwrap());
     }
 
     @Override

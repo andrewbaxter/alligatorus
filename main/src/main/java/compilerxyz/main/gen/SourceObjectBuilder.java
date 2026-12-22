@@ -3,10 +3,12 @@ package compilerxyz.main.gen;
 import static compilerxyz.prelude.util.MustCast.mustCast;
 
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynPanic;
+import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source_interface.InterfaceCell;
@@ -15,7 +17,9 @@ import compilerxyz.main.eval.value.source_object.SourceObjectInterfaceImplData;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_object_new.TypeSourceObjectNewDynamic;
 import compilerxyz.prelude.annotations.BuiltinCallSite;
+import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.BuiltinKeyOrigin;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
@@ -34,27 +38,36 @@ public final class SourceObjectBuilder {
         this.new_ = new ValueEmpty(new TypeSourceObjectNewDynamic(type));
     }
 
-    public void impl(Type inner, Opt<String> description) {
+    @BuiltinEvalContext
+    @BuiltinCallSite
+    public void impl(EvalContext vx, QExprId site, Type inner, Opt<String> description) {
         this.object.set.requireOpen("implement the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         if (this.object.underlyingType.optIsSome()) {
             throw new DynPanic("Object already has an impl");
         }
         this.object.underlyingType = Opt.some(inner);
         this.object.description = description;
+        this.object.mutated(DynRuntime.freshUnique(vx, site));
     }
 
+    @BuiltinEvalContext
     @BuiltinCallSite
-    public SourceObjectMethodResult func(QExprId site, ConstKey name) {
+    @BuiltinKeyOrigin
+    public SourceObjectMethodResult func(EvalContext vx, QExprId site, Opt<QExprId> keyOrigin, ConstKey name) {
         var dtData = this.object;
         dtData.set.requireOpen("add the method " + name.constKeyToCanonical() + " to the object '"
                 + dtData.name.optUnwrapOr("(unnamed)") + "'");
-        var method = new SourceDataMethodData(name, "_" + dtData.methods.size(), site);
+        var method = new SourceDataMethodData(name, "_" + dtData.methods.size(), site, keyOrigin);
         dtData.methods.add(method);
-        return new SourceObjectMethodResult(method, dtData.set);
+        dtData.mutated(DynRuntime.freshUnique(vx, site));
+        vx.ix.trace.fieldDef(site, dtData.identity, name, keyOrigin);
+        return new SourceObjectMethodResult(method, dtData);
     }
 
+    @BuiltinEvalContext
     @BuiltinCallSite
-    public void implInterface(QExprId site, InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
+    public void implInterface(
+            EvalContext vx, QExprId site, InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
         this.object.set.requireOpen(
                 "implement an interface on the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         var impls = new TOrderedMap<ConstKey, Expr>();
@@ -79,5 +92,6 @@ public final class SourceObjectBuilder {
         }
         ifaceRef.markImplemented();
         this.object.interfaceImpls.add(new SourceObjectInterfaceImplData(ifaceRef, impls, site));
+        this.object.mutated(DynRuntime.freshUnique(vx, site));
     }
 }

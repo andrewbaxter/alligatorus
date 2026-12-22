@@ -1,8 +1,8 @@
 package compilerxyz.main.langhelp;
 
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.CompileConfigRegistry;
 import compilerxyz.main.eval.EvalContext;
-import compilerxyz.main.eval.ImportOverrides;
 import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.prelude.util.Opt;
@@ -12,8 +12,8 @@ public final class GlobalContext {
     public final Artifacts artifacts;
     public final Compiles compiles;
     public final Sources sources;
-    public final ImportStates importStates;
-    public final ImportOverrides importOverrides = new ImportOverrides();
+    public final CompileConfigs compileConfigs;
+    public final CompileConfigRegistry compileConfigRegistry = new CompileConfigRegistry();
     public final ImportCredentials importCredentials;
     public boolean captureBytecode;
     public final TOrderedMap<String, byte[]> capturedBytecode = new TOrderedMap<>();
@@ -25,12 +25,12 @@ public final class GlobalContext {
             Sources sources,
             Artifacts artifacts,
             Compiles compiles,
-            ImportStates importStates,
+            CompileConfigs compileConfigs,
             ImportCredentials importCredentials) {
         this.sources = sources;
         this.artifacts = artifacts;
         this.compiles = compiles;
-        this.importStates = importStates;
+        this.compileConfigs = compileConfigs;
         this.importCredentials = importCredentials;
     }
 
@@ -48,8 +48,8 @@ public final class GlobalContext {
             Sources sources,
             Artifacts artifacts,
             Compiles compiles,
-            ImportStates importStates,
+            CompileConfigs compileConfigs,
             ImportCredentials importCredentials) {
-        return new GlobalContext(sources, artifacts, compiles, importStates, importCredentials);
+        return new GlobalContext(sources, artifacts, compiles, compileConfigs, importCredentials);
     }
 }

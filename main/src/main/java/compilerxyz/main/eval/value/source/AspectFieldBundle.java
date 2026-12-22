@@ -1,10 +1,10 @@
 package compilerxyz.main.eval.value.source;
 
 import compilerxyz.main.eval.CodeValue;
+import compilerxyz.main.eval.CompileConfigRegistry;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.ImportOverrides;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.ImportRun;
 import compilerxyz.main.eval.QExprId;
@@ -36,7 +36,7 @@ public record AspectFieldBundle(TypeBundle type) implements AspectField {
                             sourceSpecAbsolute.subpath().isEmpty() ? name : sourceSpecAbsolute.subpath() + "/" + name);
                 case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> throw new IllegalStateException("virtual bundle");
             };
-            var requestRes = ImportOverrides.apply(xx, loc, entry);
+            var requestRes = CompileConfigRegistry.importApply(xx, loc, entry);
             ImportRequest request;
             switch (requestRes) {
                 case EResult.Ok<ImportRequest> result -> request = result.value();

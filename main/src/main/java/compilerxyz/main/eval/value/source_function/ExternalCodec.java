@@ -17,6 +17,7 @@ import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.unique.TypeUniqueDynamic;
+import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenQExprId;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
@@ -58,6 +59,9 @@ public final class ExternalCodec {
                 case ExternalHost.Id externalHost -> out.add(new ArtifactExternal.UniqueRef(externalHost.unique()));
                 case ExternalHost.Loc externalHost ->
                     out.add(new ArtifactExternal.Loc(ArtifactExpr.ArtifactQExprId.fromQExprId(externalHost.loc())));
+                case ExternalHost.Origin externalHost ->
+                    out.add(new ArtifactExternal.Origin(
+                            externalHost.origin().optMap(ArtifactExpr.ArtifactQExprId::fromQExprId)));
                 case ExternalHost.Graft externalHost -> {
                     var art = erb.mustEr(Exporters.exportValue(xx, loc, externalHost.value()));
                     if (art.optIsNone()) continue;
@@ -89,7 +93,7 @@ public final class ExternalCodec {
                     if (sourceTypeOpt.optIsNone()) continue;
                     var sourceType = sourceTypeOpt.optUnwrap();
                     var liftCell = new StageLiftCell(
-                            loc, xx.vx, xx.importState, xx.scope, sourceType, xx.currentExceptionType, xx.target);
+                            loc, xx.vx, xx.compileConfig, xx.scope, sourceType, xx.currentExceptionType, xx.target);
                     out.add(EvalContext.ExternalEntry.of(
                             xx, new BindingId(), sourceType, new External(new ExternalHost.Lift(liftCell))));
                 }
@@ -167,6 +171,14 @@ public final class ExternalCodec {
                             GenQExprId.dynamicType(),
                             new External(
                                     new ExternalHost.Loc(artifactExternal.loc().toQExprId()))));
+                }
+                case ArtifactExternal.Origin artifactExternal -> {
+                    out.add(EvalContext.ExternalEntry.of(
+                            xx,
+                            new BindingId(),
+                            GenOptions.optionDynamic(xx, GenQExprId.dynamicType()),
+                            new External(new ExternalHost.Origin(
+                                    artifactExternal.origin().optMap(ArtifactExpr.ArtifactQExprId::toQExprId)))));
                 }
             }
         }

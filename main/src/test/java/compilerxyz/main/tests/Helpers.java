@@ -7,22 +7,24 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
+import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compile.CompileResult;
+import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.ImportCredentials;
-import compilerxyz.main.langhelp.ImportStates;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.tools.ToolEdit;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -31,6 +33,7 @@ import compilerxyz.main.safejson.JsonValueNumber;
 import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -48,6 +51,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.objectweb.asm.ClassReader;
@@ -209,6 +213,124 @@ public final class Helpers {
         Files.writeString(file, sw.toString());
     }
 
+    public static void applyToolEdits(Iterable<ToolEdit> edits) throws IOException {
+        for (var edit : edits) {
+            var file = Path.of(((SourceSpecAbsolute.Local) edit.source()).path());
+            var module = JsonValues.parse(Files.readString(file));
+            var path = new TList<String>();
+            for (var segment : edit.path().split("\\.")) {
+                if (!segment.isEmpty()) path.add(segment);
+            }
+            var edited = switch (edit.expr()) {
+                case Opt.None<Long> expr -> setToolPath(module, path, 0, edit.value());
+                case Opt.Some<Long> expr -> setToolPathAt(module, expr.value(), path, edit.value());
+            };
+            var max = new long[] {-1};
+            toolIdsMax(edited, max);
+            Files.writeString(file, JsonValues.serialize(toolIdsFresh(edited, max)));
+        }
+    }
+
+    private static JsonValue setToolPathAt(JsonValue value, long id, TList<String> path, JsonValue replacement) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var idOpt = json.get("id");
+                var matches = idOpt.optIsSome()
+                        && switch (idOpt.optUnwrap()) {
+                            case JsonValueNumberInt jsonValue -> jsonValue.value() == id;
+                            default -> false;
+                        };
+                if (matches) yield setToolPath(json, path, 0, replacement);
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys())
+                    out.put(key, setToolPathAt(json.get(key).optUnwrap(), id, path, replacement));
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(setToolPathAt(element, id, path, replacement));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    private static JsonValue setToolPath(JsonValue at, TList<String> path, int index, JsonValue value) {
+        if (index == path.size()) return value;
+        var segment = path.get(index);
+        var slice = segment.indexOf('[');
+        if (slice >= 0 && index == path.size() - 1) {
+            var bounds = segment.substring(slice + 1, segment.length() - 1).split(":");
+            var begin = Integer.parseInt(bounds[0]);
+            var end = Integer.parseInt(bounds[1]);
+            var list = (JsonValueArray)
+                    ((JsonValueObject) at).get(segment.substring(0, slice)).optUnwrap();
+            var out = new TList<JsonValue>();
+            for (int i = 0; i < begin; i++) out.add(list.elements().get(i));
+            out.addAll(((JsonValueArray) value).elements());
+            for (int i = end; i < list.len(); i++) out.add(list.elements().get(i));
+            return setToolPath(at, TList.from(List.of(segment.substring(0, slice))), 0, new JsonValueArray(out));
+        }
+        var object = (JsonValueObject) at;
+        var out = new TOrderedMap<String, JsonValue>();
+        for (var key : object.keys()) {
+            var inner = object.get(key).optUnwrap();
+            out.put(key, key.equals(segment) ? setToolPath(inner, path, index + 1, value) : inner);
+        }
+        return new JsonValueObject(out);
+    }
+
+    private static void toolIdsMax(JsonValue value, long[] max) {
+        switch (value) {
+            case JsonValueObject json -> {
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    switch (inner) {
+                        case JsonValueNumberInt number
+                        when key.equals("id") -> max[0] = Math.max(max[0], number.value());
+                        default -> toolIdsMax(inner, max);
+                    }
+                }
+            }
+            case JsonValueArray json -> {
+                for (var element : json.elements()) toolIdsMax(element, max);
+            }
+            default -> {}
+        }
+    }
+
+    private static JsonValue toolIdsFresh(JsonValue value, long[] max) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    switch (inner) {
+                        case JsonValueNumberInt number
+                        when key.equals("id") && number.value() < 0 -> {
+                            max[0]++;
+                            out.put(key, new JsonValueNumberInt(max[0]));
+                        }
+                        default -> out.put(key, toolIdsFresh(inner, max));
+                    }
+                }
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(toolIdsFresh(element, max));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    public static TList<SourceExpr> readModule(Path file) throws IOException {
+        return switch (SourceModuleCodec.deserialize(Files.readString(file))) {
+            case SourceModule.V1 module -> module.exprs();
+        };
+    }
+
     public static Compile.CompileResult compileOk(Path entry, Path cacheDir) {
         try (var cache = new CacheReal(cacheDir)) {
             var res = compile(newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
@@ -250,23 +372,23 @@ public final class Helpers {
         var artifacts = new TestArtifacts();
         var testSources = new TestSources(sources);
         var gx = GlobalContext.newContext(
-                testSources, artifacts, new TestCompiles(), new TestImportStates(), importCredentials);
+                testSources, artifacts, new TestCompiles(), new TestCompileConfigs(), importCredentials);
 
         return new GxAndArtifacts(gx, artifacts, testSources);
     }
 
     public record GxAndArtifacts(GlobalContext gx, TestArtifacts artifacts, TestSources sources) {}
 
-    public static final class TestImportStates implements ImportStates {
-        private final TMap<String, ImportStateId> ids = new TMap<>();
+    public static final class TestCompileConfigs implements CompileConfigs {
+        private final TMap<String, CompileConfigId> ids = new TMap<>();
         private long next = 1;
 
         @Override
-        public synchronized ImportStateId importStatesIntern(ImportStateId parent, String key, SourceId minting) {
+        public synchronized CompileConfigId compileConfigsIntern(CompileConfigId parent, String key, SourceId minting) {
             var mapKey = parent.value() + ":" + key;
             var found = ids.getOpt(mapKey);
             if (found.optIsSome()) return found.optUnwrap();
-            var id = new ImportStateId(next);
+            var id = new CompileConfigId(next);
             next++;
             ids.put(mapKey, id);
             return id;
@@ -304,6 +426,7 @@ public final class Helpers {
             Opt<CompileRes> value = Opt.none();
             TList<CompileId> deps = new TList<>();
             TMap<BindSite, BindUse> binds = new TMap<>();
+            TList<TraceEntry> trace = new TList<>();
         }
 
         @Override
@@ -326,10 +449,22 @@ public final class Helpers {
                 e.value = Opt.some(product.res());
                 e.deps = product.deps();
                 e.binds = product.binds();
+                e.trace = product.trace();
                 return product.res();
             } finally {
                 e.lock.unlock();
             }
+        }
+
+        public TList<TraceEntry> compilesTracesMerged() {
+            var out = new TList<TraceEntry>();
+            mapLock.lock();
+            try {
+                for (var e : entries.entrySet()) out.addAll(e.getValue().trace);
+            } finally {
+                mapLock.unlock();
+            }
+            return out;
         }
 
         public TMap<BindSite, BindUse> compilesBindsMerged() {

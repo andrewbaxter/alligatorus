@@ -1,11 +1,11 @@
 package compilerxyz.main.langhelp;
 
 import compilerxyz.main.artifact.Artifact;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileModule;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.LogEntry;
 import compilerxyz.main.eval.dynamic.JavaClassCompiled;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -19,14 +19,21 @@ public final class Compile {
 
     public static Result<CompileResult, TList<ExprErr>> compile(
             GlobalContext gx, SourceSpecAbsolute entry, Sources.SourceResolved.Module lookup) {
-        var rootImportState = new ImportStateId(0);
-        var rootCompileId = new CompileId(rootImportState, lookup.id());
+        var rootCompileConfig = new CompileConfigId(0);
+        var rootCompileId = new CompileId(rootCompileConfig, lookup.id());
         gx.compiles.compilesPrepare();
         var res = gx.compiles.compilesGetOrCompute(rootCompileId, entry, () -> {
             var module = SourceModuleToModule.sourceModuleToModule(lookup.id(), lookup.module());
-            var cir = CompileModule.compileModuleId(gx, rootImportState, module, new TList<>(), entry);
+            var cir = CompileModule.compileModuleId(gx, rootCompileConfig, module, new TList<>(), entry);
             return new Compiles.CompileProduct(
-                    cir.res(), lookup.local(), cir.deps(), cir.fetches(), cir.localData(), cir.binds(), cir.sites());
+                    cir.res(),
+                    lookup.local(),
+                    cir.deps(),
+                    cir.fetches(),
+                    cir.localData(),
+                    cir.binds(),
+                    cir.sites(),
+                    cir.trace());
         });
 
         var allErrors = gx.compiles.compilesErrors(rootCompileId);

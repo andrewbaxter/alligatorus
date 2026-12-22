@@ -3,12 +3,9 @@ package compilerxyz.main.eval.value.unique;
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.eval.CodeValue;
-import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
@@ -35,20 +32,14 @@ import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
+import compilerxyz.main.gen.codec.UniqueCodec;
+import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
-import compilerxyz.main.safejson.JsonValueArray;
-import compilerxyz.main.safejson.JsonValueBoolean;
-import compilerxyz.main.safejson.JsonValueNull;
-import compilerxyz.main.safejson.JsonValueNumber;
-import compilerxyz.main.safejson.JsonValueNumberFloat;
-import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
-import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
-import compilerxyz.prelude.util.TOrderedMap;
 
 @BuiltinPath("types.unique")
 @BuiltinLight(uniqueId = 6003L)
@@ -114,170 +105,15 @@ public record TypeUniqueDynamic() implements Aspect, Type {
     }
 
     static JsonValue encodeUnique(Unique u) {
-        var m = new TOrderedMap<String, JsonValue>();
-        switch (u) {
-            case Unique.Builtin unique -> {
-                var inner = new TOrderedMap<String, JsonValue>();
-                inner.put("id", new JsonValueNumberInt(unique.id()));
-                m.put("builtin", new JsonValueObject(inner));
-            }
-            case Unique.Source unique -> {
-                var inner = new TOrderedMap<String, JsonValue>();
-                var ci = new TOrderedMap<String, JsonValue>();
-                ci.put(
-                        "import_state",
-                        new JsonValueNumberInt(unique.compileId().importState().value()));
-                ci.put(
-                        "source",
-                        new JsonValueNumberInt(unique.compileId().source().value()));
-                inner.put("compile_id", new JsonValueObject(ci));
-                inner.put("id", new JsonValueNumberInt(unique.id()));
-                m.put("source", new JsonValueObject(inner));
-            }
-        }
-        return new JsonValueObject(m);
+        return UniqueCodec.toValue(u);
     }
 
     static EResult<Unique> decodeUnique(QExprId loc, JsonValueObject obj) {
-        if (obj.len() != 1) return EResult.err(loc, "expected tagged object");
-        var tag = obj.keys().get(0);
-        JsonValueObject inner;
-        switch (obj.get(tag).optUnwrap()) {
-            case JsonValueObject json -> inner = json;
-            case JsonValueNull json -> {
-                return EResult.err(loc, "expected inner object");
-            }
-            case JsonValueBoolean json -> {
-                return EResult.err(loc, "expected inner object");
-            }
-            case JsonValueNumber json -> {
-                return EResult.err(loc, "expected inner object");
-            }
-            case JsonValueString json -> {
-                return EResult.err(loc, "expected inner object");
-            }
-            case JsonValueArray json -> {
-                return EResult.err(loc, "expected inner object");
-            }
+        try {
+            return EResult.ok(UniqueCodec.fromValue(obj));
+        } catch (Json.DeserializationException e) {
+            return EResult.err(loc, "unique: " + e.getMessage());
         }
-        return switch (tag) {
-            case "builtin" -> {
-                var idRawOpt = inner.get("id");
-                if (idRawOpt.optIsNone()) yield EResult.err(loc, "builtin: missing id");
-                var idRaw = idRawOpt.optUnwrap();
-                yield switch (idRaw) {
-                    case JsonValueNumberInt json -> EResult.ok(new Unique.Builtin(json.value()));
-                    case JsonValueNumberFloat json -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueNull json -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueBoolean json -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueString json -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueArray json -> EResult.err(loc, "builtin: missing id");
-                    case JsonValueObject json -> EResult.err(loc, "builtin: missing id");
-                };
-            }
-            case "source" -> {
-                var ciRawOpt = inner.get("compile_id");
-                var idRawOpt = inner.get("id");
-                if (ciRawOpt.optIsNone() || idRawOpt.optIsNone())
-                    yield EResult.err(loc, "source: malformed compile_id/id");
-                var ciRaw = ciRawOpt.optUnwrap();
-                var idRaw = idRawOpt.optUnwrap();
-                JsonValueObject ci;
-                switch (ciRaw) {
-                    case JsonValueObject json -> ci = json;
-                    case JsonValueNull json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueBoolean json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueNumber json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueString json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueArray json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                }
-                long nVal;
-                switch (idRaw) {
-                    case JsonValueNumberInt json -> nVal = json.value();
-                    case JsonValueNumberFloat json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueNull json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueBoolean json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueString json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueArray json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueObject json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                }
-                var isRawOpt = ci.get("import_state");
-                var srcRawOpt = ci.get("source");
-                if (isRawOpt.optIsNone() || srcRawOpt.optIsNone())
-                    yield EResult.err(loc, "source: malformed compile_id/id");
-                var isRaw = isRawOpt.optUnwrap();
-                var srcRaw = srcRawOpt.optUnwrap();
-                long isVal;
-                switch (isRaw) {
-                    case JsonValueNumberInt json -> isVal = json.value();
-                    case JsonValueNumberFloat json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueNull json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueBoolean json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueString json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueArray json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueObject json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                }
-                long srcVal;
-                switch (srcRaw) {
-                    case JsonValueNumberInt json -> srcVal = json.value();
-                    case JsonValueNumberFloat json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueNull json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueBoolean json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueString json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueArray json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                    case JsonValueObject json -> {
-                        yield EResult.err(loc, "source: malformed compile_id/id");
-                    }
-                }
-                yield EResult.ok(
-                        new Unique.Source(new CompileId(new ImportStateId(isVal), new SourceId(srcVal)), nVal));
-            }
-            default -> EResult.err(loc, "unknown unique tag: " + tag);
-        };
     }
 
     static Opt<Unique> extractUnique(ExprContext xx, CodeValue cv) {

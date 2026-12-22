@@ -22,7 +22,7 @@ public final class AspectFunctionOpen implements AspectFunction {
         var specOpt = erb.mustEr(SourceSpecs.constSpec(xx, loc, argOpt.optUnwrap(), "open"));
         if (specOpt.optIsNone()) return erb.failed();
         var spec = specOpt.optUnwrap();
-        var requestOpt = erb.mustEr(ImportOverrides.apply(xx, loc, spec));
+        var requestOpt = erb.mustEr(CompileConfigRegistry.importApply(xx, loc, spec));
         if (requestOpt.optIsNone()) return erb.failed();
         var request = requestOpt.optUnwrap();
         var ix = xx.vx.ix;

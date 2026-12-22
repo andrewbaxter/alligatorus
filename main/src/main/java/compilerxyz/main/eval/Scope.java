@@ -18,7 +18,12 @@ public final class Scope {
 
     public Scope(EvalContext vx) {
         this.vx = vx;
-        this.body = vx.ix.uniqueNext();
+        this.body = vx.ix.uniqueNext(
+                switch (vx.body) {
+                    case Opt.Some<StatementSite> opt ->
+                        QExprId.root(opt.value().source(), Opt.some(opt.value().expr()));
+                    case Opt.None<StatementSite> opt -> vx.ix.rootLoc();
+                });
         this.id = vx.ix.scopeIdNext();
     }
 
@@ -75,11 +80,11 @@ public final class Scope {
         return pushEntry(name, binding, Opt.none());
     }
 
-    ScopeLevel.Entry pushBound(ConstKey name, Binding binding, BindSite site) {
+    ScopeLevel.Entry pushBound(ConstKey name, Binding binding, QExprId site) {
         return pushEntry(name, binding, Opt.some(site));
     }
 
-    private ScopeLevel.Entry pushEntry(ConstKey name, Binding binding, Opt<BindSite> site) {
+    private ScopeLevel.Entry pushEntry(ConstKey name, Binding binding, Opt<QExprId> site) {
         var id = vx.nextDropState();
         var entry = new ScopeLevel.Entry(
                 Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()), site);
@@ -101,33 +106,35 @@ public final class Scope {
         return level;
     }
 
-    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop, boolean function) {
+    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop, boolean function, QExprId at) {
         var level = new ScopeLevel.Labeled(
                 label,
                 returnStop,
                 function,
                 new JumpKey(),
                 new ScopeLevel.Landing(),
-                new ScopeLevel.Emission(vx.nextEmission()));
+                new ScopeLevel.Emission(vx.nextEmission()),
+                at);
         levels.add(level);
         return level;
     }
 
-    public ScopeLevel.Labeled pushMergeLabeled() {
+    public ScopeLevel.Labeled pushMergeLabeled(QExprId at) {
         var level = new ScopeLevel.Labeled(
                 Opt.none(),
                 false,
                 false,
                 new JumpKey(),
                 new ScopeLevel.Landing(),
-                new ScopeLevel.Emission(vx.nextEmission()));
+                new ScopeLevel.Emission(vx.nextEmission()),
+                at);
         levels.add(level);
         return level;
     }
 
-    public ScopeLevel.Catch pushCatch(JumpKey handler) {
+    public ScopeLevel.Catch pushCatch(JumpKey handler, QExprId at) {
         var level = new ScopeLevel.Catch(
-                handler, new ScopeLevel.Emission(vx.nextEmission()), new ScopeLevel.LandingCatch());
+                handler, new ScopeLevel.Emission(vx.nextEmission()), new ScopeLevel.LandingCatch(), at);
         levels.add(level);
         return level;
     }
@@ -184,9 +191,11 @@ public final class Scope {
                                     scopeLevel.function,
                                     scopeLevel.end,
                                     scopeLevel.landing,
-                                    scopeLevel.emission);
+                                    scopeLevel.emission,
+                                    scopeLevel.at);
                         case ScopeLevel.Catch scopeLevel ->
-                            new ScopeLevel.Catch(scopeLevel.handler, scopeLevel.emission, scopeLevel.landing);
+                            new ScopeLevel.Catch(
+                                    scopeLevel.handler, scopeLevel.emission, scopeLevel.landing, scopeLevel.at);
                         case ScopeLevel.Finally scopeLevel ->
                             new ScopeLevel.Finally(scopeLevel.landing, scopeLevel.emission);
                     });

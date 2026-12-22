@@ -3,10 +3,10 @@ package compilerxyz.main.langhelp;
 import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactJson;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
@@ -929,7 +929,7 @@ public final class Main {
             }
         }
         if (universeRun.optIsSome()) {
-            cache.universeRoot(universeRun.optUnwrap(), new CompileId(new ImportStateId(0), module.id()));
+            cache.universeRoot(universeRun.optUnwrap(), new CompileId(new CompileConfigId(0), module.id()));
         }
         return switch (Compile.compile(gx, entry, module)) {
             case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> Result.ok(result.value());

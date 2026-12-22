@@ -8,18 +8,21 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
@@ -54,6 +57,9 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataInterfaceMethodDynamic(this));
+        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);
         }
@@ -129,6 +135,13 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 if (method.exceptionType.optIsSome()) {
                     excArt = erb.mustEr(Exporters.exportType(xx, loc, method.exceptionType.optUnwrap()));
                 }
+                var metadataArt = erb.mustEr(TypeMetadata.exportFunction(
+                        xx,
+                        loc,
+                        new TypeMetadata.Share.Cell(method.metadataIdCell),
+                        ref.typeDesc(),
+                        Opt.some(method.argType),
+                        method.retType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
                         ifaceArt.optUnwrap(),
@@ -137,7 +150,9 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                         argArt.optUnwrap(),
                         retArt,
                         excArt,
-                        method.site.optUnwrap());
+                        method.site.optUnwrap(),
+                        method.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
+                        metadataArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -243,6 +258,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                                                         + result.failedErrors());
                                                 });
                                     }
+                                    var metadataCell = new ArtifactSupport.ArtifactIdHolder();
+                                    metadataCell.set(TypeMetadata.importedId(user.metadata()));
                                     var method = new InterfaceMethodData(
                                             user.key(),
                                             argVal,
@@ -250,7 +267,9 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                             excVal,
                                             user.jvmName(),
                                             InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal),
-                                            Opt.some(user.site()));
+                                            Opt.some(user.site()),
+                                            user.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId),
+                                            metadataCell);
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };

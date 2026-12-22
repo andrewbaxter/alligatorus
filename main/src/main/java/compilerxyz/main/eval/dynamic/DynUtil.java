@@ -11,8 +11,11 @@ import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingValue;
@@ -21,6 +24,7 @@ import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.binding.BindingDynamicBinding;
+import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.AspectDynamic;
 import compilerxyz.main.gen.AspectDynamicBoxed;
@@ -36,6 +40,8 @@ import compilerxyz.main.gen.GenAspectDynamicBoxed;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenQExprId;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.util.MustCast;
@@ -84,10 +90,15 @@ public final class DynUtil {
             String methodName,
             JavaMethodDescriptor desc,
             boolean needsEvalContext,
+            boolean needsCallSite,
             TList<CodeDynamicReg> args) {
         var regs = new TList<JavaBytecodeReg>();
         if (needsEvalContext) {
             regs.add(b.reg(EvalRootEmitter.loadEvalContext(loc, xx)));
+        }
+        if (needsCallSite) {
+            regs.add(b.external(EvalContext.ExternalEntry.of(
+                    xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)))));
         }
         for (var arg : args) regs.add(b.reg(arg));
         return b.invoke(Opcodes.INVOKESTATIC, klass, methodName, desc, false, regs);
@@ -550,6 +561,15 @@ public final class DynUtil {
                 EResult.ok(new Positional(Code.none(loc), TList.of(result.value())));
             case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
         };
+    }
+
+    public static Opt<QExprId> literalOrigin(ExprContext xx, CodeValue cv) {
+        if (cv.value().optIsNone()) return Opt.none();
+        var value = cv.value().optUnwrap();
+        if (value.valueType()
+                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_STRING_CONST_IDENTITY)
+                .optIsNone()) return Opt.none();
+        return MustCast.mustCast(ValueObjectConst.class, value).origin();
     }
 
     public record MethodRefArg(CodeValue receiver, CodeValue methodArgs) {}

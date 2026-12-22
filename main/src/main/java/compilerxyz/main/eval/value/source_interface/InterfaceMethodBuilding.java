@@ -1,6 +1,8 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
@@ -18,6 +20,8 @@ public final class InterfaceMethodBuilding {
     public final Opt<Type> exceptionType;
     public final JavaMethodDescriptor jvmDescriptor;
     public final StatementSite site;
+    public final Opt<QExprId> keyLiteral;
+    public final ArtifactSupport.ArtifactIdHolder metadataIdCell = new ArtifactSupport.ArtifactIdHolder();
 
     public InterfaceMethodBuilding(
             ConstKey key,
@@ -25,12 +29,14 @@ public final class InterfaceMethodBuilding {
             Opt<Type> retType,
             Opt<Type> exceptionType,
             JavaMethodDescriptor jvmDescriptor,
-            StatementSite site) {
+            StatementSite site,
+            Opt<QExprId> keyLiteral) {
         this.key = key;
         this.argType = argType;
         this.retType = retType;
         this.exceptionType = exceptionType;
         this.jvmDescriptor = jvmDescriptor;
         this.site = site;
+        this.keyLiteral = keyLiteral;
     }
 }

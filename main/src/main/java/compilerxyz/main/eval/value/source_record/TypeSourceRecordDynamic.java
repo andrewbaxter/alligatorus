@@ -17,6 +17,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
@@ -45,9 +46,11 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
+import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceRecordCodec;
@@ -67,13 +70,44 @@ import java.util.function.Function;
 public final class TypeSourceRecordDynamic implements Aspect, Type {
 
     public final Unique identity;
+
+    public Unique state;
     public final String name;
     public Opt<TypeCompositeDynamic> composite = Opt.none();
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
     public Opt<DefinitionSet> set = Opt.none();
+    private Opt<TypeMetadata> metadata = Opt.none();
 
-    public TypeSourceRecordDynamic(Unique identity, String name) {
+    public TypeMetadata metadataOf() {
+        if (metadata.optIsNone()) {
+            var fields = new TList<TypeMetadata.Field>();
+            if (composite.optIsSome()) {
+                for (var entry : composite.optUnwrap().fields()) {
+                    var fieldType = TypeCompositeDynamic.fieldType(entry.getValue());
+                    fields.add(new TypeMetadata.Field(
+                            entry.getKey(),
+                            fieldType.typeDesc(),
+                            Opt.some(new TypeMetadata.Nested.OfType(fieldType)),
+                            Opt.none()));
+                }
+            }
+            metadata = Opt.some(TypeMetadata.shared(new TypeMetadata.Content.TypeRecord(typeDesc(), fields)));
+        }
+        return metadata.optUnwrap();
+    }
+
+    public void mutated(Unique state) {
+        this.state = state;
+        metadata = Opt.none();
+    }
+
+    public void metadataImport(Artifact artifact) {
+        metadata = Opt.some(TypeMetadata.imported(artifact));
+    }
+
+    public TypeSourceRecordDynamic(Unique identity, Unique state, String name) {
         this.identity = identity;
+        this.state = state;
         this.name = name;
     }
 
@@ -110,6 +144,12 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceRecordDynamic(this));
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceRecordDynamic(this));
+        }
+        if (key.equals(GenAspectState.AspectId)) {
+            return Opt.some(new AspectStateSourceRecordDynamic(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindViaTarget.INSTANCE);
@@ -213,8 +253,15 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                             erb.mustEr(Exporters.exportType(xx, loc, TypeCompositeDynamic.fieldType(entry.getValue())));
                     if (art.optIsSome()) fields.put(entry.getKey(), art.optUnwrap());
                 }
+                var metadataArt = erb.mustEr(record.metadataOf().typeMetadataExport(xx, loc));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-                var body = new ArtifactDataSourceRecord(defSetArt.optUnwrap(), record.identity, record.name, fields);
+                var body = new ArtifactDataSourceRecord(
+                        defSetArt.optUnwrap(),
+                        record.identity,
+                        record.state,
+                        metadataArt.optUnwrap(),
+                        record.name,
+                        fields);
                 return EResult.ok(makeBody.apply(ArtifactDataSourceRecordCodec.toValue(body)));
             });
         }
@@ -242,7 +289,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                         return new Result.Ok<>(body);
                     },
                     (body) -> {
-                        var record = new TypeSourceRecordDynamic(body.identity(), body.name());
+                        var record = new TypeSourceRecordDynamic(body.identity(), body.state(), body.name());
                         record.artifactIdCell.set(idValue);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());
@@ -272,6 +319,7 @@ public final class TypeSourceRecordDynamic implements Aspect, Type {
                                         });
                             }
                             record.composite = Opt.some(compositeOfFields(fields));
+                            record.metadataImport(body.metadata());
                             return record;
                         };
                         return new Result.Ok<>(

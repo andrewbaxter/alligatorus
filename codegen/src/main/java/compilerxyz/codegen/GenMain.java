@@ -351,6 +351,7 @@ public final class GenMain {
                                                 true,
                                                 false,
                                                 false,
+                                                false,
                                                 false));
                                     }
                                     var permitted = new TList<String>();
@@ -599,9 +600,10 @@ public final class GenMain {
                                     self);
                         }
                         b.addStatement(
-                                "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
-                                        + "$T.<$T>some(new $T($T.AspectId, $T.IdentityId)), false, $T.OBJECT, $L)",
+                                "var meta = new $T($T.IdentityId, $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
+                                        + "$T.<$T>of(), $T.<$T>some(new $T($T.AspectId, $T.IdentityId)), false, $T.OBJECT, $L)",
                                 BuiltinInterfacesGen.TYPE_OBJECT_META,
+                                self,
                                 typeDesc,
                                 BuiltinInterfacesGen.ILIST,
                                 BuiltinInterfacesGen.ILIST,
@@ -636,9 +638,11 @@ public final class GenMain {
                         }
                         BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
                         b.addStatement(
-                                "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
-                                        + "$T.<$T>none(), false, $T.$L, $L)",
+                                "var meta = new $T(new $T($LL), $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
+                                        + "$T.<$T>of(), $T.<$T>none(), false, $T.$L, $L)",
                                 BuiltinInterfacesGen.TYPE_OBJECT_META,
+                                BuiltinInterfacesGen.UNIQUE_BUILTIN,
+                                spec.uniqueId(),
                                 typeDesc,
                                 BuiltinInterfacesGen.ILIST,
                                 BuiltinInterfacesGen.ILIST,
@@ -672,9 +676,11 @@ public final class GenMain {
                         }
                         BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
                         b.addStatement(
-                                "var meta = new $T($S, $T.from(trivialIdentityAspects), $T.from(castRules), $T.<$T>of(), "
-                                        + "$T.<$T>some(new $T(new $T($LL), new $T($LL))), $L, $T.$L, $L)",
+                                "var meta = new $T(new $T($LL), $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
+                                        + "$T.<$T>of(), $T.<$T>some(new $T(new $T($LL), new $T($LL))), $L, $T.$L, $L)",
                                 BuiltinInterfacesGen.TYPE_OBJECT_META,
+                                BuiltinInterfacesGen.UNIQUE_BUILTIN,
+                                spec.uniqueId(),
                                 typeDesc,
                                 BuiltinInterfacesGen.ILIST,
                                 BuiltinInterfacesGen.ILIST,
@@ -825,8 +831,18 @@ public final class GenMain {
                                         BuiltinMethodEmit.JAVA_DATA_DESCRIPTOR,
                                         ClassName.get("compilerxyz.main.eval", "QExprId"));
                             }
+                            if (method.needsKeyOrigin()) {
+                                if (method.needsEvalContext() || method.needsCallSite()) argClassBuilder.add(", ");
+                                argClassBuilder.add(
+                                        "$T.fromClass($T.class)",
+                                        BuiltinMethodEmit.JAVA_DATA_DESCRIPTOR,
+                                        BuiltinMethodEmit.OPT);
+                            }
                             for (int i = 0; i < paramRawClasses.size(); i++) {
-                                if (i > 0 || method.needsEvalContext() || method.needsCallSite()) {
+                                if (i > 0
+                                        || method.needsEvalContext()
+                                        || method.needsCallSite()
+                                        || method.needsKeyOrigin()) {
                                     argClassBuilder.add(", ");
                                 }
                                 argClassBuilder.add(
@@ -850,7 +866,7 @@ public final class GenMain {
                             var methodVar = "method_" + suffix;
                             dispatchRoots.add(hostClass.reflectionName() + "#" + method.hostMethodName());
                             b.addStatement(
-                                    "var $L = new $T($N, $L, $L, $L, $S, $L, $T.class.isInterface(), $L, $L, $L)",
+                                    "var $L = new $T($N, $L, $L, $L, $S, $L, $T.class.isInterface(), $L, $L, $L, $L)",
                                     methodVar,
                                     BuiltinMethodEmit.TYPE_METHOD_DYNAMIC,
                                     receiverVar,
@@ -862,6 +878,7 @@ public final class GenMain {
                                     hostClass,
                                     method.needsEvalContext(),
                                     method.needsCallSite(),
+                                    method.needsKeyOrigin(),
                                     method.throwsCompileErrors());
                             b.addStatement(
                                     "$L.add(new $T($S, $L))",
@@ -1581,14 +1598,15 @@ public final class GenMain {
                             dispatchRoots.add(entryVariant.ownerInternalName().replace('/', '.') + "#"
                                     + entryVariant.methodName());
                             var innerExpr = CodeBlock.of(
-                                    "new $T($L, $L, $T.of($S), $S, $L)",
+                                    "new $T($L, $L, $T.of($S), $S, $L, $L)",
                                     BuiltinTreeGen.TYPE_FUNCTION_DYNAMIC,
                                     rParamsExpr,
                                     retExpr,
                                     BuiltinTreeGen.JAVA_INTERNAL_NAME,
                                     entryVariant.ownerInternalName(),
                                     entryVariant.methodName(),
-                                    entryVariant.needsEvalContext());
+                                    entryVariant.needsEvalContext(),
+                                    entryVariant.needsCallSite());
                             yield new BuiltinTreeGen.LeafSpec(innerExpr, BuiltinTreeGen.TYPE_OF_TYPES_EXPR, true);
                         }
                     };
@@ -1881,7 +1899,7 @@ public final class GenMain {
                                 .build())
                         .addParameter(ParameterSpec.builder(BuiltinTreeGen.QEXPR_ID, "loc")
                                 .build())
-                        .addParameter(ParameterSpec.builder(BuiltinTreeGen.IMPORT_STATE_ID, "importState")
+                        .addParameter(ParameterSpec.builder(BuiltinTreeGen.COMPILE_CONFIG_ID, "compileConfig")
                                 .build());
 
                 for (var linkName : linkClassNames) {
@@ -1901,6 +1919,44 @@ public final class GenMain {
 
             var file = JavaFile.builder(BuiltinTreeGen.GEN_PACKAGE, cls.build()).build();
             GenMain.write(outRoot, file, formatter);
+        }
+        {
+            var cls = TypeSpec.classBuilder("GenBuiltinPaths").addModifiers(Modifier.PUBLIC, Modifier.FINAL);
+            cls.addMethod(MethodSpec.constructorBuilder()
+                    .addModifiers(Modifier.PRIVATE)
+                    .build());
+            var m = MethodSpec.methodBuilder("pathOf")
+                    .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                    .returns(ParameterizedTypeName.get(BuiltinTreeGen.OPT, ClassName.get(String.class)))
+                    .addParameter(ParameterSpec.builder(BuiltinTreeGen.EXPR_CONTEXT, "xx")
+                            .build())
+                    .addParameter(
+                            ParameterSpec.builder(BuiltinTreeGen.TYPE, "type").build());
+            var identityNames = new TSet<String>();
+            for (var spec : scannedIdentities) identityNames.add(spec.name());
+            var trivial = ClassName.get(BuiltinTreeGen.GEN_PACKAGE, "GenTrivialIdentityAspects");
+            var pathed = new TSet<String>();
+            for (var entry : pathEntries) {
+                switch (entry) {
+                    case BuiltinPathScanner.TypeLeaf leaf -> {
+                        if (leaf.function() || !DynamicTypes.NULLARY.containsKey(leaf.typeClass())) continue;
+                        var snake = BuiltinIdentityScanner.snakeCase(
+                                String.join("", leaf.typeClass().simpleNames()));
+                        if (!identityNames.contains(snake) || !pathed.add(snake)) continue;
+                        var constant = snake.toUpperCase(Locale.ROOT) + "_IDENTITY";
+                        m.beginControlFlow("if (type.typeAspect(xx, $T.$N).optIsSome())", trivial, constant);
+                        m.addStatement("return $T.some($S)", BuiltinTreeGen.OPT, leaf.entryPath());
+                        m.endControlFlow();
+                    }
+                    case BuiltinPathScanner.FunctionLeaf leaf -> {}
+                }
+            }
+            m.addStatement("return $T.none()", BuiltinTreeGen.OPT);
+            cls.addMethod(m.build());
+            GenMain.write(
+                    outRoot,
+                    JavaFile.builder(BuiltinTreeGen.GEN_PACKAGE, cls.build()).build(),
+                    formatter);
         }
         {
             StaticJavaParser.getParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21);

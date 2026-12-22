@@ -28,6 +28,7 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
                 type.descriptor(),
                 type.isInterface(),
                 type.needsEvalContext(),
+                false,
                 false);
         if (type.set().optIsNone()) return callRes;
         CodeValue call;

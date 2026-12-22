@@ -24,6 +24,7 @@ import compilerxyz.main.eval.aspect.AspectTypeObjectConstData;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.AspectMetadataTypeOfType;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.TypeOfTypeCast;
 import compilerxyz.main.eval.value.object.TypeObjectConst;
@@ -32,6 +33,7 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenInterfaceCell;
@@ -72,6 +74,9 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
         }
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataTypeOfType(typeDesc(), type));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldTypeSourceInterfaceDynamic(type));
