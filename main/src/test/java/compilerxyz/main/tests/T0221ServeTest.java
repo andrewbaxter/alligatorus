@@ -419,7 +419,7 @@ public final class T0221ServeTest {
                 names.add(tool.name());
                 assertTrue(tool.argsSchemaJson().contains("\"expr\""), tool.argsSchemaJson());
             }
-            assertEquals(List.of("rename", "uses", "definition"), names);
+            assertEquals(List.of("rename", "uses", "definition", "complete"), names);
             var args = "{\"source\": {\"local\": {\"path\": \"" + a + "\"}}, \"import_state\": 0, \"expr\": "
                     + use.id().value() + ", \"name\": \"w\"}";
             var renamedRes = h.request(new RequestTool(args, "rename"));
