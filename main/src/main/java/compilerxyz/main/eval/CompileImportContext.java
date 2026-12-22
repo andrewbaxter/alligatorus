@@ -1,5 +1,6 @@
 package compilerxyz.main.eval;
 
+import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactImportScope;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.aspect.AspectLiftScope;
@@ -85,6 +86,14 @@ public final class CompileImportContext {
 
     public DefSetId defSetIdNext(QExprId loc) {
         return new DefSetId(creationNext(loc));
+    }
+
+    private long artifactIds = 0;
+
+    public synchronized ArtifactIdSource artifactIdNext() {
+        var id = new ArtifactIdSource(compileId(), artifactIds);
+        artifactIds++;
+        return id;
     }
 
     private long scopeIds = 0;

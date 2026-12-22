@@ -331,7 +331,7 @@ public final class T0261CacheConcurrentCompileTest {
         new CacheReal(cacheDir).close();
         try (var conn = cacheConnection(cacheDir);
                 var st = conn.createStatement()) {
-            for (var table : TList.of("compiles", "artifacts", "artifact_ids", "compile_deps", "compile_data")) {
+            for (var table : TList.of("compiles", "artifacts", "compile_deps", "compile_data")) {
                 try (var rs = st.executeQuery("EXPLAIN QUERY PLAN DELETE FROM " + table + " WHERE source = 1")) {
                     while (rs.next()) {
                         var detail = rs.getString("detail");

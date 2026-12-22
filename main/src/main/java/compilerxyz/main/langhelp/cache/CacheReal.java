@@ -80,7 +80,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable {
-    private static final int SCHEMA_VERSION = 156;
+    private static final int SCHEMA_VERSION = 157;
     private final CompileTraceCodec traceCodec = new CompileTraceCodec();
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
@@ -325,11 +325,6 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         {
             try (var st = conn.createStatement()) {
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
-                st.executeUpdate(
-                        "CREATE TABLE IF NOT EXISTS artifact_ids ("
-                                + "idx INTEGER PRIMARY KEY AUTOINCREMENT, compile_config INTEGER NOT NULL, source INTEGER NOT NULL)");
-                st.executeUpdate(
-                        "CREATE INDEX IF NOT EXISTS artifact_ids_by_compile ON artifact_ids (compile_config, source)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS source_ids ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, spec_key TEXT NOT NULL UNIQUE)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_configs ("
@@ -1454,25 +1449,6 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
     }
 
     @Override
-    public ArtifactIdSource artifactsReserveId(CompileId compileId) {
-        synchronized (dbLock) {
-            try (var ps = conn.prepareStatement(
-                    "INSERT INTO artifact_ids (compile_config, source) VALUES (?, ?)",
-                    Statement.RETURN_GENERATED_KEYS)) {
-                ps.setLong(1, compileId.compileConfig().value());
-                ps.setLong(2, compileId.source().value());
-                ps.executeUpdate();
-                try (var rs = ps.getGeneratedKeys()) {
-                    if (!rs.next()) throw new IllegalStateException("artifact id reservation returned no key");
-                    return new ArtifactIdSource(compileId, rs.getLong(1));
-                }
-            } catch (SQLException e) {
-                throw new RuntimeException("CacheReal.artifactsReserveId", e);
-            }
-        }
-    }
-
-    @Override
     public synchronized void artifactsSet(ArtifactIdSource id, ArtifactBody body) {
         pendingArtifacts
                 .computeIfAbsentT(id.compileId(), k -> new TMap<>())
@@ -1526,7 +1502,6 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
     private static final IList<String> COMPILE_KEYED_TABLES = IList.of(
             "compiles",
             "artifacts",
-            "artifact_ids",
             "compile_deps",
             "compile_data",
             "compile_binds",
@@ -1536,7 +1511,6 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
     private static final IList<String> COMPILE_TABLES = IList.of(
             "compiles",
             "artifacts",
-            "artifact_ids",
             "compile_deps",
             "compile_data",
             "compile_binds",

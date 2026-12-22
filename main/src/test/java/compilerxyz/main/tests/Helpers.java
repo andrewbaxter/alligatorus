@@ -397,18 +397,10 @@ public final class Helpers {
 
     public static final class TestArtifacts implements Artifacts {
         public final TMap<ArtifactIdSource, ArtifactBody> data = new TMap<>();
-        private long nextId = 0;
 
         @Override
         public synchronized Opt<ArtifactBody> artifactsGet(ArtifactIdSource id) {
             return data.getOpt(id);
-        }
-
-        @Override
-        public synchronized ArtifactIdSource artifactsReserveId(CompileId compileId) {
-            var id = nextId;
-            nextId++;
-            return new ArtifactIdSource(compileId, id);
         }
 
         @Override

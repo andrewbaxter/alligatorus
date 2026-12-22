@@ -124,7 +124,7 @@ public final class ArtifactSupport {
             return EResult.ok(new Artifact.Ref(cell.id().optUnwrap()));
         }
         var artifacts = xx.vx.ix.artifacts;
-        var id = artifacts.artifactsReserveId(xx.vx.ix.compileId());
+        var id = xx.vx.ix.artifactIdNext();
         cell.set(id);
         return switch (produce.get()) {
             case EResult.Ok<ArtifactBody> result -> {
@@ -144,7 +144,7 @@ public final class ArtifactSupport {
         var existing = ids.getOpt(host);
         if (existing.optIsSome()) return EResult.ok(new Artifact.Ref(existing.optUnwrap()));
         var artifacts = xx.vx.ix.artifacts;
-        var id = artifacts.artifactsReserveId(xx.vx.ix.compileId());
+        var id = xx.vx.ix.artifactIdNext();
         ids.put(host, id);
         return switch (produce.get()) {
             case EResult.Ok<ArtifactBody> result -> {
