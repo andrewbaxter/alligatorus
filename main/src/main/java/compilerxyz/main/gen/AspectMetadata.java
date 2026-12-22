@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.prelude.annotations.BuiltinFull;
@@ -17,6 +18,8 @@ public interface AspectMetadata extends Aspect {
     Opt<Unique> aspectMetadataIdentity();
 
     Opt<QExprId> aspectMetadataDefinition(ConstKey key);
+
+    Opt<Type> aspectMetadataDenotes();
 
     EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc);
 }

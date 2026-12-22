@@ -5,6 +5,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.gen.AspectMetadata;
@@ -18,6 +19,11 @@ public record AspectMetadataObjectDynamic(TypeObjectDynamic type) implements Asp
 
     @Override
     public Opt<QExprId> aspectMetadataDefinition(ConstKey key) {
+        return Opt.none();
+    }
+
+    @Override
+    public Opt<Type> aspectMetadataDenotes() {
         return Opt.none();
     }
 

@@ -2,6 +2,8 @@ package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.TraceEntry;
+import compilerxyz.main.eval.Unique;
 import compilerxyz.main.gen.codec.SourceExprCodec;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.cache.CacheReal;
@@ -24,6 +26,7 @@ import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public final class ToolModule {
@@ -248,6 +251,45 @@ public final class ToolModule {
             }
         }
         return found;
+    }
+
+    public static Opt<Unique> fieldUseIdentity(TList<TraceEntry> trace, long source, long expr) {
+        for (var entry : trace) {
+            if (entry.loc().source() != source || !entry.loc().expr().equals(Opt.some(expr))) continue;
+            switch (entry.variant()) {
+                case TraceEntry.Variant.FieldUse variant -> {
+                    return variant.identity();
+                }
+                default -> {}
+            }
+        }
+        return Opt.none();
+    }
+
+    public static Opt<ConstKey> builderName(TList<TraceEntry> trace, long source, SourceExpr expr, Unique builder) {
+        return switch (expr.variant()) {
+            case SourceExpr.Call variant -> builderName(trace, source, variant.func(), builder);
+            case SourceExpr.Field variant -> {
+                var identity = fieldUseIdentity(trace, source, expr.id().value());
+                if (identity.optIsSome() && ToolTarget.sameDefinition(identity.optUnwrap(), builder)) {
+                    switch (variant.base().variant()) {
+                        case SourceExpr.ScopeUse base -> {
+                            yield literalKey(base.key());
+                        }
+                        default -> {}
+                    }
+                }
+                yield builderName(trace, source, variant.base(), builder);
+            }
+            default -> Opt.none();
+        };
+    }
+
+    public static void walk(TList<SourceExpr> path, SourceExpr expr, Consumer<TList<SourceExpr>> visit) {
+        path.add(expr);
+        visit.accept(path);
+        for (var child : children(expr)) walk(path, child, visit);
+        path.removeLast();
     }
 
     public static SourceExpr builtinPath(String path) {

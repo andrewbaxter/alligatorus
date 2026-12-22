@@ -2173,6 +2173,11 @@ public final class ConstEval {
         if (receiver.optIsSome()) {
             var metadataAspect = GenAspectMetadata.getMaybe(xx, receiver.optUnwrap());
             if (metadataAspect.optIsSome()) {
+                var denotes = metadataAspect.optUnwrap().aspectMetadataDenotes();
+                if (denotes.optIsSome()) {
+                    var denotedAspect = GenAspectMetadata.getMaybe(xx, denotes.optUnwrap());
+                    if (denotedAspect.optIsSome()) metadataAspect = denotedAspect;
+                }
                 identity = metadataAspect.optUnwrap().aspectMetadataIdentity();
                 definition = metadataAspect.optUnwrap().aspectMetadataDefinition(key);
             }

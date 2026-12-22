@@ -23,6 +23,11 @@ public record AspectMetadataTypeOfType(String display, Type denoted) implements 
     }
 
     @Override
+    public Opt<Type> aspectMetadataDenotes() {
+        return Opt.some(denoted);
+    }
+
+    @Override
     public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
         return TypeMetadata.inline(new TypeMetadata.Content.TypeOfType(display, denoted))
                 .typeMetadataExport(xx, loc);

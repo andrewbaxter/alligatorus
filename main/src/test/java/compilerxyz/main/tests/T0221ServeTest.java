@@ -429,7 +429,9 @@ public final class T0221ServeTest {
                             "extract_variable",
                             "extract_function",
                             "inline_function",
-                            "change_signature"),
+                            "change_signature",
+                            "introduce_interface",
+                            "inline_interface"),
                     names);
             var args = "{\"source\": {\"local\": {\"path\": \"" + a + "\"}}, \"import_state\": 0, \"expr\": "
                     + use.id().value() + ", \"name\": \"w\"}";
