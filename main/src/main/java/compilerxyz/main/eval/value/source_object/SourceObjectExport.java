@@ -10,7 +10,6 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.value_source_object.ValueSourceObjectConst;
 import compilerxyz.main.gen.codec.ValueSourceObjectConstArtifactValueSourceObjectCodec;
@@ -33,8 +32,6 @@ public final class SourceObjectExport {
     }
 
     public static final JavaDataDescriptor DESC_TYPE = JavaDataDescriptor.fromClass(TypeSourceObjectDynamic.class);
-    public static final JavaInternalName INTNAME_BOOLEAN = JavaInternalName.fromClass(Boolean.class);
-    public static final JavaDataDescriptor DESC_BOOLEAN = JavaDataDescriptor.fromInternalName(INTNAME_BOOLEAN);
 
     @CodegenDescriptor
     public static EResult<Artifact> export(
@@ -45,8 +42,8 @@ public final class SourceObjectExport {
             Object underlying) {
         return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
             var erb = new Erb(loc);
-            var typeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type));
-            var underArt = erb.mustErMaybeUnreachable(Exporters.exportData(
+            var typeArt = erb.mustEr(Exporters.exportType(xx, loc, type));
+            var underArt = erb.mustEr(Exporters.exportData(
                     xx, loc, TypeForms.constForm(xx, type.underlyingType.optUnwrap()), underlying));
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var body = new ValueSourceObjectConst.ArtifactValueSourceObject(typeArt.optUnwrap(), underArt.optUnwrap());
@@ -90,10 +87,10 @@ public final class SourceObjectExport {
                     deps.add(body.underlying());
                     ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                         switch (ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.underlying())) {
-                            case EResult.Ok<Object> ok -> instance.sourceObjectInstanceAdopt(ok.value());
-                            case EResult.Failed<Object> f ->
+                            case EResult.Ok<Object> result -> instance.sourceObjectInstanceAdopt(result.value());
+                            case EResult.Failed<Object> result ->
                                 throw new IllegalStateException(
-                                        "source object instance::finalizer underlying: " + f.failedErrors());
+                                        "source object instance::finalizer underlying: " + result.failedErrors());
                         }
                         return instance;
                     };

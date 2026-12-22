@@ -10,4 +10,6 @@ public interface AspectAspect extends Aspect {
     Unique aspectAspectGetUnique(InterfaceCell value);
 
     InterfaceCell aspectAspectGetIfaceCell(InterfaceCell value);
+
+    Unique aspectAspectId();
 }

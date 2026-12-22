@@ -19,4 +19,9 @@ public record ValueDynamic(ValueDynamicSource source, Type type) implements Valu
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.none();
     }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
+    }
 }

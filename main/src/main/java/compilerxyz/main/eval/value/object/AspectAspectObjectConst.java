@@ -27,8 +27,13 @@ public record AspectAspectObjectConst(TypeObjectConst type) implements AspectAsp
             throw new IllegalStateException(type.typeDesc() + "::getUnique: no aspect source");
         }
         return switch (aspSrcOpt2.optUnwrap()) {
-            case ObjectAspectSource.Static staticSrc -> staticSrc.id();
-            case ObjectAspectSource.FromInterfaceData ignored -> value.identity;
+            case ObjectAspectSource.Static objectAspectSource -> objectAspectSource.id();
+            case ObjectAspectSource.FromInterfaceData objectAspectSource -> value.identity;
         };
+    }
+
+    @Override
+    public Unique aspectAspectId() {
+        return type.typeAspectId();
     }
 }

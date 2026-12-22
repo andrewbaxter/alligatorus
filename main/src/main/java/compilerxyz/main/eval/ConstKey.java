@@ -79,10 +79,8 @@ public sealed interface ConstKey {
         @Override
         public String constKeyToCanonical() {
             return switch (value) {
-                case Unique.Builtin b -> "uniq(builtin " + b.id() + ")";
-                case Unique.Source s ->
-                    "uniq(" + s.compileId().importState().value() + " "
-                            + s.compileId().source().value() + " " + s.id() + ")";
+                case Unique.Builtin unique -> "uniq(builtin " + unique.id() + ")";
+                case Unique.Source unique -> "uniq(" + unique.creation().creationIdMangle() + ")";
             };
         }
 
@@ -115,39 +113,45 @@ public sealed interface ConstKey {
         public int compare(ConstKey a, ConstKey b) {
             if (a.constKeyRank() != b.constKeyRank()) return Integer.compare(a.constKeyRank(), b.constKeyRank());
             return switch (a) {
-                case Str s ->
-                    s.value().compareTo(MustCast.mustCast(Str.class, b).value());
-                case Int i ->
-                    i.value().compareTo(MustCast.mustCast(Int.class, b).value());
-                case Bool x ->
-                    Boolean.compare(x.value(), MustCast.mustCast(Bool.class, b).value());
-                case Uniq u ->
-                    compareUnique(u.value(), MustCast.mustCast(Uniq.class, b).value());
-                case Record r -> compareRecord(r, MustCast.mustCast(Record.class, b));
+                case Str constKey ->
+                    constKey.value().compareTo(MustCast.mustCast(Str.class, b).value());
+                case Int constKey ->
+                    constKey.value().compareTo(MustCast.mustCast(Int.class, b).value());
+                case Bool constKey ->
+                    Boolean.compare(
+                            constKey.value(), MustCast.mustCast(Bool.class, b).value());
+                case Uniq constKey ->
+                    compareUnique(
+                            constKey.value(), MustCast.mustCast(Uniq.class, b).value());
+                case Record constKey -> compareRecord(constKey, MustCast.mustCast(Record.class, b));
             };
         }
     };
 
     private static int compareUnique(Unique a, Unique b) {
         return switch (a) {
-            case Unique.Builtin ab ->
+            case Unique.Builtin unique ->
                 switch (b) {
-                    case Unique.Builtin bb -> Long.compare(ab.id(), bb.id());
-                    case Unique.Source bs -> -1;
+                    case Unique.Builtin uniqueVariant -> Long.compare(unique.id(), uniqueVariant.id());
+                    case Unique.Source uniqueVariant -> -1;
                 };
-            case Unique.Source as ->
+            case Unique.Source unique ->
                 switch (b) {
-                    case Unique.Builtin bb -> 1;
-                    case Unique.Source bs -> {
+                    case Unique.Builtin uniqueVariant -> 1;
+                    case Unique.Source uniqueVariant -> {
+                        var creationA = unique.creation();
+                        var creationB = uniqueVariant.creation();
                         int c = Long.compare(
-                                as.compileId().importState().value(),
-                                bs.compileId().importState().value());
+                                creationA.compileId().compileConfig().value(),
+                                creationB.compileId().compileConfig().value());
                         if (c != 0) yield c;
                         c = Long.compare(
-                                as.compileId().source().value(),
-                                bs.compileId().source().value());
+                                creationA.compileId().source().value(),
+                                creationB.compileId().source().value());
                         if (c != 0) yield c;
-                        yield Long.compare(as.id(), bs.id());
+                        c = CreationId.locCompare(creationA.loc(), creationB.loc());
+                        if (c != 0) yield c;
+                        yield Long.compare(creationA.ordinal(), creationB.ordinal());
                     }
                 };
         };

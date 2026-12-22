@@ -17,11 +17,23 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6557L)
 public record TypeCodeConst() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -31,7 +43,7 @@ public record TypeCodeConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeCodeDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeCodeDynamic()));
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(AspectUnionCodeConst.INSTANCE);
@@ -79,5 +91,10 @@ public record TypeCodeConst() implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
                 getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

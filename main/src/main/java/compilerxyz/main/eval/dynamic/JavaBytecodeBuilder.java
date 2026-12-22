@@ -4,6 +4,7 @@ import static org.objectweb.asm.Opcodes.ACONST_NULL;
 import static org.objectweb.asm.Opcodes.CHECKCAST;
 import static org.objectweb.asm.Opcodes.GETFIELD;
 import static org.objectweb.asm.Opcodes.GETSTATIC;
+import static org.objectweb.asm.Opcodes.H_INVOKESTATIC;
 import static org.objectweb.asm.Opcodes.ICONST_0;
 import static org.objectweb.asm.Opcodes.ICONST_1;
 import static org.objectweb.asm.Opcodes.INSTANCEOF;
@@ -21,8 +22,14 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import java.lang.invoke.ConstantBootstraps;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import org.objectweb.asm.ConstantDynamic;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
@@ -30,6 +37,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 public final class JavaBytecodeBuilder {
+    private static final int CONSTANT_UTF8_LIMIT = 65535;
     private final CodeLoc loc;
     private final JavaBytecodeSequence seq = new JavaBytecodeSequence();
 
@@ -53,9 +61,9 @@ public final class JavaBytecodeBuilder {
 
     public Opt<TList<ExprErr>> addCode(QExprId at, Code code) {
         switch (CodeDynamic.castOpt(at, code)) {
-            case EResult.Ok<Opt<CodeDynamic>> ok -> add(ok.value());
-            case EResult.Failed<Opt<CodeDynamic>> f -> {
-                return Opt.some(f.failedErrors());
+            case EResult.Ok<Opt<CodeDynamic>> result -> add(result.value());
+            case EResult.Failed<Opt<CodeDynamic>> result -> {
+                return Opt.some(result.failedErrors());
             }
         }
         return Opt.none();
@@ -91,11 +99,15 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg node(AbstractInsnNode node, JavaDataDescriptor out, JavaBytecodeReg... args) {
-        return insn(new JavaBytecodeInsnBody.Node(node), out, args);
+        return insn(new JavaBytecodeInsnBody.Node(node, false), out, args);
+    }
+
+    public JavaBytecodeReg ldc(LdcInsnNode node, JavaDataDescriptor out) {
+        return insn(new JavaBytecodeInsnBody.Node(node, true), out);
     }
 
     public void nodeVoid(AbstractInsnNode node, JavaBytecodeReg... args) {
-        insnVoid(new JavaBytecodeInsnBody.Node(node), args);
+        insnVoid(new JavaBytecodeInsnBody.Node(node, false), args);
     }
 
     public JavaBytecodeReg constDefault(JavaDataDescriptor desc) {
@@ -117,23 +129,103 @@ public final class JavaBytecodeBuilder {
     }
 
     public JavaBytecodeReg constInt(int value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_INT);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_INT);
     }
 
     public JavaBytecodeReg constLong(long value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_LONG);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_LONG);
     }
 
     public JavaBytecodeReg constFloat(float value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_FLOAT);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_FLOAT);
     }
 
     public JavaBytecodeReg constDouble(double value) {
-        return node(new LdcInsnNode(value), JavaDataDescriptor.DESC_DOUBLE);
+        return ldc(new LdcInsnNode(value), JavaDataDescriptor.DESC_DOUBLE);
     }
 
     public JavaBytecodeReg constString(String value) {
-        return node(new LdcInsnNode(value), JvmConstants.DESC_STRING);
+        return ldc(new LdcInsnNode(stringConstant(value)), JvmConstants.DESC_STRING);
+    }
+
+    public JavaBytecodeReg constArray(JavaDataDescriptor element, String payload) {
+        var decode = GenCodegenDescriptors.JAVA_CONST_ARRAY_DECODE;
+        var arrayDesc = element.arrayOf();
+        return ldc(
+                new LdcInsnNode(new ConstantDynamic("constArray", arrayDesc.value(), invokeBootstrap(), new Object[] {
+                    new Handle(
+                            H_INVOKESTATIC,
+                            decode.owner.value(),
+                            decode.name,
+                            decode.descriptor.value(),
+                            decode.ownerIsInterface),
+                    element.value(),
+                    stringConstant(payload)
+                })),
+                arrayDesc);
+    }
+
+    private static Handle invokeBootstrap() {
+        return new Handle(
+                H_INVOKESTATIC,
+                JavaInternalName.fromClass(ConstantBootstraps.class).value(),
+                "invoke",
+                JavaMethodDescriptor.fromParts(
+                                JvmConstants.DESC_OBJECT,
+                                JavaDataDescriptor.fromClass(MethodHandles.Lookup.class),
+                                JvmConstants.DESC_STRING,
+                                JavaDataDescriptor.fromClass(Class.class),
+                                JavaDataDescriptor.fromClass(MethodHandle.class),
+                                JvmConstants.DESC_OBJECT.arrayOf())
+                        .value(),
+                false);
+    }
+
+    private static Object stringConstant(String value) {
+        var chunks = new TList<String>();
+        int start = 0;
+        int bytes = 0;
+        int i = 0;
+        while (i < value.length()) {
+            char c = value.charAt(i);
+            boolean pair = Character.isHighSurrogate(c)
+                    && i + 1 < value.length()
+                    && Character.isLowSurrogate(value.charAt(i + 1));
+            int units = pair ? 2 : 1;
+            int width = pair ? 6 : c >= 0x01 && c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
+            if (bytes + width > CONSTANT_UTF8_LIMIT) {
+                chunks.add(value.substring(start, i));
+                start = i;
+                bytes = 0;
+            }
+            bytes += width;
+            i += units;
+        }
+        if (chunks.isEmpty()) return value;
+        chunks.add(value.substring(start));
+        var charSequence = JavaDataDescriptor.fromClass(CharSequence.class);
+        var bsmArgs = new TList<Object>();
+        bsmArgs.add(new Handle(
+                H_INVOKESTATIC,
+                JvmConstants.INTNAME_STRING.value(),
+                "join",
+                JavaMethodDescriptor.fromParts(JvmConstants.DESC_STRING, charSequence, charSequence.arrayOf())
+                        .value(),
+                false));
+        bsmArgs.add("");
+        bsmArgs.addAll(chunks);
+        return new ConstantDynamic(
+                "constString", JvmConstants.DESC_STRING.value(), invokeBootstrap(), bsmArgs.toArray(Object[]::new));
+    }
+
+    public JavaBytecodeReg arrayClone(JavaBytecodeReg array) {
+        return checkcast(
+                array.desc,
+                invokeVirtual(
+                        JavaInternalName.of(array.desc.value()),
+                        "clone",
+                        JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of()),
+                        array));
     }
 
     public JavaBytecodeReg load(BindingId slot, JavaDataDescriptor desc) {
@@ -200,10 +292,10 @@ public final class JavaBytecodeBuilder {
         var node = new MethodInsnNode(opcode, klass.value(), method, desc.value(), ownerIsInterface);
         var ret = desc.returnDescriptor();
         if (ret.value().equals(JavaDataDescriptor.DESC_VOID.value())) {
-            addNode(new JavaBytecodeInsn(TList.from(args), Opt.none(), new JavaBytecodeInsnBody.Node(node)));
+            addNode(new JavaBytecodeInsn(TList.from(args), Opt.none(), new JavaBytecodeInsnBody.Node(node, false)));
             return Opt.none();
         }
-        return Opt.some(insn(new JavaBytecodeInsnBody.Node(node), ret, args));
+        return Opt.some(insn(new JavaBytecodeInsnBody.Node(node, false), ret, args));
     }
 
     private JavaBytecodeReg invokeValue(
@@ -258,6 +350,11 @@ public final class JavaBytecodeBuilder {
     public void invokeSpecialVoid(
             JavaInternalName klass, String method, JavaMethodDescriptor desc, JavaBytecodeReg... args) {
         invoke(INVOKESPECIAL, klass, method, desc, false, TList.of(args));
+    }
+
+    public JavaBytecodeReg checkcastNarrow(JavaDataDescriptor to, JavaBytecodeReg value) {
+        if (!to.isReference() || to.equals(JvmConstants.DESC_OBJECT)) return value;
+        return checkcast(to, value);
     }
 
     public JavaBytecodeReg checkcast(JavaDataDescriptor to, JavaBytecodeReg value) {

@@ -16,9 +16,9 @@ public record ArtifactExprErr(ArtifactExpr.ArtifactQExprId loc, TList<Sub> error
         for (var sub : err.errors()) {
             subs.add(
                     switch (sub) {
-                        case ExprSubErr.Opaque o -> new Sub.Opaque(o.message());
-                        case ExprSubErr.ImportFailed f ->
-                            new Sub.ImportFailed(f.spec().sourceSpecAbsoluteSpecKey(), f.reason());
+                        case ExprSubErr.Opaque exprSubErr -> new Sub.Opaque(exprSubErr.message());
+                        case ExprSubErr.ImportFailed exprSubErr ->
+                            new Sub.ImportFailed(exprSubErr.spec().sourceSpecAbsoluteSpecKey(), exprSubErr.reason());
                     });
         }
         return new ArtifactExprErr(ArtifactExpr.ArtifactQExprId.fromQExprId(err.loc()), subs);
@@ -29,10 +29,11 @@ public record ArtifactExprErr(ArtifactExpr.ArtifactQExprId loc, TList<Sub> error
         for (var sub : errors) {
             subs.add(
                     switch (sub) {
-                        case Sub.Opaque o -> new ExprSubErr.Opaque(o.message());
-                        case Sub.ImportFailed f ->
+                        case Sub.Opaque subVariant -> new ExprSubErr.Opaque(subVariant.message());
+                        case Sub.ImportFailed subVariant ->
                             new ExprSubErr.ImportFailed(
-                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(f.spec()), f.reason());
+                                    SourceSpecAbsolute.sourceSpecAbsoluteParseKey(subVariant.spec()),
+                                    subVariant.reason());
                     });
         }
         return new ExprErr(loc.toQExprId(), subs);

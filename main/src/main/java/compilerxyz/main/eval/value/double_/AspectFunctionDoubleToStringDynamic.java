@@ -22,14 +22,14 @@ public final class AspectFunctionDoubleToStringDynamic implements AspectFunction
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.invokeStatic(GenCodegenDescriptors.NUMERIC_FORMAT_FORMAT_DOUBLE, b.reg(selfDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeStringDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeStringDynamic()));
     }
 
     @Override

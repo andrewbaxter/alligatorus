@@ -22,8 +22,9 @@ public record ArtifactExporterObjectConstPayload(Type payloadType) implements Ar
     public EResult<Object> artifactExporterImportFromData(
             ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
         return switch (Exporters.exporterOfType(xx, loc, TypeForms.constForm(xx, payloadType))) {
-            case EResult.Ok<ArtifactExporter> ok -> ok.value().artifactExporterImportFromData(xx, loc, id, data);
-            case EResult.Failed<ArtifactExporter> f -> f.failedReerr();
+            case EResult.Ok<ArtifactExporter> result ->
+                result.value().artifactExporterImportFromData(xx, loc, id, data);
+            case EResult.Failed<ArtifactExporter> result -> result.failedReerr();
         };
     }
 }

@@ -16,6 +16,7 @@ import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -74,12 +75,15 @@ import compilerxyz.main.gen.GenAspectOperatorSub;
 import compilerxyz.main.gen.GenAspectOperatorUshr;
 import compilerxyz.main.gen.GenAspectOperatorXor;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6175L)
 @BuiltinPath("types.double")
@@ -87,6 +91,16 @@ public record TypeDoubleDynamic() implements Aspect, Type {
 
     static final IMap<ConstKey, TypeImmutable> METHOD_FIELDS =
             Numerics.methodFields(NumericKind.DOUBLE, new TypeDoubleToStringDynamic());
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -182,6 +196,9 @@ public record TypeDoubleDynamic() implements Aspect, Type {
         if (key.equals(GenAspectDynamicBoxed.AspectId)) {
             return Opt.some(AspectDynamicBoxedDoubleDynamic.INSTANCE);
         }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicSlot(this));
+        }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicDoubleDynamic.INSTANCE);
         }
@@ -217,12 +234,12 @@ public record TypeDoubleDynamic() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return Numerics.isNumeric(xx, sourceType);
+        return Numerics.castableFrom(xx, NumericKind.DOUBLE, sourceType);
     }
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return Numerics.isNumeric(xx, destType);
+        return Numerics.castableTo(xx, NumericKind.DOUBLE, destType);
     }
 
     @Override
@@ -237,5 +254,10 @@ public record TypeDoubleDynamic() implements Aspect, Type {
             return Numerics.castTo(xx, loc, cv, kkOpt.optUnwrap(), destType);
         }
         return EResult.err(loc, "TypeDoubleDynamic::typeCastTo: destination is not numeric");
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

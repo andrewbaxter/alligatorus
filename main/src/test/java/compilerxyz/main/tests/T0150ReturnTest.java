@@ -47,8 +47,8 @@ public final class T0150ReturnTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes49;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes49 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes49 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -145,14 +145,14 @@ public final class T0150ReturnTest {
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "main",
-                new SourceModule.V1(TList.of(
-                        mb.call(mb.log(), mb.labeled("out", mb.seqOf(mb.return_("out", mb.str("returned-value"))))))));
+                new SourceModule.V1(TList.of(mb.call(
+                        mb.log(), mb.labeled("out", mb.seqOf(mb.return_("out", mb.str("returned-value"))))))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes144;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes144 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes144 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -207,15 +207,15 @@ public final class T0150ReturnTest {
                                 "outer",
                                 mb.foreach(
                                         mb.scopeUse("my_list"),
-                                        mb.str("e"),
+                                        mb.str("_"),
                                         mb.seqOf(mb.call(mb.log(), mb.str("iter")), mb.returnLabel("outer")))),
                         mb.call(mb.log(), mb.str("after")))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes203;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes203 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes203 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -245,8 +245,8 @@ public final class T0150ReturnTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes230;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes230 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes230 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -275,24 +275,20 @@ public final class T0150ReturnTest {
                                                 "new_str",
                                                 mb.call(
                                                         mb.field(mb.scopeUse("builder"), mb.str("variant")),
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        new TestMb.RecordPair("tag", mb.str("strtag")),
-                                                                        new TestMb.RecordPair(
-                                                                                "type_ref", mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                new TestMb.RecordPair("tag", mb.str("strtag")),
+                                                                new TestMb.RecordPair("type_ref", mb.typesString()))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
-                                        mb.return_(mb.recordOf(
-                                                TList.of(
-                                                        new TestMb.RecordPair(
-                                                                "type",
-                                                                mb.field(mb.scopeUse("builder"), mb.str("type"))),
-                                                        new TestMb.RecordPair("str", mb.scopeUse("new_str")))))))),
+                                        mb.return_(mb.recordOf(TList.of(
+                                                new TestMb.RecordPair(
+                                                        "type", mb.field(mb.scopeUse("builder"), mb.str("type"))),
+                                                new TestMb.RecordPair("str", mb.scopeUse("new_str")))))))),
                         mb.bind("x", mb.call(mb.field(mb.scopeUse("strnum"), mb.str("str")), mb.str("value"))),
                         mb.labeled(
                                 "outer",
                                 mb.matchOf(
                                         mb.scopeUse("x"),
-                                        mb.str("y"),
+                                        mb.str("_"),
                                         TList.of(new TestMb.Branch(
                                                 mb.str("strtag"),
                                                 mb.seqOf(
@@ -304,8 +300,8 @@ public final class T0150ReturnTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes290;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes290 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes290 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -334,8 +330,8 @@ public final class T0150ReturnTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes319;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes319 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes319 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -367,8 +363,8 @@ public final class T0150ReturnTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes348;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes348 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes348 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -398,23 +394,18 @@ public final class T0150ReturnTest {
                                                 mb.returnLabel("outer")),
                                         Opt.none(),
                                         Opt.some(mb.ifOf(
-                                                TList.of(
-                                                        new TestMb.Branch(
-                                                                dynTrue,
-                                                                mb.seqOf(
-                                                                        mb.call(mb.log(), mb.str("fin-then")),
-                                                                        mb.tupleOf()))),
-                                                Opt.some(
-                                                        mb.seqOf(
-                                                                mb.call(mb.log(), mb.str("fin-else")),
-                                                                mb.tupleOf())))))),
+                                                TList.of(new TestMb.Branch(
+                                                        dynTrue,
+                                                        mb.seqOf(mb.call(mb.log(), mb.str("fin-then")), mb.tupleOf()))),
+                                                Opt.some(mb.seqOf(
+                                                        mb.call(mb.log(), mb.str("fin-else")), mb.tupleOf())))))),
                         mb.seqOf(mb.call(mb.log(), mb.str("after")), mb.tupleOf()))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes388;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes388 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes388 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -440,8 +431,8 @@ public final class T0150ReturnTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes414;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> r -> okRes414 = r;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes414 = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }

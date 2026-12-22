@@ -22,8 +22,8 @@ public final class T0000BasicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -40,8 +40,8 @@ public final class T0000BasicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> false;
-                    case Result.Err<?, ?> e -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "expected compile error but got: " + res);
     }
@@ -58,8 +58,8 @@ public final class T0000BasicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -76,8 +76,8 @@ public final class T0000BasicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -94,8 +94,8 @@ public final class T0000BasicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
         var ok = ((Result.Ok<Compile.CompileResult, TList<ExprErr>>) res).value();
@@ -115,8 +115,8 @@ public final class T0000BasicTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> true;
-                    case Result.Err<?, ?> e -> false;
+                    case Result.Ok<?, ?> result -> true;
+                    case Result.Err<?, ?> result -> false;
                 },
                 () -> "compile failed: " + res);
     }

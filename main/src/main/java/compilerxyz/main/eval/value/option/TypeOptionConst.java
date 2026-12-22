@@ -24,8 +24,10 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
+import compilerxyz.main.gen.GenAspectUnionConst;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -49,6 +51,16 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "const option(" + elementType.typeDesc() + ")";
     }
@@ -60,6 +72,9 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_OPTION_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectUnionConst.AspectId)) {
+            return Opt.some(new AspectUnionConstOptionConst<>(this));
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(
@@ -98,22 +113,20 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                 throw new CacheDamaged("TypeOptionConst data: failed to parse ArtifactOptionValue: " + e.getMessage());
             }
             var erb = new Erb(loc);
-            var elementTypeOpt =
-                    erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
+            var elementTypeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.elementType()));
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
             var elementType = MustCast.mustCast(Type.class, elementTypeOpt.optUnwrap());
             Opt<Object> payload = Opt.none();
             if (body.payload().optIsSome()) {
-                var imported = erb.mustErMaybeUnreachable(
+                var imported = erb.mustEr(
                         ArtifactSupport.importArtifact(xx, loc, body.payload().optUnwrap()));
                 if (imported.optIsSome()) payload = Opt.some(imported.optUnwrap());
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-            Object host =
-                    switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType))) {
-                        case TypeOptionSpecializedDynamic<?> spec -> spec.storeFromBoxed(payload);
-                        case TypeOptionDynamic<?> boxed -> payload;
-                    };
+            Object host = switch (GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType))) {
+                case TypeOptionSpecializedDynamic<?> optionDynamic -> optionDynamic.storeFromBoxed(payload);
+                case TypeOptionDynamic<?> optionDynamic -> payload;
+            };
             return EResult.ok(host);
         }
     };
@@ -126,9 +139,9 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, option.artifactIdCell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, option.elementType)) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactOptionType(elementArt);
@@ -162,14 +175,13 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeOptionConst::finalizer element type: " + f.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeOptionConst::finalizer element type: " + result.failedErrors());
+                            };
                             var out = new TypeOptionConst<>(elementT);
                             out.artifactIdCell.set(idValue);
                             return out;
@@ -208,9 +220,9 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         CodeValue dynamicCv;
         switch (new ConvertOptionConst<>(this).convertToDynamic(xx, loc, cv)) {
-            case EResult.Ok<CodeValue> ok -> dynamicCv = ok.value();
-            case EResult.Failed<CodeValue> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeValue> result -> dynamicCv = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         var dynamic = GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
@@ -221,5 +233,10 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.OPTION_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

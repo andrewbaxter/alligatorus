@@ -28,14 +28,16 @@ public final class T0032InterfaceMethodArgsTest {
                         e.rec(
                                 e.p("name", e.s("scale")),
                                 e.p("arg", e.rec(e.p("by", e.mb.typesInt()), e.p("label", e.mb.typesString()))),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.callM(
                         e.v("iface"),
                         "func",
                         e.rec(
                                 e.p("name", e.s("pair")),
                                 e.p("arg", e.tup(e.mb.typesInt(), e.mb.typesInt())),
-                                e.p("ret", e.retSome(e.mb.typesInt())))),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("counter", e.defObject(e.v("d"), "counter")),
                 e.objectImpl(e.v("counter"), e.mb.typesInt()),
                 e.implInterface(
@@ -90,8 +92,8 @@ public final class T0032InterfaceMethodArgsTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Compile.CompileResult ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o.value();
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result.value();
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         assertEquals(4, ok.logs().size());
         assertEquals("x=21", ok.logs().get(0).message());
@@ -120,9 +122,9 @@ public final class T0032InterfaceMethodArgsTest {
                                                 e.p("label", e.s("x"))))))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, ?> err -> {
-                var text = err.error().toString();
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {
+                var text = result.error().toString();
                 assertTrue(text.contains("already has a 'self' field"), text);
             }
         }
@@ -144,13 +146,14 @@ public final class T0032InterfaceMethodArgsTest {
                                 e.rec(
                                         e.p("name", e.s("scale")),
                                         e.p("arg", e.rec(e.p("self", e.mb.typesInt()))),
-                                        e.p("ret", e.retSome(e.mb.typesString())))),
+                                        e.p("ret", e.retSome(e.mb.typesString())),
+                                        e.p("exception_type", e.mb.optNoneType()))),
                         e.finish(e.v("d")))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, ?> err -> {
-                var text = err.error().toString();
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {
+                var text = result.error().toString();
                 assertTrue(text.contains("reserved for the receiver"), text);
             }
         }
@@ -160,11 +163,11 @@ public final class T0032InterfaceMethodArgsTest {
     public void test00400ImplBodyWithoutValueIsAnError() {
         var e = new TestMbShorthand();
         var modules = new TMap<String, SourceModule>();
-        var body = e.seq(
-                e.let("a", e.intOf(1)),
+        var body = e.seq(e.let(
+                "_",
                 e.mb.labeled(
                         "m",
-                        e.seq(e.ifOnly(e.v("arg"), e.mb.return_("m", e.intOf(3))), e.mb.return_("m", e.intOf(5)))));
+                        e.seq(e.ifOnly(e.v("arg"), e.mb.return_("m", e.intOf(3))), e.mb.return_("m", e.intOf(5))))));
         modules.put(
                 "main",
                 new SourceModule.V1(TList.of(
@@ -180,7 +183,8 @@ public final class T0032InterfaceMethodArgsTest {
                                                 e.rec(
                                                         e.p("name", e.s("pick")),
                                                         e.p("arg", e.mb.typesBool()),
-                                                        e.p("ret", e.retSome(e.mb.typesInt())))),
+                                                        e.p("ret", e.retSome(e.mb.typesInt())),
+                                                        e.p("exception_type", e.mb.optNoneType()))),
                                         e.let("o", e.defObject(e.v("d"), "o")),
                                         e.objectImpl(e.v("o"), e.mb.typesInt()),
                                         e.implInterface(e.v("o"), e.fld(e.v("iface"), "type"), e.p("pick", body)),
@@ -194,11 +198,39 @@ public final class T0032InterfaceMethodArgsTest {
                                 e.toStr(e.pipe(e.v("c"), e.fld(e.v("lib"), "iface_t", "pick"), e.mb.bool(true)))))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> throw new AssertionError("expected a compile error");
-            case Result.Err<Compile.CompileResult, ?> err -> {
-                var text = err.error().toString();
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {
+                var text = result.error().toString();
                 assertTrue(text.contains("Interface method \"pick\" impl body produces no value"), text);
             }
+        }
+    }
+
+    private static Result<Compile.CompileResult, ?> builtinInterfaceMethodRef(String method) {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        e.mb.field(e.mb.builtin("eval", "aspect_function"), e.s(method)),
+                        e.call(e.mb.log(), e.s("bound")))));
+        return Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+    }
+
+    @Test
+    public void test00500BuiltinInterfaceMethodRefResolvesToAValue() {
+        switch (builtinInterfaceMethodRef("call")) {
+            case Result.Ok<Compile.CompileResult, ?> result ->
+                assertEquals(1, result.value().logs().size());
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + result);
+        }
+    }
+
+    @Test
+    public void test00510BuiltinInterfaceUnknownMethodIsAnError() {
+        switch (builtinInterfaceMethodRef("nope")) {
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {}
         }
     }
 

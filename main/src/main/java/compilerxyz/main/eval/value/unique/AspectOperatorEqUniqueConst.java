@@ -23,12 +23,12 @@ public final class AspectOperatorEqUniqueConst implements AspectOperatorEq {
         var r = TypeUniqueConst.extractUnique(reference);
         if (b.optIsSome() && r.optIsSome()) {
             return switch (Eval.codeConcat(xx, loc, base.code(), reference.code())) {
-                case EResult.Ok<Code> ok ->
+                case EResult.Ok<Code> result ->
                     EResult.ok(new CodeValue(
-                            ok.value(),
+                            result.value(),
                             EvalOutcome.ofValue(new ValueObjectConst(
                                     new TypeBoolConst(), b.optUnwrap().equals(r.optUnwrap())))));
-                case EResult.Failed<Code> f -> f.failedReerr();
+                case EResult.Failed<Code> result -> result.failedReerr();
             };
         }
         return GenAspectOperatorEq.getMaybe(xx, new TypeUniqueDynamic())

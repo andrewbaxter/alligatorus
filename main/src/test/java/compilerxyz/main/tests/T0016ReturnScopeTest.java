@@ -66,7 +66,7 @@ public final class T0016ReturnScopeTest {
         var e = new TestMbShorthand();
         var err = assertThrows(
                 AssertionError.class,
-                () -> run(libTail(e, e.cat(e.s("lo")), e.cat(e.s("hi"))), tmp),
+                () -> run(libTail(e, e.cat(e.s("lo")), e.let("_", e.cat(e.s("hi")))), tmp),
                 "a dynamic string return plus a valueless fallthrough must fail");
         var message = err.getMessage();
         assertTrue(

@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.stream.JsonWriter;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.builtin.Zbase32;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
@@ -72,8 +72,8 @@ public final class T0180ImportRealTest {
     private static Compile.CompileResult expectOk(Result<Compile.CompileResult, ?> res) {
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> e -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         return ok.value();
     }
@@ -304,7 +304,7 @@ public final class T0180ImportRealTest {
             var ok = expectOk(Helpers.compile(gxFor(first), new SourceSpecAbsolute.Local(mainFile.toString())));
             assertEquals("shared", ok.logs().get(0).message());
             var id = new CompileId(
-                    new ImportStateId(0), second.sourcesIdFor(new SourceSpecAbsolute.Local(mainFile.toString())));
+                    new CompileConfigId(0), second.sourcesIdFor(new SourceSpecAbsolute.Local(mainFile.toString())));
             assertTrue(second.compilesGetStored(id).optIsSome(), "the second instance sees the first's result");
         }
     }
@@ -321,12 +321,12 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(mainFile.toString()));
             assertTrue(
                     switch (res) {
-                        case Result.Ok<?, ?> o -> false;
-                        case Result.Err<?, ?> e -> true;
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
                     },
                     () -> "expected failure, got " + res);
             var id = new CompileId(
-                    new ImportStateId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(mainFile.toString())));
+                    new CompileConfigId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(mainFile.toString())));
             assertTrue(cache.compilesGet(id).optIsSome(), "the session keeps the failed result");
             assertTrue(cache.compilesGetStored(id).optIsNone(), "a failed compile is not stored");
         }
@@ -350,8 +350,8 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), entry);
             assertTrue(
                     switch (res) {
-                        case Result.Ok<?, ?> o -> false;
-                        case Result.Err<?, ?> e -> true;
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
                     },
                     () -> "expected failure, got " + res);
             writeModule(mainFile, TList.of(mb.call(mb.log(), mb.str("fixed"))));
@@ -376,8 +376,8 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), entry);
             assertTrue(
                     switch (res) {
-                        case Result.Ok<?, ?> o -> false;
-                        case Result.Err<?, ?> e -> true;
+                        case Result.Ok<?, ?> result -> false;
+                        case Result.Err<?, ?> result -> true;
                     },
                     () -> "expected failure, got " + res);
             writeModule(src.resolve("dep.at"), TList.of(mb.return_(mb.str("appeared"))));
@@ -390,7 +390,7 @@ public final class T0180ImportRealTest {
     public void test00386InvalidationThroughADependencyCycleEnds(@TempDir Path tmp) throws Exception {
         var cacheDir = tmp.resolve("cache");
         try (var cache = new CacheReal(cacheDir)) {
-            cache.compilesGet(new CompileId(new ImportStateId(0), new SourceId(1)));
+            cache.compilesGet(new CompileId(new CompileConfigId(0), new SourceId(1)));
         }
         var first = new SourceSpecAbsolute.Local("/t/first.at").sourceSpecAbsoluteSpecKey();
         var second = new SourceSpecAbsolute.Local("/t/second.at").sourceSpecAbsoluteSpecKey();
@@ -398,9 +398,9 @@ public final class T0180ImportRealTest {
                 var st = conn.createStatement()) {
             st.executeUpdate(
                     "INSERT INTO source_ids (id, spec_key) VALUES (1, '" + first + "'), (2, '" + second + "')");
-            st.executeUpdate("INSERT INTO compiles (import_state, source, result, local)"
+            st.executeUpdate("INSERT INTO compiles (compile_config, source, result, local)"
                     + " VALUES (0, 1, '{}', 1), (0, 2, '{}', 1)");
-            st.executeUpdate("INSERT INTO compile_deps (import_state, source, dep_import_state, dep_source)"
+            st.executeUpdate("INSERT INTO compile_deps (compile_config, source, dep_compile_config, dep_source)"
                     + " VALUES (0, 1, 0, 2), (0, 2, 0, 1)");
         }
         try (var cache = new CacheReal(cacheDir)) {
@@ -448,14 +448,7 @@ public final class T0180ImportRealTest {
         var modBytes = moduleBytes(TList.of(mb.return_(mb.str("from-bundle-mod"))));
         var dataModBytes = moduleBytes(TList.of(mb.return_(mb.call(
                 mb.field(
-                        mb.field(
-                                mb.field(
-                                        mb.importRecord(
-                                                TList.of(
-                                                        new SourceExpr.RecordEntry(
-                                                                mb.str("f"), mb.sourceLocal(mb.str("data/blob.bin"))))),
-                                        mb.str("f")),
-                                mb.str("len")),
+                        mb.field(mb.call(mb.builtin("open"), mb.sourceLocal(mb.str("data/blob.bin"))), mb.str("len")),
                         mb.str("to_string")),
                 mb.tupleOf()))));
         var zipOut = new ByteArrayOutputStream();
@@ -533,8 +526,8 @@ public final class T0180ImportRealTest {
                 var res = Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(badFile.toString()));
                 assertTrue(
                         switch (res) {
-                            case Result.Ok<?, ?> o -> false;
-                            case Result.Err<?, ?> e -> true;
+                            case Result.Ok<?, ?> result -> false;
+                            case Result.Err<?, ?> result -> true;
                         },
                         () -> "expected hash mismatch, got " + res);
             }
@@ -580,27 +573,25 @@ public final class T0180ImportRealTest {
         Files.createDirectories(repo.resolve("lib"));
         Files.write(repo.resolve("lib/mod.at"), moduleBytes(TList.of(mb.return_(mb.str("from-git-module")))));
         Files.write(repo.resolve("lib/blob.bin"), new byte[] {9, 8, 7, 6});
+        Files.write(
+                repo.resolve("lib/blob_len.at"),
+                moduleBytes(TList.of(mb.return_(mb.call(
+                        mb.field(
+                                mb.field(
+                                        mb.call(mb.builtin("open"), mb.sourceLocal(mb.str("blob.bin"))), mb.str("len")),
+                                mb.str("to_string")),
+                        mb.tupleOf())))));
         git(repo, "init", "-q", "-b", "main", ".");
         git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".");
         git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "spec");
         var commit = git(repo, "rev-parse", "HEAD");
         var url = repo.toUri().toString();
 
-        var b = mb.field(
-                mb.importRecord(
-                        TList.of(new SourceExpr.RecordEntry(mb.str("b"), mb.sourceGit(mb.str(url), mb.str(commit))))),
-                mb.str("b"));
+        var spec = mb.sourceGit(mb.str(url), mb.str(commit));
+        var b = mb.field(mb.importRecord(TList.of(new SourceExpr.RecordEntry(mb.str("b"), spec))), mb.str("b"));
         var mainExpr = mb.seqOf(
                 mb.call(mb.log(), mb.field(mb.field(b, mb.str("lib")), mb.str("mod"))),
-                mb.call(
-                        mb.log(),
-                        mb.call(
-                                mb.field(
-                                        mb.field(
-                                                mb.field(mb.field(b, mb.str("lib")), mb.str("blob.bin")),
-                                                mb.str("len")),
-                                        mb.str("to_string")),
-                                mb.tupleOf())));
+                mb.call(mb.log(), mb.field(mb.field(b, mb.str("lib")), mb.str("blob_len"))));
         var src = tmp.resolve("src");
         Files.createDirectories(src);
         var mainFile = src.resolve("main.at");
@@ -617,8 +608,9 @@ public final class T0180ImportRealTest {
             var res = Helpers.compile(gxFor(cache), new SourceSpecAbsolute.Local(mainFile.toString()));
             assertTrue(
                     switch (res) {
-                        case Result.Err<?, ?> err -> err.error().toString().contains("40-digit");
-                        case Result.Ok<?, ?> ok -> false;
+                        case Result.Err<?, ?> result ->
+                            result.error().toString().contains("40-digit");
+                        case Result.Ok<?, ?> result -> false;
                     },
                     () -> "" + res);
         }

@@ -14,9 +14,6 @@ public record AspectFieldCursorDynamic(TypeCursorDynamic type) implements Aspect
 
     @Override
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
-        if (DynUtil.runtimeValue(self).optIsNone()) {
-            return EResult.err(loc, "cursor: method receiver has no dynamic source");
-        }
         if (key.equals(STEP_KEY)) return EResult.ok(DynUtil.methodRefOn(self, new TypeCursorStepDynamic(type)));
         if (key.equals(GET_KEY)) return EResult.ok(DynUtil.methodRefOn(self, new TypeCursorGetDynamic(type)));
         return EResult.err(loc, "Field " + key.constKeyToCanonical() + " not found on cursor (step, get)");

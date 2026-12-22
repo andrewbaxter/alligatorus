@@ -14,8 +14,10 @@ import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JvmSort;
+import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectDropDynamic;
 import compilerxyz.main.gen.GenAspectDropDynamic;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 import org.objectweb.asm.Opcodes;
 
@@ -26,15 +28,12 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
         if (elemDropOpt.optIsNone()) return erb.failed();
         var elemDrop = elemDropOpt.optUnwrap();
-        var vdOpt = DynUtil.runtimeValue(cv);
-        if (vdOpt.optIsNone()) {
-            throw new IllegalStateException("TypeListDynamic::drop: a list register has no runtime value");
-        }
-        var vd = vdOpt.optUnwrap();
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var elementSlot = new BindingId();
         var slots = new BindingIteratorIndexed(new BindingId(), new BindingId());
         var elementLoad = new JavaBytecodeBuilder(loc);
         var elementCv = DynUtil.regToValue(
+                xx,
                 elementLoad.code(),
                 elementLoad.load(elementSlot, JvmSort.descriptor(xx, type.elementType)),
                 type.elementType);

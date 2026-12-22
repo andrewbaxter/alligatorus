@@ -14,11 +14,11 @@ import compilerxyz.main.eval.aspect.AspectBindDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectBindViaTarget;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.AspectDynamicConstOf;
@@ -37,15 +37,18 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectStringConst;
 import compilerxyz.main.gen.GenAspectStringDynamic;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Pair;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinPath("types.string")
 @BuiltinLight(uniqueId = 6145L)
@@ -54,6 +57,16 @@ public record TypeStringDynamic() implements Aspect, Type {
     static final IMap<ConstKey, TypeStringMethodDynamic> METHOD_FIELDS = IMap.ofEntries(
             new Pair<>(new ConstKey.Str("toLowerCase"), new TypeStringMethodDynamic("toLowerCase")),
             new Pair<>(new ConstKey.Str("toUpperCase"), new TypeStringMethodDynamic("toUpperCase")));
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -94,6 +107,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(AspectFieldStringDynamic.INSTANCE);
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicSlot(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicStringDynamic.INSTANCE);
@@ -152,13 +168,9 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (stringConstOpt.optIsSome()) {
             String strVal =
                     stringConstOpt.optUnwrap().aspectStringConstGet(cv.value().optUnwrap());
-            var b = new JavaBytecodeBuilder(loc);
-            var carryRes = b.addCode(loc, cv.code());
-            if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var raw = b.constString(strVal);
-            return EResult.ok(DynUtil.regToValue(b.code(), raw, this));
+            return EResult.ok(DynUtil.constValue(xx, cv.code(), this, strVal));
         }
-        return EResult.ok(DynUtil.dynamicCastKeepingSource(cv, this));
+        return EResult.ok(DynUtil.dynamicCastKeepingSource(xx, cv, this));
     }
 
     @Override
@@ -169,11 +181,16 @@ public record TypeStringDynamic() implements Aspect, Type {
         if (destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_JVM_OBJECT_DYNAMIC_IDENTITY)
                 .optIsSome()) {
             return switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok ->
-                    EResult.ok(DynUtil.regToValue(ok.value(), new TypeJvmObjectDynamic()));
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result ->
+                    EResult.ok(DynUtil.regToValue(xx, result.value(), new TypeJvmObjectDynamic()));
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.ok(cv);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

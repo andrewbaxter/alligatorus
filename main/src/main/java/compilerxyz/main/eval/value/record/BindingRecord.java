@@ -8,6 +8,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CompositeUnit;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.prelude.util.MustCast;
@@ -77,13 +78,13 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
                         .binding());
             }
             switch (s.binding().bindingMerge(xx, loc, otherBindings)) {
-                case EResult.Ok<Binding> ok -> merged.put(key, new RecordScopeField.Scope(ok.value()));
-                case EResult.Mixed<Binding> mixed -> {
-                    errors.addAll(mixed.errors());
-                    merged.put(key, new RecordScopeField.Scope(mixed.value()));
+                case EResult.Ok<Binding> result -> merged.put(key, new RecordScopeField.Scope(result.value()));
+                case EResult.Mixed<Binding> result -> {
+                    errors.addAll(result.errors());
+                    merged.put(key, new RecordScopeField.Scope(result.value()));
                 }
-                case EResult.Errs<Binding> errs -> {
-                    errors.addAll(errs.errors());
+                case EResult.Errs<Binding> result -> {
+                    errors.addAll(result.errors());
                     merged.put(key, s);
                 }
             }
@@ -93,33 +94,34 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
     }
 
     @Override
-    public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
         return Binding.bindingDrop(xx, loc, this);
     }
 
     private record BindingSetterRecordField(ConstKey key, BindingSetter parent) implements BindingSetter {
         private Opt<BindingRecord> record(ExprContext xx, QExprId loc) {
             return switch (parent.bindingSetterGet(xx, loc)) {
-                case Opt.Some<Binding> some -> Opt.some((BindingRecord) some.value());
-                case Opt.None<Binding> none -> Opt.none();
+                case Opt.Some<Binding> opt -> Opt.some((BindingRecord) opt.value());
+                case Opt.None<Binding> opt -> Opt.none();
             };
         }
 
         @Override
         public Opt<Binding> bindingSetterGet(ExprContext xx, QExprId loc) {
             return switch (record(xx, loc)) {
-                case Opt.Some<BindingRecord> some ->
-                    switch (some.value().fields().getOpt(key).optUnwrap()) {
+                case Opt.Some<BindingRecord> opt ->
+                    switch (opt.value().fields().getOpt(key).optUnwrap()) {
                         case RecordScopeField.Scope scope -> Opt.some(scope.binding());
                     };
-                case Opt.None<BindingRecord> none -> Opt.none();
+                case Opt.None<BindingRecord> opt -> Opt.none();
             };
         }
 
         @Override
-        public boolean bindingSetterSet(ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
+        public EResult<CompositeUnit> bindingSetterSet(
+                ExprContext xx, QExprId loc, Binding newBinding, boolean dropModified) {
             var recordOpt = record(xx, loc);
-            if (recordOpt.optIsNone()) return false;
+            if (recordOpt.optIsNone()) return EResult.err(loc, "set: the record is no longer in scope");
             var replaced = new TOrderedMap<ConstKey, RecordScopeField>();
             for (var entry : recordOpt.optUnwrap().fields().entrySet()) {
                 replaced.put(

@@ -11,8 +11,10 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6106L)
 public record TypeEResultVariantConstructorDynamic(Type elementType, Kind kind) implements Aspect, Type {
@@ -20,6 +22,16 @@ public record TypeEResultVariantConstructorDynamic(Type elementType, Kind kind) 
         OK,
         ERR,
         ERRS
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -82,5 +94,10 @@ public record TypeEResultVariantConstructorDynamic(Type elementType, Kind kind) 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

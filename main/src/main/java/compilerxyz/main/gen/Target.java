@@ -1,5 +1,6 @@
 package compilerxyz.main.gen;
 
+import compilerxyz.main.eval.BindingSlot;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
@@ -21,7 +22,11 @@ public interface Target {
     EResult<Opt<Code>> targetCastException(
             ExprContext xx, QExprId loc, JumpKey key, Type calleeExc, Type callerExc, Opt<JumpKey> next);
 
-    EResult<Binding> targetInitialBind(ExprContext xx, QExprId loc, Type type);
+    @BuiltinFull(uniqueId = 1070L)
+    @BuiltinPath("types.initial_bind_result")
+    record InitialBindResult(Binding binding, BindingSlot slot) {}
+
+    EResult<InitialBindResult> targetInitialBind(ExprContext xx, QExprId loc, Type type);
 
     @BuiltinFull(uniqueId = 1049L)
     @BuiltinPath("types.exit_value")
@@ -50,7 +55,7 @@ public interface Target {
     EResult<Code> targetExitTrampoline(
             ExprContext xx, QExprId loc, JumpKey key, Opt<Type> argument, Code cleanup, JumpKey next);
 
-    EResult<Code> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
+    EResult<Opt<Code>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetReturnFunction(ExprContext xx, QExprId loc, CodeValue cv);
 
@@ -60,6 +65,8 @@ public interface Target {
             StagedExprCell tree,
             TList<CodeValue> lowerValues,
             TList<CodeValue> graftValues);
+
+    EResult<CodeValue> targetCondition(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetIf(ExprContext xx, QExprId loc, TList<IfBranch> conditions, Opt<CodeValue> else_);
 
@@ -71,6 +78,7 @@ public interface Target {
             CodeValue body,
             Opt<TryCatchClause> catch_,
             Opt<JumpKey> catchHandler,
+            Opt<Type> resultType,
             Opt<Code> finallyNormal);
 
     EResult<CodeValue> targetMatch(

@@ -15,6 +15,7 @@ import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectFieldUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.DynCursorIndexed;
 import compilerxyz.main.eval.dynamic.DynCursorIterator;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -29,9 +30,12 @@ import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6595L)
 public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
@@ -46,26 +50,36 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
 
     public Type elementType() {
         return switch (kind) {
-            case Kind.OfList l -> l.list().elementType;
-            case Kind.OfArray a -> a.array().elementType;
-            case Kind.OfMap m -> m.map().entryType();
+            case Kind.OfList kindVariant -> kindVariant.list().elementType;
+            case Kind.OfArray kindVariant -> kindVariant.array().elementType;
+            case Kind.OfMap kindVariant -> kindVariant.map().entryType();
         };
     }
 
     public Type containerType() {
         return switch (kind) {
-            case Kind.OfList l -> l.list();
-            case Kind.OfArray a -> a.array();
-            case Kind.OfMap m -> m.map();
+            case Kind.OfList kindVariant -> kindVariant.list();
+            case Kind.OfArray kindVariant -> kindVariant.array();
+            case Kind.OfMap kindVariant -> kindVariant.map();
         };
     }
 
     public JavaDataDescriptor descriptor() {
         return switch (kind) {
-            case Kind.OfList l -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
-            case Kind.OfArray a -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
-            case Kind.OfMap m -> JavaDataDescriptor.fromClass(DynCursorIterator.class);
+            case Kind.OfList kindVariant -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
+            case Kind.OfArray kindVariant -> JavaDataDescriptor.fromClass(DynCursorIndexed.class);
+            case Kind.OfMap kindVariant -> JavaDataDescriptor.fromClass(DynCursorIterator.class);
         };
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -83,6 +97,9 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
         }
         if (key.equals(GenAspectBindDynamic.AspectId)) {
             return Opt.some(AspectBindDynamicDefault.INSTANCE);
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(AspectConsumeDynamicObject.INSTANCE);
@@ -138,5 +155,10 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

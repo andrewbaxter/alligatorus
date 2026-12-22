@@ -38,19 +38,17 @@ public record AspectFieldOptionDynamic<T extends Type>(TypeOptionDynamic<T> type
                     erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.elementType)));
             if (elemConsumeOpt.optIsNone()) return erb.failed();
             var elemDesc = elemConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
-            if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
-                value = b.checkcast(elemDesc, value);
-            }
-            return EResult.ok(DynUtil.regToValue(b.code(), value, TypeForms.registerForm(xx, type.elementType)));
+            value = b.checkcastNarrow(elemDesc, value);
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), value, TypeForms.registerForm(xx, type.elementType)));
         }
         if (key.equals(IS_SOME)) {
             return switch (DynUtil.valueReg(xx, loc, self)) {
-                case EResult.Ok<CodeDynamicReg> ok -> {
+                case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
-                    var out = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), b.reg(ok.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+                    var out = b.instanceOf(JavaInternalName.fromClass(Opt.Some.class), b.reg(result.value()));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
                 }
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.err(loc, "Field " + key.constKeyToCanonical() + " not found on option");

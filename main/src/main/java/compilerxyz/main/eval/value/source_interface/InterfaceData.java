@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
@@ -44,15 +45,23 @@ public final class InterfaceData {
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static st -> staticSrc = st;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(type.typeDesc() + "::ofBuiltinType: missing static aspect source");
         }
         var methods = new TList<InterfaceMethodData>();
         for (var m : type.methods()) {
             var mt = MustCast.mustCast(TypeMethodDynamic.class, m.funcType());
             methods.add(new InterfaceMethodData(
-                    new ConstKey.Str(m.langName()), mt.arg(), mt.ret(), mt.methodName(), mt.descriptor()));
+                    new ConstKey.Str(m.langName()),
+                    mt.arg(),
+                    mt.ret(),
+                    Opt.none(),
+                    mt.methodName(),
+                    mt.descriptor(),
+                    Opt.none(),
+                    Opt.none(),
+                    new ArtifactSupport.ArtifactIdHolder()));
         }
         return new InterfaceData(
                 Opt.some(type.typeDesc()),

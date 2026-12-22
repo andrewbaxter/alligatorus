@@ -24,7 +24,11 @@ public final class T0232InterfaceMethodNamesTest {
                 stmts.add(e.callM(
                         e.v(n),
                         "func",
-                        e.rec(e.p("name", e.s(n + m)), e.p("arg", e.tup()), e.p("ret", e.retSome(e.mb.typesInt())))));
+                        e.rec(
+                                e.p("name", e.s(n + m)),
+                                e.p("arg", e.tup()),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))));
             }
         }
         stmts.add(e.let("o", e.defObject(e.v("d"), "o")));
@@ -50,8 +54,8 @@ public final class T0232InterfaceMethodNamesTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());

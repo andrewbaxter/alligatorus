@@ -20,10 +20,13 @@ import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectTypeObjectConstData;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.value.AspectMetadataTypeOfType;
 import compilerxyz.main.gen.GenAspectArtifact;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceUnionTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -31,10 +34,21 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6141L)
 public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -45,6 +59,9 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataTypeOfType(typeDesc(), type));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(new AspectArtifactObjectConst(ArtifactExporterHostType.INSTANCE));
@@ -102,10 +119,10 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
             var uc = MustCast.mustCast(TypeTypeSourceUnionConst.class, self);
             var uRes = Exporters.exportType(xx, loc, uc.type);
             return switch (uRes) {
-                case EResult.Ok<Artifact> ok ->
-                    EResult.ok(new Artifact.Inline(makeBody.apply(
-                            ArtifactDataSourceUnionTypeCodec.toValue(new ArtifactDataSourceUnionType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Ok<Artifact> result ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceUnionTypeCodec.toValue(
+                            new ArtifactDataSourceUnionType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -121,11 +138,16 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
             }
             var uRes = ArtifactSupport.importArtifact(xx, loc, body.union());
             return switch (uRes) {
-                case EResult.Ok<Object> ok ->
-                    EResult.ok(
-                            new TypeTypeSourceUnionConst(MustCast.mustCast(TypeSourceUnionDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new TypeTypeSourceUnionConst(
+                            MustCast.mustCast(TypeSourceUnionDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

@@ -45,11 +45,27 @@ public final class AspectUnionCodeConst implements AspectUnion {
         }
         CodeValue dynamic;
         switch (Eval.typecheckConvert(xx, loc, new TypeCodeDynamic(), base)) {
-            case EResult.Ok<CodeValue> ok -> dynamic = ok.value();
-            case EResult.Failed<CodeValue> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeValue> result -> dynamic = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         return AspectUnionCodeDynamic.INSTANCE.aspectUnionExtract(xx, loc, dynamic, variantIndex);
+    }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
     }
 }

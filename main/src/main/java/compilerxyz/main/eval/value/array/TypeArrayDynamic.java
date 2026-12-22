@@ -20,6 +20,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.binding.BindingIteratorIndexed;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
@@ -43,14 +44,17 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.IMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Pair;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 import org.objectweb.asm.Opcodes;
 
@@ -62,6 +66,16 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
 
     public TypeArrayDynamic(T elementType) {
         this.elementType = elementType;
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -94,6 +108,9 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldArrayDynamic<>(this));
         }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
+        }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicArrayDynamic<>(this));
         }
@@ -111,8 +128,8 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftArrayDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftArrayDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectBind.AspectId)) {
@@ -241,4 +258,9 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
             });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

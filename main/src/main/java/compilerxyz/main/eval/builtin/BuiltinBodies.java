@@ -7,12 +7,14 @@ import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.artifact.ArtifactExporter;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BindingSlot;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.EvalOutcome;
@@ -21,16 +23,15 @@ import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.ReferenceKind;
 import compilerxyz.main.eval.Scope;
+import compilerxyz.main.eval.ScopeLevel;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
-import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.DynUtil;
-import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.dynamic.JavaBytecodeUtils;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.ExprMatchBranch;
 import compilerxyz.main.eval.expr.ExprRecordEntry;
@@ -69,13 +70,13 @@ import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.annotations.BuiltinCallSite;
 import compilerxyz.prelude.annotations.BuiltinEvalContext;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.ProcessSpawn;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
@@ -92,22 +93,6 @@ import java.util.ArrayList;
 public final class BuiltinBodies {
     private BuiltinBodies() {}
 
-    @BuiltinPath(value = "eval.codevalue_dynamic", scopeId = 5039L)
-    public static EResult<CodeValue> codevalueDynamic(QExprId loc, Code code, Type type) {
-        Opt<CodeDynamic> dyn;
-        switch (CodeDynamic.castOpt(loc, code)) {
-            case EResult.Ok<Opt<CodeDynamic>> ok -> dyn = ok.value();
-            case EResult.Failed<Opt<CodeDynamic>> f -> {
-                return f.failedReerr();
-            }
-        }
-        var out = dyn.optIsSome() ? JavaBytecodeUtils.lastOut(dyn.optUnwrap()) : Opt.<JavaBytecodeReg>none();
-        if (out.optIsNone()) {
-            return EResult.err(loc, "codevalue_dynamic: code defines no value");
-        }
-        return EResult.ok(DynUtil.regToValue(dyn.optUnwrap(), out.optUnwrap(), type));
-    }
-
     @BuiltinPath(value = "eval.value_dynamic", scopeId = 5040L)
     @BuiltinEvalContext
     public static ValueDynamic valueDynamic(EvalContext vx, ValueDynamicSource source, Type type) {
@@ -117,6 +102,20 @@ public final class BuiltinBodies {
                     + " has no runtime form; a register is typed by a dynamic type");
         }
         return new ValueDynamic(source, type);
+    }
+
+    @BuiltinPath(value = "eval.value_from_source", scopeId = 5139L)
+    public static Value valueFromSource(ExprContext xx, ValueDynamicSource source, Type type) {
+        if (GenAspectDynamic.getMaybe(xx, type).optIsNone()) {
+            throw new DynPanic("eval.value_from_source: type " + type.typeDesc()
+                    + " has no runtime form; a register is typed by a dynamic type");
+        }
+        return DynUtil.valueFromSource(xx, type, source);
+    }
+
+    @BuiltinPath(value = "eval.value_source_of", scopeId = 5140L)
+    public static Opt<ValueDynamicSource> valueSourceOf(ExprContext xx, Value value) {
+        return DynUtil.sourceOf(xx, value);
     }
 
     @BuiltinPath(value = "eval.exporter_object_const", scopeId = 5041L)
@@ -132,8 +131,14 @@ public final class BuiltinBodies {
 
     @BuiltinPath(value = "define", scopeId = 5002L)
     @BuiltinEvalContext
-    public static DefinitionSetBuilder define(EvalContext vx) {
-        return new DefinitionSetBuilder(new DefinitionSet(vx.ix.defSetIdNext()));
+    @BuiltinCallSite
+    public static DefinitionSetBuilder define(EvalContext vx, QExprId site) {
+        if (vx.ix.definitionSetOpen.optIsSome() && !vx.ix.definitionSetOpen.optUnwrap().finished) {
+            throw new DynPanic("Cannot open a definition set while another one is open: finish that one first");
+        }
+        var set = new DefinitionSet(vx.ix.defSetIdNext(site));
+        vx.ix.definitionSetOpen = Opt.some(set);
+        return new DefinitionSetBuilder(set);
     }
 
     @BuiltinPath(value = "types.record", scopeId = 5042L)
@@ -146,8 +151,22 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.record_value", scopeId = 5082L)
-    public static Value recordValue(TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
-        return TypeCompositeDynamic.hostValue(fields);
+    @BuiltinEvalContext
+    public static EResult<Value> recordValue(
+            EvalContext vx, QExprId loc, TOrderedMap<ConstKey, EResult<CodeValue>> fields) {
+        var xx = DefinitionSetBuilder.builderContext(vx);
+        var erb = new Erb(loc);
+        for (var entry : fields.entrySet()) {
+            var valueOpt = TypeCompositeDynamic.partValue(entry.getValue());
+            if (valueOpt.optIsSome() && TypeCompositeDynamic.register(xx, valueOpt.optUnwrap())) {
+                erb.errPush("record_value: field " + entry.getKey().constKeyToCanonical()
+                        + " holds a runtime value of type "
+                        + valueOpt.optUnwrap().valueType().typeDesc()
+                        + "; a record of runtime values is made by the target's record");
+            }
+        }
+        if (!erb.errors().isEmpty()) return erb.failed();
+        return EResult.ok(TypeCompositeDynamic.hostValue(fields));
     }
 
     @BuiltinPath(value = "eval.constkey_int", scopeId = 5084L)
@@ -196,16 +215,52 @@ public final class BuiltinBodies {
         return xx.scope.body;
     }
 
+    @BuiltinPath(value = "eval.scope_bindings", scopeId = 5135L)
+    public static TList<Binding> scopeBindings(ExprContext xx) {
+        var out = new TList<Binding>();
+        for (int i = 0; i < xx.scope.levelCount(); i++) {
+            switch (xx.scope.levelAt(i)) {
+                case ScopeLevel.Entry scopeLevel -> out.add(scopeLevel.binding);
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
+            }
+        }
+        return out;
+    }
+
+    @BuiltinPath(value = "eval.scope_temp_types", scopeId = 5136L)
+    public static TList<Type> scopeTempTypes(ExprContext xx) {
+        var out = new TList<Type>();
+        for (int i = 0; i < xx.scope.levelCount(); i++) {
+            switch (xx.scope.levelAt(i)) {
+                case ScopeLevel.Temp scopeLevel -> out.add(scopeLevel.value.valueType());
+                case ScopeLevel.Entry scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
+            }
+        }
+        return out;
+    }
+
     @BuiltinPath(value = "eval.eval_context", scopeId = 5009L)
     @BuiltinEvalContext
     public static EvalContext evalContext(EvalContext vx) {
-        return new EvalContext(vx.ix);
+        return EvalContext.evalContextSibling(vx);
+    }
+
+    @BuiltinPath(value = "eval.const_origin", scopeId = 5141L)
+    public static Opt<QExprId> constOrigin(ExprContext xx, Value value) {
+        return DynUtil.literalOrigin(xx, new CodeValue(Code.none(xx.vx.ix.rootLoc()), EvalOutcome.ofValue(value)));
     }
 
     @BuiltinPath(value = "eval.fresh_unique", scopeId = 5016L)
     @BuiltinEvalContext
-    public static Unique freshUnique(EvalContext vx) {
-        return DynRuntime.freshUnique(vx);
+    @BuiltinCallSite
+    public static Unique freshUnique(EvalContext vx, QExprId site) {
+        return DynRuntime.freshUnique(vx, site);
     }
 
     @BuiltinPath(value = "eval.str_to_json", scopeId = 5003L)
@@ -234,10 +289,11 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "source.subpath", scopeId = 5080L)
     public static SourceSpecAbsolute sourceSubpath(SourceSpecAbsolute spec, String subpath) {
         return switch (spec) {
-            case SourceSpecAbsolute.Remote r -> new SourceSpecAbsolute.Remote(r.origin(), subpath);
-            case SourceSpecAbsolute.Local l ->
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                new SourceSpecAbsolute.Remote(sourceSpecAbsolute.origin(), subpath);
+            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
                 throw new DynPanic("source.subpath: only remote specs have a subpath; got a local spec");
-            case SourceSpecAbsolute.Virtual v ->
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
                 throw new DynPanic("source.subpath: only remote specs have a subpath; got a virtual spec");
         };
     }
@@ -316,6 +372,20 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.str_utf8", scopeId = 5044L)
     public static byte[] strUtf8(String s) {
         return s.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @BuiltinPath(value = "eval.bytes_from_list", scopeId = 5137L)
+    public static byte[] bytesFromList(ListStoreByte bytes) {
+        var out = new byte[bytes.size()];
+        for (int i = 0; i < out.length; i++) out[i] = bytes.get(i);
+        return out;
+    }
+
+    @BuiltinPath(value = "eval.bytes_to_list", scopeId = 5138L)
+    public static ListStoreByte bytesToList(byte[] bytes) {
+        var out = new ListStoreByte();
+        for (var b : bytes) out.add(b);
+        return out;
     }
 
     @BuiltinPath(value = "eval.str_to_long", scopeId = 5090L)
@@ -397,14 +467,14 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.constkey_extract", scopeId = 5089L)
-    public static Opt<ConstKey> constkeyExtract(ExprContext xx, Value value) {
-        return switch (Eval.extractConstKey(xx, value)) {
-            case Result.Ok<ConstKey, String> ok -> Opt.some(ok.value());
-            case Result.Err<ConstKey, String> err -> Opt.none();
+    public static Opt<ConstKey> constkeyExtract(ExprContext xx, QExprId loc, Value value) {
+        return switch (Eval.extractConstKey(xx, loc, value)) {
+            case EResult.Ok<ConstKey> result -> Opt.some(result.value());
+            case EResult.Failed<ConstKey> result -> Opt.none();
         };
     }
 
-    @BuiltinPath(value = "eval.codevalue", scopeId = 5005L)
+    @BuiltinPath(value = "eval.code_value", scopeId = 5005L)
     public static CodeValue codevalue(Code code, Value value) {
         return new CodeValue(code, EvalOutcome.ofValue(value));
     }
@@ -412,21 +482,22 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.const_eval", scopeId = 5008L)
     public static EResult<CodeValue> constEval(ExprContext xx, QExprId loc, StagedExprCell staged) {
         var exprAst = MustCast.mustCast(Expr.class, staged.value());
-        var sited = new ExprContext(xx.scope, xx.target, xx.vx, xx.importState, xx.currentExceptionType, Opt.some(loc));
+        var sited =
+                new ExprContext(xx.scope, xx.target, xx.vx, xx.compileConfig, xx.currentExceptionType, Opt.some(loc));
         return constEvalResult(ConstEval.constEvalAt(sited, exprAst.loc().withSite(sited.site), exprAst));
     }
 
     public static EResult<CodeValue> constEvalResult(EResult<EvalRes> evalResult) {
         return switch (evalResult) {
-            case EResult.Ok<EvalRes> ok -> EResult.ok(ok.value().cv());
-            case EResult.Mixed<EvalRes> mixed -> EResult.mixed(mixed.value().cv(), mixed.errors());
-            case EResult.Errs<EvalRes> e -> e.failedReerr();
+            case EResult.Ok<EvalRes> result -> EResult.ok(result.value().cv());
+            case EResult.Mixed<EvalRes> result -> EResult.mixed(result.value().cv(), result.errors());
+            case EResult.Errs<EvalRes> result -> result.failedReerr();
         };
     }
 
     @BuiltinPath(value = "eval.expr_context", scopeId = 5017L)
     public static ExprContext exprContext(Scope scope, Target target, EvalContext vx, Opt<Type> exceptionType) {
-        return new ExprContext(scope, target, vx, vx.ix.importState, exceptionType, Opt.none());
+        return new ExprContext(scope, target, vx, vx.ix.compileConfig, exceptionType, Opt.none());
     }
 
     @BuiltinPath(value = "eval.target_dynamic", scopeId = 5081L)
@@ -446,7 +517,15 @@ public final class BuiltinBodies {
             throw new DynPanic("const_numeric_to_str: value type "
                     + value.valueType().typeDesc() + " has no const numeric aspect");
         }
-        return aspOpt.optUnwrap().aspectNumericConstGet(value).toString();
+        var asp = aspOpt.optUnwrap();
+        var n = asp.aspectNumericConstGet(value);
+        return switch (asp.aspectNumericConstKind()) {
+            case UBYTE -> Integer.toString(Byte.toUnsignedInt(n.byteValue()));
+            case USHORT -> Integer.toString(Short.toUnsignedInt(n.shortValue()));
+            case UINT -> Integer.toUnsignedString(n.intValue());
+            case ULONG -> Long.toUnsignedString(n.longValue());
+            case BYTE, SHORT, INT, LONG, FLOAT, DOUBLE -> n.toString();
+        };
     }
 
     @BuiltinPath(value = "eval.binding_setter_consumed", scopeId = 5032L)
@@ -479,6 +558,26 @@ public final class BuiltinBodies {
     @BuiltinPath(value = "eval.exit_value", scopeId = 5053L)
     public static Target.ExitValue exitValue(boolean carries, CodeValue cv) {
         return new Target.ExitValue(carries, cv);
+    }
+
+    @BuiltinPath(value = "eval.type_merge_default", scopeId = 5134L)
+    public static EResult<Type> typeMergeDefault(ExprContext xx, QExprId loc, Type self, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, self, others);
+    }
+
+    @BuiltinPath(value = "eval.reference_kind_ref", scopeId = 5129L)
+    public static ReferenceKind referenceKindRef() {
+        return new ReferenceKind.Ref();
+    }
+
+    @BuiltinPath(value = "eval.reference_kind_mut", scopeId = 5130L)
+    public static ReferenceKind referenceKindMut() {
+        return new ReferenceKind.Mut();
+    }
+
+    @BuiltinPath(value = "eval.initial_bind_result", scopeId = 5099L)
+    public static Target.InitialBindResult initialBindResult(Binding binding, BindingSlot slot) {
+        return new Target.InitialBindResult(binding, slot);
     }
 
     @BuiltinPath(value = "eval.json_null", scopeId = 5065L)
@@ -557,7 +656,7 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.drop_value", scopeId = 5020L)
-    public static EResult<Code> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return Eval.dropValue(xx, loc, cv);
     }
 
@@ -566,12 +665,12 @@ public final class BuiltinBodies {
         return Eval.typecheckConvert(xx, loc, type, cv);
     }
 
-    @BuiltinPath(value = "eval.codevalue_no_value", scopeId = 5034L)
+    @BuiltinPath(value = "eval.code_value_no_value", scopeId = 5034L)
     public static CodeValue codevalueNoValue(Code code) {
         return new CodeValue(code, EvalOutcome.NO_VALUE);
     }
 
-    @BuiltinPath(value = "eval.codevalue_control_ended", scopeId = 5035L)
+    @BuiltinPath(value = "eval.code_value_control_ended", scopeId = 5035L)
     public static CodeValue codevalueControlEnded(Code code) {
         return new CodeValue(code, EvalOutcome.CONTROL_ENDED);
     }

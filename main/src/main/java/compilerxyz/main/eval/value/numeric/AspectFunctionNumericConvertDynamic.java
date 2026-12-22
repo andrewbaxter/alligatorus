@@ -34,20 +34,19 @@ public record AspectFunctionNumericConvertDynamic(TypeNumericConvertDynamic type
         }
         var from = type.kind();
         var to = GenAspectNumericDynamic.getMaybe(xx, dest).optUnwrap().aspectNumericDynamicKind(xx);
-        boolean applies =
-                switch (type.conversion()) {
-                    case WRAP -> to.integral();
-                    case TO_FLOAT -> !to.integral();
-                    case TRUNC -> to.integral();
-                };
+        boolean applies = switch (type.conversion()) {
+            case WRAP -> to.integral();
+            case TO_FLOAT -> !to.integral();
+            case TRUNC -> to.integral();
+        };
         if (!applies) {
             return EResult.err(loc, type.typeDesc() + ": does not convert to " + dest.typeDesc());
         }
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -55,7 +54,7 @@ public record AspectFunctionNumericConvertDynamic(TypeNumericConvertDynamic type
         var argCode = b.addCode(loc, argument.code());
         if (argCode.optIsSome()) return EResult.errs(argCode.optUnwrap());
         var out = Numerics.convert(b, from, to, selfReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, dest));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, dest));
     }
 
     @Override

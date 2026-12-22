@@ -27,10 +27,12 @@ import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenDynamicTypes;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -42,11 +44,22 @@ import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @SuppressWarnings("rawtypes")
 @BuiltinLight(uniqueId = 6129L)
 public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) implements Aspect, Type, TypeAspect {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     public String typeDesc() {
         return meta.typeDesc();
@@ -92,8 +105,8 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
         }
         ObjectAspectSource.Static staticSrc;
         switch (aspSrcOpt.optUnwrap()) {
-            case ObjectAspectSource.Static s -> staticSrc = s;
-            case ObjectAspectSource.FromInterfaceData ignored ->
+            case ObjectAspectSource.Static objectAspectSource -> staticSrc = objectAspectSource;
+            case ObjectAspectSource.FromInterfaceData objectAspectSource ->
                 throw new IllegalStateException(typeDesc() + "::id: aspect id is not statically known");
         }
         return staticSrc.id();
@@ -101,8 +114,11 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataObjectDynamic(dynamic()));
+        }
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(dynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, dynamic()));
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindObjectConst(this));
@@ -169,16 +185,16 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
                 CodeValue materialized = cv;
                 Opt<CodeDynamic> codeCast;
                 switch (CodeDynamic.castOpt(loc, cv.code())) {
-                    case EResult.Ok<Opt<CodeDynamic>> ok -> codeCast = ok.value();
-                    case EResult.Failed<Opt<CodeDynamic>> failed -> {
-                        return failed.failedReerr();
+                    case EResult.Ok<Opt<CodeDynamic>> result -> codeCast = result.value();
+                    case EResult.Failed<Opt<CodeDynamic>> result -> {
+                        return result.failedReerr();
                     }
                 }
                 if (codeCast.optIsNone()) {
                     switch (new ConvertObjectConst(this).convertToDynamic(xx, loc, cv)) {
-                        case EResult.Ok<CodeValue> ok -> materialized = ok.value();
-                        case EResult.Failed<CodeValue> failed -> {
-                            return failed.failedReerr();
+                        case EResult.Ok<CodeValue> result -> materialized = result.value();
+                        case EResult.Failed<CodeValue> result -> {
+                            return result.failedReerr();
                         }
                     }
                 }
@@ -227,20 +243,20 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             String className;
             switch (data) {
-                case JsonValueString s -> className = s.value();
-                case JsonValueNull ignored -> {
+                case JsonValueString json -> className = json.value();
+                case JsonValueNull json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueBoolean ignored -> {
+                case JsonValueBoolean json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueNumber ignored -> {
+                case JsonValueNumber json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueArray ignored -> {
+                case JsonValueArray json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
-                case JsonValueObject ignored -> {
+                case JsonValueObject json -> {
                     return EResult.err(loc, "TypeObjectConst::import: expected host class name string, got " + data);
                 }
             }
@@ -253,4 +269,9 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
             return EResult.ok(td.pairedConst());
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

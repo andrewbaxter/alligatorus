@@ -36,6 +36,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -44,6 +45,16 @@ import compilerxyz.prelude.util.TList;
 @BuiltinLight(uniqueId = 6104L)
 @BuiltinPath("types.bool_box")
 public record TypeBoolDynamicBox() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -130,9 +141,9 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 .optIsSome()) {
             CodeDynamicReg dynValue;
             switch (DynUtil.valueReg(xx, loc, cv)) {
-                case EResult.Ok<CodeDynamicReg> ok -> dynValue = ok.value();
-                case EResult.Failed<CodeDynamicReg> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<CodeDynamicReg> result -> dynValue = result.value();
+                case EResult.Failed<CodeDynamicReg> result -> {
+                    return result.failedReerr();
                 }
             }
             raw = b.reg(dynValue);
@@ -146,7 +157,7 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                         JavaDataDescriptor.fromInternalName(JavaInternalName.fromClass(Boolean.class)),
                         TList.of(JavaDataDescriptor.DESC_BOOL)),
                 raw);
-        return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), boxed, this));
     }
 
     @Override
@@ -155,9 +166,9 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 .optIsSome()) return EResult.ok(cv);
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -166,11 +177,16 @@ public record TypeBoolDynamicBox() implements Aspect, Type {
                 "booleanValue",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of()),
                 b.reg(selfDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), raw, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), raw, new TypeBoolDynamic()));
     }
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.BOOL_DYNAMIC_BOX);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

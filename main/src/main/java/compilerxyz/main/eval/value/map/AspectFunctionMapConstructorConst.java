@@ -27,8 +27,8 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         Opt.Some<Value> argSome;
         switch (argument.value()) {
-            case Opt.Some<Value> s -> argSome = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> argSome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, "TypeMapConstructorConst::call: argument must have a compile-time value");
             }
         }
@@ -41,15 +41,15 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
         var valueCv = parts.get(1);
         Opt.Some<Value> keySome;
         switch (keyCv.value()) {
-            case Opt.Some<Value> s -> keySome = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> keySome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, "TypeMapConstructorConst::call: key slot has no compile-time value");
             }
         }
         Opt.Some<Value> valueSome;
         switch (valueCv.value()) {
-            case Opt.Some<Value> s -> valueSome = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> valueSome = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, "TypeMapConstructorConst::call: value slot has no compile-time value");
             }
         }
@@ -65,6 +65,8 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, self.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+            var argumentAdd = b.addCode(loc, argument.code());
+            if (argumentAdd.optIsSome()) return EResult.errs(argumentAdd.optUnwrap());
             var keyReg = b.reg(keyMatOpt.optUnwrap());
             var valueReg = b.reg(valueMatOpt.optUnwrap());
             var xxReg = b.getStatic(
@@ -72,7 +74,7 @@ public record AspectFunctionMapConstructorConst(TypeMapConstructorConst type) im
                     EvalRootEmitter.EXPR_CONTEXT_FIELD,
                     EvalRootEmitter.DESC_EXPR_CONTEXT);
             var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_MAP_TYPE, xxReg, keyReg, valueReg);
-            return EResult.ok(DynUtil.regToValue(b.code(), out, GenType.dynamicType()));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), out, GenType.dynamicType()));
         }
         var keyType = keyAtOpt.optUnwrap().aspectTypeType(keyValue);
         var valueType = valueAtOpt.optUnwrap().aspectTypeType(valueValue);

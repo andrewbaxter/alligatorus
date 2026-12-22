@@ -1,7 +1,7 @@
 package compilerxyz.main.artifact;
 
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
@@ -23,8 +23,8 @@ public final class ArtifactJson {
     public static JsonValue encodeArtifact(Artifact a) {
         var m = new TOrderedMap<String, JsonValue>();
         switch (a) {
-            case Artifact.Inline b -> m.put("body", encodeArtifactBody(b.body()));
-            case Artifact.Ref r -> m.put("ref", encodeArtifactIdSource(r.id()));
+            case Artifact.Inline artifact -> m.put("body", encodeArtifactBody(artifact.body()));
+            case Artifact.Ref artifact -> m.put("ref", encodeArtifactIdSource(artifact.id()));
         }
         return new JsonValueObject(m);
     }
@@ -44,9 +44,12 @@ public final class ArtifactJson {
         m.put("data", body.data());
         var exporterM = new TOrderedMap<String, JsonValue>();
         switch (body.exporter()) {
-            case ArtifactBodyExporter.Body b -> exporterM.put("body", encodeArtifactBody(b.inner()));
-            case ArtifactBodyExporter.Root r -> exporterM.put("root", new JsonValueObject(new TOrderedMap<>()));
-            case ArtifactBodyExporter.SourceRef sr -> exporterM.put("source_ref", encodeArtifactIdSource(sr.id()));
+            case ArtifactBodyExporter.Body artifactBodyExporter ->
+                exporterM.put("body", encodeArtifactBody(artifactBodyExporter.inner()));
+            case ArtifactBodyExporter.Root artifactBodyExporter ->
+                exporterM.put("root", new JsonValueObject(new TOrderedMap<>()));
+            case ArtifactBodyExporter.SourceRef artifactBodyExporter ->
+                exporterM.put("source_ref", encodeArtifactIdSource(artifactBodyExporter.id()));
         }
         m.put("exporter", new JsonValueObject(exporterM));
         return new JsonValueObject(m);
@@ -56,16 +59,13 @@ public final class ArtifactJson {
         var obj = object(v, "decodeArtifactBody");
         var data = field(obj, "data", "decodeArtifactBody");
         var exporterEntry = tagged(field(obj, "exporter", "decodeArtifactBody"), "decodeArtifactBodyExporter");
-        ArtifactBodyExporter exporter =
-                switch (exporterEntry.getKey()) {
-                    case "body" -> new ArtifactBodyExporter.Body(decodeArtifactBody(exporterEntry.getValue()));
-                    case "root" -> new ArtifactBodyExporter.Root();
-                    case "source_ref" ->
-                        new ArtifactBodyExporter.SourceRef(decodeArtifactIdSource(exporterEntry.getValue()));
-                    default ->
-                        throw new IllegalStateException(
-                                "decodeArtifactBodyExporter: unknown tag " + exporterEntry.getKey());
-                };
+        ArtifactBodyExporter exporter = switch (exporterEntry.getKey()) {
+            case "body" -> new ArtifactBodyExporter.Body(decodeArtifactBody(exporterEntry.getValue()));
+            case "root" -> new ArtifactBodyExporter.Root();
+            case "source_ref" -> new ArtifactBodyExporter.SourceRef(decodeArtifactIdSource(exporterEntry.getValue()));
+            default ->
+                throw new IllegalStateException("decodeArtifactBodyExporter: unknown tag " + exporterEntry.getKey());
+        };
         return new ArtifactBody(data, exporter);
     }
 
@@ -73,8 +73,8 @@ public final class ArtifactJson {
         var m = new TOrderedMap<String, JsonValue>();
         var ci = new TOrderedMap<String, JsonValue>();
         ci.put(
-                "import_state",
-                new JsonValueNumberInt(id.compileId().importState().value()));
+                "compile_config",
+                new JsonValueNumberInt(id.compileId().compileConfig().value()));
         ci.put("source", new JsonValueNumberInt(id.compileId().source().value()));
         m.put("compile_id", new JsonValueObject(ci));
         m.put("index", new JsonValueNumberInt(id.index()));
@@ -86,19 +86,19 @@ public final class ArtifactJson {
         var ci = object(field(obj, "compile_id", "decodeArtifactIdSource"), "decodeArtifactIdSource compile_id");
         return new ArtifactIdSource(
                 new CompileId(
-                        new ImportStateId(number(ci, "import_state", "decodeArtifactIdSource")),
+                        new CompileConfigId(number(ci, "compile_config", "decodeArtifactIdSource")),
                         new SourceId(number(ci, "source", "decodeArtifactIdSource"))),
                 number(obj, "index", "decodeArtifactIdSource"));
     }
 
     private static JsonValueObject object(JsonValue v, String what) {
         return switch (v) {
-            case JsonValueObject o -> o;
-            case JsonValueNull n -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueBoolean b -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueNumber n -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueString s -> throw new IllegalStateException(what + ": expected object");
-            case JsonValueArray a -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueObject json -> json;
+            case JsonValueNull json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueBoolean json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueNumber json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueString json -> throw new IllegalStateException(what + ": expected object");
+            case JsonValueArray json -> throw new IllegalStateException(what + ": expected object");
         };
     }
 
@@ -121,13 +121,14 @@ public final class ArtifactJson {
 
     private static long number(JsonValueObject obj, String key, String what) {
         return switch (field(obj, key, what)) {
-            case JsonValueNumberInt n -> n.value();
-            case JsonValueNumberFloat n -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueNull n -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueBoolean b -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueString s -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueArray a -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
-            case JsonValueObject o -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueNumberInt json -> json.value();
+            case JsonValueNumberFloat json ->
+                throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueNull json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueBoolean json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueString json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueArray json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
+            case JsonValueObject json -> throw new IllegalStateException(what + ": expected number at '" + key + "'");
         };
     }
 }

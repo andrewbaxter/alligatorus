@@ -25,12 +25,12 @@ public record AspectFieldArrayDynamic<T extends Type>(TypeArrayDynamic<T> type) 
         return switch (specOpt.optUnwrap()) {
             case FieldSpec.Length() ->
                 switch (DynUtil.valueReg(xx, loc, self)) {
-                    case EResult.Ok<CodeDynamicReg> selfDynOk -> {
+                    case EResult.Ok<CodeDynamicReg> result -> {
                         var b = new JavaBytecodeBuilder(loc);
-                        var out = type.length(b, b.reg(selfDynOk.value()));
-                        yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+                        var out = type.length(b, b.reg(result.value()));
+                        yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeIntDynamic()));
                     }
-                    case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                    case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
                 };
             case FieldSpec.Method m -> EResult.ok(DynUtil.methodRefOn(self, m.type()));
         };

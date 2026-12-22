@@ -34,13 +34,12 @@ public final class T0143ExpansionLocTest {
                                 le.rec(
                                         le.p(
                                                 "impl_body",
-                                                le.stage(
-                                                        le.call(
-                                                                le.mb.evalConstEval(),
-                                                                le.rec(
-                                                                        le.p("xx", le.fld(le.v("arg"), "xx")),
-                                                                        le.p("loc", le.fld(le.v("arg"), "loc")),
-                                                                        le.p("staged", le.stage(missing)))))),
+                                                le.stage(le.call(
+                                                        le.mb.evalConstEval(),
+                                                        le.rec(
+                                                                le.p("xx", le.fld(le.v("arg"), "xx")),
+                                                                le.p("loc", le.fld(le.v("arg"), "loc")),
+                                                                le.p("staged", le.stage(missing)))))),
                                         le.p("exception_type", le.mb.optNoneType()),
                                         le.p("description", le.optNone(le.mb.typesString())))),
                         le.finish(le.v("d")),
@@ -54,9 +53,9 @@ public final class T0143ExpansionLocTest {
                     Helpers.newGxReal(cache),
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             errs = switch (res) {
-                case Result.Ok<Compile.CompileResult, TList<ExprErr>> o ->
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                     throw new AssertionError("expected the expansion to fail; got: " + res);
-                case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> err.error();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
             };
         }
         assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);

@@ -18,13 +18,13 @@ public record AspectFieldListDynamic<T extends Type>(TypeListDynamic<T> type) im
         var ck = key;
         if (ck.equals(TypeListDynamic.LEN_KEY)) {
             return switch (DynUtil.valueReg(xx, loc, self)) {
-                case EResult.Ok<CodeDynamicReg> ok -> {
+                case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
-                    var out =
-                            b.invokeVirtual(type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, b.reg(ok.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, new TypeIntDynamic()));
+                    var out = b.invokeVirtual(
+                            type.storeName, "size", TypeListDynamic.SIZE_DESCRIPTOR, b.reg(result.value()));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeIntDynamic()));
                 }
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         var methodOpt = type.methodTypes(xx).getOpt(ck);

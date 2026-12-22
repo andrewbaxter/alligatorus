@@ -23,8 +23,8 @@ public record ArtifactExporterSourceUnionConst(TypeSourceUnionConst type) implem
         int index = instance.sourceUnionInstanceVariantIndex();
         var payload = instance.sourceUnionInstancePayload();
         var erb = new Erb(loc);
-        var unionArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.union));
-        var payloadArt = erb.mustErMaybeUnreachable(
+        var unionArt = erb.mustEr(Exporters.exportType(xx, loc, type.union));
+        var payloadArt = erb.mustEr(
                 Exporters.exportData(xx, loc, TypeForms.constForm(xx, type.union.variants.get(index).type), payload));
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var body = new ArtifactSourceUnionValue(unionArt.optUnwrap(), index, payloadArt.optUnwrap());

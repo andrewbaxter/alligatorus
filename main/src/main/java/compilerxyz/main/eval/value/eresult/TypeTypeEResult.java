@@ -29,6 +29,7 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactTypeOfTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -36,10 +37,21 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6479L)
 public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -80,10 +92,10 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             var tt = MustCast.mustCast(TypeTypeEResult.class, self);
             return switch (Exporters.exportType(xx, loc, tt.type)) {
-                case EResult.Ok<Artifact> heldArt ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(
-                            makeBody.apply(ArtifactTypeOfTypeCodec.toValue(new ArtifactTypeOfType(heldArt.value())))));
-                case EResult.Failed<Artifact> failed -> failed.failedReerr();
+                            makeBody.apply(ArtifactTypeOfTypeCodec.toValue(new ArtifactTypeOfType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -98,9 +110,9 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
             }
             Object heldObject;
             switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> ok -> heldObject = ok.value();
-                case EResult.Failed<Object> failed -> {
-                    return failed.failedReerr();
+                case EResult.Ok<Object> result -> heldObject = result.value();
+                case EResult.Failed<Object> result -> {
+                    return result.failedReerr();
                 }
             }
             TypeEResultDynamic<Type> held = MustCast.mustCast(TypeEResultDynamic.class, heldObject);
@@ -134,5 +146,10 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         return TypeOfTypeCast.castTo(xx, loc, cv, destType, type);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

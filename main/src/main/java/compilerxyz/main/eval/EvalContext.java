@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
 @BuiltinFull(uniqueId = 6025L)
@@ -9,14 +10,21 @@ public final class EvalContext {
 
     public final CompileImportContext ix;
 
+    final Opt<StatementSite> body;
+
     private final Counter dropStateCounter = new Counter();
 
     private final Counter emissionCounter = new Counter();
 
     final TList<LogEntry> logs = new TList<>();
 
-    public EvalContext(CompileImportContext ix) {
+    public EvalContext(CompileImportContext ix, Opt<StatementSite> body) {
         this.ix = ix;
+        this.body = body;
+    }
+
+    public static EvalContext evalContextSibling(EvalContext vx) {
+        return new EvalContext(vx.ix, vx.body);
     }
 
     public long nextDropState() {

@@ -26,13 +26,7 @@ public final class DefSetFunctionsEmitter {
             TOrderedMap<String, Object> staticFieldValues) {}
 
     public static String functionsBinaryName(DefSetId defSet) {
-        var compileId = defSet.compileId();
-        return "compilerxyz.main.eval.gen.Functions$"
-                + compileId.importState().value()
-                + "_"
-                + compileId.source().value()
-                + "_"
-                + defSet.index();
+        return "compilerxyz.main.eval.gen.Functions$" + defSet.creation().creationIdMangle();
     }
 
     public static String functionsInternalName(DefSetId defSet) {

@@ -12,15 +12,16 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.aspect.AspectLiftLookup;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.map.TypeMapDynamic;
 import compilerxyz.main.gen.AspectLift;
 import compilerxyz.main.gen.GenAspectDynamicBoxed;
-import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenOptions;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.annotations.CodegenDescriptor;
@@ -63,59 +64,63 @@ public final class DynRuntime {
     }
 
     @CodegenDescriptor
-    public static StagedExprCell stage(StagedExprCell treeCell, int lowerCount, Object[] rest) {
-        var tree = mustCast(Expr.class, treeCell.value());
-        var values = new TList<StageLowerValue>(lowerCount);
-        var i = 0;
-        for (var k = 0; k < lowerCount; k++) {
-            var liftArg = rest[i];
-            var valArg = rest[i + 1];
-            i += 2;
-            if (liftArg == null) {
-                var cell = (StagedExprCell) valArg;
-                values.add(stageLowerValue(cell.value()));
-            } else {
-                var liftCell = (StageLiftCell) liftArg;
-                var liftXx = new ExprContext(
-                        liftCell.scope(),
-                        liftCell.target(),
-                        liftCell.vx(),
-                        liftCell.importState(),
-                        liftCell.currentExceptionType(),
-                        liftCell.loc().site());
-                AspectLift liftAspect;
-                switch (GenAspectLift.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
-                    case EResult.Ok<AspectLift> ok -> liftAspect = ok.value();
-                    case EResult.Failed<AspectLift> f ->
-                        throw new IllegalStateException("__stage: AspectLift lookup failed for source type "
-                                + liftCell.sourceType().typeDesc()
-                                + ": "
-                                + f.failedErrors());
-                }
-                Value lifted;
-                switch (liftAspect.aspectLiftLift(liftXx, liftCell.loc(), valArg)) {
-                    case EResult.Ok<Value> ok -> lifted = ok.value();
-                    case EResult.Failed<Value> f ->
-                        throw new IllegalStateException("__stage: AspectLift.lift failed for source type "
-                                + liftCell.sourceType().typeDesc()
-                                + ": "
-                                + f.failedErrors());
-                }
-                values.add(new StageLowerValue.Val(lifted));
-            }
+    public static TList<StageLowerValue> stageLowers(int count) {
+        return new TList<>(count);
+    }
+
+    @CodegenDescriptor
+    public static TList<StageLowerValue> stageSplice(TList<StageLowerValue> lowers, StagedExprCell cell) {
+        lowers.add(new StageLowerValue.ExprStage(mustCast(Expr.class, cell.value())));
+        return lowers;
+    }
+
+    @CodegenDescriptor
+    public static TList<StageLowerValue> stageEmbed(TList<StageLowerValue> lowers, StagedExprCell cell) {
+        lowers.add(new StageLowerValue.Val(cell.value()));
+        return lowers;
+    }
+
+    @CodegenDescriptor
+    public static TList<StageLowerValue> stageLift(
+            TList<StageLowerValue> lowers, StageLiftCell liftCell, Object value) {
+        var liftXx = new ExprContext(
+                liftCell.scope(),
+                liftCell.target(),
+                liftCell.vx(),
+                liftCell.compileConfig(),
+                liftCell.currentExceptionType(),
+                liftCell.loc().site());
+        AspectLift liftAspect;
+        switch (AspectLiftLookup.get(liftXx, liftCell.loc(), liftCell.sourceType())) {
+            case EResult.Ok<AspectLift> result -> liftAspect = result.value();
+            case EResult.Failed<AspectLift> result -> throw new DynException(result.failedErrors());
         }
-        var grafts = new TList<CodeValue>(rest.length - i);
-        while (i < rest.length) {
-            grafts.add(mustCast(CodeValue.class, rest[i]));
-            i += 1;
+        switch (liftAspect.aspectLiftLift(liftXx, liftCell.loc(), value)) {
+            case EResult.Ok<Value> result -> lowers.add(new StageLowerValue.Val(result.value()));
+            case EResult.Failed<Value> result -> throw new DynException(result.failedErrors());
         }
-        return stageWith(tree, values, grafts);
+        return lowers;
+    }
+
+    @CodegenDescriptor
+    public static StagedExprCell stage(StagedExprCell treeCell, TList<StageLowerValue> lowers, Object[] grafts) {
+        var graftValues = new TList<CodeValue>(grafts.length);
+        for (var graft : grafts) graftValues.add(mustCast(CodeValue.class, graft));
+        return stageWith(mustCast(Expr.class, treeCell.value()), lowers, graftValues);
     }
 
     @BuiltinPath(value = "eval.stage_const", scopeId = 5078L)
-    public static CodeValue stageConst(QExprId loc, StagedExprCell tree, TList<Value> lowers) {
+    public static CodeValue stageConst(ExprContext xx, QExprId loc, StagedExprCell tree, TList<Value> lowers) {
         var values = new TList<StageLowerValue>(lowers.size());
-        for (var lower : lowers) values.add(stageLowerValue(lower));
+        for (var lower : lowers) {
+            if (lower.valueType()
+                    .typeAspect(xx, GenTrivialIdentityAspects.TYPE_EXPR_CONST_IDENTITY)
+                    .optIsSome()) {
+                values.add(new StageLowerValue.ExprStage(mustCast(Expr.class, lower)));
+            } else {
+                values.add(new StageLowerValue.Val(lower));
+            }
+        }
         var cell = stageWith(mustCast(Expr.class, tree.value()), values, new TList<>());
         return new CodeValue(Code.none(loc), EvalOutcome.ofValue(mustCast(Expr.class, cell.value())));
     }
@@ -132,18 +137,6 @@ public final class DynRuntime {
         return new StagedExprCell(newTree);
     }
 
-    private static StageLowerValue stageLowerValue(Value value) {
-        return switch (value) {
-            case Expr expr -> new StageLowerValue.ExprStage(expr);
-            default -> new StageLowerValue.Val(value);
-        };
-    }
-
-    @CodegenDescriptor
-    public static CodeValue graftCode(Code code) {
-        return new CodeValue(code, EvalOutcome.NO_VALUE);
-    }
-
     @CodegenDescriptor
     public static <K, V> V mapGet(TOrderedMap<K, V> map, K key) {
         var found = map.getOpt(key);
@@ -158,11 +151,11 @@ public final class DynRuntime {
         return map.containsKey(key);
     }
 
-    public static Unique freshUnique(EvalContext vx) {
-        return vx.ix.uniqueNext();
+    public static Unique freshUnique(EvalContext vx, QExprId site) {
+        return vx.ix.uniqueNext(site);
     }
 
-    private sealed interface StageLowerValue {
+    public sealed interface StageLowerValue {
         record ExprStage(Expr expr) implements StageLowerValue {}
 
         record Val(Value value) implements StageLowerValue {}
@@ -172,189 +165,198 @@ public final class DynRuntime {
             Expr expr, int sd, int ld, Iterator<StageLowerValue> values, Iterator<CodeValue> grafts) {
         var loc = expr.loc();
         return switch (expr.variant()) {
-            case Expr.Lower lower -> {
+            case Expr.Lower variant -> {
                 var newLd = ld + 1;
                 if (newLd - sd == 1) {
                     if (!values.hasNext()) {
                         throw new IllegalStateException("__stage: not enough lower values for substitution");
                     }
                     yield switch (values.next()) {
-                        case StageLowerValue.ExprStage e -> e.expr();
-                        case StageLowerValue.Val v -> new Expr(loc, new Expr.Lowered(new Expr.LoweredValue(v.value())));
+                        case StageLowerValue.ExprStage stageLowerValue ->
+                            new Expr(loc, new Expr.Spliced(stageLowerValue.expr()));
+                        case StageLowerValue.Val stageLowerValue ->
+                            new Expr(loc, new Expr.Lowered(new Expr.LoweredValue(stageLowerValue.value())));
                     };
                 }
                 yield new Expr(
-                        loc, new Expr.Lower(cloneWithLowerSubstitutions(lower.expr(), sd, newLd, values, grafts)));
+                        loc, new Expr.Lower(cloneWithLowerSubstitutions(variant.expr(), sd, newLd, values, grafts)));
             }
-            case Expr.Stage stage ->
-                new Expr(loc, new Expr.Stage(cloneWithLowerSubstitutions(stage.expr(), sd + 1, ld, values, grafts)));
-            case Expr.Import im ->
-                new Expr(loc, new Expr.Import(cloneWithLowerSubstitutions(im.arg(), sd, ld, values, grafts)));
-            case Expr.ImportOverride o ->
+            case Expr.Stage variant ->
+                new Expr(loc, new Expr.Stage(cloneWithLowerSubstitutions(variant.expr(), sd + 1, ld, values, grafts)));
+            case Expr.Import variant ->
+                new Expr(loc, new Expr.Import(cloneWithLowerSubstitutions(variant.arg(), sd, ld, values, grafts)));
+            case Expr.ImportOverride variant ->
                 new Expr(
                         loc,
-                        new Expr.ImportOverride(cloneWithLowerSubstitutions(o.body(), sd + 1, ld, values, grafts)));
-            case Expr.Graft graft -> {
-                Expr.Graft next =
-                        switch (graft) {
-                            case Expr.Graft.Pending p -> {
-                                if (sd == 0) {
-                                    if (!grafts.hasNext()) {
-                                        throw new IllegalStateException(
-                                                "__stage: not enough graft values for substitution");
-                                    }
-                                    yield new Expr.Graft.Evaluated(grafts.next());
-                                }
-                                yield new Expr.Graft.Pending(
-                                        cloneWithLowerSubstitutions(p.expr(), sd, ld, values, grafts));
+                        new Expr.ImportOverride(
+                                cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
+            case Expr.RegisterMetadataSupplementer variant ->
+                new Expr(
+                        loc,
+                        new Expr.RegisterMetadataSupplementer(
+                                cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
+            case Expr.Graft variant -> {
+                Expr.Graft next = switch (variant) {
+                    case Expr.Graft.Pending graftVariant -> {
+                        if (sd == 0) {
+                            if (!grafts.hasNext()) {
+                                throw new IllegalStateException("__stage: not enough graft values for substitution");
                             }
-                            case Expr.Graft.Evaluated e -> e;
-                        };
+                            yield new Expr.Graft.Evaluated(grafts.next());
+                        }
+                        yield new Expr.Graft.Pending(
+                                cloneWithLowerSubstitutions(graftVariant.expr(), sd, ld, values, grafts));
+                    }
+                    case Expr.Graft.Evaluated graftVariant -> graftVariant;
+                };
                 yield new Expr(loc, next);
             }
-            case Expr.Lowered lit -> expr;
-            case Expr.ScopeUse u ->
-                new Expr(loc, new Expr.ScopeUse(cloneWithLowerSubstitutions(u.key(), sd, ld, values, grafts)));
-            case Expr.Labeled lb ->
+            case Expr.Lowered variant -> expr;
+            case Expr.Spliced variant ->
+                new Expr(loc, new Expr.Spliced(cloneWithLowerSubstitutions(variant.expr(), sd, ld, values, grafts)));
+            case Expr.ScopeUse variant ->
+                new Expr(loc, new Expr.ScopeUse(cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts)));
+            case Expr.Labeled variant ->
                 new Expr(
                         loc,
                         new Expr.Labeled(
-                                lb.label(),
-                                cloneWithLowerSubstitutions(lb.inner(), sd, ld, values, grafts),
-                                lb.returnStop()));
-            case Expr.Return rt -> {
+                                variant.label(),
+                                cloneWithLowerSubstitutions(variant.inner(), sd, ld, values, grafts),
+                                variant.returnStop()));
+            case Expr.Return variant -> {
                 Opt<Expr> newValue;
-                switch (rt.value()) {
-                    case Opt.Some<Expr> someV ->
-                        newValue = Opt.some(cloneWithLowerSubstitutions(someV.value(), sd, ld, values, grafts));
-                    case Opt.None<Expr> none -> newValue = Opt.none();
+                switch (variant.value()) {
+                    case Opt.Some<Expr> opt ->
+                        newValue = Opt.some(cloneWithLowerSubstitutions(opt.value(), sd, ld, values, grafts));
+                    case Opt.None<Expr> opt -> newValue = Opt.none();
                 }
-                yield new Expr(loc, new Expr.Return(rt.label(), newValue));
+                yield new Expr(loc, new Expr.Return(variant.label(), newValue));
             }
-            case Expr.As a ->
+            case Expr.As variant ->
                 new Expr(
                         loc,
                         new Expr.As(
-                                cloneWithLowerSubstitutions(a.base(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(a.target(), sd, ld, values, grafts)));
-            case Expr.Call c ->
+                                cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.target(), sd, ld, values, grafts)));
+            case Expr.Call variant ->
                 new Expr(
                         loc,
                         new Expr.Call(
-                                cloneWithLowerSubstitutions(c.func(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(c.arg(), sd, ld, values, grafts)));
-            case Expr.Pipe p ->
+                                cloneWithLowerSubstitutions(variant.func(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.arg(), sd, ld, values, grafts)));
+            case Expr.Pipe variant ->
                 new Expr(
                         loc,
                         new Expr.Pipe(
-                                cloneWithLowerSubstitutions(p.self(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(p.func(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(p.arg(), sd, ld, values, grafts)));
-            case Expr.Bind b ->
+                                cloneWithLowerSubstitutions(variant.self(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.func(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.arg(), sd, ld, values, grafts)));
+            case Expr.Bind variant ->
                 new Expr(
                         loc,
                         new Expr.Bind(
-                                cloneWithLowerSubstitutions(b.base(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(b.value(), sd, ld, values, grafts)));
-            case Expr.Set s ->
+                                cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.value(), sd, ld, values, grafts)));
+            case Expr.Set variant ->
                 new Expr(
                         loc,
                         new Expr.Set(
-                                cloneWithLowerSubstitutions(s.base(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(s.value(), sd, ld, values, grafts)));
-            case Expr.Field f ->
+                                cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.value(), sd, ld, values, grafts)));
+            case Expr.Field variant ->
                 new Expr(
                         loc,
                         new Expr.Field(
-                                cloneWithLowerSubstitutions(f.base(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(f.key(), sd, ld, values, grafts)));
-            case Expr.Seq seq -> {
+                                cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts)));
+            case Expr.Seq variant -> {
                 var newExprs = new TList<Expr>();
-                for (var sub : seq.exprs()) {
+                for (var sub : variant.exprs()) {
                     newExprs.add(cloneWithLowerSubstitutions(sub, sd, ld, values, grafts));
                 }
-                yield new Expr(loc, new Expr.Seq(newExprs, seq.returnStop()));
+                yield new Expr(loc, new Expr.Seq(newExprs, variant.returnStop()));
             }
-            case Expr.Tuple tup -> {
+            case Expr.Tuple variant -> {
                 var newElems = new TList<Expr>();
-                for (var sub : tup.elements()) {
+                for (var sub : variant.elements()) {
                     newElems.add(cloneWithLowerSubstitutions(sub, sd, ld, values, grafts));
                 }
                 yield new Expr(loc, new Expr.Tuple(newElems));
             }
-            case Expr.Record rec -> {
+            case Expr.Record variant -> {
                 var newEntries = new TList<Expr.RecordEntry>();
-                for (var entry : rec.entries()) {
+                for (var entry : variant.entries()) {
                     newEntries.add(new Expr.RecordEntry(
                             cloneWithLowerSubstitutions(entry.key(), sd, ld, values, grafts),
                             cloneWithLowerSubstitutions(entry.value(), sd, ld, values, grafts)));
                 }
                 yield new Expr(loc, new Expr.Record(newEntries));
             }
-            case Expr.If ifExpr -> {
+            case Expr.If variant -> {
                 var newConds = new TList<Expr.ConditionBranch>();
-                for (var branch : ifExpr.conditions()) {
+                for (var branch : variant.conditions()) {
                     newConds.add(new Expr.ConditionBranch(
                             cloneWithLowerSubstitutions(branch.condition(), sd, ld, values, grafts),
                             cloneWithLowerSubstitutions(branch.body(), sd, ld, values, grafts)));
                 }
                 Opt<Expr> newElse;
-                switch (ifExpr.else_()) {
-                    case Opt.Some<Expr> some ->
-                        newElse = Opt.some(cloneWithLowerSubstitutions(some.value(), sd, ld, values, grafts));
-                    case Opt.None<Expr> none -> newElse = Opt.none();
+                switch (variant.else_()) {
+                    case Opt.Some<Expr> opt ->
+                        newElse = Opt.some(cloneWithLowerSubstitutions(opt.value(), sd, ld, values, grafts));
+                    case Opt.None<Expr> opt -> newElse = Opt.none();
                 }
                 yield new Expr(loc, new Expr.If(newConds, newElse));
             }
-            case Expr.OperatorBinary op ->
+            case Expr.OperatorBinary variant ->
                 new Expr(
                         loc,
                         new Expr.OperatorBinary(
-                                op.op(),
-                                cloneWithLowerSubstitutions(op.base(), sd, ld, values, grafts),
-                                cloneWithLowerSubstitutions(op.reference(), sd, ld, values, grafts)));
-            case Expr.OperatorUnary op ->
+                                variant.op(),
+                                cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts),
+                                cloneWithLowerSubstitutions(variant.reference(), sd, ld, values, grafts)));
+            case Expr.OperatorUnary variant ->
                 new Expr(
                         loc,
                         new Expr.OperatorUnary(
-                                op.op(), cloneWithLowerSubstitutions(op.base(), sd, ld, values, grafts)));
-            case Expr.Loop lp ->
-                new Expr(loc, new Expr.Loop(cloneWithLowerSubstitutions(lp.body(), sd, ld, values, grafts)));
-            case Expr.Match m -> {
-                var newBase = cloneWithLowerSubstitutions(m.base(), sd, ld, values, grafts);
-                var newElementKey = cloneWithLowerSubstitutions(m.elementKey(), sd, ld, values, grafts);
+                                variant.op(), cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts)));
+            case Expr.Loop variant ->
+                new Expr(loc, new Expr.Loop(cloneWithLowerSubstitutions(variant.body(), sd, ld, values, grafts)));
+            case Expr.Match variant -> {
+                var newBase = cloneWithLowerSubstitutions(variant.base(), sd, ld, values, grafts);
+                var newElementKey = cloneWithLowerSubstitutions(variant.elementKey(), sd, ld, values, grafts);
                 var newCases = new TList<Expr.MatchBranch>();
-                for (var c : m.cases()) {
+                for (var c : variant.cases()) {
                     newCases.add(new Expr.MatchBranch(
                             cloneWithLowerSubstitutions(c.condition(), sd, ld, values, grafts),
                             cloneWithLowerSubstitutions(c.body(), sd, ld, values, grafts)));
                 }
                 Opt<Expr> newFallback;
-                switch (m.fallback()) {
-                    case Opt.Some<Expr> some ->
-                        newFallback = Opt.some(cloneWithLowerSubstitutions(some.value(), sd, ld, values, grafts));
-                    case Opt.None<Expr> none -> newFallback = Opt.none();
+                switch (variant.fallback()) {
+                    case Opt.Some<Expr> opt ->
+                        newFallback = Opt.some(cloneWithLowerSubstitutions(opt.value(), sd, ld, values, grafts));
+                    case Opt.None<Expr> opt -> newFallback = Opt.none();
                 }
                 yield new Expr(loc, new Expr.Match(newBase, newCases, newElementKey, newFallback));
             }
-            case Expr.Try t -> {
-                var newBody = cloneWithLowerSubstitutions(t.body(), sd, ld, values, grafts);
+            case Expr.Try variant -> {
+                var newBody = cloneWithLowerSubstitutions(variant.body(), sd, ld, values, grafts);
                 Opt<Expr.TryCatch> newCatch;
-                switch (t.catchClause()) {
-                    case Opt.Some<Expr.TryCatch> someCatch -> {
-                        var c = someCatch.value();
+                switch (variant.catchClause()) {
+                    case Opt.Some<Expr.TryCatch> opt -> {
+                        var c = opt.value();
                         newCatch = Opt.some(new Expr.TryCatch(
                                 cloneWithLowerSubstitutions(c.bindingName(), sd, ld, values, grafts),
                                 cloneWithLowerSubstitutions(c.exceptionType(), sd, ld, values, grafts),
                                 cloneWithLowerSubstitutions(c.body(), sd, ld, values, grafts)));
                     }
-                    case Opt.None<Expr.TryCatch> none -> newCatch = Opt.none();
+                    case Opt.None<Expr.TryCatch> opt -> newCatch = Opt.none();
                 }
                 Opt<Expr> newFinally;
-                switch (t.finallyBlock()) {
-                    case Opt.Some<Expr> someFin ->
-                        newFinally = Opt.some(cloneWithLowerSubstitutions(someFin.value(), sd, ld, values, grafts));
-                    case Opt.None<Expr> none -> newFinally = Opt.none();
+                switch (variant.finallyBlock()) {
+                    case Opt.Some<Expr> opt ->
+                        newFinally = Opt.some(cloneWithLowerSubstitutions(opt.value(), sd, ld, values, grafts));
+                    case Opt.None<Expr> opt -> newFinally = Opt.none();
                 }
                 yield new Expr(loc, new Expr.Try(newBody, newCatch, newFinally));
             }

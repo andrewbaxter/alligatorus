@@ -19,30 +19,10 @@ public record AspectFieldMapDynamic<K extends Type, V extends Type>(TypeMapDynam
         if (specOpt.optIsSome()) {
             var spec = specOpt.optUnwrap();
             return switch (spec) {
-                case FieldSpec.GetFn g -> {
-                    if (DynUtil.runtimeValue(self).optIsNone()) {
-                        yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
-                    }
-                    yield EResult.ok(DynUtil.methodRefOn(self, g.type()));
-                }
-                case FieldSpec.HasFn h -> {
-                    if (DynUtil.runtimeValue(self).optIsNone()) {
-                        yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
-                    }
-                    yield EResult.ok(DynUtil.methodRefOn(self, h.type()));
-                }
-                case FieldSpec.PutFn p -> {
-                    if (DynUtil.runtimeValue(self).optIsNone()) {
-                        yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
-                    }
-                    yield EResult.ok(DynUtil.methodRefOn(self, p.type()));
-                }
-                case FieldSpec.IterFn it -> {
-                    if (DynUtil.runtimeValue(self).optIsNone()) {
-                        yield EResult.err(loc, "TypeMapDynamic::field: fn receiver has no dynamic source");
-                    }
-                    yield EResult.ok(DynUtil.methodRefOn(self, it.type()));
-                }
+                case FieldSpec.GetFn fieldSpec -> EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
+                case FieldSpec.HasFn fieldSpec -> EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
+                case FieldSpec.PutFn fieldSpec -> EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
+                case FieldSpec.IterFn fieldSpec -> EResult.ok(DynUtil.methodRefOn(self, fieldSpec.type()));
             };
         }
         return EResult.err(

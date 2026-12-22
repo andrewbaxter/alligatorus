@@ -1,7 +1,9 @@
 package compilerxyz.main.tests;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -18,8 +20,8 @@ public final class T0107CompositeRuntimeTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());
@@ -137,5 +139,79 @@ public final class T0107CompositeRuntimeTest {
         };
         var main = e.seq(e.matchOf(e.optSome(intT, e.intOf(7)), "x", arms), e.matchOf(e.optNone(intT), "x", arms));
         assertIterableEquals(TList.of("7", "none"), compileLogs(main));
+    }
+
+    private static TList<ExprErr> compileErrors(SourceExpr main) {
+        var modules = new TMap<String, SourceModule>();
+        modules.put("main", new SourceModule.V1(TList.of(main)));
+        var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
+        return switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("expected a compile error; got: " + res);
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> result.error();
+        };
+    }
+
+    @Test
+    public void test00800SetRecordFieldOfBoundRecord() {
+        var e = new TestMbShorthand();
+        var main = e.seq(
+                e.let("c", e.rec(e.p("value", e.rec(e.p("n", e.dstr("a")))))),
+                e.mb.set(e.fld(e.v("c"), "value"), e.rec(e.p("n", e.dstr("b")))),
+                e.call(e.mb.log(), e.fld(e.v("c"), "value", "n")));
+        assertIterableEquals(TList.of("b"), compileLogs(main));
+    }
+
+    @Test
+    public void test00900SetWholeBoundRecord() {
+        var e = new TestMbShorthand();
+        var main = e.seq(
+                e.let("r", e.rec(e.p("n", e.dstr("a")), e.p("m", e.dstr("x")))),
+                e.mb.set(e.v("r"), e.rec(e.p("n", e.dstr("b")), e.p("m", e.dstr("y")))),
+                e.call(e.mb.log(), e.cat(e.fld(e.v("r"), "n"), e.fld(e.v("r"), "m"))));
+        assertIterableEquals(TList.of("by"), compileLogs(main));
+    }
+
+    @Test
+    public void test01000SetRecordParameterInSlot() {
+        var e = new TestMbShorthand();
+        var main = e.seq(
+                e.let(
+                        "g",
+                        e.lower(e.seq(
+                                e.let("d", e.define()),
+                                e.let("fb", e.defFunc(e.v("d"), "g")),
+                                e.funcImpl(
+                                        e.v("fb"),
+                                        e.rec(e.p("n", e.mb.typesString())),
+                                        e.retSome(e.mb.typesString()),
+                                        e.mb.optNoneType(),
+                                        e.stage(e.seq(
+                                                e.mb.set(e.v("arg"), e.rec(e.p("n", e.dstr("b")))),
+                                                e.ret(e.fld(e.v("arg"), "n"))))),
+                                e.finish(e.v("d")),
+                                e.ret(e.fld(e.v("fb"), "func"))))),
+                e.call(e.mb.log(), e.call(e.v("g"), e.rec(e.p("n", e.dstr("a"))))));
+        assertIterableEquals(TList.of("b"), compileLogs(main));
+    }
+
+    @Test
+    public void test01100SetRecordWithConstantFieldIsRefused() {
+        var e = new TestMbShorthand();
+        var main = e.seq(
+                e.let("r", e.rec(e.p("k", e.s("c")), e.p("n", e.dstr("a")))),
+                e.mb.set(e.v("r"), e.rec(e.p("k", e.s("c")), e.p("n", e.dstr("b")))));
+        var errors = compileErrors(main);
+        assertEquals(1, errors.size(), () -> "expected one error; got: " + errors);
+    }
+
+    @Test
+    public void test01200SetRecordWithOtherFieldsIsRefused() {
+        var e = new TestMbShorthand();
+        var main = e.seq(
+                e.let("r", e.rec(e.p("n", e.dstr("a")))),
+                e.mb.set(e.v("r"), e.rec(e.p("n", e.dstr("b")), e.p("m", e.dstr("c")))));
+        var errors = compileErrors(main);
+        assertEquals(1, errors.size(), () -> "expected one error; got: " + errors);
     }
 }

@@ -29,6 +29,7 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactTypeOfTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -36,10 +37,21 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6478L)
 public record TypeTypeOption(OptionDynamic type) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -81,9 +93,9 @@ public record TypeTypeOption(OptionDynamic type) implements Aspect, Type {
             var tt = MustCast.mustCast(TypeTypeOption.class, self);
             Artifact held;
             switch (Exporters.exportType(xx, loc, tt.type)) {
-                case EResult.Ok<Artifact> ok -> held = ok.value();
-                case EResult.Failed<Artifact> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Artifact> result -> held = result.value();
+                case EResult.Failed<Artifact> result -> {
+                    return result.failedReerr();
                 }
             }
             var body = new ArtifactTypeOfType(held);
@@ -101,9 +113,9 @@ public record TypeTypeOption(OptionDynamic type) implements Aspect, Type {
             }
             Object held;
             switch (ArtifactSupport.importArtifact(xx, loc, body.type())) {
-                case EResult.Ok<Object> ok -> held = ok.value();
-                case EResult.Failed<Object> f -> {
-                    return f.failedReerr();
+                case EResult.Ok<Object> result -> held = result.value();
+                case EResult.Failed<Object> result -> {
+                    return result.failedReerr();
                 }
             }
             return EResult.ok(new TypeTypeOption(MustCast.mustCast(OptionDynamic.class, held)));
@@ -136,5 +148,10 @@ public record TypeTypeOption(OptionDynamic type) implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         return TypeOfTypeCast.castTo(xx, loc, cv, destType, type);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

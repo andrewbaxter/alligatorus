@@ -29,8 +29,13 @@ public record AspectAspectObjectDynamic(TypeObjectDynamic type) implements Aspec
                     type.typeDesc() + "::getUnique: TypeObjectDynamic does not represent an aspect");
         }
         return switch (aspSrcOpt3.optUnwrap()) {
-            case ObjectAspectSource.Static staticSrc -> staticSrc.id();
-            case ObjectAspectSource.FromInterfaceData ignored -> value.identity;
+            case ObjectAspectSource.Static objectAspectSource -> objectAspectSource.id();
+            case ObjectAspectSource.FromInterfaceData objectAspectSource -> value.identity;
         };
+    }
+
+    @Override
+    public Unique aspectAspectId() {
+        return type.typeAspectId();
     }
 }

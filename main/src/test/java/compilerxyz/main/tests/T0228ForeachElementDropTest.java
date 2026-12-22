@@ -24,7 +24,7 @@ public final class T0228ForeachElementDropTest {
                                         e.v("canary"),
                                         mb.as(mb.as(e.s("a"), mb.typesString()), e.v("canary")),
                                         mb.as(mb.as(e.s("b"), mb.typesString()), e.v("canary")))),
-                        e.foreach(e.v("xs"), "x", e.call(mb.log(), e.s("in"))),
+                        e.foreach(e.v("xs"), "_", e.call(mb.log(), e.s("in"))),
                         e.call(mb.log(), e.s("after")))));
         var res = T0130DropThrowTest.compileOk(modules);
         var messages = new TList<String>();

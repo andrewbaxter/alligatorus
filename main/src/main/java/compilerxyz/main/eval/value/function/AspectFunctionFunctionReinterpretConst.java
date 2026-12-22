@@ -26,9 +26,9 @@ public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretCons
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         TList<CodeValue> elements;
         switch (ReinterpretArgs.elements(xx, loc, "reinterpret", "(loc, value, type)", argument)) {
-            case EResult.Ok<TList<CodeValue>> ok -> elements = ok.value();
-            case EResult.Failed<TList<CodeValue>> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<TList<CodeValue>> result -> elements = result.value();
+            case EResult.Failed<TList<CodeValue>> result -> {
+                return result.failedReerr();
             }
         }
         var erb = new Erb(loc);
@@ -56,7 +56,7 @@ public record AspectFunctionFunctionReinterpretConst(TypeFunctionReinterpretCons
         b.jump(doneKey, err);
         var out = new JavaBytecodeReg(eresultDesc);
         b.land(doneKey, out);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeEResultDynamic<>(args.targetType())));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeEResultDynamic<>(args.targetType())));
     }
 
     @Override

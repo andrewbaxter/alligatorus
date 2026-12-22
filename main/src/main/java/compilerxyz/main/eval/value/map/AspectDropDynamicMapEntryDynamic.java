@@ -21,7 +21,7 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
         if (cv.value().optIsNone()) {
             throw new IllegalStateException("TypeMapEntryDynamic::drop: called on absent CodeValue");
         }
-        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap());
+        var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var b = new JavaBytecodeBuilder(loc);
         boolean any = false;
         var dropErrors = new TList<ExprErr>();
@@ -30,12 +30,12 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
             if (dropOpt.optIsNone()) continue;
             var access = new JavaBytecodeBuilder(loc);
             var child = TypeMapEntryDynamic.fieldReg(xx, access, DynUtil.sourceReg(xx, access, vd), spec);
-            var childCv = DynUtil.regToValue(access.code(), child, spec.type());
+            var childCv = DynUtil.regToValue(xx, access.code(), child, spec.type());
             Code childDrop;
             switch (dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv)) {
-                case EResult.Ok<Code> ok -> childDrop = ok.value();
-                case EResult.Failed<Code> f -> {
-                    dropErrors.addAll(f.failedErrors());
+                case EResult.Ok<Code> result -> childDrop = result.value();
+                case EResult.Failed<Code> result -> {
+                    dropErrors.addAll(result.failedErrors());
                     continue;
                 }
             }

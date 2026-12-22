@@ -39,9 +39,9 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
     public EResult<CodeValue> aspectUnionTest(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         CodeDynamicReg baseDyn;
         switch (DynUtil.materialize(xx, loc, base)) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var desc = JavaMethodDescriptor.fromParts(JavaDataDescriptor.DESC_BOOL, TList.of());
@@ -51,16 +51,16 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
         if (variantIndex == 1) {
             isNone = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, isNone, b.constBool(true));
         }
-        return EResult.ok(DynUtil.regToValue(b.code(), isNone, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), isNone, new TypeBoolDynamic()));
     }
 
     @Override
     public EResult<CodeValue> aspectUnionExtract(ExprContext xx, QExprId loc, CodeValue base, int variantIndex) {
         CodeDynamicReg baseDyn;
         switch (DynUtil.materialize(xx, loc, base)) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -69,6 +69,22 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
         }
         var target = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET_IMPL, baseReg);
-        return EResult.ok(DynUtil.regToValue(b.code(), target, new TypeCodeTargetDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), target, new TypeCodeTargetDynamic()));
+    }
+
+    @Override
+    public boolean aspectUnionFallbackAllowed() {
+        return true;
+    }
+
+    @Override
+    public boolean aspectUnionActive(int variantIndex) {
+        return true;
+    }
+
+    @Override
+    public EResult<CodeValue> aspectUnionNarrow(
+            ExprContext xx, QExprId loc, CodeValue base, TList<Integer> variantIndices) {
+        return EResult.ok(base);
     }
 }

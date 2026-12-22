@@ -20,15 +20,15 @@ public record AspectInitialBindCompositeDynamic(TypeCompositeDynamic type) imple
             scope.put(
                     entry.getKey(),
                     switch (entry.getValue()) {
-                        case CompositeField.Slot s -> new CompositeScopeField.Slot(s.type());
-                        case CompositeField.Held h ->
-                            switch (h.result()) {
-                                case EResult.Ok<CodeValue> ok ->
-                                    new CompositeScopeField.Scope(
-                                            new BindingValue(ok.value().value().optUnwrap()));
-                                case EResult.Failed<CodeValue> f ->
+                        case CompositeField.Slot compositeField -> new CompositeScopeField.Slot(compositeField.type());
+                        case CompositeField.Held compositeField ->
+                            switch (compositeField.result()) {
+                                case EResult.Ok<CodeValue> result ->
+                                    new CompositeScopeField.Scope(new BindingValue(
+                                            result.value().value().optUnwrap()));
+                                case EResult.Failed<CodeValue> result ->
                                     throw new IllegalStateException(
-                                            "TypeCompositeDynamic::initialBind held: " + f.failedErrors());
+                                            "TypeCompositeDynamic::initialBind held: " + result.failedErrors());
                             };
                     });
         }

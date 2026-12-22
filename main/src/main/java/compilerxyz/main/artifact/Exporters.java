@@ -28,15 +28,15 @@ public final class Exporters {
 
     public static EResult<Artifact> exportData(ExprContext xx, QExprId loc, Type type, Object data) {
         return switch (exporterOfType(xx, loc, type)) {
-            case EResult.Ok<ArtifactExporter> ok -> ok.value().artifactExporterExport(xx, loc, data);
-            case EResult.Failed<ArtifactExporter> f -> f.failedReerr();
+            case EResult.Ok<ArtifactExporter> result -> result.value().artifactExporterExport(xx, loc, data);
+            case EResult.Failed<ArtifactExporter> result -> result.failedReerr();
         };
     }
 
     public static EResult<ArtifactExporter> exporterOfType(ExprContext xx, QExprId loc, Type type) {
         return switch (GenAspectArtifact.get(xx, loc, TypeForms.registerForm(xx, type))) {
-            case EResult.Ok<AspectArtifact> ok -> EResult.ok(ok.value().aspectArtifactExporter());
-            case EResult.Failed<AspectArtifact> f -> f.failedReerr();
+            case EResult.Ok<AspectArtifact> result -> EResult.ok(result.value().aspectArtifactExporter());
+            case EResult.Failed<AspectArtifact> result -> result.failedReerr();
         };
     }
 }

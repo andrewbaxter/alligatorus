@@ -40,6 +40,6 @@ public final class AspectOperatorEqObjectIdentity implements AspectOperatorEq {
         var resultType = new TypeBoolDynamic();
         var out = new JavaBytecodeReg(JvmSort.descriptor(xx, resultType));
         b.land(end, out);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 }

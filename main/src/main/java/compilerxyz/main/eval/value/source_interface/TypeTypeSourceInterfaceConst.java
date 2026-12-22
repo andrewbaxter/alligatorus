@@ -24,6 +24,7 @@ import compilerxyz.main.eval.aspect.AspectTypeObjectConstData;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.AspectMetadataTypeOfType;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.TypeOfTypeCast;
 import compilerxyz.main.eval.value.object.TypeObjectConst;
@@ -32,10 +33,12 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
 import compilerxyz.main.gen.GenAspectField;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenInterfaceCell;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceInterfaceTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -43,10 +46,21 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6558L)
 public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -56,10 +70,13 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeTypeSourceInterfaceDynamic(Opt.some(type))));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeTypeSourceInterfaceDynamic(Opt.some(type))));
         }
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataTypeOfType(typeDesc(), type));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldTypeSourceInterfaceDynamic(type));
@@ -138,10 +155,10 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
             var tt = MustCast.mustCast(TypeTypeSourceInterfaceConst.class, self);
             var iRes = Exporters.exportType(xx, loc, tt.type);
             return switch (iRes) {
-                case EResult.Ok<Artifact> ok ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceInterfaceTypeCodec.toValue(
-                            new ArtifactDataSourceInterfaceType(Opt.some(ok.value()))))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                            new ArtifactDataSourceInterfaceType(Opt.some(result.value()))))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -161,11 +178,16 @@ public record TypeTypeSourceInterfaceConst(TypeSourceInterfaceDynamic type) impl
             }
             var iRes = ArtifactSupport.importArtifact(xx, loc, body.interface_().optUnwrap());
             return switch (iRes) {
-                case EResult.Ok<Object> ok ->
+                case EResult.Ok<Object> result ->
                     EResult.ok(new TypeTypeSourceInterfaceConst(
-                            MustCast.mustCast(TypeSourceInterfaceDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                            MustCast.mustCast(TypeSourceInterfaceDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

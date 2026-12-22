@@ -1,0 +1,34 @@
+#!/bin/sh
+# The alligatorus compiler of the compiler checkout containing the working directory (or $ALLIG_CHECKOUT), with the
+# toolchains of toolchain.nix (built into <checkout>/.work-toolchain, a nix GC root, whenever that file changes).
+# Build the checkout first (schemask on PATH):
+#   mvn -q -pl main -am -DskipTests -Dspotless.check.skip=true compile
+# The compile cache and temporary files are per checkout (<checkout>/.work-cache, <checkout>/.work-tmp) unless
+# ALLIG_CACHE_DIR / TMPDIR are set.
+root=${ALLIG_CHECKOUT:-}
+if [ -z "$root" ]; then
+  dir=$(pwd -P)
+  while [ "$dir" != / ]; do
+    if [ -d "$dir/main/target/classes" ] && [ -d "$dir/prelude/target/classes" ]; then root=$dir; break; fi
+    dir=$(dirname "$dir")
+  done
+fi
+if [ -z "$root" ]; then echo "at: no built compiler checkout above $(pwd); set ALLIG_CHECKOUT" >&2; exit 2; fi
+if [ -z "$(ls "$root/main/target/dependency" 2>/dev/null)" ]; then
+  mkdir -p "$root/main/target/dependency"
+  tr ':' '\n' < "$root/main/target/analysis-classpath.txt" | grep -v /allig3- | xargs -I{} ln -sf {} "$root/main/target/dependency/"
+fi
+tools=$(dirname "$(readlink -f "$0")")
+if [ -z "${TMPDIR:-}" ]; then export TMPDIR=$root/.work-tmp; mkdir -p "$TMPDIR"; fi
+export ALLIG_CACHE_DIR=${ALLIG_CACHE_DIR:-$root/.work-cache}
+tc=$root/.work-toolchain
+if [ ! -e "$tc/bin" ] || ! cmp -s "$root/toolchain.nix" "$tc.nix"; then
+  nix-build "$root/toolchain.nix" -A env -o "$tc" >/dev/null || { echo "at: building $root/toolchain.nix failed" >&2; exit 2; }
+  cp "$root/toolchain.nix" "$tc.nix"
+fi
+export CHROMIUM=${CHROMIUM:-$tc/bin/chromium}
+export FONTCONFIG_FILE=${FONTCONFIG_FILE:-$tc/etc/fonts.conf}
+export LD_LIBRARY_PATH=$tc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export PATH=$tc/bin:$PATH
+export LIBRARY_PATH=/run/current-system/sw/lib:$tc/lib:$tc/lib/wasi${LIBRARY_PATH:+:$LIBRARY_PATH}
+exec java ${AT_JAVA_OPTS:--Xmx14g} -cp "$root/prelude/target/classes:$root/main/target/classes:$root/main/target/dependency/*" compilerxyz.main.langhelp.Main "$@"

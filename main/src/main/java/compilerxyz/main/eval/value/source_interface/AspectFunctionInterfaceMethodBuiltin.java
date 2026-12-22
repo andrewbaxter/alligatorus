@@ -35,6 +35,6 @@ public record AspectFunctionInterfaceMethodBuiltin(TypeInterfaceMethodBuiltin ty
 
     @Override
     public Opt<Type> aspectFunctionExceptionType(ExprContext xx, QExprId loc, CodeValue self) {
-        return Opt.none();
+        return GenAspectFunction.getMaybe(xx, type.method()).optUnwrap().aspectFunctionExceptionType(xx, loc, self);
     }
 }

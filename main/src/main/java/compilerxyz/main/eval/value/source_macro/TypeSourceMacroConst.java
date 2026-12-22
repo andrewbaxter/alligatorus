@@ -26,6 +26,7 @@ import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetMacroCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -39,6 +40,16 @@ import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6028L)
 public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -76,12 +87,10 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
             var data = mc.data;
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var functionArt = erb.mustErMaybeUnreachable(
-                        Exporters.exportType(xx, loc, new TypeSourceFunctionConst(data.function)));
+                var functionArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceFunctionConst(data.function)));
                 Opt<Artifact> exceptionArt = Opt.none();
                 if (data.exceptionType.optIsSome()) {
-                    exceptionArt =
-                            erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, data.exceptionType.optUnwrap()));
+                    exceptionArt = erb.mustEr(Exporters.exportType(xx, loc, data.exceptionType.optUnwrap()));
                 }
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetMacro(functionArt.optUnwrap(), exceptionArt, data.description);
@@ -124,24 +133,24 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
                             var function = MustCast.mustCast(
                                     TypeSourceFunctionConst.class,
                                     switch (functionAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
                                             throw new IllegalStateException(
                                                     "TypeSourceMacroConst::finalizer function artifact: "
-                                                            + f.failedErrors());
+                                                            + result.failedErrors());
                                     });
-                            var macroData = new SourceMacroData(DynRuntime.freshUnique(xx2.vx), function.data());
+                            var macroData = new SourceMacroData(DynRuntime.freshUnique(xx2.vx, loc2), function.data());
                             macroData.artifactIdCell.set(idValue);
                             if (body.exceptionType().optIsSome()) {
                                 var exceptionRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                         xx2, loc2, body.exceptionType().optUnwrap());
                                 macroData.exceptionType = Opt.some(
                                         switch (exceptionRes) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
+                                            case EResult.Ok<Type> result -> result.value();
+                                            case EResult.Failed<Type> result ->
                                                 throw new IllegalStateException(
                                                         "TypeSourceMacroConst::finalizer exception type: "
-                                                                + f.failedErrors());
+                                                                + result.failedErrors());
                                         });
                             }
                             macroData.description = body.description();
@@ -184,5 +193,10 @@ public record TypeSourceMacroConst(SourceMacroData data) implements Aspect, Type
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(AspectArtifactSourceMacroConst.INSTANCE.aspectArtifactExporter());
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

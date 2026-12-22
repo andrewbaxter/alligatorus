@@ -1,6 +1,8 @@
 package compilerxyz.main.eval.value.source_object;
 
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BodyDeclaration;
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Erb;
@@ -34,21 +36,24 @@ public final class SourceObjectInterfaceMethodImplData {
 
     public final String jvmMethodName;
 
+    public final QExprId declaration;
+
     public Opt<Value> implExpr = Opt.none();
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;
     public Opt<CodeDynamic> compiledBodyCode = Opt.none();
-    public Opt<QExprId> compiledBodyLoc = Opt.none();
     public Opt<JavaBytecodeReg> compiledBodyResult = Opt.none();
 
     public Opt<TList<BindingId>> compiledArgParamIds = Opt.none();
 
     public Opt<TList<Type>> compiledArgParamTypes = Opt.none();
 
-    public SourceObjectInterfaceMethodImplData(InterfaceMethodData interfaceMethod, String jvmMethodName) {
+    public SourceObjectInterfaceMethodImplData(
+            InterfaceMethodData interfaceMethod, String jvmMethodName, QExprId declaration) {
         this.interfaceMethod = interfaceMethod;
         this.jvmMethodName = jvmMethodName;
+        this.declaration = declaration;
         this.capturedExternals = new TList<>();
     }
 
@@ -68,7 +73,8 @@ public final class SourceObjectInterfaceMethodImplData {
             throw new AssertionError("Interface method impl for a no-value return is unsupported");
         }
         var retT = ifaceMethod.retType.optUnwrap();
-        var innerVx = new EvalContext(xx.vx.ix);
+        var innerVx =
+                CallRecords.bodyContext(xx, new BodyDeclaration.Impl(ifaceMethod.site, CallRecords.siteOf(bodyLoc)));
         var innerTarget = new TargetDynamic(Opt.some(JavaInternalName.of(dtData.internalName())));
         var selfId = new BindingId();
         innerBindingId = Opt.some(selfId);
@@ -80,12 +86,12 @@ public final class SourceObjectInterfaceMethodImplData {
         TypeSourceObjectDynamic outerType = dtData;
         var erb = new Erb(bodyLoc);
         if (GenAspectInitialBind.getMaybe(xx, outerType).optIsSome()) {
-            var outerOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, outerType, outerId));
+            var outerOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, outerType, outerId));
             if (outerOpt.optIsSome()) bodyScope.pushNamed(new ConstKey.Str("outer"), outerOpt.optUnwrap());
         }
 
         if (GenAspectInitialBind.getMaybe(xx, underlyingType).optIsSome()) {
-            var selfOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, underlyingType, selfId));
+            var selfOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, underlyingType, selfId));
             if (selfOpt.optIsSome()) bodyScope.pushNamed(new ConstKey.Str("inner"), selfOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return Opt.some(erb.errors());
@@ -104,7 +110,7 @@ public final class SourceObjectInterfaceMethodImplData {
             var fields = new TOrderedMap<ConstKey, ArgumentEntry>();
             int i = 0;
             for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
-                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, entry.getValue(), argParamIds.get(i)));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, entry.getValue(), argParamIds.get(i)));
                 i++;
                 if (bOpt.optIsNone()) continue;
                 fields.put(entry.getKey(), new ArgumentEntry(bOpt.optUnwrap(), entry.getValue()));
@@ -113,13 +119,14 @@ public final class SourceObjectInterfaceMethodImplData {
             bodyScope.pushNamed(new ConstKey.Str("arg"), new ArgumentRecordBinding(fields));
         } else {
             if (GenAspectInitialBind.getMaybe(xx, methodArgType).optIsSome()) {
-                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, methodArgType, argParamIds.get(0)));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, methodArgType, argParamIds.get(0)));
                 if (bOpt.optIsNone()) return Opt.some(erb.errors());
                 bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
             }
         }
         compiledArgParamTypes = Opt.some(paramTypes);
-        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, Opt.none(), Opt.none());
+        var methodXx = new ExprContext(
+                bodyScope, innerTarget, innerVx, xx.compileConfig, ifaceMethod.exceptionType, Opt.none());
 
         var implEvOpt = erb.mustEr(ConstEval.constEvalFunctionBody(methodXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());
@@ -151,7 +158,6 @@ public final class SourceObjectInterfaceMethodImplData {
         }
 
         compiledBodyCode = Opt.some(bodyCode);
-        compiledBodyLoc = Opt.some(bodyLoc);
         compiledBodyResult = bodyResult;
         compiledArgParamIds = Opt.some(argParamIds);
         return Opt.none();

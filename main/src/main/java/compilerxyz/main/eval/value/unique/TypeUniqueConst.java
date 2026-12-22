@@ -19,8 +19,10 @@ import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectOperatorEq;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -31,6 +33,7 @@ import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6148L)
@@ -48,24 +51,34 @@ public record TypeUniqueConst() implements Aspect, Type {
         public EResult<Object> exporterRootDelegateSelfFromArtifactData(
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             return switch (data) {
-                case JsonValueObject obj ->
-                    switch (TypeUniqueDynamic.decodeUnique(loc, obj)) {
-                        case EResult.Ok<Unique> ok -> EResult.ok(ok.value());
-                        case EResult.Failed<Unique> f -> f.failedReerr();
+                case JsonValueObject json ->
+                    switch (TypeUniqueDynamic.decodeUnique(loc, json)) {
+                        case EResult.Ok<Unique> result -> EResult.ok(result.value());
+                        case EResult.Failed<Unique> result -> result.failedReerr();
                     };
-                case JsonValueNull ignored ->
+                case JsonValueNull json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueBoolean b ->
+                case JsonValueBoolean json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueNumber n ->
+                case JsonValueNumber json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueString s ->
+                case JsonValueString json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
-                case JsonValueArray a ->
+                case JsonValueArray json ->
                     EResult.err(loc, "TypeUniqueConst::exporterRootDelegateSelfFromArtifactData: unexpected " + data);
             };
         }
     };
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -75,10 +88,13 @@ public record TypeUniqueConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeUniqueDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeUniqueDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_UNIQUE_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(AspectConstKeyUniqueConst.INSTANCE);
         }
         if (key.equals(GenAspectOperatorEq.AspectId)) {
             return Opt.some(AspectOperatorEqUniqueConst.INSTANCE);
@@ -129,5 +145,10 @@ public record TypeUniqueConst() implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.UNIQUE_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

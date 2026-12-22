@@ -22,8 +22,8 @@ public final class T0105ExportRoundTripTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());
@@ -90,6 +90,7 @@ public final class T0105ExportRoundTripTest {
                         "name",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.fld(e.v("inner"), "name"))),
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
@@ -145,7 +146,7 @@ public final class T0105ExportRoundTripTest {
                                 "variant",
                                 e.rec(e.p("tag", e.s("a")), e.p("type_ref", e.mb.typesString())))),
                 e.let(
-                        "uni_b",
+                        "_",
                         e.callM(e.v("uni"), "variant", e.rec(e.p("tag", e.s("b")), e.p("type_ref", e.mb.typesInt())))),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("uni_a", e.v("uni_a")), e.p("uni_t", e.fld(e.v("uni"), "type"))))));
@@ -174,8 +175,8 @@ public final class T0105ExportRoundTripTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());
@@ -189,7 +190,7 @@ public final class T0105ExportRoundTripTest {
                 e,
                 e.let("uni", e.callM0(e.v("d"), "union")),
                 e.let(
-                        "uni_a",
+                        "_",
                         e.callM(
                                 e.v("uni"),
                                 "variant",
@@ -197,7 +198,7 @@ public final class T0105ExportRoundTripTest {
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("uni_t", e.fld(e.v("uni"), "type"))))));
         var main = e.seq(
-                importLib(e), e.let("t", e.fld(e.v("r"), "uni_t")), e.call(e.mb.log(), e.s("union-type-imported")));
+                importLib(e), e.let("_", e.fld(e.v("r"), "uni_t")), e.call(e.mb.log(), e.s("union-type-imported")));
         assertIterableEquals(TList.of("union-type-imported"), compileLogs(e, lib, main));
     }
 
@@ -214,11 +215,12 @@ public final class T0105ExportRoundTripTest {
                         e.rec(
                                 e.p("name", e.s("m")),
                                 e.p("arg", e.mb.tupleOf()),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("iface_t", e.fld(e.v("iface"), "type"))))));
         var main = e.seq(
-                importLib(e), e.let("t", e.fld(e.v("r"), "iface_t")), e.call(e.mb.log(), e.s("iface-type-imported")));
+                importLib(e), e.let("_", e.fld(e.v("r"), "iface_t")), e.call(e.mb.log(), e.s("iface-type-imported")));
         assertIterableEquals(TList.of("iface-type-imported"), compileLogs(e, lib, main));
     }
 
@@ -234,6 +236,7 @@ public final class T0105ExportRoundTripTest {
                         "name",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.fld(e.v("inner"), "name"))),
                 e.let("uni", e.callM0(e.v("d"), "union")),
                 e.let(
@@ -250,7 +253,8 @@ public final class T0105ExportRoundTripTest {
                         e.rec(
                                 e.p("name", e.s("m")),
                                 e.p("arg", e.mb.tupleOf()),
-                                e.p("ret", e.retSome(e.mb.typesString())))),
+                                e.p("ret", e.retSome(e.mb.typesString())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
                         e.v("mk"),
@@ -292,7 +296,7 @@ public final class T0105ExportRoundTripTest {
                         e.stage(e.mb.as(e.s("from-code-fn"), e.mb.typesString()))),
                 e.finish(e.v("d")),
                 e.ret(e.rec(e.p("f", e.fld(e.v("fb"), "func"))))));
-        var main = e.seq(importLib(e), e.let("f", e.fld(e.v("r"), "f")), e.call(e.mb.log(), e.s("imported-code-fn")));
+        var main = e.seq(importLib(e), e.let("_", e.fld(e.v("r"), "f")), e.call(e.mb.log(), e.s("imported-code-fn")));
         assertIterableEquals(TList.of("imported-code-fn"), compileLogs(e, lib, main));
     }
 
@@ -314,6 +318,7 @@ public final class T0105ExportRoundTripTest {
                         "name",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.fld(e.v("inner"), "name"))),
                 e.let("fb", e.defFunc(e.v("d"), "greet")),
                 e.funcImpl(
@@ -342,7 +347,7 @@ public final class T0105ExportRoundTripTest {
         var e = new TestMbShorthand();
         var lib = e.seq(e.let("k", thingDefs(e)), e.ret(e.rec(e.p("obj_t", e.fld(e.v("k"), "obj_t")))));
         var main =
-                e.seq(importLib(e), e.let("t", e.fld(e.v("r"), "obj_t")), e.call(e.mb.log(), e.s("obj-type-imported")));
+                e.seq(importLib(e), e.let("_", e.fld(e.v("r"), "obj_t")), e.call(e.mb.log(), e.s("obj-type-imported")));
         assertIterableEquals(TList.of("obj-type-imported"), compileLogs(e, lib, main));
     }
 
@@ -400,6 +405,7 @@ public final class T0105ExportRoundTripTest {
                         "reset",
                         e.mb.tupleOf(),
                         e.mb.optNoneType(),
+                        e.mb.optNoneType(),
                         e.stage(e.seq(
                                 e.mb.set(e.fld(e.v("inner"), "flag"), e.mb.as(e.b(true), e.mb.typesBool())),
                                 e.mb.set(e.fld(e.v("inner"), "items"), e.strList(e.s("reset"))),
@@ -411,6 +417,7 @@ public final class T0105ExportRoundTripTest {
                         "describe",
                         e.mb.tupleOf(),
                         e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
                         e.stage(e.cat(
                                 e.ifElse(e.fld(e.v("inner"), "flag"), e.dstr("on"), e.dstr("off")),
                                 e.s(":"),
@@ -508,7 +515,13 @@ public final class T0105ExportRoundTripTest {
     public void test01600LoweredOptionNoneRoundTrips() {
         var e = new TestMbShorthand();
         var lib = loweredLib(e, e.optNone(e.mb.typesString()));
-        var main = e.seq(importLib(e), optionArms(e, e.fld(e.v("r"), "v")));
+        var main = e.seq(
+                importLib(e),
+                e.matchOf(
+                        e.fld(e.v("r"), "v"),
+                        "_",
+                        e.p("some", e.call(e.mb.log(), e.s("some"))),
+                        e.p("none", e.call(e.mb.log(), e.s("none")))));
         assertIterableEquals(TList.of("none"), compileLogs(e, lib, main));
     }
 
@@ -609,18 +622,21 @@ public final class T0105ExportRoundTripTest {
                                         "l",
                                         e.mb.tupleOf(),
                                         e.retSome(e.listType(strT)),
+                                        e.mb.optNoneType(),
                                         e.stage(e.fld(e.v("inner"), "l"))),
                                 e.methodImpl(
                                         e.v("obj"),
                                         "m",
                                         e.mb.tupleOf(),
                                         e.retSome(e.mapType(strT, strT)),
+                                        e.mb.optNoneType(),
                                         e.stage(e.fld(e.v("inner"), "m"))),
                                 e.methodImpl(
                                         e.v("obj"),
                                         "o",
                                         e.mb.tupleOf(),
                                         e.retSome(e.call(e.mb.typesOption(), strT)),
+                                        e.mb.optNoneType(),
                                         e.stage(e.fld(e.v("inner"), "o"))),
                                 e.finish(e.v("d")),
                                 e.ret(e.rec(e.p("obj_new", e.fld(e.v("obj"), "new"))))))),

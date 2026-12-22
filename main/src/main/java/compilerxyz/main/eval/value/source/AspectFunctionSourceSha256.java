@@ -31,8 +31,8 @@ public final class AspectFunctionSourceSha256 implements AspectFunction {
         var val = valOpt.optUnwrap();
         Opt.Some<AspectListConst> listSome;
         switch (GenAspectListConst.getMaybe(xx, val.valueType())) {
-            case Opt.Some<AspectListConst> s -> listSome = s;
-            case Opt.None<AspectListConst> n -> {
+            case Opt.Some<AspectListConst> opt -> listSome = opt;
+            case Opt.None<AspectListConst> opt -> {
                 return EResult.err(loc, "source.sha256: expected a const list of bytes");
             }
         }
@@ -44,8 +44,8 @@ public final class AspectFunctionSourceSha256 implements AspectFunction {
             var elem = elements.get(i);
             Opt.Some<AspectNumericConst> byteSome;
             switch (GenAspectNumericConst.getMaybe(xx, elem.valueType())) {
-                case Opt.Some<AspectNumericConst> s -> byteSome = s;
-                case Opt.None<AspectNumericConst> n -> {
+                case Opt.Some<AspectNumericConst> opt -> byteSome = opt;
+                case Opt.None<AspectNumericConst> opt -> {
                     erb.errPush("source.sha256: list element " + i + " is not a byte");
                     continue;
                 }

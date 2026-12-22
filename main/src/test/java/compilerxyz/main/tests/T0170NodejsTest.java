@@ -64,10 +64,9 @@ public final class T0170NodejsTest {
                                         rp("tag", mb.str("call")),
                                         rp(
                                                 "type_ref",
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                rp("func", mb.scopeUse("code")),
-                                                                rp("arg", mb.scopeUse("code"))))))))),
+                                                mb.recordOf(TList.of(
+                                                        rp("func", mb.scopeUse("code")),
+                                                        rp("arg", mb.scopeUse("code"))))))))),
                 mb.bind(
                         "code_tu_lit_str",
                         mb.call(
@@ -81,10 +80,9 @@ public final class T0170NodejsTest {
                                         rp("tag", mb.str("field")),
                                         rp(
                                                 "type_ref",
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                rp("base", mb.scopeUse("code")),
-                                                                rp("field", mb.scopeUse("code"))))))))),
+                                                mb.recordOf(TList.of(
+                                                        rp("base", mb.scopeUse("code")),
+                                                        rp("field", mb.scopeUse("code"))))))))),
                 mb.bind(
                         "code_tu_scope_use",
                         mb.call(
@@ -102,7 +100,8 @@ public final class T0170NodejsTest {
                         mb.recordOf(TList.of(
                                 rp("arg", mb.tupleOf()),
                                 rp("ret", mb.optSomeType(mb.scopeUse("code_tu"))),
-                                rp("impl_body", mb.stage(mb.scopeUse("inner")))))),
+                                rp("impl_body", mb.stage(mb.scopeUse("inner"))),
+                                rp("exception_type", mb.optNoneType())))),
                 mb.bind("code_call_builder", mb.call(mb.field(mb.scopeUse("d"), mb.str("func")), mb.str("code.call"))),
                 mb.bind("code_call", mb.field(mb.scopeUse("code_call_builder"), mb.str("func"))),
                 mb.call(
@@ -187,14 +186,9 @@ public final class T0170NodejsTest {
                                         mb.recordOf(TList.of(
                                                 rp(
                                                         "context",
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        rp("expr_count", mb.typesInt()),
-                                                                        rp(
-                                                                                "out",
-                                                                                mb.call(
-                                                                                        mb.typesList(),
-                                                                                        mb.typesString()))))),
+                                                        mb.recordOf(TList.of(
+                                                                rp("expr_count", mb.typesInt()),
+                                                                rp("out", mb.call(mb.typesList(), mb.typesString()))))),
                                                 rp("code", mb.scopeUse("code"))))),
                                 rp("ret", mb.optSomeType(mb.typesString())),
                                 rp(
@@ -280,14 +274,12 @@ public final class T0170NodejsTest {
                                                                                 valuePush(mb, mb.str(")")))),
                                                                 new TestMb.Branch(
                                                                         mb.str("lit_str"),
-                                                                        mb.seqOf(
-                                                                                valuePush(
-                                                                                        mb,
-                                                                                        mb.call(
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "str_to_json"),
-                                                                                                mb.scopeUse("code"))))),
+                                                                        mb.seqOf(valuePush(
+                                                                                mb,
+                                                                                mb.call(
+                                                                                        mb.builtin(
+                                                                                                "eval", "str_to_json"),
+                                                                                        mb.scopeUse("code"))))),
                                                                 new TestMb.Branch(
                                                                         mb.str("field"),
                                                                         mb.seqOf(
@@ -339,37 +331,31 @@ public final class T0170NodejsTest {
                                         mb.stage(mb.seqOf(
                                                 mb.bind(
                                                         "context",
-                                                        mb.recordOf(
-                                                                TList.of(
-                                                                        rp(
-                                                                                "out",
-                                                                                mb.call(
-                                                                                        mb.field(
-                                                                                                mb.call(
-                                                                                                        mb.typesList(),
-                                                                                                        mb
-                                                                                                                .typesString()),
-                                                                                                mb.str("new")),
-                                                                                        mb.tupleOf())),
-                                                                        rp(
-                                                                                "expr_count",
-                                                                                mb.as(mb.num(0.), mb.typesInt()))))),
+                                                        mb.recordOf(TList.of(
+                                                                rp(
+                                                                        "out",
+                                                                        mb.call(
+                                                                                mb.field(
+                                                                                        mb.call(
+                                                                                                mb.typesList(),
+                                                                                                mb.typesString()),
+                                                                                        mb.str("new")),
+                                                                                mb.tupleOf())),
+                                                                rp("expr_count", mb.as(mb.num(0.), mb.typesInt()))))),
                                                 mb.call(
                                                         mb.field(
                                                                 mb.field(mb.scopeUse("context"), mb.str("out")),
                                                                 mb.str("push")),
                                                         mb.call(
                                                                 mb.lower(mb.scopeUse("render_inner")),
-                                                                mb.recordOf(
-                                                                        TList.of(
-                                                                                rp("context", mb.scopeUse("context")),
-                                                                                rp("code", mb.scopeUse("arg")))))),
-                                                mb.return_(
-                                                        mb.call(
-                                                                mb.field(
-                                                                        mb.field(mb.scopeUse("context"), mb.str("out")),
-                                                                        mb.str("join")),
-                                                                mb.str("")))))),
+                                                                mb.recordOf(TList.of(
+                                                                        rp("context", mb.scopeUse("context")),
+                                                                        rp("code", mb.scopeUse("arg")))))),
+                                                mb.return_(mb.call(
+                                                        mb.field(
+                                                                mb.field(mb.scopeUse("context"), mb.str("out")),
+                                                                mb.str("join")),
+                                                        mb.str("")))))),
                                 new TestMb.RecordPair("exception_type", mb.optNoneType()),
                                 new TestMb.RecordPair("description", mb.optNoneString())))),
                 mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
@@ -402,49 +388,44 @@ public final class T0170NodejsTest {
                                         codeOp(
                                                 mb,
                                                 "call",
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                rp(
-                                                                        "func",
-                                                                        codeOp(
-                                                                                mb,
-                                                                                "field",
-                                                                                mb.recordOf(
-                                                                                        TList.of(
-                                                                                                rp(
-                                                                                                        "base",
-                                                                                                        codeOp(
-                                                                                                                mb,
-                                                                                                                "scope_use",
-                                                                                                                mb.str(
-                                                                                                                        "console"))),
-                                                                                                rp(
-                                                                                                        "field",
-                                                                                                        codeOp(
-                                                                                                                mb,
-                                                                                                                "lit_str",
-                                                                                                                mb.str(
-                                                                                                                        "log"))))))),
-                                                                rp(
-                                                                        "arg",
-                                                                        codeOp(
-                                                                                mb,
-                                                                                "lit_str",
-                                                                                mb.str("Hello world (node)")))))))))));
+                                                mb.recordOf(TList.of(
+                                                        rp(
+                                                                "func",
+                                                                codeOp(
+                                                                        mb,
+                                                                        "field",
+                                                                        mb.recordOf(TList.of(
+                                                                                rp(
+                                                                                        "base",
+                                                                                        codeOp(
+                                                                                                mb,
+                                                                                                "scope_use",
+                                                                                                mb.str("console"))),
+                                                                                rp(
+                                                                                        "field",
+                                                                                        codeOp(
+                                                                                                mb,
+                                                                                                "lit_str",
+                                                                                                mb.str("log"))))))),
+                                                        rp(
+                                                                "arg",
+                                                                codeOp(
+                                                                        mb,
+                                                                        "lit_str",
+                                                                        mb.str("Hello world (node)")))))))))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
         }
         var ok = resOk.value();
         assertEquals(1, ok.logs().size());
-        assertEquals(
-                """
+        assertEquals("""
         let e0;
         {
         let e1;
@@ -465,8 +446,7 @@ public final class T0170NodejsTest {
         }
         e0 = (e1)(e4);
         }
-        e0""",
-                ok.logs().get(0).message());
+        e0""", ok.logs().get(0).message());
     }
 
     private static SourceExpr optionAspectNone(TestMb mb) {
@@ -500,32 +480,20 @@ public final class T0170NodejsTest {
                         rp("desc", mb.str(desc)),
                         rp("aspect", dispatch),
                         rp("can_cast_from", mb.bool(false)),
-                        rp("cast_from", eresultOk(mb, mb.typesCve(), mb.field(mb.scopeUse("arg"), mb.str("cv")))),
+                        rp("cast_from", eresultOk(mb, mb.typesCodeValue(), mb.field(mb.scopeUse("arg"), mb.str("cv")))),
                         rp("can_cast_to", mb.bool(false)),
                         rp("cast_to", mb.panic(mb.str(desc + ".cast_to not implemented"))),
+                        rp("merge", mb.typeMergeDefault()),
+                        rp("underlying", mb.scopeUse("outer")),
+                        rp("value_of_underlying", mb.field(mb.scopeUse("arg"), mb.str("underlying"))),
                         rp("is_equal", mb.bool(false)))));
     }
 
     private static SourceExpr nvalueToCode(TestMb mb, SourceExpr cveExpr) {
-        return codeToNodejs(mb, mb.field(cveExpr, mb.str("code")));
-    }
-
-    private static SourceExpr codeToNodejs(TestMb mb, SourceExpr codeExpr) {
-        return mb.matchOf(
-                codeExpr,
-                mb.str("__c"),
-                TList.of(
-                        new TestMb.Branch(
-                                mb.str("target"),
-                                mb.matchEr(
-                                        mb.call(
-                                                mb.field(mb.scopeUse("__c"), mb.str("cast")),
-                                                mb.lower(mb.field(mb.scopeUse("code"), mb.str("type")))),
-                                        "__r",
-                                        mb.scopeUse("__r"),
-                                        errs -> mb.panic(mb.str("nodejs: code is not nodejs code")))),
-                        new TestMb.Branch(mb.str("none"), mb.panic(mb.str("nodejs: expected code, got none")))),
-                Opt.none());
+        var value = mb.field(mb.call(mb.field(cveExpr, mb.str("value")), mb.tupleOf()), mb.str("value"));
+        var nvalue = mb.call(
+                mb.mustReinterpret(), mb.tupleOf(value, mb.lower(mb.field(mb.scopeUse("nvalue"), mb.str("type")))));
+        return mb.call(mb.field(nvalue, mb.str("expr")), mb.tupleOf());
     }
 
     private static SourceExpr eresultOk(TestMb mb, SourceExpr resultType, SourceExpr value) {
@@ -560,20 +528,16 @@ public final class T0170NodejsTest {
                                                         mb.str("other code"))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("other"), mb.str("impl")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                new TestMb.RecordPair(
-                                                                        "inner",
-                                                                        mb.recordOf(
-                                                                                TList.of(rp("tag", mb.typesString())))),
-                                                                new TestMb.RecordPair(
-                                                                        "description", mb.optNoneString())))),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "inner",
+                                                                mb.recordOf(TList.of(rp("tag", mb.typesString())))),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("other"), mb.str("impl_interface")),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                rp("iface_ref", mb.builtin("eval", "code_dyn")),
-                                                                rp("record", ifaceMethods(mb, TList.of()))))),
+                                                mb.recordOf(TList.of(
+                                                        rp("iface_ref", mb.builtin("eval", "code_dyn")),
+                                                        rp("record", ifaceMethods(mb, TList.of()))))),
                                         mb.call(mb.field(mb.scopeUse("d2"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.field(mb.scopeUse("other"), mb.str("type")))))),
                         mb.call(
@@ -588,7 +552,7 @@ public final class T0170NodejsTest {
                                                                 mb.call(
                                                                         mb.field(mb.scopeUse("c"), mb.str("cast")),
                                                                         mb.scopeUse("other_t")),
-                                                                "r",
+                                                                "_",
                                                                 dynStr.apply("ok"),
                                                                 errs -> dynStr.apply("errs"))),
                                                 new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
@@ -597,8 +561,8 @@ public final class T0170NodejsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -606,6 +570,66 @@ public final class T0170NodejsTest {
         var ok = resOk.value();
         assertEquals(1, ok.logs().size());
         assertEquals("errs", ok.logs().get(0).message(), "casting nodejs code to another code type is an error value");
+    }
+
+    @Test
+    public void test00006NodejsCodeCastToInterfaceIsCapturedError() {
+        var mb = new TestMb();
+        var modules = new TMap<String, SourceModule>();
+        var dynStr = (java.util.function.Function<String, SourceExpr>) v -> mb.as(mb.str(v), mb.typesString());
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(
+                        mb.bind("code", mb.lower(buildNodejsCode(mb))),
+                        mb.bind(
+                                "other_t",
+                                mb.lower(mb.seqOf(
+                                        mb.bind("d2", mb.call(mb.define(), mb.tupleOf())),
+                                        mb.bind(
+                                                "other",
+                                                mb.call(
+                                                        mb.field(mb.scopeUse("d2"), mb.str("interface")),
+                                                        mb.tupleOf())),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("other"), mb.str("impl")),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair("is_aspect", mb.bool(false)),
+                                                        new TestMb.RecordPair("description", mb.optNoneString())))),
+                                        mb.call(mb.field(mb.scopeUse("d2"), mb.str("finish")), mb.tupleOf()),
+                                        mb.return_(mb.field(mb.scopeUse("other"), mb.str("type")))))),
+                        mb.call(
+                                mb.log(),
+                                mb.matchOf(
+                                        mb.as(codeOp(mb, "lit_str", mb.str("x")), mb.typesCode()),
+                                        mb.str("c"),
+                                        TList.of(
+                                                new TestMb.Branch(
+                                                        mb.str("target"),
+                                                        mb.matchEr(
+                                                                mb.call(
+                                                                        mb.field(mb.scopeUse("c"), mb.str("cast")),
+                                                                        mb.scopeUse("other_t")),
+                                                                "_",
+                                                                dynStr.apply("ok"),
+                                                                errs -> dynStr.apply("errs"))),
+                                                new TestMb.Branch(mb.str("none"), dynStr.apply("none"))),
+                                        Opt.none())))));
+        var gx = Helpers.newGx(modules);
+        var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
+        Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
+        switch (res) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + res);
+                return;
+            }
+        }
+        var ok = resOk.value();
+        assertEquals(1, ok.logs().size());
+        assertEquals(
+                "errs",
+                ok.logs().get(0).message(),
+                "casting nodejs code to an interface it does not implement is an error value");
     }
 
     @Test
@@ -626,7 +650,9 @@ public final class T0170NodejsTest {
                 "nvalue_expr",
                 mb.call(
                         mb.field(mb.scopeUse("nvalue_base"), mb.str("variant")),
-                        mb.recordOf(TList.of(rp("tag", mb.str("expr")), rp("type_ref", mb.tupleOf()))))));
+                        mb.recordOf(TList.of(
+                                rp("tag", mb.str("expr")),
+                                rp("type_ref", mb.field(mb.scopeUse("code"), mb.str("type"))))))));
         exprs.add(mb.bind("nvalue_base_t", mb.field(mb.scopeUse("nvalue_base"), mb.str("type"))));
         exprs.add(mb.bind("nvalue", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs value"))));
         exprs.add(mb.call(
@@ -637,6 +663,27 @@ public final class T0170NodejsTest {
                                 mb.recordOf(
                                         TList.of(rp("base", mb.scopeUse("nvalue_base_t")), rp("type", mb.evalType())))),
                         new TestMb.RecordPair("description", mb.optNoneString())))));
+        exprs.add(mb.bind("nvalue_expr_fn", mb.call(mb.field(mb.scopeUse("nvalue"), mb.str("func")), mb.str("expr"))));
+        exprs.add(mb.call(
+                mb.field(mb.scopeUse("nvalue_expr_fn"), mb.str("impl")),
+                mb.recordOf(TList.of(
+                        rp("arg", mb.tupleOf()),
+                        rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type")))),
+                        rp(
+                                "impl_body",
+                                mb.stage(mb.matchOf(
+                                        mb.field(mb.scopeUse("inner"), mb.str("base")),
+                                        mb.str("__b"),
+                                        TList.of(
+                                                new TestMb.Branch(
+                                                        mb.str("binding"),
+                                                        mb.call(
+                                                                mb.lower(mb.field(
+                                                                        mb.scopeUse("code"), mb.str("scope_use"))),
+                                                                mb.scopeUse("__b"))),
+                                                new TestMb.Branch(mb.str("expr"), mb.scopeUse("__b"))),
+                                        Opt.none()))),
+                        rp("exception_type", mb.optNoneType())))));
 
         exprs.add(implInterface(
                 mb,
@@ -644,7 +691,8 @@ public final class T0170NodejsTest {
                 mb.evalValue(),
                 TList.of(
                         rp("type", mb.field(mb.scopeUse("inner"), mb.str("type"))),
-                        rp("artifact_exporter", mb.artifactExporterImpl("nvalue")))));
+                        rp("artifact_exporter", mb.artifactExporterImpl("nvalue")),
+                        rp("underlying", mb.scopeUse("outer")))));
         exprs.add(mb.bind(
                 "aspect_consume_nodejs", mb.call(mb.field(mb.scopeUse("d"), mb.str("interface")), mb.tupleOf())));
         exprs.add(mb.call(
@@ -656,8 +704,9 @@ public final class T0170NodejsTest {
                 mb.field(mb.scopeUse("aspect_consume_nodejs"), mb.str("func")),
                 mb.recordOf(TList.of(
                         rp("name", mb.str("to_code")),
-                        rp("arg", mb.typesCve()),
-                        rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type"))))))));
+                        rp("arg", mb.typesCodeValue()),
+                        rp("ret", mb.optSomeType(mb.field(mb.scopeUse("code"), mb.str("type")))),
+                        rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("ntype_str", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs string"))));
         exprs.add(mb.call(
                 mb.field(mb.scopeUse("ntype_str"), mb.str("impl")),
@@ -721,108 +770,85 @@ public final class T0170NodejsTest {
                                                                                 mb.field(
                                                                                         mb.evalValue(), mb.str("type")),
                                                                                 mb.tupleOf()),
-                                                                        mb.lower(
-                                                                                mb.field(
-                                                                                        mb.scopeUse(
-                                                                                                "aspect_consume_nodejs"),
-                                                                                        mb.str("type"))),
+                                                                        mb.lower(mb.field(
+                                                                                mb.scopeUse("aspect_consume_nodejs"),
+                                                                                mb.str("type"))),
                                                                         mb.field(mb.scopeUse("arg"), mb.str("xx"))))),
                                                 mb.bind(
                                                         "arg_code",
                                                         mb.ifOf(
-                                                                TList.of(
-                                                                        new TestMb.Branch(
+                                                                TList.of(new TestMb.Branch(
+                                                                        mb.field(
+                                                                                mb.scopeUse("acn_opt"),
+                                                                                mb.str("is_some")),
+                                                                        mb.call(
                                                                                 mb.field(
-                                                                                        mb.scopeUse("acn_opt"),
-                                                                                        mb.str("is_some")),
-                                                                                mb.call(
+                                                                                        mb.lower(mb.field(
+                                                                                                mb.scopeUse(
+                                                                                                        "aspect_consume_nodejs"),
+                                                                                                mb.str("type"))),
+                                                                                        mb.str("to_code")),
+                                                                                mb.tupleOf(
                                                                                         mb.field(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
+                                                                                                mb.scopeUse("acn_opt"),
+                                                                                                mb.str("value")),
+                                                                                        mb.field(
+                                                                                                mb.scopeUse("arg"),
+                                                                                                mb.str("argument")))))),
+                                                                Opt.some(mb.call(
+                                                                        mb.lower(mb.field(
+                                                                                mb.scopeUse("code"),
+                                                                                mb.str("lit_str"))),
+                                                                        mb.pipe(
+                                                                                mb.field(
+                                                                                        mb.call(
+                                                                                                mb.evalAspectLookup(),
+                                                                                                mb.tupleOf(
+                                                                                                        mb.pipe(
                                                                                                                 mb
                                                                                                                         .scopeUse(
-                                                                                                                                "aspect_consume_nodejs"),
-                                                                                                                mb.str(
-                                                                                                                        "type"))),
-                                                                                                mb.str("to_code")),
-                                                                                        mb.tupleOf(
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "acn_opt"),
-                                                                                                        mb.str(
-                                                                                                                "value")),
-                                                                                                mb.field(
-                                                                                                        mb.scopeUse(
-                                                                                                                "arg"),
-                                                                                                        mb.str(
-                                                                                                                "argument")))))),
-                                                                Opt.some(
-                                                                        mb.call(
-                                                                                mb.lower(
-                                                                                        mb.field(
-                                                                                                mb.scopeUse("code"),
-                                                                                                mb.str("lit_str"))),
-                                                                                mb.pipe(
-                                                                                        mb.field(
-                                                                                                mb.call(
-                                                                                                        mb
-                                                                                                                .evalAspectLookup(),
-                                                                                                        mb.tupleOf(
-                                                                                                                mb.pipe(
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "arg_value"),
-                                                                                                                        mb
-                                                                                                                                .field(
-                                                                                                                                        mb
-                                                                                                                                                .evalValue(),
-                                                                                                                                        mb
-                                                                                                                                                .str(
-                                                                                                                                                        "type")),
-                                                                                                                        mb
-                                                                                                                                .tupleOf()),
-                                                                                                                mb
-                                                                                                                        .builtin(
-                                                                                                                                "eval",
-                                                                                                                                "aspect_string_const"),
+                                                                                                                                "arg_value"),
                                                                                                                 mb
                                                                                                                         .field(
                                                                                                                                 mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "arg"),
+                                                                                                                                        .evalValue(),
                                                                                                                                 mb
                                                                                                                                         .str(
-                                                                                                                                                "xx")))),
-                                                                                                mb.str("value")),
-                                                                                        mb.field(
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "aspect_string_const"),
-                                                                                                mb.str("get")),
-                                                                                        mb.scopeUse("arg_value")))))),
+                                                                                                                                                "type")),
+                                                                                                                mb
+                                                                                                                        .tupleOf()),
+                                                                                                        mb.builtin(
+                                                                                                                "eval",
+                                                                                                                "aspect_string_const"),
+                                                                                                        mb.field(
+                                                                                                                mb
+                                                                                                                        .scopeUse(
+                                                                                                                                "arg"),
+                                                                                                                mb.str(
+                                                                                                                        "xx")))),
+                                                                                        mb.str("value")),
+                                                                                mb.field(
+                                                                                        mb.builtin(
+                                                                                                "eval",
+                                                                                                "aspect_string_const"),
+                                                                                        mb.str("get")),
+                                                                                mb.scopeUse("arg_value")))))),
                                                 mb.bind(
                                                         "call_code",
                                                         mb.call(
                                                                 mb.lower(mb.field(mb.scopeUse("code"), mb.str("call"))),
-                                                                mb.recordOf(
-                                                                        TList.of(
-                                                                                rp("func", mb.scopeUse("func_code")),
-                                                                                rp("arg", mb.scopeUse("arg_code")))))),
+                                                                mb.recordOf(TList.of(
+                                                                        rp("func", mb.scopeUse("func_code")),
+                                                                        rp("arg", mb.scopeUse("arg_code")))))),
                                                 mb.return_(
                                                         eresultOk(
                                                                 mb,
-                                                                mb.typesCve(),
+                                                                mb.typesCodeValue(),
                                                                 mb.call(
-                                                                        mb.evalCodevalue(),
+                                                                        mb.evalCodeValue(),
                                                                         mb.recordOf(
                                                                                 TList.of(
-                                                                                        rp(
-                                                                                                "code",
-                                                                                                mb.as(
-                                                                                                        mb.scopeUse(
-                                                                                                                "call_code"),
-                                                                                                        mb
-                                                                                                                .typesCode())),
+                                                                                        rp("code", codeNone(mb)),
                                                                                         rp(
                                                                                                 "value",
                                                                                                 mb.call(
@@ -848,7 +874,8 @@ public final class T0170NodejsTest {
                                                                                                                                                                                 .scopeUse(
                                                                                                                                                                                         "nvalue_expr")),
                                                                                                                                                         mb
-                                                                                                                                                                .tupleOf())),
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "call_code"))),
                                                                                                                                 rp(
                                                                                                                                         "type",
                                                                                                                                         mb
@@ -895,36 +922,24 @@ public final class T0170NodejsTest {
                                                         mb.call(
                                                                 mb.lower(
                                                                         mb.field(mb.scopeUse("code"), mb.str("field"))),
-                                                                mb.recordOf(
-                                                                        TList.of(
-                                                                                rp("base", mb.scopeUse("base_code")),
-                                                                                rp(
-                                                                                        "field",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "code"),
-                                                                                                                mb.str(
-                                                                                                                        "lit_str"))),
-                                                                                                mb.scopeUse(
-                                                                                                        "key_str"))))))),
+                                                                mb.recordOf(TList.of(
+                                                                        rp("base", mb.scopeUse("base_code")),
+                                                                        rp(
+                                                                                "field",
+                                                                                mb.call(
+                                                                                        mb.lower(mb.field(
+                                                                                                mb.scopeUse("code"),
+                                                                                                mb.str("lit_str"))),
+                                                                                        mb.scopeUse("key_str"))))))),
                                                 mb.return_(
                                                         eresultOk(
                                                                 mb,
-                                                                mb.typesCve(),
+                                                                mb.typesCodeValue(),
                                                                 mb.call(
-                                                                        mb.evalCodevalue(),
+                                                                        mb.evalCodeValue(),
                                                                         mb.recordOf(
                                                                                 TList.of(
-                                                                                        rp(
-                                                                                                "code",
-                                                                                                mb.as(
-                                                                                                        mb.scopeUse(
-                                                                                                                "field_code"),
-                                                                                                        mb
-                                                                                                                .typesCode())),
+                                                                                        rp("code", codeNone(mb)),
                                                                                         rp(
                                                                                                 "value",
                                                                                                 mb.call(
@@ -950,7 +965,8 @@ public final class T0170NodejsTest {
                                                                                                                                                                                 .scopeUse(
                                                                                                                                                                                         "nvalue_expr")),
                                                                                                                                                         mb
-                                                                                                                                                                .tupleOf())),
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "field_code"))),
                                                                                                                                 rp(
                                                                                                                                         "type",
                                                                                                                                         mb
@@ -983,72 +999,29 @@ public final class T0170NodejsTest {
                         rp("drop", mb.panic(mb.str("nbinding.drop not implemented"))),
                         rp(
                                 "use",
-                                mb.eresultCveOk(
-                                        mb.seqOf(
-                                                mb.return_(
+                                mb.eresultCveOk(mb.seqOf(mb.return_(mb.call(
+                                        mb.evalCodeValue(),
+                                        mb.recordOf(TList.of(
+                                                rp("code", codeNone(mb)),
+                                                rp(
+                                                        "value",
                                                         mb.call(
-                                                                mb.evalCodevalue(),
-                                                                mb.recordOf(
-                                                                        TList.of(
-                                                                                rp(
-                                                                                        "code",
-                                                                                        mb.as(
-                                                                                                mb.call(
-                                                                                                        mb.lower(
-                                                                                                                mb
-                                                                                                                        .field(
-                                                                                                                                mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "code"),
-                                                                                                                                mb
-                                                                                                                                        .str(
-                                                                                                                                                "scope_use"))),
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "inner"),
-                                                                                                                mb.str(
-                                                                                                                        "name"))),
-                                                                                                mb.typesCode())),
-                                                                                rp(
-                                                                                        "value",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "nvalue"),
-                                                                                                                mb.str(
-                                                                                                                        "new"))),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "base",
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .lower(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "nvalue_binding")),
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "inner"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "name")))),
-                                                                                                                rp(
-                                                                                                                        "type",
-                                                                                                                        mb
-                                                                                                                                .field(
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "inner"),
-                                                                                                                                        mb
-                                                                                                                                                .str(
-                                                                                                                                                        "type")))))))))))))),
+                                                                mb.lower(
+                                                                        mb.field(mb.scopeUse("nvalue"), mb.str("new"))),
+                                                                mb.recordOf(TList.of(
+                                                                        rp(
+                                                                                "base",
+                                                                                mb.call(
+                                                                                        mb.lower(mb.scopeUse(
+                                                                                                "nvalue_binding")),
+                                                                                        mb.field(
+                                                                                                mb.scopeUse("inner"),
+                                                                                                mb.str("name")))),
+                                                                        rp(
+                                                                                "type",
+                                                                                mb.field(
+                                                                                        mb.scopeUse("inner"),
+                                                                                        mb.str("type")))))))))))))),
                         rp("fork", mb.scopeUse("outer")),
                         rp("merge", mb.panic(mb.str("nbinding.merge not implemented"))))));
         exprs.add(mb.bind("ntarget", mb.call(mb.field(mb.scopeUse("d"), mb.str("object")), mb.str("nodejs target"))));
@@ -1079,28 +1052,33 @@ public final class T0170NodejsTest {
                                 "lower",
                                 eresultOk(
                                         mb,
-                                        mb.typesCve(),
+                                        mb.typesCodeValue(),
                                         mb.call(
-                                                mb.evalCodevalue(),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                rp("code", codeNone(mb)),
-                                                                rp(
-                                                                        "value",
-                                                                        mb.field(
-                                                                                mb.scopeUse("arg"),
-                                                                                mb.str("value")))))))),
+                                                mb.evalCodeValue(),
+                                                mb.recordOf(TList.of(
+                                                        rp("code", codeNone(mb)),
+                                                        rp("value", mb.field(mb.scopeUse("arg"), mb.str("value")))))))),
                         rp(
                                 "record",
                                 mb.call(
-                                        mb.evalCodevalue(),
+                                        mb.evalCodeValue(),
                                         mb.recordOf(TList.of(
                                                 rp("code", mb.field(mb.scopeUse("arg"), mb.str("code"))),
                                                 rp(
                                                         "value",
-                                                        mb.call(
+                                                        mb.erValue(mb.call(
                                                                 mb.builtin("eval", "record_value"),
-                                                                mb.field(mb.scopeUse("arg"), mb.str("fields")))))))),
+                                                                mb.recordOf(TList.of(
+                                                                        rp(
+                                                                                "loc",
+                                                                                mb.field(
+                                                                                        mb.scopeUse("arg"),
+                                                                                        mb.str("loc"))),
+                                                                        rp(
+                                                                                "fields",
+                                                                                mb.field(
+                                                                                        mb.scopeUse("arg"),
+                                                                                        mb.str("fields")))))))))))),
                         rp("source_value", targetPanic(mb, "source_value")),
                         rp(
                                 "exit_value",
@@ -1109,19 +1087,23 @@ public final class T0170NodejsTest {
                                         mb.builtin("types", "exit_value"),
                                         mb.call(
                                                 mb.builtin("eval", "exit_value"),
-                                                mb.recordOf(
-                                                        TList.of(
-                                                                rp("carries", mb.bool(false)),
-                                                                rp(
-                                                                        "cv",
-                                                                        mb.field(
-                                                                                mb.scopeUse("arg"), mb.str("cv")))))))),
+                                                mb.recordOf(TList.of(
+                                                        rp("carries", mb.bool(false)),
+                                                        rp("cv", mb.field(mb.scopeUse("arg"), mb.str("cv")))))))),
                         rp("guarded", targetPanic(mb, "guarded")),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
-                        rp("drop", eresultOk(mb, mb.typesCode(), codeNone(mb))),
+                        rp(
+                                "drop",
+                                eresultOk(
+                                        mb,
+                                        mb.call(mb.typesOption(), mb.typesCode()),
+                                        mb.call(
+                                                mb.field(mb.call(mb.typesOption(), mb.typesCode()), mb.str("none")),
+                                                mb.tupleOf()))),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),
+                        rp("condition", targetPanic(mb, "condition")),
                         rp("if", targetPanic(mb, "if")),
                         rp("loop", targetPanic(mb, "loop")),
                         rp("try_catch_finally", targetPanic(mb, "try_catch_finally")),
@@ -1146,7 +1128,8 @@ public final class T0170NodejsTest {
                                         mb.field(mb.scopeUse("inner"), mb.str("root")),
                                         mb.call(
                                                 mb.field(mb.lower(mb.scopeUse("root_t")), mb.str("some")),
-                                                mb.scopeUse("arg")))))))));
+                                                mb.scopeUse("arg"))))),
+                        rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("napp_build", mb.call(mb.field(mb.scopeUse("napp"), mb.str("func")), mb.str("build"))));
         exprs.add(mb.call(
                 mb.field(mb.scopeUse("napp_build"), mb.str("impl")),
@@ -1157,240 +1140,167 @@ public final class T0170NodejsTest {
                                 "impl_body",
                                 mb.stage(mb.seqOf(
                                         mb.bind("ro", mb.field(mb.scopeUse("inner"), mb.str("root"))),
-                                        mb.return_(
-                                                mb.ifOf(
-                                                        TList.of(
-                                                                new TestMb.Branch(
-                                                                        mb.field(mb.scopeUse("ro"), mb.str("is_some")),
-                                                                        mb.seqOf(
-                                                                                mb.bind(
-                                                                                        "root_expr",
+                                        mb.return_(mb.ifOf(
+                                                TList.of(new TestMb.Branch(
+                                                        mb.field(mb.scopeUse("ro"), mb.str("is_some")),
+                                                        mb.seqOf(
+                                                                mb.bind(
+                                                                        "root_expr",
+                                                                        mb.field(mb.scopeUse("ro"), mb.str("value"))),
+                                                                mb.bind(
+                                                                        "ntype_str_inst",
+                                                                        mb.call(
+                                                                                mb.lower(mb.field(
+                                                                                        mb.scopeUse("ntype_str"),
+                                                                                        mb.str("new"))),
+                                                                                mb.tupleOf())),
+                                                                mb.bind(
+                                                                        "ntype_log",
+                                                                        mb.call(
+                                                                                mb.lower(mb.field(
+                                                                                        mb.scopeUse("ntype_func"),
+                                                                                        mb.str("new"))),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
+                                                                                                rp(
+                                                                                                        "arg",
+                                                                                                        mb.scopeUse(
+                                                                                                                "ntype_str_inst")),
+                                                                                                rp(
+                                                                                                        "ret",
+                                                                                                        mb.scopeUse(
+                                                                                                                "ntype_str_inst")))))),
+                                                                mb.bind(
+                                                                        "ntype_console",
+                                                                        mb.call(
+                                                                                mb.lower(mb.field(
+                                                                                        mb.scopeUse("ntype_object"),
+                                                                                        mb.str("new"))),
+                                                                                mb.call(
                                                                                         mb.field(
-                                                                                                mb.scopeUse("ro"),
-                                                                                                mb.str("value"))),
-                                                                                mb.bind(
-                                                                                        "ntype_str_inst",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "ntype_str"),
-                                                                                                                mb.str(
-                                                                                                                        "new"))),
-                                                                                                mb.tupleOf())),
-                                                                                mb.bind(
-                                                                                        "ntype_log",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "ntype_func"),
-                                                                                                                mb.str(
-                                                                                                                        "new"))),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "arg",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "ntype_str_inst")),
-                                                                                                                rp(
-                                                                                                                        "ret",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "ntype_str_inst")))))),
-                                                                                mb.bind(
-                                                                                        "ntype_console",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "ntype_object"),
-                                                                                                                mb.str(
-                                                                                                                        "new"))),
                                                                                                 mb.call(
-                                                                                                        mb.field(
-                                                                                                                mb.call(
-                                                                                                                        mb
-                                                                                                                                .typesMap(),
-                                                                                                                        mb
-                                                                                                                                .tupleOf(
-                                                                                                                                        mb
-                                                                                                                                                .typesString(),
-                                                                                                                                        mb
-                                                                                                                                                .evalType())),
-                                                                                                                mb.str(
-                                                                                                                        "new")),
-                                                                                                        mb.recordOf(
-                                                                                                                TList
-                                                                                                                        .of(
-                                                                                                                                rp(
-                                                                                                                                        "log",
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "ntype_log"))))))),
-                                                                                mb.bind(
-                                                                                        "console_entry",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
+                                                                                                        mb.typesMap(),
+                                                                                                        mb.tupleOf(
+                                                                                                                mb
+                                                                                                                        .typesString(),
+                                                                                                                mb
+                                                                                                                        .evalType())),
+                                                                                                mb.str("new")),
+                                                                                        mb.recordOf(
+                                                                                                TList.of(
+                                                                                                        rp(
+                                                                                                                "log",
                                                                                                                 mb
                                                                                                                         .scopeUse(
-                                                                                                                                "nbinding"),
-                                                                                                                mb.str(
-                                                                                                                        "new"))),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "name",
-                                                                                                                        mb
-                                                                                                                                .str(
-                                                                                                                                        "console")),
-                                                                                                                rp(
-                                                                                                                        "type",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "ntype_console")))))),
-                                                                                mb.bind(
-                                                                                        "tgt",
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
+                                                                                                                                "ntype_log"))))))),
+                                                                mb.bind(
+                                                                        "console_entry",
+                                                                        mb.call(
+                                                                                mb.lower(mb.field(
+                                                                                        mb.scopeUse("nbinding"),
+                                                                                        mb.str("new"))),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
+                                                                                                rp(
+                                                                                                        "name",
+                                                                                                        mb.str(
+                                                                                                                "console")),
+                                                                                                rp(
+                                                                                                        "type",
+                                                                                                        mb.scopeUse(
+                                                                                                                "ntype_console")))))),
+                                                                mb.bind(
+                                                                        "tgt",
+                                                                        mb.call(
+                                                                                mb.lower(mb.field(
+                                                                                        mb.scopeUse("ntarget"),
+                                                                                        mb.str("new"))),
+                                                                                mb.recordOf(TList.of(rp(
+                                                                                        "count",
+                                                                                        mb.as(
+                                                                                                mb.num(0.),
+                                                                                                mb.typesInt())))))),
+                                                                mb.bind(
+                                                                        "vx2",
+                                                                        mb.call(
+                                                                                mb.builtin("eval", "eval_context"),
+                                                                                mb.tupleOf())),
+                                                                mb.bind(
+                                                                        "sc",
+                                                                        mb.call(
+                                                                                mb.builtin("eval", "scope"),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
+                                                                                                rp(
+                                                                                                        "vx",
+                                                                                                        mb.scopeUse(
+                                                                                                                "vx2")),
+                                                                                                rp(
+                                                                                                        "entries",
+                                                                                                        mb.call(
                                                                                                                 mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "ntarget"),
-                                                                                                                mb.str(
-                                                                                                                        "new"))),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "count",
-                                                                                                                        mb
-                                                                                                                                .as(
-                                                                                                                                        mb
-                                                                                                                                                .num(
-                                                                                                                                                        0.),
-                                                                                                                                        mb
-                                                                                                                                                .typesInt())))))),
-                                                                                mb.bind(
-                                                                                        "vx2",
-                                                                                        mb.call(
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "eval_context"),
-                                                                                                mb.tupleOf())),
-                                                                                mb.bind(
-                                                                                        "sc",
-                                                                                        mb.call(
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "scope"),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "vx",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "vx2")),
-                                                                                                                rp(
-                                                                                                                        "entries",
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesMap(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .tupleOf(
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .typesConstkey(),
-                                                                                                                                                                                        mb
-                                                                                                                                                                                                .evalBinding())),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "new")),
-                                                                                                                                        mb
-                                                                                                                                                .recordOf(
-                                                                                                                                                        TList
-                                                                                                                                                                .of(
-                                                                                                                                                                        rp(
-                                                                                                                                                                                "console",
-                                                                                                                                                                                mb
-                                                                                                                                                                                        .scopeUse(
-                                                                                                                                                                                                "console_entry")))))))))),
-                                                                                mb.bind(
-                                                                                        "ctx",
-                                                                                        mb.call(
-                                                                                                mb.builtin(
-                                                                                                        "eval",
-                                                                                                        "expr_context"),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "scope",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "sc")),
-                                                                                                                rp(
-                                                                                                                        "target",
-                                                                                                                        mb
-                                                                                                                                .as(
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "tgt"),
-                                                                                                                                        mb
-                                                                                                                                                .evalTarget())),
-                                                                                                                rp(
-                                                                                                                        "vx",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "vx2")),
-                                                                                                                rp(
-                                                                                                                        "exception_type",
-                                                                                                                        mb
-                                                                                                                                .optNoneType()))))),
-                                                                                mb.bind(
-                                                                                        "res",
-                                                                                        mb.call(
-                                                                                                mb
-                                                                                                        .evalConstEvalFunction(),
-                                                                                                mb.recordOf(
-                                                                                                        TList.of(
-                                                                                                                rp(
-                                                                                                                        "xx",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "ctx")),
-                                                                                                                rp(
-                                                                                                                        "staged",
-                                                                                                                        mb
-                                                                                                                                .scopeUse(
-                                                                                                                                        "root_expr")))))),
-                                                                                mb.return_(
-                                                                                        mb.call(
-                                                                                                mb.lower(
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .scopeUse(
-                                                                                                                                "code"),
-                                                                                                                mb.str(
-                                                                                                                        "render"))),
-                                                                                                codeToNodejs(
-                                                                                                        mb,
-                                                                                                        mb.field(
-                                                                                                                mb
-                                                                                                                        .erValue(
+                                                                                                                        .field(
                                                                                                                                 mb
-                                                                                                                                        .scopeUse(
-                                                                                                                                                "res")),
-                                                                                                                mb.str(
-                                                                                                                        "code")))))))),
-                                                        Opt.some(mb.str("")))))))))));
+                                                                                                                                        .call(
+                                                                                                                                                mb
+                                                                                                                                                        .typesMap(),
+                                                                                                                                                mb
+                                                                                                                                                        .tupleOf(
+                                                                                                                                                                mb
+                                                                                                                                                                        .typesConstkey(),
+                                                                                                                                                                mb
+                                                                                                                                                                        .evalBinding())),
+                                                                                                                                mb
+                                                                                                                                        .str(
+                                                                                                                                                "new")),
+                                                                                                                mb
+                                                                                                                        .recordOf(
+                                                                                                                                TList
+                                                                                                                                        .of(
+                                                                                                                                                rp(
+                                                                                                                                                        "console",
+                                                                                                                                                        mb
+                                                                                                                                                                .scopeUse(
+                                                                                                                                                                        "console_entry")))))))))),
+                                                                mb.bind(
+                                                                        "ctx",
+                                                                        mb.call(
+                                                                                mb.builtin("eval", "expr_context"),
+                                                                                mb.recordOf(TList.of(
+                                                                                        rp("scope", mb.scopeUse("sc")),
+                                                                                        rp(
+                                                                                                "target",
+                                                                                                mb.as(
+                                                                                                        mb.scopeUse(
+                                                                                                                "tgt"),
+                                                                                                        mb
+                                                                                                                .evalTarget())),
+                                                                                        rp("vx", mb.scopeUse("vx2")),
+                                                                                        rp(
+                                                                                                "exception_type",
+                                                                                                mb.optNoneType()))))),
+                                                                mb.bind(
+                                                                        "res",
+                                                                        mb.call(
+                                                                                mb.evalConstEvalFunction(),
+                                                                                mb.recordOf(
+                                                                                        TList.of(
+                                                                                                rp(
+                                                                                                        "xx",
+                                                                                                        mb.scopeUse(
+                                                                                                                "ctx")),
+                                                                                                rp(
+                                                                                                        "staged",
+                                                                                                        mb.scopeUse(
+                                                                                                                "root_expr")))))),
+                                                                mb.return_(mb.call(
+                                                                        mb.lower(mb.field(
+                                                                                mb.scopeUse("code"), mb.str("render"))),
+                                                                        nvalueToCode(
+                                                                                mb,
+                                                                                mb.erValue(mb.scopeUse("res")))))))),
+                                                Opt.some(mb.str(""))))))),
+                        rp("exception_type", mb.optNoneType())))));
         exprs.add(mb.bind("nodejs", mb.call(mb.field(mb.scopeUse("d"), mb.str("func")), mb.str("nodejs"))));
         exprs.add(mb.call(
                 mb.field(mb.scopeUse("nodejs"), mb.str("impl")),
@@ -1401,15 +1311,11 @@ public final class T0170NodejsTest {
                                 "impl_body",
                                 mb.stage(mb.call(
                                         mb.lower(mb.field(mb.scopeUse("napp"), mb.str("new"))),
-                                        mb.recordOf(
-                                                TList.of(
-                                                        rp(
-                                                                "root",
-                                                                mb.call(
-                                                                        mb.field(
-                                                                                mb.lower(mb.scopeUse("root_t")),
-                                                                                mb.str("none")),
-                                                                        mb.tupleOf()))))))),
+                                        mb.recordOf(TList.of(rp(
+                                                "root",
+                                                mb.call(
+                                                        mb.field(mb.lower(mb.scopeUse("root_t")), mb.str("none")),
+                                                        mb.tupleOf()))))))),
                         new TestMb.RecordPair("exception_type", mb.optNoneType()),
                         new TestMb.RecordPair("description", mb.optNoneString())))));
         exprs.add(mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()));
@@ -1431,16 +1337,15 @@ public final class T0170NodejsTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
         }
         var ok = resOk.value();
         assertEquals(1, ok.logs().size());
-        assertEquals(
-                """
+        assertEquals("""
         let e0;
         {
         let e1;
@@ -1461,7 +1366,6 @@ public final class T0170NodejsTest {
         }
         e0 = (e1)(e4);
         }
-        e0""",
-                ok.logs().get(0).message());
+        e0""", ok.logs().get(0).message());
     }
 }

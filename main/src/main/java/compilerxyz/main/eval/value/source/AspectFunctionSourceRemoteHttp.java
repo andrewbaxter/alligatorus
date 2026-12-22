@@ -8,13 +8,10 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectFunction;
-import compilerxyz.main.gen.GenTrivialIdentityAspects;
-import compilerxyz.main.syntax.HashValue;
+import compilerxyz.main.gen.GenAspectHashConst;
 import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
-import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 
 public record AspectFunctionSourceRemoteHttp(TypeSourceRemoteHttp type) implements AspectFunction {
@@ -34,16 +31,10 @@ public record AspectFunctionSourceRemoteHttp(TypeSourceRemoteHttp type) implemen
         var urlRes = SourceSpecs.constString(xx, loc, parts.get(0).value().optUnwrap(), "source.remote.http url");
         var urlOpt = erb.mustEr(urlRes);
         var hashValue = parts.get(1).value().optUnwrap();
-        if (hashValue
-                .valueType()
-                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_HASH_IDENTITY)
-                .optIsNone()) {
-            erb.errPush("source.remote.http hash: expected a hash value");
-        }
+        var hashConst = GenAspectHashConst.getMaybe(xx, hashValue.valueType());
+        if (hashConst.optIsNone()) erb.errPush("source.remote.http hash: expected a hash value");
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
-        var hv = MustCast.mustCast(
-                HashValue.class,
-                MustCast.mustCast(ValueObjectConst.class, hashValue).data());
+        var hv = hashConst.optUnwrap().aspectHashConstGet(hashValue);
         var remote = new RemoteOrigin.Http(urlOpt.optUnwrap(), hv);
         var concatOpt = erb.mustEr(Eval.codeConcat(xx, loc, self.code(), argument.code()));
         if (concatOpt.optIsNone()) return erb.failed();

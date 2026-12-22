@@ -30,20 +30,18 @@ final class EResultVariants {
         var registerType = TypeForms.registerForm(xx, elementType);
         AspectDynamic elemDyn;
         switch (GenAspectDynamic.get(xx, loc, registerType)) {
-            case EResult.Ok<AspectDynamic> ok -> elemDyn = ok.value();
-            case EResult.Failed<AspectDynamic> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<AspectDynamic> result -> elemDyn = result.value();
+            case EResult.Failed<AspectDynamic> result -> {
+                return result.failedReerr();
             }
         }
         var elemDesc = elemDyn.aspectDynamicJvmClass(xx);
-        if (elemDesc.value().startsWith("L") && !elemDesc.value().equals("Ljava/lang/Object;")) {
-            value = b.checkcast(elemDesc, value);
-        }
-        return EResult.ok(DynUtil.regToValue(b.code(), value, registerType));
+        value = b.checkcastNarrow(elemDesc, value);
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), value, registerType));
     }
 
-    static CodeValue errorList(JavaBytecodeBuilder b, JavaBytecodeReg errors) {
+    static CodeValue errorList(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg errors) {
         var casted = b.checkcast(desc(TList.class), errors);
-        return DynUtil.regToValue(b.code(), casted, TypeListDynamic.ofObject(GenExprErr.dynamicType()));
+        return DynUtil.regToValue(xx, b.code(), casted, TypeListDynamic.ofObject(GenExprErr.dynamicType()));
     }
 }

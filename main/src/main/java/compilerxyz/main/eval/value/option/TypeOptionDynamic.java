@@ -18,6 +18,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -38,11 +39,13 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenOptions;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactOptionTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -87,6 +90,16 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "option(" + elementType.typeDesc() + ")";
     }
@@ -104,6 +117,9 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldOptionDynamic<>(this));
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicSlot(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicOptionDynamic<>(this));
@@ -129,8 +145,8 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftOptionDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftOptionDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
@@ -173,9 +189,9 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, option.optionDynamicElementType())) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactOptionType(elementArt);
@@ -209,14 +225,13 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeOptionDynamic::finalizer element type: " + f.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeOptionDynamic::finalizer element type: " + result.failedErrors());
+                            };
                             var out = GenOptions.optionDynamic(xx2, elementT);
                             out.optionDynamicArtifactIdCell().set(idValue);
                             return out;
@@ -235,5 +250,10 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
                 getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

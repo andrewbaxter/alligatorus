@@ -40,9 +40,9 @@ public record AspectFunctionSourceObjectNewDynamic(TypeSourceObjectNewDynamic ty
         var underlyingRes = DynUtil.materialize(xx, loc, converted);
         CodeDynamicReg underlying;
         switch (underlyingRes) {
-            case EResult.Ok<CodeDynamicReg> ok -> underlying = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> underlying = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         Type resultType = type.type();
@@ -52,7 +52,7 @@ public record AspectFunctionSourceObjectNewDynamic(TypeSourceObjectNewDynamic ty
         var b = new JavaBytecodeBuilder(loc);
         b.defSet(set);
         var out = b.newInstance(klass, ctorDesc, b.reg(underlying));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, resultType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }
 
     @Override

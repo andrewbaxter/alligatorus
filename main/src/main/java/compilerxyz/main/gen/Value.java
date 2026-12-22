@@ -13,4 +13,6 @@ public interface Value {
     Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx);
 
     Type valueType();
+
+    Value valueUnderlying();
 }

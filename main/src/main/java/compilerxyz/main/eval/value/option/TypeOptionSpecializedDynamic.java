@@ -12,6 +12,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -32,10 +33,12 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenOptionStoreKind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -96,6 +99,16 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "option(" + elementType.typeDesc() + ")";
     }
@@ -117,6 +130,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldOptionSpecializedDynamic<>(this));
         }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicSlot(this));
+        }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicOptionSpecializedDynamic<>(this));
         }
@@ -137,8 +153,8 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftOptionSpecializedDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftOptionSpecializedDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
@@ -176,9 +192,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         }
         CodeDynamicReg sourceDyn;
         switch (DynUtil.valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> sourceDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> sourceDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -187,7 +203,7 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
                 "fromOpt",
                 JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JavaDataDescriptor.fromClass(Opt.class))),
                 b.reg(sourceDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, this));
     }
 
     @Override
@@ -203,9 +219,9 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
         }
         CodeDynamicReg sourceDyn;
         switch (DynUtil.valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> sourceDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> sourceDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -214,11 +230,16 @@ public final class TypeOptionSpecializedDynamic<T extends Type> implements Aspec
                 "toOpt",
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(Opt.class), TList.of()),
                 b.reg(sourceDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, twin.optUnwrap()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, twin.optUnwrap()));
     }
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.OPTION_DYNAMIC);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

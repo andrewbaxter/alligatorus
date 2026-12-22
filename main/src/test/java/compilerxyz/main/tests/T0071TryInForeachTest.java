@@ -2,9 +2,7 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
-import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.langhelp.Compile;
-import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -57,10 +55,10 @@ public final class T0071TryInForeachTest {
         defs.add(e.let("gb", e.defFunc(e.v("d"), "g")));
         SourceExpr middle = inLoop
                 ? e.foreach(
-                        e.v("ones"),
-                        "__i",
+                        e.listNew(e.mb.typesString(), e.s("one")),
+                        "_",
                         e.seq(e.let("r0", tryCall(e, errsT, boxT)), e.push(e.v("out"), e.toStr(e.v("r0")))))
-                : e.let("r0", tryCall(e, errsT, boxT));
+                : e.let("_", tryCall(e, errsT, boxT));
         defs.add(e.funcImpl(
                 e.v("gb"),
                 e.mb.typesBool(),
@@ -70,7 +68,6 @@ public final class T0071TryInForeachTest {
                         "m",
                         e.seq(
                                 e.let("out", e.listNew(e.mb.typesString())),
-                                e.let("ones", e.listNew(e.mb.typesString(), e.s("one"))),
                                 middle,
                                 e.push(e.v("out"), e.s("x")),
                                 e.mb.return_("m", e.eresultOk(boxT, e.mb.as(e.n(1), intT))))))));
@@ -94,24 +91,14 @@ public final class T0071TryInForeachTest {
                     new SourceSpecAbsolute.Local(src.resolve("main.at").toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {
-                case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-                case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+                case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+                case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
             }
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
-            var sourceId =
-                    switch (cache.sourcesGet(ImportRequest.plain(
-                            new SourceSpecAbsolute.Local(src.resolve("main.at").toString())))) {
-                        case Result.Ok<Sources.SourceResolved, String> resolved ->
-                            switch (resolved.value()) {
-                                case Sources.SourceResolved.Module m -> m.id().value();
-                                case Sources.SourceResolved.Bundle b -> throw new AssertionError("main.at is a bundle");
-                                case Sources.SourceResolved.File f ->
-                                    throw new AssertionError("main.at is not a module");
-                            };
-                        case Result.Err<Sources.SourceResolved, String> err ->
-                            throw new AssertionError("main.at does not resolve: " + err.error());
-                    };
+            var sourceId = cache.sourcesIdFor(
+                            new SourceSpecAbsolute.Local(src.resolve("main.at").toString()))
+                    .value();
             assertIterableEquals(
                     TList.of("ok 1", "[" + sourceId + ":" + locExpr.id().value() + "] boom"), messages);
         }

@@ -34,17 +34,17 @@ public final class AspectFunctionEResultConstructorConst implements AspectFuncti
         }
         var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
         switch (DynUtil.requireBoxedTypeArgument(xx, loc, "eresult element type", elementType)) {
-            case EResult.Ok<Type> ok -> {}
-            case EResult.Failed<Type> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<Type> result -> {}
+            case EResult.Failed<Type> result -> {
+                return result.failedReerr();
             }
         }
         var eresultType = new TypeEResultDynamic<>(TypeForms.dynamicForm(xx, elementType));
         Code concat;
         switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
-            case EResult.Ok<Code> ok -> concat = ok.value();
-            case EResult.Failed<Code> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<Code> result -> concat = result.value();
+            case EResult.Failed<Code> result -> {
+                return result.failedReerr();
             }
         }
         return EResult.ok(new CodeValue(

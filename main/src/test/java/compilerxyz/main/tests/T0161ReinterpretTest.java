@@ -21,8 +21,20 @@ public final class T0161ReinterpretTest {
                 e.objectImpl(e.v("oa"), e.mb.typesString()),
                 e.let("ob", e.defObject(e.v("d"), "b")),
                 e.objectImpl(e.v("ob"), e.mb.typesString()),
-                e.methodImpl(e.v("oa"), "get", e.tup(), e.retSome(e.mb.typesString()), e.stage(e.v("inner"))),
-                e.methodImpl(e.v("ob"), "get", e.tup(), e.retSome(e.mb.typesString()), e.stage(e.v("inner"))),
+                e.methodImpl(
+                        e.v("oa"),
+                        "get",
+                        e.tup(),
+                        e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
+                        e.stage(e.v("inner"))),
+                e.methodImpl(
+                        e.v("ob"),
+                        "get",
+                        e.tup(),
+                        e.retSome(e.mb.typesString()),
+                        e.mb.optNoneType(),
+                        e.stage(e.v("inner"))),
                 e.let("mk", e.defFunc(e.v("d"), "mk_a")),
                 e.funcImpl(
                         e.v("mk"),
@@ -54,8 +66,8 @@ public final class T0161ReinterpretTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> ok -> false;
-                    case Result.Err<?, ?> err -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "reinterpreting an object as a different object type must fail; got: " + res);
         var combined = res.toString();
@@ -81,8 +93,8 @@ public final class T0161ReinterpretTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());

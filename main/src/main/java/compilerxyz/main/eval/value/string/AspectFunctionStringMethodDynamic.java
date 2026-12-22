@@ -19,9 +19,9 @@ public record AspectFunctionStringMethodDynamic(TypeStringMethodDynamic type) im
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
@@ -30,7 +30,7 @@ public record AspectFunctionStringMethodDynamic(TypeStringMethodDynamic type) im
                 type.methodName(),
                 JavaMethodDescriptor.fromParts(JvmConstants.DESC_STRING),
                 b.reg(selfDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeStringDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeStringDynamic()));
     }
 
     @Override

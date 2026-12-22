@@ -90,6 +90,10 @@ public final class TestMb {
         return new SourceExpr(id(), new SourceExpr.ImportOverride(body));
     }
 
+    public SourceExpr registerMetadataSupplementer(SourceExpr key, SourceExpr body) {
+        return new SourceExpr(id(), new SourceExpr.RegisterMetadataSupplementer(key, body));
+    }
+
     public SourceExpr loop(SourceExpr body) {
         return new SourceExpr(id(), new SourceExpr.Loop(body));
     }
@@ -255,11 +259,15 @@ public final class TestMb {
     }
 
     public SourceExpr eresultCveOk(SourceExpr value) {
-        return call(field(call(typesEresult(), typesCve()), str("ok")), value);
+        return call(field(call(typesEresult(), typesCodeValue()), str("ok")), value);
     }
 
     public SourceExpr useValue(SourceExpr useResult) {
         return matchEr(useResult, "__use_r", scopeUse("__use_r"), errs -> panic(str("binding use failed")));
+    }
+
+    public SourceExpr setDone(SourceExpr setResult) {
+        return matchEr(setResult, "__set_r", scopeUse("__set_r"), errs -> panic(str("binding set failed")));
     }
 
     public SourceExpr bindingDropViaUse() {
@@ -354,6 +362,16 @@ public final class TestMb {
         return builtin("eval", "type");
     }
 
+    public SourceExpr typeMergeDefault() {
+        return call(
+                builtin("eval", "type_merge_default"),
+                recordOf(TList.of(
+                        new RecordPair("xx", field(scopeUse("arg"), str("xx"))),
+                        new RecordPair("loc", field(scopeUse("arg"), str("loc"))),
+                        new RecordPair("self", scopeUse("outer")),
+                        new RecordPair("others", field(scopeUse("arg"), str("others"))))));
+    }
+
     public SourceExpr evalBinding() {
         return builtin("eval", "binding");
     }
@@ -378,8 +396,8 @@ public final class TestMb {
         return builtin("eval", "str_utf8");
     }
 
-    public SourceExpr evalTypeLongDynamicIdentity() {
-        return builtin("eval", "type_long_dynamic_identity");
+    public SourceExpr evalOperatorBitNot() {
+        return builtin("eval", "operator_bit_not");
     }
 
     public SourceExpr evalAspectBindId() {
@@ -426,8 +444,8 @@ public final class TestMb {
         return builtin("eval", "bind_result");
     }
 
-    public SourceExpr evalCodevalue() {
-        return builtin("eval", "codevalue");
+    public SourceExpr evalCodeValue() {
+        return builtin("eval", "code_value");
     }
 
     public SourceExpr evalConstEval() {
@@ -438,8 +456,44 @@ public final class TestMb {
         return builtin("eval", "const_eval_function");
     }
 
-    public SourceExpr evalCodevalueDynamic() {
-        return builtin("eval", "codevalue_dynamic");
+    public SourceExpr aspectDelegateDynamic(SourceExpr inner) {
+        var option = call(typesOption(), typesAspect());
+        var innerDynamic = field(
+                call(evalAspectLookup(), tupleOf(inner, evalAspectDynamic(), field(scopeUse("arg"), str("xx")))),
+                str("value"));
+        return ifOf(
+                TList.of(new Branch(
+                        operatorEq(field(scopeUse("arg"), str("key")), evalAspectDynamicId()),
+                        call(
+                                field(option, str("some")),
+                                call(mustReinterpret(), tupleOf(innerDynamic, typesAspect()))))),
+                Opt.some(call(field(option, str("none")), tupleOf())));
+    }
+
+    public SourceExpr evalRetag(SourceExpr loc, SourceExpr cv, SourceExpr type) {
+        var value = field(call(field(scopeUse("__retag_cv"), str("value")), tupleOf()), str("value"));
+        var retagged = call(
+                evalCodeValue(),
+                recordOf(TList.of(
+                        new RecordPair("code", field(scopeUse("__retag_cv"), str("code"))),
+                        new RecordPair(
+                                "value",
+                                call(
+                                        builtin("eval", "value_dynamic"),
+                                        recordOf(TList.of(
+                                                new RecordPair("source", field(scopeUse("__retag_d"), str("source"))),
+                                                new RecordPair("type", type))))))));
+        return labeled(
+                "__retag",
+                seqOf(
+                        bind("__retag_cv", cv),
+                        return_(
+                                "__retag",
+                                matchEr(
+                                        call(reinterpret(), tupleOf(loc, value, builtin("types", "value_dynamic"))),
+                                        "__retag_d",
+                                        retagged,
+                                        errs -> panic(str("retag: value is not a register"))))));
     }
 
     public SourceExpr evalTarget() {
@@ -462,8 +516,8 @@ public final class TestMb {
         return builtin("types", "constkey");
     }
 
-    public SourceExpr typesCve() {
-        return builtin("types", "cve");
+    public SourceExpr typesCodeValue() {
+        return builtin("types", "code_value");
     }
 
     public SourceExpr typesEresult() {
@@ -578,6 +632,21 @@ public final class TestMb {
                 "__ce_p",
                 call(field(call(typesEresult(), typesCode()), str("ok")), field(scopeUse("__ce_p"), str("code"))),
                 errs -> call(field(call(typesEresult(), typesCode()), str("errs")), errs));
+    }
+
+    public SourceExpr someCode(SourceExpr code) {
+        return call(field(call(typesOption(), typesCode()), str("some")), code);
+    }
+
+    public SourceExpr constEvalDropCode(SourceExpr constEvalCall) {
+        var optionCode = call(typesOption(), typesCode());
+        return matchEr(
+                constEvalCall,
+                "__ce_p",
+                call(
+                        field(call(typesEresult(), optionCode), str("ok")),
+                        someCode(field(scopeUse("__ce_p"), str("code")))),
+                errs -> call(field(call(typesEresult(), call(typesOption(), typesCode())), str("errs")), errs));
     }
 
     public SourceExpr tryCatchFinally(SourceExpr body, Opt<Catch> catchClause, Opt<SourceExpr> finallyBlock) {

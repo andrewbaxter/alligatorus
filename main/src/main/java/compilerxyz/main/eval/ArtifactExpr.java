@@ -46,6 +46,8 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record ImportOverride(ArtifactExpr body) implements Variant {}
 
+        record RegisterMetadataSupplementer(ArtifactExpr key, ArtifactExpr body) implements Variant {}
+
         record Labeled(String label, ArtifactExpr inner, boolean returnStop) implements Variant {}
 
         record Loop(ArtifactExpr body) implements Variant {}
@@ -53,6 +55,8 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
         record Lowered(Artifact value) implements Variant {}
 
         record Lower(ArtifactExpr expr) implements Variant {}
+
+        record Spliced(ArtifactExpr expr) implements Variant {}
 
         record Match(ArtifactExpr base, TList<MatchBranchA> cases, ArtifactExpr elementKey, Opt<ArtifactExpr> fallback)
                 implements Variant {}

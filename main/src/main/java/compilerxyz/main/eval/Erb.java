@@ -2,7 +2,6 @@ package compilerxyz.main.eval;
 
 import compilerxyz.prelude.util.Assert;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 
 public final class Erb {
@@ -24,9 +23,9 @@ public final class Erb {
 
     public <T> Opt<T> mustEr(EResult<T> r) {
         return switch (r) {
-            case EResult.Ok<T> ok -> Opt.some(ok.value());
-            case EResult.Failed<T> failed -> {
-                addFailed(failed);
+            case EResult.Ok<T> result -> Opt.some(result.value());
+            case EResult.Failed<T> result -> {
+                addFailed(result);
                 yield Opt.none();
             }
         };
@@ -34,22 +33,22 @@ public final class Erb {
 
     public <T> Opt<T> mustErKeep(EResult<T> r) {
         return switch (r) {
-            case EResult.Ok<T> ok -> Opt.some(ok.value());
-            case EResult.Errs<T> errs -> {
-                addFailed(errs);
+            case EResult.Ok<T> result -> Opt.some(result.value());
+            case EResult.Errs<T> result -> {
+                addFailed(result);
                 yield Opt.none();
             }
-            case EResult.Mixed<T> mixed -> {
-                addFailed(mixed);
-                yield Opt.some(mixed.value());
+            case EResult.Mixed<T> result -> {
+                addFailed(result);
+                yield Opt.some(result.value());
             }
         };
     }
 
     public void mustDrain(EResult<?> r) {
         switch (r) {
-            case EResult.Ok<?> ok -> {}
-            case EResult.Failed<?> failed -> addFailed(failed);
+            case EResult.Ok<?> result -> {}
+            case EResult.Failed<?> result -> addFailed(result);
         }
     }
 
@@ -87,10 +86,6 @@ public final class Erb {
         return cvOpt;
     }
 
-    public <T> Opt<T> mustErMaybeUnreachable(EResult<T> r) {
-        return mustEr(r);
-    }
-
     public Opt<CodeValue> mustCv(ExprContext xx, EResult<EvalRes> r) {
         var resOpt = mustEr(r);
         if (resOpt.optIsNone()) return Opt.none();
@@ -102,15 +97,5 @@ public final class Erb {
             return Opt.none();
         }
         return Opt.some(res.cv());
-    }
-
-    public <T> Opt<T> mustRes(Result<T, String> r) {
-        return switch (r) {
-            case Result.Ok<T, String> o -> Opt.some(o.value());
-            case Result.Err<T, String> e -> {
-                errPush(e.error());
-                yield Opt.none();
-            }
-        };
     }
 }

@@ -19,9 +19,9 @@ public final class AspectFieldUlongConst implements AspectField {
     public EResult<CodeValue> aspectFieldField(ExprContext xx, QExprId loc, CodeValue self, ConstKey key) {
         var dyn = new TypeUlongDynamic();
         return switch (Numerics.castTo(xx, loc, self, NumericKind.ULONG, dyn)) {
-            case EResult.Ok<CodeValue> ok ->
-                GenAspectField.getMaybe(xx, dyn).optUnwrap().aspectFieldField(xx, loc, ok.value(), key);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result ->
+                GenAspectField.getMaybe(xx, dyn).optUnwrap().aspectFieldField(xx, loc, result.value(), key);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 }

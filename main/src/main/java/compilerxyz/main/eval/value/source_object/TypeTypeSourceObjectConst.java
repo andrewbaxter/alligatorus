@@ -20,10 +20,13 @@ import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectTypeObjectConstData;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.value.AspectMetadataTypeOfType;
 import compilerxyz.main.gen.GenAspectArtifact;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceObjectTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -31,10 +34,21 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6138L)
 public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -45,6 +59,9 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeObjectConstData.INSTANCE);
+        }
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataTypeOfType(typeDesc(), type));
         }
         if (key.equals(GenAspectArtifact.AspectId)) {
             return Opt.some(new AspectArtifactObjectConst(ArtifactExporterHostType.INSTANCE));
@@ -70,10 +87,10 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
             var oc = MustCast.mustCast(TypeTypeSourceObjectConst.class, self);
             var objRes = Exporters.exportType(xx, loc, oc.type);
             return switch (objRes) {
-                case EResult.Ok<Artifact> ok ->
-                    EResult.ok(new Artifact.Inline(makeBody.apply(
-                            ArtifactDataSourceObjectTypeCodec.toValue(new ArtifactDataSourceObjectType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Ok<Artifact> result ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactDataSourceObjectTypeCodec.toValue(
+                            new ArtifactDataSourceObjectType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -89,10 +106,10 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
             }
             var objRes = ArtifactSupport.importArtifact(xx, loc, body.object());
             return switch (objRes) {
-                case EResult.Ok<Object> ok ->
+                case EResult.Ok<Object> result ->
                     EResult.ok(new TypeTypeSourceObjectConst(
-                            MustCast.mustCast(TypeSourceObjectDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                            MustCast.mustCast(TypeSourceObjectDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };
@@ -127,5 +144,10 @@ public record TypeTypeSourceObjectConst(TypeSourceObjectDynamic type) implements
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
                 getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

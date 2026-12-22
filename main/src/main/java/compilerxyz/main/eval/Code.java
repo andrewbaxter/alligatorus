@@ -36,15 +36,15 @@ public sealed interface Code permits Code.None, Code.Target {
 
     static <T extends TargetCode> EResult<Opt<T>> codeCast(QExprId loc, Code code, Class<T> targetCode) {
         return switch (code) {
-            case None n -> EResult.ok(Opt.none());
-            case Target t -> {
-                if (targetCode.isInstance(t.impl())) {
-                    yield EResult.ok(Opt.some(targetCode.cast(t.impl())));
+            case None codeVariant -> EResult.ok(Opt.none());
+            case Target codeVariant -> {
+                if (targetCode.isInstance(codeVariant.impl())) {
+                    yield EResult.ok(Opt.some(targetCode.cast(codeVariant.impl())));
                 }
                 yield EResult.err(
                         loc,
                         "code belongs to a different target (expected " + targetCode.getSimpleName() + ", got "
-                                + t.impl().getClass().getSimpleName() + ")");
+                                + codeVariant.impl().getClass().getSimpleName() + ")");
             }
         };
     }
@@ -63,8 +63,8 @@ public sealed interface Code permits Code.None, Code.Target {
     @CodegenDescriptor
     static TargetCode targetImpl(Code code) {
         return switch (code) {
-            case Code.Target t -> t.impl();
-            case Code.None n -> throw new IllegalStateException("Code::targetImpl: code is None, not Target");
+            case Code.Target codeVariant -> codeVariant.impl();
+            case Code.None codeVariant -> throw new IllegalStateException("Code::targetImpl: code is None, not Target");
         };
     }
 }

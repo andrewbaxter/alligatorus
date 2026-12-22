@@ -13,9 +13,11 @@ import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinPath(value = "eval.aspect_lookup", function = true)
 @BuiltinLight(uniqueId = 6108L)
@@ -26,6 +28,16 @@ public record TypeFunctionAspectConst() implements Aspect, Type {
             JavaDataDescriptor.fromClass(compilerxyz.prelude.util.Opt.class),
             JavaDataDescriptor.fromClass(ExprContext.class),
             JavaDataDescriptor.fromClass(compilerxyz.main.eval.Unique.class));
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -74,5 +86,10 @@ public record TypeFunctionAspectConst() implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

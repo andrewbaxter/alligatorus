@@ -23,14 +23,14 @@ public final class AspectFieldDoubleDynamicBox implements AspectField {
         var unboxed = new TypeDoubleDynamic();
         CodeDynamicReg selfDyn;
         switch (DynUtil.valueReg(xx, loc, self)) {
-            case EResult.Ok<CodeDynamicReg> ok -> selfDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> selfDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
         var raw = Numerics.unbox(b, NumericKind.DOUBLE, b.reg(selfDyn));
-        var unboxedSelf = DynUtil.regToValue(b.code(), raw, unboxed);
+        var unboxedSelf = DynUtil.regToValue(xx, b.code(), raw, unboxed);
         return GenAspectField.getMaybe(xx, unboxed).optUnwrap().aspectFieldField(xx, loc, unboxedSelf, key);
     }
 }

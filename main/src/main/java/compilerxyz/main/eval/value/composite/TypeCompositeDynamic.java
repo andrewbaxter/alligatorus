@@ -24,6 +24,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -32,8 +33,8 @@ import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.value.TypeForms;
-import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.eval.value.ValueDynamicSource;
+import compilerxyz.main.eval.value.ValueDynamicSourceOrigin;
 import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
@@ -48,8 +49,11 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectInstantiateDynamic;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectReference;
+import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
@@ -69,15 +73,19 @@ import java.util.function.Function;
 @BuiltinLight(uniqueId = 6556L)
 public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields) implements Aspect, Type {
 
+    public static TypeCompositeDynamic empty() {
+        return new TypeCompositeDynamic(IOrderedMap.ofEntries());
+    }
+
     public static final ExporterRootDelegate DELEGATE = new ExporterRootDelegate() {
         @Override
         public EResult<Artifact> exporterRootDelegateSelfExport(
                 ExprContext xx, QExprId loc, Object self, Function<JsonValue, ArtifactBody> makeBody) {
             return switch (Exporters.exportType(
                     xx, loc, MustCast.mustCast(TypeCompositeDynamic.class, self).description())) {
-                case EResult.Ok<Artifact> descriptionOk ->
-                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactJson.encodeArtifact(descriptionOk.value()))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                case EResult.Ok<Artifact> result ->
+                    EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactJson.encodeArtifact(result.value()))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -91,12 +99,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 return EResult.err(loc, "composite type: malformed description artifact: " + e.getMessage());
             }
             return switch (ArtifactSupport.importArtifact(xx, loc, artifact)) {
-                case EResult.Ok<Object> importedOk ->
-                    switch (importedOk.value()) {
-                        case Record r -> EResult.ok(r.dynamicForm(xx));
-                        default -> EResult.err(loc, "composite type: description is not a record type");
-                    };
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(MustCast.mustCast(Record.class, result.value()).dynamicForm(xx));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };
@@ -126,18 +131,19 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         return new CodeValue(
                 code,
                 EvalOutcome.ofValue(new ValueCompositeDynamic(
-                        new TypeCompositeDynamic(IOrderedMap.from(composite)), IOrderedMap.from(parts))));
+                        new TypeCompositeDynamic(IOrderedMap.from(composite)),
+                        new CompositeSource.Parts(IOrderedMap.from(parts)))));
     }
 
     public static boolean register(ExprContext xx, Value value) {
         return GenAspectDynamic.getMaybe(xx, value.valueType()).optIsSome();
     }
 
-    private static Opt<Value> partValue(EResult<CodeValue> part) {
+    public static Opt<Value> partValue(EResult<CodeValue> part) {
         return switch (part) {
-            case EResult.Ok<CodeValue> cvOk -> cvOk.value().value();
-            case EResult.Mixed<CodeValue> mixed -> mixed.value().value();
-            case EResult.Errs<CodeValue> errs -> Opt.none();
+            case EResult.Ok<CodeValue> result -> result.value().value();
+            case EResult.Mixed<CodeValue> result -> result.value().value();
+            case EResult.Errs<CodeValue> result -> Opt.none();
         };
     }
 
@@ -166,10 +172,10 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 throw new CacheDamaged("composite data: failed to parse ArtifactCompositeData: " + e.getMessage());
             }
             var erb = new Erb(loc);
-            var declared = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, body.type()));
+            var declared = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.type()));
             var slots = new TOrderedMap<ConstKey, Object>();
             for (var entry : body.slots().entrySet()) {
-                var slot = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, entry.getValue()));
+                var slot = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, entry.getValue()));
                 if (slot.optIsSome()) slots.put(entry.getKey(), slot.optUnwrap());
             }
             if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
@@ -224,13 +230,13 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
 
     public static Type fieldType(CompositeField field) {
         return switch (field) {
-            case CompositeField.Slot s -> s.type();
-            case CompositeField.Held h ->
-                switch (h.result()) {
-                    case EResult.Ok<CodeValue> cvOk ->
-                        cvOk.value().value().optUnwrap().valueType();
-                    case EResult.Failed<CodeValue> f ->
-                        throw new IllegalStateException("TypeCompositeDynamic held field: " + f.failedErrors());
+            case CompositeField.Slot compositeField -> compositeField.type();
+            case CompositeField.Held compositeField ->
+                switch (compositeField.result()) {
+                    case EResult.Ok<CodeValue> result ->
+                        result.value().value().optUnwrap().valueType();
+                    case EResult.Failed<CodeValue> result ->
+                        throw new IllegalStateException("TypeCompositeDynamic held field: " + result.failedErrors());
                 };
         };
     }
@@ -241,8 +247,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
             out.put(
                     entry.getKey(),
                     switch (entry.getValue()) {
-                        case CompositeField.Slot s -> new RecordField.Dynamic(s.type());
-                        case CompositeField.Held h -> new RecordField.EvalRes(h.result());
+                        case CompositeField.Slot compositeField -> new RecordField.Dynamic(compositeField.type());
+                        case CompositeField.Held compositeField -> new RecordField.EvalRes(compositeField.result());
                     });
         }
         return new Record(IOrderedMap.from(out));
@@ -252,8 +258,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         var out = new TOrderedMap<ConstKey, Type>();
         for (var entry : fields) {
             switch (entry.getValue()) {
-                case CompositeField.Slot s -> out.put(entry.getKey(), s.type());
-                case CompositeField.Held h -> {}
+                case CompositeField.Slot compositeField -> out.put(entry.getKey(), compositeField.type());
+                case CompositeField.Held compositeField -> {}
             }
         }
         return out;
@@ -267,22 +273,23 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     }
 
     public EResult<CodeValue> accessOrDrop(ExprContext xx, QExprId loc, CodeValue selfCv, Opt<ConstKey> accessKey) {
-        return switch (selfCv.value().optUnwrap()) {
-            case ValueCompositeDynamic components -> {
+        var self = MustCast.mustCast(ValueCompositeDynamic.class, selfCv.value().optUnwrap());
+        return switch (self.source()) {
+            case CompositeSource.Parts value -> {
                 var b = new JavaBytecodeBuilder(loc);
                 var carryRes = b.addCode(loc, selfCv.code());
                 if (carryRes.optIsSome()) yield EResult.errs(carryRes.optUnwrap());
                 Opt<EvalOutcome> accessed = Opt.none();
                 var others = new TList<CodeValue>();
                 var partErrors = new TList<ExprErr>();
-                for (var entry : components.parts()) {
+                for (var entry : value.parts()) {
                     var isAccessed =
                             accessKey.optIsSome() && accessKey.optUnwrap().equals(entry.getKey());
                     CodeValue partCv;
                     switch (entry.getValue()) {
-                        case EResult.Ok<CodeValue> ok -> partCv = ok.value();
-                        case EResult.Failed<CodeValue> f -> {
-                            partErrors.addAll(f.failedErrors());
+                        case EResult.Ok<CodeValue> result -> partCv = result.value();
+                        case EResult.Failed<CodeValue> result -> {
+                            partErrors.addAll(result.failedErrors());
                             continue;
                         }
                     }
@@ -292,9 +299,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                         var useConst = GenAspectFieldUseConst.getMaybe(xx, partType);
                         if (useConst.optIsSome()) {
                             switch (useConst.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, partCv)) {
-                                case EResult.Ok<CodeValue> ok -> useCv = ok.value();
-                                case EResult.Failed<CodeValue> f -> {
-                                    yield f.failedReerr();
+                                case EResult.Ok<CodeValue> result -> useCv = result.value();
+                                case EResult.Failed<CodeValue> result -> {
+                                    yield result.failedReerr();
                                 }
                             }
                         }
@@ -316,9 +323,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     if (drop.optIsNone()) continue;
                     Code dropCode;
                     switch (drop.optUnwrap().aspectDropDynamicDrop(xx, loc, other)) {
-                        case EResult.Ok<Code> ok -> dropCode = ok.value();
-                        case EResult.Failed<Code> f -> {
-                            dropErrors.addAll(f.failedErrors());
+                        case EResult.Ok<Code> result -> dropCode = result.value();
+                        case EResult.Failed<Code> result -> {
+                            dropErrors.addAll(result.failedErrors());
                             continue;
                         }
                     }
@@ -333,7 +340,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 yield EResult.ok(
                         new CodeValue(b.isEmpty() ? Code.none(loc) : Code.target(b.code()), outcome.optUnwrap()));
             }
-            case ValueDynamic sourced -> {
+            case CompositeSource.Whole value -> {
                 var sort = slotSort(xx);
                 var klass = klass(xx);
                 if (accessKey.optIsNone()) {
@@ -344,30 +351,31 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     for (int i = keys.size() - 1; i >= 0; i--) {
                         var key = keys.get(i);
                         switch (fields.getOpt(key).optUnwrap()) {
-                            case CompositeField.Held held -> {
+                            case CompositeField.Held compositeField -> {
                                 CodeValue heldCv;
-                                switch (held.result()) {
-                                    case EResult.Ok<CodeValue> ok -> heldCv = ok.value();
-                                    case EResult.Failed<CodeValue> f -> {
-                                        dropErrors.addAll(f.failedErrors());
+                                switch (compositeField.result()) {
+                                    case EResult.Ok<CodeValue> result -> heldCv = result.value();
+                                    case EResult.Failed<CodeValue> result -> {
+                                        dropErrors.addAll(result.failedErrors());
                                         continue;
                                     }
                                 }
-                                Code heldDrop;
+                                Opt<Code> heldDrop;
                                 switch (Eval.dropValue(xx, loc, heldCv)) {
-                                    case EResult.Ok<Code> ok -> heldDrop = ok.value();
-                                    case EResult.Failed<Code> f -> {
-                                        dropErrors.addAll(f.failedErrors());
+                                    case EResult.Ok<Opt<Code>> result -> heldDrop = result.value();
+                                    case EResult.Failed<Opt<Code>> result -> {
+                                        dropErrors.addAll(result.failedErrors());
                                         continue;
                                     }
                                 }
                                 var heldAdd = out.addCode(loc, heldCv.code());
                                 if (heldAdd.optIsSome()) yield EResult.errs(heldAdd.optUnwrap());
-                                var dropAdd = out.addCode(loc, heldDrop);
+                                if (heldDrop.optIsNone()) continue;
+                                var dropAdd = out.addCode(loc, heldDrop.optUnwrap());
                                 if (dropAdd.optIsSome()) yield EResult.errs(dropAdd.optUnwrap());
                             }
-                            case CompositeField.Slot slot -> {
-                                var drop = GenAspectDropDynamic.getMaybe(xx, slot.type());
+                            case CompositeField.Slot compositeField -> {
+                                var drop = GenAspectDropDynamic.getMaybe(xx, compositeField.type());
                                 if (drop.optIsNone()) continue;
                                 var access = new JavaBytecodeBuilder(loc);
                                 var child = CompositeClassEmitter.slotRead(
@@ -375,16 +383,18 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                                         klass,
                                         CompositeClassEmitter.slotFieldName(
                                                 sort.slotOfKey().getOpt(key).optUnwrap()),
-                                        CompositeClassEmitter.slotDescriptor(xx, slot.type()),
+                                        CompositeClassEmitter.slotDescriptor(xx, compositeField.type()),
                                         DynUtil.sourceReg(
-                                                access, sourced.source(), JavaDataDescriptor.fromInternalName(klass)));
+                                                access, value.source(), JavaDataDescriptor.fromInternalName(klass)));
                                 Code dropCode;
                                 switch (drop.optUnwrap()
                                         .aspectDropDynamicDrop(
-                                                xx, loc, DynUtil.regToValue(access.code(), child, slot.type()))) {
-                                    case EResult.Ok<Code> ok -> dropCode = ok.value();
-                                    case EResult.Failed<Code> f -> {
-                                        dropErrors.addAll(f.failedErrors());
+                                                xx,
+                                                loc,
+                                                DynUtil.regToValue(xx, access.code(), child, compositeField.type()))) {
+                                    case EResult.Ok<Code> result -> dropCode = result.value();
+                                    case EResult.Failed<Code> result -> {
+                                        dropErrors.addAll(result.failedErrors());
                                         continue;
                                     }
                                 }
@@ -404,28 +414,29 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     yield EResult.err(loc, "Field '" + key.constKeyToCanonical() + "' not found on " + typeDesc());
                 }
                 yield switch (fieldOpt.optUnwrap()) {
-                    case CompositeField.Held held ->
-                        switch (held.result()) {
-                            case EResult.Ok<CodeValue> heldCvOk ->
+                    case CompositeField.Held compositeField ->
+                        switch (compositeField.result()) {
+                            case EResult.Ok<CodeValue> result ->
                                 switch (Eval.codeConcat(
-                                        xx, loc, selfCv.code(), heldCvOk.value().code())) {
-                                    case EResult.Ok<Code> codeOk ->
+                                        xx, loc, selfCv.code(), result.value().code())) {
+                                    case EResult.Ok<Code> resultVariant ->
                                         EResult.ok(new CodeValue(
-                                                codeOk.value(), heldCvOk.value().outcome()));
-                                    case EResult.Failed<Code> f -> f.failedReerr();
+                                                resultVariant.value(),
+                                                result.value().outcome()));
+                                    case EResult.Failed<Code> resultVariant -> resultVariant.failedReerr();
                                 };
-                            case EResult.Failed<CodeValue> f -> f.failedReerr();
+                            case EResult.Failed<CodeValue> result -> result.failedReerr();
                         };
-                    case CompositeField.Slot slot -> {
+                    case CompositeField.Slot compositeField -> {
                         var erb = new Erb(loc);
-                        var use = erb.mustEr(GenAspectFieldUseDynamic.get(xx, loc, slot.type()));
+                        var use = erb.mustEr(GenAspectFieldUseDynamic.get(xx, loc, compositeField.type()));
                         if (use.optIsNone()) yield erb.failed();
                         var childSource = new ValueDynamicSource.Field(
-                                sourced.source(),
+                                value.source(),
                                 klass,
                                 CompositeClassEmitter.slotFieldName(
                                         sort.slotOfKey().getOpt(key).optUnwrap()),
-                                CompositeClassEmitter.slotDescriptor(xx, slot.type()));
+                                CompositeClassEmitter.slotDescriptor(xx, compositeField.type()));
                         var useCvOpt =
                                 erb.mustEr(use.optUnwrap().aspectFieldUseDynamicFieldUseDynamic(xx, loc, childSource));
                         if (useCvOpt.optIsNone()) yield erb.failed();
@@ -436,20 +447,17 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     }
                 };
             }
-            default ->
-                throw new IllegalStateException("TypeCompositeDynamic::accessOrDrop: unexpected value "
-                        + selfCv.value().optUnwrap().getClass());
         };
     }
 
     public TOrderedMap<ConstKey, EResult<CodeValue>> takeParts(ExprContext xx, QExprId loc, Value value) {
-        return switch (value) {
-            case ValueCompositeDynamic components -> {
+        return switch (MustCast.mustCast(ValueCompositeDynamic.class, value).source()) {
+            case CompositeSource.Parts compositeSource -> {
                 var out = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-                for (var entry : components.parts()) out.put(entry.getKey(), entry.getValue());
+                for (var entry : compositeSource.parts()) out.put(entry.getKey(), entry.getValue());
                 yield out;
             }
-            default -> {
+            case CompositeSource.Whole compositeSource -> {
                 var sourcedCv = new CodeValue(Code.none(loc), EvalOutcome.ofValue(value));
                 var out = new TOrderedMap<ConstKey, EResult<CodeValue>>();
                 for (var key : fields.keys()) out.put(key, accessOrDrop(xx, loc, sourcedCv, Opt.some(key)));
@@ -459,13 +467,14 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
     }
 
     public EResult<CodeValue> instantiate(ExprContext xx, QExprId loc, CodeValue cv) {
-        var componentsOpt =
-                switch (cv.value().optUnwrap()) {
-                    case ValueCompositeDynamic c -> Opt.some(c);
-                    default -> Opt.<ValueCompositeDynamic>none();
-                };
-        if (componentsOpt.optIsNone()) return EResult.ok(cv);
-        var components = componentsOpt.optUnwrap();
+        var self = MustCast.mustCast(ValueCompositeDynamic.class, cv.value().optUnwrap());
+        CompositeSource.Parts components;
+        switch (self.source()) {
+            case CompositeSource.Whole compositeSource -> {
+                return EResult.ok(cv);
+            }
+            case CompositeSource.Parts compositeSource -> components = compositeSource;
+        }
         var b = new JavaBytecodeBuilder(loc);
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
@@ -474,8 +483,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         var erb = new Erb(loc);
         for (var entry : fields) {
             switch (entry.getValue()) {
-                case CompositeField.Held held -> {}
-                case CompositeField.Slot slot -> {
+                case CompositeField.Held compositeField -> {}
+                case CompositeField.Slot compositeField -> {
                     var part = components.parts().getOpt(entry.getKey()).optUnwrap();
                     var partCv = erb.mustEr(part);
                     if (partCv.optIsNone()) continue;
@@ -500,23 +509,37 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     regs[i]);
         }
         return EResult.ok(new CodeValue(
-                Code.target(b.code()), EvalOutcome.ofValue(new ValueDynamic(new ValueDynamicSource.Reg(obj), this))));
+                Code.target(b.code()),
+                EvalOutcome.ofValue(new ValueCompositeDynamic(
+                        self.type(),
+                        new CompositeSource.Whole(
+                                new ValueDynamicSource.Reg(obj, new ValueDynamicSourceOrigin.Temporary()))))));
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
     public String typeDesc() {
         var parts = new TList<String>(fields.size());
         for (var entry : fields) {
-            var held =
-                    switch (entry.getValue()) {
-                        case CompositeField.Slot s -> "";
-                        case CompositeField.Held h -> "held ";
-                    };
+            var held = switch (entry.getValue()) {
+                case CompositeField.Slot compositeField -> "";
+                case CompositeField.Held compositeField -> "held ";
+            };
             var desc = held
                     + switch (entry.getValue()) {
-                        case CompositeField.Slot s -> s.type().typeDesc();
-                        case CompositeField.Held h ->
-                            partValue(h.result())
+                        case CompositeField.Slot compositeField ->
+                            compositeField.type().typeDesc();
+                        case CompositeField.Held compositeField ->
+                            partValue(compositeField.result())
                                     .optMap(v -> v.valueType().typeDesc())
                                     .optUnwrapOr("?");
                     };
@@ -536,6 +559,9 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldCompositeDynamic(this));
         }
+        if (key.equals(GenAspectSet.AspectId)) {
+            return Opt.some(new AspectSetCompositeDynamic(this));
+        }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicCompositeDynamic(this));
         }
@@ -545,11 +571,17 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         if (key.equals(GenAspectDropDynamic.AspectId)) {
             return Opt.some(new AspectDropDynamicCompositeDynamic(this));
         }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
+        }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicCompositeDynamic(this));
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
             return Opt.some(new AspectDynamicCompositeDynamic(this));
+        }
+        if (key.equals(GenAspectInstantiateDynamic.AspectId)) {
+            return Opt.some(new AspectInstantiateDynamicCompositeDynamic(this));
         }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(new AspectBindCompositeDynamic(this));
@@ -582,16 +614,14 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         for (var entry : fields) {
             var otherOpt = o.fields.getOpt(entry.getKey());
             if (otherOpt.optIsNone()) return false;
-            var isSlot =
-                    switch (entry.getValue()) {
-                        case CompositeField.Slot s -> true;
-                        case CompositeField.Held h -> false;
-                    };
-            var otherIsSlot =
-                    switch (otherOpt.optUnwrap()) {
-                        case CompositeField.Slot s -> true;
-                        case CompositeField.Held h -> false;
-                    };
+            var isSlot = switch (entry.getValue()) {
+                case CompositeField.Slot compositeField -> true;
+                case CompositeField.Held compositeField -> false;
+            };
+            var otherIsSlot = switch (otherOpt.optUnwrap()) {
+                case CompositeField.Slot compositeField -> true;
+                case CompositeField.Held compositeField -> false;
+            };
             if (isSlot != otherIsSlot) return false;
             if (!fieldType(entry.getValue()).typeIsEqual(xx, fieldType(otherOpt.optUnwrap()))) return false;
         }
@@ -616,18 +646,19 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         var sourceType = value.valueType();
         shared:
         {
-            var sourced =
-                    switch (value) {
-                        case ValueDynamic vd -> Opt.some(vd);
-                        default -> Opt.<ValueDynamic>none();
-                    };
-            if (sourced.optIsNone()) break shared;
             var source = AspectLookup.getMaybe(
                     xx,
-                    sourced.optUnwrap().type(),
+                    sourceType,
                     GenTrivialIdentityAspects.TYPE_COMPOSITE_DYNAMIC_IDENTITY,
                     TypeCompositeDynamic.class);
             if (source.optIsNone()) break shared;
+            ValueDynamicSource whole;
+            switch (MustCast.mustCast(ValueCompositeDynamic.class, value).source()) {
+                case CompositeSource.Parts compositeSource -> {
+                    break shared;
+                }
+                case CompositeSource.Whole compositeSource -> whole = compositeSource.source();
+            }
             var sourceFields = source.optUnwrap().fields;
             if (sourceFields.size() != fields.size()) break shared;
             var retyped = new TOrderedMap<ConstKey, CompositeField>();
@@ -663,8 +694,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
             }
             return EResult.ok(new CodeValue(
                     cv.code(),
-                    EvalOutcome.ofValue(new ValueDynamic(
-                            sourced.optUnwrap().source(), new TypeCompositeDynamic(IOrderedMap.from(retyped))))));
+                    EvalOutcome.ofValue(new ValueCompositeDynamic(
+                            new TypeCompositeDynamic(IOrderedMap.from(retyped)), new CompositeSource.Whole(whole)))));
         }
         var sourceParts = GenAspectRecord.getMaybe(xx, sourceType).optUnwrap().aspectRecordTakeFields(xx, loc, value);
         var erb = new Erb(loc);
@@ -680,14 +711,15 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
             var partCv = erb.mustEr(part.optUnwrap());
             if (partCv.optIsNone()) continue;
             switch (entry.getValue()) {
-                case CompositeField.Slot slot -> {
-                    var conv = erb.mustErCv(Eval.typecheckConvert(xx, loc, slot.type(), partCv.optUnwrap()));
+                case CompositeField.Slot compositeField -> {
+                    var conv = erb.mustErCv(Eval.typecheckConvert(xx, loc, compositeField.type(), partCv.optUnwrap()));
                     if (conv.optIsNone()) continue;
                     parts.put(key, EResult.ok(conv.optUnwrap()));
-                    converted.put(key, slot);
+                    converted.put(key, compositeField);
                 }
-                case CompositeField.Held held -> {
-                    var conv = erb.mustErCv(Eval.typecheckConvert(xx, loc, fieldType(held), partCv.optUnwrap()));
+                case CompositeField.Held compositeField -> {
+                    var conv =
+                            erb.mustErCv(Eval.typecheckConvert(xx, loc, fieldType(compositeField), partCv.optUnwrap()));
                     if (conv.optIsNone()) continue;
                     parts.put(key, EResult.ok(conv.optUnwrap()));
                     converted.put(key, new CompositeField.Held(EResult.ok(conv.optUnwrap())));
@@ -698,7 +730,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         return EResult.ok(new CodeValue(
                 cv.code(),
                 EvalOutcome.ofValue(new ValueCompositeDynamic(
-                        new TypeCompositeDynamic(IOrderedMap.from(converted)), IOrderedMap.from(parts)))));
+                        new TypeCompositeDynamic(IOrderedMap.from(converted)),
+                        new CompositeSource.Parts(IOrderedMap.from(parts))))));
     }
 
     @Override
@@ -733,11 +766,16 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var array = b.newObjectArray(elems);
         var out = b.invokeStatic(GenCodegenDescriptors.RECORD_NEW_DYNAMIC, array);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
     }
 
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.COMPOSITE_DYNAMIC);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

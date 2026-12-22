@@ -1,6 +1,5 @@
 package compilerxyz.main.artifact;
 
-import compilerxyz.main.eval.CompileId;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
@@ -9,8 +8,6 @@ import compilerxyz.prelude.util.Opt;
 @BuiltinPath("eval.artifacts")
 public interface Artifacts {
     Opt<ArtifactBody> artifactsGet(ArtifactIdSource id);
-
-    ArtifactIdSource artifactsReserveId(CompileId compileId);
 
     void artifactsSet(ArtifactIdSource id, ArtifactBody body);
 }

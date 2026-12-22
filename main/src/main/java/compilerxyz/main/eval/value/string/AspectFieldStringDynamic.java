@@ -6,9 +6,9 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.value.ValueDynamic;
 import compilerxyz.main.gen.AspectField;
+import compilerxyz.prelude.util.MustCast;
 
 public final class AspectFieldStringDynamic implements AspectField {
     public static final AspectFieldStringDynamic INSTANCE = new AspectFieldStringDynamic();
@@ -22,11 +22,8 @@ public final class AspectFieldStringDynamic implements AspectField {
         if (fieldTypeOpt.optIsNone()) {
             return EResult.err(loc, "Field " + ck.constKeyToCanonical() + " not found on dynamic string");
         }
-        var strMethodVdOpt = DynUtil.runtimeValue(self);
-        if (strMethodVdOpt.optIsNone()) {
-            return EResult.err(loc, "TypeStringDynamic::field: method receiver has no dynamic source");
-        }
-        var strMethodVd = strMethodVdOpt.optUnwrap();
+        var strMethodVd =
+                MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap().valueUnderlying());
         return EResult.ok(new CodeValue(
                 self.code(), EvalOutcome.ofValue(new ValueDynamic(strMethodVd.source(), fieldTypeOpt.optUnwrap()))));
     }

@@ -34,9 +34,7 @@ public record AspectFunctionMapGetFnDynamic(TypeMapGetFnDynamic type) implements
         var valueConsumeOpt = erb.mustEr(GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, type.valueType())));
         if (valueConsumeOpt.optIsNone()) return erb.failed();
         var valueDesc = valueConsumeOpt.optUnwrap().aspectDynamicJvmClass(xx);
-        if (valueDesc.value().startsWith("L") && !valueDesc.value().equals("Ljava/lang/Object;")) {
-            out = b.checkcast(valueDesc, out);
-        }
+        out = b.checkcastNarrow(valueDesc, out);
         return DynUtil.elementUse(xx, loc, TypeForms.registerForm(xx, type.valueType()), out, b);
     }
 

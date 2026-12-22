@@ -40,6 +40,16 @@ import java.util.function.Function;
 public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variantIndex) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         if (variantIndex < 0 || variantIndex >= type.variants.size()) {
             return "union_new(?)";
@@ -80,10 +90,10 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
             return ArtifactSupport.implExportIndependentArtifact(xx, variant.newArtifactIdCell, () -> {
                 var tuArtRes = Exporters.exportType(xx, loc, tu);
                 return switch (tuArtRes) {
-                    case EResult.Ok<Artifact> ok ->
+                    case EResult.Ok<Artifact> result ->
                         EResult.ok(makeBody.apply(ArtifactDataSourceUnionNewCodec.toValue(
-                                new ArtifactDataSourceUnionNew(ok.value(), variantIndex))));
-                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                                new ArtifactDataSourceUnionNew(result.value(), variantIndex))));
+                    case EResult.Failed<Artifact> result -> result.failedReerr();
                 };
             });
         }
@@ -117,14 +127,13 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
                         deps.add(tuArt);
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, tuArt);
-                            var parentVal =
-                                    switch (parentAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceUnionNewDynamic::finalizer parent union: "
-                                                            + f.failedErrors());
-                                    };
+                            var parentVal = switch (parentAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceUnionNewDynamic::finalizer parent union: "
+                                                    + result.failedErrors());
+                            };
                             var tuData = MustCast.mustCast(TypeSourceUnionDynamic.class, parentVal);
                             if (variantIndex >= 0 && variantIndex < tuData.variants.size()) {
                                 tuData.variants
@@ -161,7 +170,7 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
         }
 
         @Override
-        public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
             return Binding.bindingDrop(xx, loc, this);
         }
     }
@@ -198,5 +207,10 @@ public record TypeSourceUnionNewDynamic(TypeSourceUnionDynamic type, int variant
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
                 getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

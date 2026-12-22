@@ -23,7 +23,9 @@ import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.Opt;
@@ -39,6 +41,8 @@ public record TypeMethodDynamic(
         JavaMethodDescriptor descriptor,
         boolean isInterface,
         boolean needsEvalContext,
+        boolean needsCallSite,
+        boolean needsKeyOrigin,
         boolean throwsCompileErrors)
         implements Aspect, Type {
 
@@ -52,12 +56,25 @@ public record TypeMethodDynamic(
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "dynamic method";
     }
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataMethodDynamic(this));
+        }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindMethodDynamic(this));
         }
@@ -103,7 +120,9 @@ public record TypeMethodDynamic(
                 && klass.equals(oOpt.optUnwrap().klass)
                 && methodName.equals(oOpt.optUnwrap().methodName)
                 && isInterface == oOpt.optUnwrap().isInterface
-                && needsEvalContext == oOpt.optUnwrap().needsEvalContext;
+                && needsEvalContext == oOpt.optUnwrap().needsEvalContext
+                && needsCallSite == oOpt.optUnwrap().needsCallSite
+                && needsKeyOrigin == oOpt.optUnwrap().needsKeyOrigin;
     }
 
     @Override
@@ -125,5 +144,10 @@ public record TypeMethodDynamic(
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

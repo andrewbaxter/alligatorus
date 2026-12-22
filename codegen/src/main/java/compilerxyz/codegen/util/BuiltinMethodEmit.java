@@ -23,6 +23,8 @@ public final class BuiltinMethodEmit {
             TypeName ret,
             boolean sourceVisible,
             boolean needsEvalContext,
+            boolean needsCallSite,
+            boolean needsKeyOrigin,
             boolean throwsCompileErrors) {}
 
     private static final ClassName TORDERED_MAP = ClassName.get("compilerxyz.prelude.util", "TOrderedMap");
@@ -57,6 +59,9 @@ public final class BuiltinMethodEmit {
             ClassName.get("compilerxyz.main.eval.value.double_", "TypeDoubleDynamic");
     private static final ClassName TYPE_JVM_OBJECT_DYNAMIC =
             ClassName.get("compilerxyz.main.eval.value.jvm_object", "TypeJvmObjectDynamic");
+    private static final ClassName COMPOSITE_UNIT = ClassName.get("compilerxyz.main.eval.dynamic", "CompositeUnit");
+    private static final ClassName TYPE_COMPOSITE_DYNAMIC =
+            ClassName.get("compilerxyz.main.eval.value.composite", "TypeCompositeDynamic");
 
     private static final IMap<ClassName, ClassName> COMPOSITE_DESCRIPTORS = IMap.ofEntries(
             new Pair<>(ERESULT, TYPE_ERESULT_DYNAMIC),
@@ -101,6 +106,9 @@ public final class BuiltinMethodEmit {
             }
             if (cn.equals(ClassName.get(Boolean.class))) {
                 return Opt.some(CodeBlock.of("new $T()", TYPE_BOOL_DYNAMIC));
+            }
+            if (cn.equals(COMPOSITE_UNIT)) {
+                return Opt.some(CodeBlock.of("$T.empty()", TYPE_COMPOSITE_DYNAMIC));
             }
             if (cn.equals(ClassName.get("compilerxyz.main.eval.expr", "StagedExprCell"))) {
                 return Opt.some(

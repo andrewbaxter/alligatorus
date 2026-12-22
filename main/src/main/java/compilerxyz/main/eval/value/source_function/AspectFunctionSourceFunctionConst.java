@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_function;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
@@ -21,6 +22,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue function, CodeValue argument) {
+        CallRecords.called(xx, type.data());
         var set = type.data().set;
         if (set == null) {
             return EResult.err(loc, "TypeSourceFunctionConst::call: definition set function has no set reference");
@@ -36,7 +38,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         var convertedOpt = erb.mustEr(Eval.typecheckConvert(xx, loc, argType, argument));
         if (convertedOpt.optIsNone()) return erb.failed();
         var positionalOpt = erb.mustEr(DynUtil.destructurePositional(xx, loc, argType, convertedOpt.optUnwrap()));
-        var descOpt = erb.mustEr(TypeFunctionConst.descriptorFor(xx, argType, retType, false));
+        var descOpt = erb.mustEr(TypeFunctionConst.descriptorFor(xx, argType, retType, false, false));
         if (positionalOpt.optIsNone() || descOpt.optIsNone()) return erb.failed();
         var positional = positionalOpt.optUnwrap();
 
@@ -45,7 +47,7 @@ public record AspectFunctionSourceFunctionConst(TypeSourceFunctionConst type) im
         var carryAdd = b.addCode(loc, positional.carry());
         if (carryAdd.optIsSome()) return EResult.errs(carryAdd.optUnwrap());
         var invocation = DynUtil.invokeStaticFunction(
-                xx, loc, b, klass, methodName, descOpt.optUnwrap(), false, positional.args());
+                xx, loc, b, klass, methodName, descOpt.optUnwrap(), false, false, positional.args());
         if (retType.optIsNone() || invocation.optIsNone()) {
             return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
         }

@@ -22,17 +22,21 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
+import compilerxyz.main.eval.dynamic.JavaBytecodeInsnBody;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
+import compilerxyz.main.eval.dynamic.JavaConstArray;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
 import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.dynamic.JvmSort;
 import compilerxyz.main.eval.value.TypeForms;
+import compilerxyz.main.eval.value.ValueDynamicSource;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
 import compilerxyz.main.eval.value.array.TypeArrayDynamic;
 import compilerxyz.main.eval.value.cursor.TypeCursorDynamic;
@@ -50,11 +54,13 @@ import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectStringDynamic;
 import compilerxyz.main.gen.GenListStoreKind;
 import compilerxyz.main.gen.GenLists;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactListTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -66,6 +72,8 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import java.nio.ByteBuffer;
+import java.util.Base64;
 import java.util.function.Function;
 import org.objectweb.asm.Opcodes;
 
@@ -113,11 +121,7 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
 
     public JavaBytecodeReg elementDecode(ExprContext xx, JavaBytecodeBuilder b, JavaBytecodeReg raw) {
         if (!boxedStore) return raw;
-        var elemDesc = elementDescriptor(xx);
-        if (elemDesc.isReference() && !elemDesc.equals(JvmConstants.DESC_OBJECT)) {
-            return b.checkcast(elemDesc, raw);
-        }
-        return raw;
+        return b.checkcastNarrow(elementDescriptor(xx), raw);
     }
 
     public JavaMethodDescriptor addDescriptor(ExprContext xx) {
@@ -147,18 +151,100 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return JavaDataDescriptor.fromInternalName(storeName);
     }
 
-    public CodeDynamicReg emitNew(ExprContext xx, QExprId loc, TList<CodeDynamicReg> elements) {
+    public EResult<CodeDynamicReg> emitNew(ExprContext xx, QExprId loc, TList<CodeValue> elements) {
         var addDesc = addDescriptor(xx);
         var b = new JavaBytecodeBuilder(loc);
+        boolean allConstant = true;
+        var constants = new TList<Object>(elements.size());
+        for (var element : elements) {
+            var sourceOpt = DynUtil.sourceOf(xx, element.value().optUnwrap());
+            Opt<Object> constant = switch (sourceOpt) {
+                case Opt.None<ValueDynamicSource> opt -> Opt.none();
+                case Opt.Some<ValueDynamicSource> opt ->
+                    switch (opt.value()) {
+                        case ValueDynamicSource.Constant valueDynamicSource -> Opt.some(valueDynamicSource.value());
+                        case ValueDynamicSource.Reg valueDynamicSource -> Opt.none();
+                        case ValueDynamicSource.Slot valueDynamicSource -> Opt.none();
+                        case ValueDynamicSource.Field valueDynamicSource -> Opt.none();
+                    };
+            };
+            if (constant.optIsNone()) {
+                allConstant = false;
+                break;
+            }
+            constants.add(constant.optUnwrap());
+        }
+        if (allConstant && elementsEncodable(xx)) {
+            for (var element : elements) {
+                var carryRes = b.addCode(loc, element.code());
+                if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+            }
+            return EResult.ok(b.code(emitNewConst(xx, b, constants)));
+        }
         var regs = new TList<JavaBytecodeReg>(elements.size());
-        for (var element : elements) regs.add(b.reg(element));
+        var erb = new Erb(loc);
+        for (var element : elements) {
+            var regOpt = erb.mustEr(DynUtil.valueReg(xx, loc, element));
+            if (regOpt.optIsSome()) regs.add(b.reg(regOpt.optUnwrap()));
+        }
+        if (!erb.errors().isEmpty()) return erb.failed();
         var list = b.newInstance(storeName, JavaMethodDescriptor.fromConstructorParts(TList.of()));
         for (var reg : regs) b.invokeVirtualVoid(storeName, "add", addDesc, list, reg);
-        return b.code(list);
+        return EResult.ok(b.code(list));
     }
 
-    public JavaBytecodeReg emitStoreCopy(JavaBytecodeBuilder b, JavaBytecodeReg store) {
-        return b.invokeVirtual(storeName, "copy", JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of()), store);
+    public boolean elementsEncodable(ExprContext xx) {
+        var element = elementDescriptor(xx);
+        if (element.equals(JvmConstants.DESC_STRING)) return true;
+        return switch (element.value()) {
+            case "Z", "B", "S", "I", "J", "F", "D" -> true;
+            default -> false;
+        };
+    }
+
+    public JavaBytecodeReg emitNewConst(ExprContext xx, JavaBytecodeBuilder b, TList<Object> values) {
+        var elementDesc = elementDescriptor(xx);
+        var encoder = Base64.getEncoder();
+        int n = values.size();
+        String encoded;
+        if (elementDesc.equals(JvmConstants.DESC_STRING)) {
+            var lengths = ByteBuffer.allocate(n * Integer.BYTES);
+            var text = new StringBuilder();
+            for (var v : values) {
+                var str = MustCast.mustCast(String.class, v);
+                lengths.putInt(str.length());
+                text.append(str);
+            }
+            encoded = encoder.encodeToString(lengths.array()) + JavaConstArray.STRING_SEPARATOR + text;
+        } else {
+            var buf = ByteBuffer.allocate(n * elementDesc.packedWidth());
+            for (var v : values) {
+                switch (elementDesc.value()) {
+                    case "Z" -> buf.put((byte) (MustCast.mustCast(Boolean.class, v) ? 1 : 0));
+                    case "B" -> buf.put(MustCast.mustCast(Number.class, v).byteValue());
+                    case "S" -> buf.putShort(MustCast.mustCast(Number.class, v).shortValue());
+                    case "I" -> buf.putInt(MustCast.mustCast(Number.class, v).intValue());
+                    case "J" -> buf.putLong(MustCast.mustCast(Number.class, v).longValue());
+                    case "F" -> buf.putFloat(MustCast.mustCast(Number.class, v).floatValue());
+                    case "D" -> buf.putDouble(MustCast.mustCast(Number.class, v).doubleValue());
+                    default -> throw new IllegalStateException("no constant array encoding for " + elementDesc);
+                }
+            }
+            encoded = encoder.encodeToString(buf.array());
+        }
+        var array = b.constArray(elementDesc, encoded);
+        if (boxedStore) {
+            return b.invokeStatic(
+                    storeName,
+                    "of",
+                    JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(JvmConstants.DESC_OBJECT.arrayOf())),
+                    array);
+        }
+        return b.invokeStatic(
+                storeName,
+                "ofArray",
+                JavaMethodDescriptor.fromParts(storeDescriptor(), TList.of(array.desc)),
+                b.arrayClone(array));
     }
 
     TMap<ConstKey, Type> methodTypes(ExprContext xx) {
@@ -173,15 +259,21 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return m;
     }
 
-    boolean fieldIsReading(ConstKey key) {
-        return key.equals(LEN_KEY) || key.equals(GET_KEY) || key.equals(ITER_KEY);
-    }
-
     static final ConstKey GET_KEY = new ConstKey.Str("get");
 
     static final ConstKey ITER_KEY = new ConstKey.Str("iter");
 
     static final ConstKey LEN_KEY = new ConstKey.Str("len");
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -195,8 +287,8 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectLift.AspectId)) {
             return switch (GenAspectLift.getMaybe(xx, TypeForms.registerForm(xx, elementType))) {
-                case Opt.Some<AspectLift> elementLift -> Opt.some(new AspectLiftListDynamic<>(this));
-                case Opt.None<AspectLift> none -> Opt.none();
+                case Opt.Some<AspectLift> opt -> Opt.some(new AspectLiftListDynamic<>(this));
+                case Opt.None<AspectLift> opt -> Opt.none();
             };
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
@@ -212,6 +304,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldListDynamic<>(this));
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicObject(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicListDynamic<>(this));
@@ -276,29 +371,30 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             var erb = new Erb(loc);
             var elementsOpt = erb.mustEr(Eval.recordElements(xx, loc, value, typeDesc() + " from a tuple"));
             if (elementsOpt.optIsNone()) return erb.failed();
-            var elements = new TList<CodeDynamicReg>();
+            var elements = new TList<CodeValue>();
             for (var elementRes : elementsOpt.optUnwrap()) {
                 var elementOpt = erb.mustEr(elementRes);
                 if (elementOpt.optIsNone()) continue;
-                var dynOpt = erb.mustEr(DynUtil.materialize(xx, loc, elementType, elementOpt.optUnwrap()));
+                var dynOpt = erb.mustEr(DynUtil.materializeValue(xx, loc, elementType, elementOpt.optUnwrap()));
                 if (dynOpt.optIsSome()) elements.add(dynOpt.optUnwrap());
             }
-            if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+            var madeOpt = erb.mustEr(emitNew(xx, loc, elements));
+            if (madeOpt.optIsNone()) return erb.failed();
             var b = new JavaBytecodeBuilder(loc);
             var carryRes = b.addCode(loc, cv.code());
             if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-            var made = emitNew(xx, loc, elements);
-            return EResult.ok(DynUtil.regToValue(b.code(), b.reg(made), this));
+            return EResult.ok(DynUtil.regToValue(xx, b.code(), b.reg(madeOpt.optUnwrap()), this));
         }
         var sourceElementType = arrayElementType(xx, sourceType).optUnwrap();
+        if (elementsDrop(xx)) return elementsMoveRefused(loc, sourceType, this);
         var sourceElementDesc = JvmSort.descriptor(xx, sourceElementType);
         var arrayDesc = sourceElementDesc.arrayOf();
         var storeDesc = storeDescriptor();
         CodeDynamicReg base;
-        switch (DynUtil.materialize(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> base = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+        switch (DynUtil.materialize(xx, loc, TypeForms.dynamicForm(xx, sourceType), cv)) {
+            case EResult.Ok<CodeDynamicReg> result -> base = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var baseSlot = new BindingId();
@@ -322,10 +418,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                 eb.load(indexSlot, JavaDataDescriptor.DESC_INT));
         CodeDynamicReg element;
         switch (DynUtil.materialize(
-                xx, loc, elementType, DynUtil.regToValue(eb.code(), sourceElement, sourceElementType))) {
-            case EResult.Ok<CodeDynamicReg> ok -> element = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+                xx, loc, elementType, DynUtil.regToValue(xx, eb.code(), sourceElement, sourceElementType))) {
+            case EResult.Ok<CodeDynamicReg> result -> element = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var list = b.load(listSlot, storeDesc);
@@ -339,10 +435,10 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         b.constInt(1)));
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(DynUtil.regToValue(b.code(), b.load(listSlot, storeDesc), this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.load(listSlot, storeDesc), this));
     }
 
-    private static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
+    static boolean canConvert(ExprContext xx, QExprId loc, Type source, Type dest) {
         return source.typeCanCastTo(xx, loc, dest) || dest.typeCanCastFrom(xx, loc, source);
     }
 
@@ -356,15 +452,96 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
         return Opt.none();
     }
 
+    private static Opt<TypeArrayDynamic> destArray(ExprContext xx, Type destType) {
+        return AspectLookup.getMaybe(
+                xx, destType, GenTrivialIdentityAspects.TYPE_ARRAY_DYNAMIC_IDENTITY, TypeArrayDynamic.class);
+    }
+
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
-        return false;
+        var arrayOpt = destArray(xx, destType);
+        return arrayOpt.optIsSome() && canConvert(xx, loc, elementType, arrayOpt.optUnwrap().elementType);
+    }
+
+    private boolean elementsDrop(ExprContext xx) {
+        return GenAspectDropDynamic.getMaybe(xx, elementType).optIsSome();
+    }
+
+    private EResult<CodeValue> elementsMoveRefused(QExprId loc, Type sourceType, Type destType) {
+        return EResult.err(
+                loc,
+                sourceType.typeDesc() + " as " + destType.typeDesc() + ": the elements (" + elementType.typeDesc()
+                        + ") drop; this target cannot move a container's elements and copying them would drop each twice");
     }
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+        var array = destArray(xx, destType).optUnwrap();
+        if (elementsDrop(xx)) return elementsMoveRefused(loc, this, destType);
+        var destElementType = array.elementType;
+        var destElementDesc = JvmSort.descriptor(xx, destElementType);
+        var arrayDesc = array.descriptor(xx);
+        var storeDesc = storeDescriptor();
+        CodeDynamicReg base;
+        switch (DynUtil.materialize(xx, loc, cv)) {
+            case EResult.Ok<CodeDynamicReg> result -> base = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
+            }
+        }
+        var listSlot = new BindingId();
+        var sizeSlot = new BindingId();
+        var arraySlot = new BindingId();
+        var indexSlot = new BindingId();
+        var loopKey = new JumpKey();
+        var doneKey = new JumpKey();
+        var b = new JavaBytecodeBuilder(loc);
+        b.store(listSlot, b.reg(base));
+        b.store(sizeSlot, b.invokeVirtual(storeName, "size", SIZE_DESCRIPTOR, b.load(listSlot, storeDesc)));
+        b.store(
+                arraySlot,
+                b.insn(
+                        new JavaBytecodeInsnBody.ArrayAlloc(destElementDesc),
+                        arrayDesc,
+                        b.load(sizeSlot, JavaDataDescriptor.DESC_INT)));
+        b.store(indexSlot, b.constInt(0));
+        b.land(loopKey);
+        b.branch(
+                Opcodes.IF_ICMPGE,
+                doneKey,
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                b.load(sizeSlot, JavaDataDescriptor.DESC_INT));
+        var eb = new JavaBytecodeBuilder(loc);
+        var raw = eb.invokeVirtual(
+                storeName,
+                "get",
+                getDescriptor(xx),
+                eb.load(listSlot, storeDesc),
+                eb.load(indexSlot, JavaDataDescriptor.DESC_INT));
+        var sourceElement = elementDecode(xx, eb, raw);
+        CodeDynamicReg element;
+        switch (DynUtil.materialize(
+                xx, loc, destElementType, DynUtil.regToValue(xx, eb.code(), sourceElement, elementType))) {
+            case EResult.Ok<CodeDynamicReg> result -> element = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
+            }
+        }
+        b.insnVoid(
+                new JavaBytecodeInsnBody.Op(destElementDesc.arrayStoreOpcode()),
+                b.load(arraySlot, arrayDesc),
+                b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                b.reg(element));
+        b.store(
+                indexSlot,
+                b.op(
+                        Opcodes.IADD,
+                        JavaDataDescriptor.DESC_INT,
+                        b.load(indexSlot, JavaDataDescriptor.DESC_INT),
+                        b.constInt(1)));
+        b.jump(loopKey);
+        b.land(doneKey);
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), b.load(arraySlot, arrayDesc), destType));
     }
 
     @Override
@@ -380,9 +557,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, list.artifactIdCell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, list.elementType)) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactListType(elementArt);
@@ -416,14 +593,13 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                         var deps = new TList<Artifact>();
                         deps.add(body.elementType());
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
-                            var elementT =
-                                    switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                            xx2, loc2, body.elementType())) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeListDynamic::finalizer element type: " + f.failedErrors());
-                                    };
+                            var elementT = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                    xx2, loc2, body.elementType())) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeListDynamic::finalizer element type: " + result.failedErrors());
+                            };
                             var out = GenLists.listDynamic(xx2, elementT);
                             out.artifactIdCell.set(idValue);
                             return out;
@@ -432,4 +608,9 @@ public final class TypeListDynamic<T extends Type> implements Aspect, Type {
                     });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

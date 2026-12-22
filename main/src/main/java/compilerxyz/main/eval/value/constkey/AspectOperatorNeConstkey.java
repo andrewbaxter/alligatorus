@@ -17,16 +17,16 @@ public final class AspectOperatorNeConstkey implements AspectOperatorNe {
     public EResult<CodeValue> aspectOperatorNeNe(ExprContext xx, QExprId loc, CodeValue base, CodeValue reference) {
         CodeValue eq;
         switch (AspectOperatorEqConstkey.INSTANCE.aspectOperatorEqEq(xx, loc, base, reference)) {
-            case EResult.Ok<CodeValue> ok -> eq = ok.value();
-            case EResult.Failed<CodeValue> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeValue> result -> eq = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         AspectOperatorBitNot bitNot;
         switch (GenAspectOperatorBitNot.get(xx, loc, eq.value().optUnwrap().valueType())) {
-            case EResult.Ok<AspectOperatorBitNot> ok -> bitNot = ok.value();
-            case EResult.Failed<AspectOperatorBitNot> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<AspectOperatorBitNot> result -> bitNot = result.value();
+            case EResult.Failed<AspectOperatorBitNot> result -> {
+                return result.failedReerr();
             }
         }
         return bitNot.aspectOperatorBitNotBitNot(xx, loc, eq);

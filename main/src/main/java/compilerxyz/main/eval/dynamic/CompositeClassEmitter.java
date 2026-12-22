@@ -3,7 +3,6 @@ package compilerxyz.main.eval.dynamic;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.Type;
 import compilerxyz.prelude.util.TList;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class CompositeClassEmitter {
@@ -78,6 +77,7 @@ public final class CompositeClassEmitter {
     }
 
     public static Class<?> getOrEmit(ExprContext xx, TList<Type> sortedTypes) {
+        if (sortedTypes.isEmpty()) return CompositeUnit.class;
         var slotDescs = new TList<JavaDataDescriptor>(sortedTypes.size());
         for (var t : sortedTypes) slotDescs.add(slotStorage(slotDescriptor(xx, t)));
         var binaryName = binaryName(slotDescs);
@@ -89,8 +89,7 @@ public final class CompositeClassEmitter {
         }
 
         var loader = dynamic.classLoaderOrCreate(new TList<>());
-        var bytecode = emitBytecode(binaryName, slotDescs);
-        loader.registerClass(binaryName, bytecode);
+        loader.registerCompiled(binaryName, emitCompiled(binaryName, slotDescs));
         Class<?> defined;
         try {
             defined = Class.forName(binaryName, true, loader);
@@ -101,36 +100,25 @@ public final class CompositeClassEmitter {
         return defined;
     }
 
-    public static byte[] emitBytecode(String binaryName, TList<JavaDataDescriptor> slotDescs) {
-        var internalName = binaryName.replace('.', '/');
-        var ownName = JavaInternalName.of(internalName);
-        var locTable = new JavaBytecodeLocTable();
-        var cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
-        cw.visit(
+    public static JavaClassCompiled emitCompiled(String binaryName, TList<JavaDataDescriptor> slotDescs) {
+        var ownName = JavaInternalName.of(binaryName.replace('.', '/'));
+        var out = new JavaClassOutput(
+                ownName,
                 Opcodes.V11,
                 Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
-                internalName,
-                null,
-                JvmConstants.INTNAME_OBJECT.value(),
-                null);
-
+                JvmConstants.INTNAME_OBJECT,
+                TList.of());
         for (int i = 0; i < slotDescs.size(); i++) {
-            cw.visitField(Opcodes.ACC_PUBLIC, slotFieldName(i), slotDescs.get(i).value(), null, null)
-                    .visitEnd();
+            out.declareField(Opcodes.ACC_PUBLIC, slotFieldName(i), slotDescs.get(i));
         }
-
-        var ctor = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", JavaMethodDescriptor.VOID_NOARGS.value(), null, null);
-        ctor.visitCode();
-
         var b = new JavaBytecodeBuilder(CodeLoc.Infallible.INSTANCE);
         var self = b.loadIndexed(0, JavaDataDescriptor.fromInternalName(ownName));
         b.invokeSpecialVoid(JvmConstants.INTNAME_OBJECT, "<init>", JavaMethodDescriptor.VOID_NOARGS, self);
         b.retVoid();
         var seq = new JavaBytecodeSequence();
         seq.add(b.code());
-        JavaBytecodeUtils.renderMethod(seq, ctor, TList.of(), ownName, locTable);
-
-        cw.visitEnd();
-        return cw.toByteArray();
+        JavaBytecodeUtils.renderIndexed(
+                seq, out, Opcodes.ACC_PUBLIC, "<init>", JavaMethodDescriptor.VOID_NOARGS, binaryName + ".<init>");
+        return out.compiled();
     }
 }

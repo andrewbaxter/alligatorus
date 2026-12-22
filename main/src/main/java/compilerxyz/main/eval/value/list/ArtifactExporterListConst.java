@@ -31,7 +31,7 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
     public EResult<Artifact> artifactExporterExport(ExprContext xx, QExprId loc, Object self) {
         return ArtifactSupport.implExportIndependentData(xx, self, () -> {
             var erb = new Erb(loc);
-            var elementTypeArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, type.elementType()));
+            var elementTypeArt = erb.mustEr(Exporters.exportType(xx, loc, type.elementType()));
             Opt<Artifact> exporter = Opt.none();
             var exporterText = "";
             var datas = new TList<JsonValue>();
@@ -39,23 +39,24 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
             var refAt = new TList<Long>();
             long at = 0;
             for (var host : TypeListConst.hostElements(self)) {
-                var elementArt = erb.mustErMaybeUnreachable(
-                        Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
+                var elementArt =
+                        erb.mustEr(Exporters.exportData(xx, loc, TypeForms.registerForm(xx, type.elementType()), host));
                 if (elementArt.optIsNone()) continue;
                 switch (elementArt.optUnwrap()) {
-                    case Artifact.Ref r -> {
-                        refs.add(r.id());
+                    case Artifact.Ref artifact -> {
+                        refs.add(artifact.id());
                         refAt.add(at);
                     }
-                    case Artifact.Inline b -> {
-                        Artifact elementExporter =
-                                switch (b.body().exporter()) {
-                                    case ArtifactBodyExporter.Root r ->
-                                        new Artifact.Inline(
-                                                ExporterRoot.ROOT.body(new JsonValueString(ExporterRoot.ROOT.tag())));
-                                    case ArtifactBodyExporter.Body bb -> new Artifact.Inline(bb.inner());
-                                    case ArtifactBodyExporter.SourceRef sr -> new Artifact.Ref(sr.id());
-                                };
+                    case Artifact.Inline artifact -> {
+                        Artifact elementExporter = switch (artifact.body().exporter()) {
+                            case ArtifactBodyExporter.Root artifactBodyExporter ->
+                                new Artifact.Inline(
+                                        ExporterRoot.ROOT.body(new JsonValueString(ExporterRoot.ROOT.tag())));
+                            case ArtifactBodyExporter.Body artifactBodyExporter ->
+                                new Artifact.Inline(artifactBodyExporter.inner());
+                            case ArtifactBodyExporter.SourceRef artifactBodyExporter ->
+                                new Artifact.Ref(artifactBodyExporter.id());
+                        };
                         var text = JsonValues.serialize(ArtifactJson.encodeArtifact(elementExporter));
                         if (exporter.optIsNone()) {
                             exporter = Opt.some(elementExporter);
@@ -65,7 +66,7 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
                                     "ArtifactExporterListConst: elements of one list export through different"
                                             + " exporters: " + exporterText + " and " + text);
                         }
-                        datas.add(b.body().data());
+                        datas.add(artifact.body().data());
                     }
                 }
                 at++;
@@ -76,8 +77,8 @@ public record ArtifactExporterListConst<T extends Type>(TypeListConst<T> type) i
             m.put(
                     "exporter",
                     switch (exporter) {
-                        case Opt.Some<Artifact> some -> ArtifactJson.encodeArtifact(some.value());
-                        case Opt.None<Artifact> none -> new JsonValueNull();
+                        case Opt.Some<Artifact> opt -> ArtifactJson.encodeArtifact(opt.value());
+                        case Opt.None<Artifact> opt -> new JsonValueNull();
                     });
             m.put("datas", new JsonValueArray(datas));
             var refsJson = new TList<JsonValue>(refs.size());

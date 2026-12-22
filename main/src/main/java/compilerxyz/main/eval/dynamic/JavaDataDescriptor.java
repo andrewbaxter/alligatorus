@@ -2,10 +2,13 @@ package compilerxyz.main.eval.dynamic;
 
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.MustCast;
+import compilerxyz.prelude.util.TList;
 import java.nio.ByteBuffer;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 @BuiltinFull(uniqueId = 6014L)
@@ -65,6 +68,20 @@ public record JavaDataDescriptor(String value) {
 
     public int slotWidth() {
         return isWide() ? 2 : 1;
+    }
+
+    public String unboxMethodName() {
+        return switch (sortChar()) {
+            case 'Z' -> "booleanValue";
+            case 'B' -> "byteValue";
+            case 'C' -> "charValue";
+            case 'S' -> "shortValue";
+            case 'I' -> "intValue";
+            case 'J' -> "longValue";
+            case 'F' -> "floatValue";
+            case 'D' -> "doubleValue";
+            default -> throw new IllegalStateException("unboxMethodName: " + value + " is not a primitive descriptor");
+        };
     }
 
     public boolean isReference() {
@@ -184,7 +201,7 @@ public record JavaDataDescriptor(String value) {
         };
     }
 
-    int packedWidth() {
+    public int packedWidth() {
         return switch (sortChar()) {
             case 'D', 'J' -> 8;
             case 'F', 'I' -> 4;
@@ -274,6 +291,40 @@ public record JavaDataDescriptor(String value) {
             }
             default -> throw new IllegalStateException("JavaDataDescriptor: not a packable primitive (" + value + ")");
         };
+    }
+
+    private static final JavaInternalName DOUBLE_NAME = JavaInternalName.fromClass(Double.class);
+    private static final JavaInternalName FLOAT_NAME = JavaInternalName.fromClass(Float.class);
+
+    void longBitsEncode(TList<AbstractInsnNode> out) {
+        switch (sortChar()) {
+            case 'J' -> {}
+            case 'D' ->
+                out.add(new MethodInsnNode(
+                        Opcodes.INVOKESTATIC, DOUBLE_NAME.value(), "doubleToRawLongBits", "(D)J", false));
+            case 'F' -> {
+                out.add(new MethodInsnNode(
+                        Opcodes.INVOKESTATIC, FLOAT_NAME.value(), "floatToRawIntBits", "(F)I", false));
+                out.add(new InsnNode(Opcodes.I2L));
+            }
+            case 'I', 'Z', 'B', 'S', 'C' -> out.add(new InsnNode(Opcodes.I2L));
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a primitive (" + value + ")");
+        }
+    }
+
+    void longBitsDecode(TList<AbstractInsnNode> out) {
+        switch (sortChar()) {
+            case 'J' -> {}
+            case 'D' ->
+                out.add(new MethodInsnNode(
+                        Opcodes.INVOKESTATIC, DOUBLE_NAME.value(), "longBitsToDouble", "(J)D", false));
+            case 'F' -> {
+                out.add(new InsnNode(Opcodes.L2I));
+                out.add(new MethodInsnNode(Opcodes.INVOKESTATIC, FLOAT_NAME.value(), "intBitsToFloat", "(I)F", false));
+            }
+            case 'I', 'Z', 'B', 'S', 'C' -> out.add(new InsnNode(Opcodes.L2I));
+            default -> throw new IllegalStateException("JavaDataDescriptor: not a primitive (" + value + ")");
+        }
     }
 
     public int returnOpcode() {

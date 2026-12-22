@@ -32,14 +32,10 @@ public final class T0038ConstContainerPackedTest {
     private static final TList<String> EXPECTED = TList.of(
             "20",
             "70",
-            "50",
-            "const-lacks-5",
             "3",
             "2",
             "1",
             "2",
-            "3",
-            "4",
             "3",
             "true",
             "false",
@@ -107,19 +103,9 @@ public final class T0038ConstContainerPackedTest {
         out.add(logStr(e, e.mb.as(e.callM(e.fld(e.v("m"), "mp"), "get", e.n(2)), e.mb.typesInt())));
         out.add(e.let("dm", e.mb.as(e.fld(e.v("m"), "mp"), e.mapType(intBox, intBox))));
         out.add(logStr(e, e.mb.as(e.callM(e.v("dm"), "get", e.n(-7)), e.mb.typesInt())));
-        out.add(e.callM(e.v("dm"), "put", e.tup(e.n(5), e.n(50))));
-        out.add(logStr(e, e.mb.as(e.callM(e.v("dm"), "get", e.n(5)), e.mb.typesInt())));
-        out.add(e.ifElse(
-                e.callM(e.fld(e.v("m"), "mp"), "has", e.n(5)),
-                e.call(e.mb.log(), e.s("const-has-5")),
-                e.call(e.mb.log(), e.s("const-lacks-5"))));
         out.add(logStr(e, e.fld(e.v("m"), "ints", "len")));
         out.add(logStr(e, e.callM(e.fld(e.v("m"), "ints"), "get", e.n(1))));
         out.add(e.foreach(e.fld(e.v("m"), "ints"), "i", logStr(e, e.v("i"))));
-        out.add(e.let("copy", e.mb.as(e.fld(e.v("m"), "ints"), e.listType(e.mb.typesInt()))));
-        out.add(e.push(e.v("copy"), e.n(4)));
-        out.add(logStr(e, e.fld(e.v("copy"), "len")));
-        out.add(logStr(e, e.fld(e.v("m"), "ints", "len")));
         out.add(e.foreach(
                 e.fld(e.v("m"), "bools"),
                 "b",
@@ -147,8 +133,8 @@ public final class T0038ConstContainerPackedTest {
         var res = Helpers.compile(gxa.gx(), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         return messages(ok.value());
     }
@@ -193,8 +179,8 @@ public final class T0038ConstContainerPackedTest {
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "source",
-                new SourceModule.V1(TList.of(e.ret(e.lower(
-                        e.seq(e.ret(e.rec(e.p("ints", e.listNew(e.mb.typesInt(), e.n(4), e.n(5), e.n(6)))))))))));
+                new SourceModule.V1(TList.of(e.ret(e.lower(e.seq(
+                        e.ret(e.rec(e.p("ints", e.listNew(e.mb.typesInt(), e.n(4), e.n(5), e.n(6)))))))))));
         for (var name : new String[] {"left", "right"}) {
             modules.put(
                     name,

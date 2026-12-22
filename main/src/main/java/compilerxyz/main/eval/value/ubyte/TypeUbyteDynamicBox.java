@@ -41,13 +41,25 @@ import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6182L)
 @BuiltinPath("types.ubyte_box")
 public record TypeUbyteDynamicBox() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -113,35 +125,35 @@ public record TypeUbyteDynamicBox() implements Aspect, Type {
 
     @Override
     public boolean typeCanCastFrom(ExprContext xx, QExprId loc, Type sourceType) {
-        return Numerics.isNumeric(xx, sourceType);
+        return Numerics.castableFrom(xx, NumericKind.UBYTE, sourceType);
     }
 
     @Override
     public boolean typeCanCastTo(ExprContext xx, QExprId loc, Type destType) {
         return destType.typeAspect(xx, GenTrivialIdentityAspects.TYPE_UBYTE_DYNAMIC_BOX_IDENTITY)
                         .optIsSome()
-                || Numerics.isNumeric(xx, destType);
+                || Numerics.castableTo(xx, NumericKind.UBYTE, destType);
     }
 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         CodeValue unboxedCast;
         switch (Numerics.castTo(xx, loc, cv, NumericKind.UBYTE, new TypeUbyteDynamic())) {
-            case EResult.Ok<CodeValue> ok -> unboxedCast = ok.value();
-            case EResult.Failed<CodeValue> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeValue> result -> unboxedCast = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         CodeDynamicReg castDyn;
         switch (DynUtil.valueReg(xx, loc, unboxedCast)) {
-            case EResult.Ok<CodeDynamicReg> ok -> castDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> castDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
         var boxed = Numerics.box(b, NumericKind.UBYTE, b.reg(castDyn));
-        return EResult.ok(DynUtil.regToValue(b.code(), boxed, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), boxed, this));
     }
 
     @Override
@@ -150,14 +162,14 @@ public record TypeUbyteDynamicBox() implements Aspect, Type {
                 .optIsSome()) return EResult.ok(cv);
         CodeDynamicReg self;
         switch (DynUtil.valueReg(xx, loc, cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> self = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> self = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
         var raw = Numerics.unbox(b, NumericKind.UBYTE, b.reg(self));
-        var unboxed = DynUtil.regToValue(b.code(), raw, new TypeUbyteDynamic());
+        var unboxed = DynUtil.regToValue(xx, b.code(), raw, new TypeUbyteDynamic());
         var kkOpt = Numerics.kindOf(xx, destType);
         if (kkOpt.optIsSome()) {
             return Numerics.castTo(xx, loc, unboxed, kkOpt.optUnwrap(), destType);
@@ -168,5 +180,10 @@ public record TypeUbyteDynamicBox() implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.UBYTE_DYNAMIC_BOX);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

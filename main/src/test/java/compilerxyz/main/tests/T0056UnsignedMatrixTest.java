@@ -63,12 +63,12 @@ public final class T0056UnsignedMatrixTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<?, ?> o -> {
+            case Result.Ok<?, ?> result -> {
                 @SuppressWarnings("unchecked")
-                var cast = (Result.Ok<Compile.CompileResult, TList<ExprErr>>) o;
+                var cast = (Result.Ok<Compile.CompileResult, TList<ExprErr>>) result;
                 resOk = cast;
             }
-            case Result.Err<?, ?> e -> {
+            case Result.Err<?, ?> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 throw new RuntimeException("unreachable");
             }
@@ -171,8 +171,8 @@ public final class T0056UnsignedMatrixTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         assertTrue(
                 switch (res) {
-                    case Result.Ok<?, ?> o -> false;
-                    case Result.Err<?, ?> e -> true;
+                    case Result.Ok<?, ?> result -> false;
+                    case Result.Err<?, ?> result -> true;
                 },
                 () -> "expected mixed signed/unsigned add to fail, got " + res);
         assertTrue(res.toString().contains("mix signed and unsigned"), () -> "expected a signedness error, got " + res);

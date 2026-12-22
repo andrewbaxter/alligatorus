@@ -46,11 +46,15 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record ImportOverride(Expr body) implements Variant {}
 
+    public record RegisterMetadataSupplementer(Expr key, Expr body) implements Variant {}
+
     public record Labeled(String label, Expr inner, boolean returnStop) implements Variant {}
 
     public record Lowered(LoweredValue value) implements Variant {}
 
     public record Lower(Expr expr) implements Variant {}
+
+    public record Spliced(Expr expr) implements Variant {}
 
     public record Match(Expr base, TList<MatchBranch> cases, Expr elementKey, Opt<Expr> fallback) implements Variant {}
 
@@ -91,5 +95,10 @@ public record Expr(QExprId loc, Variant variant) implements Value {
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.EXPR_VALUE);
+    }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
     }
 }

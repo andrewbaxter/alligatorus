@@ -30,7 +30,7 @@ public record AspectFunctionMapHasFnDynamic(TypeMapHasFnDynamic type) implements
         var selfReg = b.reg(selfOpt.optUnwrap());
         var k = b.reg(keyOpt.optUnwrap());
         var out = b.invokeStatic(GenCodegenDescriptors.DYN_RUNTIME_MAP_HAS, selfReg, k);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
     }
 
     @Override

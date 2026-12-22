@@ -35,8 +35,8 @@ public final class T0070ForeachTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -70,8 +70,7 @@ public final class T0070ForeachTest {
                                         mb.tupleOf()))))));
         var ok = Helpers.compileCaptured(modules);
         assertEquals(3, ok.logs().size());
-        assertEquals(
-                """
+        assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
         public final class compilerxyz/main/eval/gen/EvalRoot$0 {
@@ -82,31 +81,21 @@ public final class T0070ForeachTest {
 
           // access flags 0x9
           public static run()Ljava/lang/Object;
-            NEW compilerxyz/main/gen/ListStoreInt
-            DUP
-            INVOKESPECIAL compilerxyz/main/gen/ListStoreInt.<init> ()V
+            LDC constArray : [I java/lang/invoke/ConstantBootstraps.invoke(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/invoke/MethodHandle;[Ljava/lang/Object;)Ljava/lang/Object; (6) [compilerxyz/main/eval/dynamic/JavaConstArray.decode(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object; (6), I, AAAAAQAAAAIAAAAH]
+            INVOKEVIRTUAL [I.clone ()Ljava/lang/Object;
+            CHECKCAST [I
+            INVOKESTATIC compilerxyz/main/gen/ListStoreInt.ofArray ([I)Lcompilerxyz/main/gen/ListStoreInt;
             ASTORE 0
-            ALOAD 0
-            LDC 1
-            INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.add (I)V
-            ALOAD 0
-            LDC 2
-            INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.add (I)V
-            ALOAD 0
-            LDC 7
-            INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.add (I)V
-            ALOAD 0
-            ASTORE 1
             NEW compilerxyz/main/eval/dynamic/DynCursorIndexed
             DUP
-            ALOAD 1
+            ALOAD 0
             INVOKESPECIAL compilerxyz/main/eval/dynamic/DynCursorIndexed.<init> (Ljava/lang/Object;)V
-            ASTORE 2
+            ASTORE 1
            L0
+            ALOAD 1
+            ASTORE 2
             ALOAD 2
-            ASTORE 0
-            ALOAD 0
-            ALOAD 0
+            ALOAD 2
             INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.source ()Ljava/lang/Object;
             CHECKCAST compilerxyz/main/gen/ListStoreInt
             INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.size ()I
@@ -116,28 +105,31 @@ public final class T0070ForeachTest {
             IFEQ L1
             GOTO L2
            L1
+            ALOAD 1
+            ASTORE 2
             ALOAD 2
-            ASTORE 0
-            ALOAD 0
             INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.source ()Ljava/lang/Object;
             CHECKCAST compilerxyz/main/gen/ListStoreInt
-            ALOAD 0
+            ALOAD 2
             INVOKEVIRTUAL compilerxyz/main/eval/dynamic/DynCursorIndexed.position ()I
             INVOKEVIRTUAL compilerxyz/main/gen/ListStoreInt.get (I)I
             ISTORE 3
-            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
             ILOAD 3
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
+            ASTORE 2
+            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            INVOKESTATIC compilerxyz/main/eval/EvalRunning.of (Lcompilerxyz/main/eval/ExprContext;)Lcompilerxyz/main/eval/EvalContext;
+            ASTORE 4
+            ALOAD 4
+            ALOAD 2
             INVOKESTATIC compilerxyz/main/eval/builtin/BuiltinBodies.log (Lcompilerxyz/main/eval/EvalContext;Ljava/lang/String;)V
             GOTO L0
            L2
             ACONST_NULL
             ARETURN
             MAXSTACK = 3
-            MAXLOCALS = 4
+            MAXLOCALS = 5
         }
-        """,
-                Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
     }
 }

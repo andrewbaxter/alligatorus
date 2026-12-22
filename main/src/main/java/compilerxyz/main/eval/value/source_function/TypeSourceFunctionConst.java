@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.ArtifactExternal;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
@@ -19,18 +20,19 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
-import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -50,12 +52,25 @@ import java.util.function.Function;
 public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return data.description.optUnwrapOr("definition_set_function");
     }
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceFunctionConst(this));
+        }
         if (key.equals(GenTrivialIdentityAspects.TYPE_SOURCE_FUNCTION_CONST_IDENTITY)) {
             return Opt.some(this);
         }
@@ -94,48 +109,51 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                 + data.name.optUnwrapOr("(unnamed)")
                                 + "' is not attached to a definition set");
             }
-            if (!set.finished) {
-                return EResult.err(
-                        loc,
-                        "Function '" + data.name.optUnwrapOr("(unnamed)")
-                                + "' cannot be exported: its definition set has not been finished (d.finish())");
-            }
-            if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
-                throw new AssertionError(
-                        "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
-            }
-            var argType = data.argType.optUnwrap();
-            var retType = data.retType;
-            var exceptionType = data.exceptionType;
-            var compiledClass = data.compiledClass.optUnwrap();
             return ArtifactSupport.implExportIndependentArtifact(xx, data.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var defSetArt =
-                        erb.mustErMaybeUnreachable(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
-                var classArt = erb.mustErMaybeUnreachable(
-                        ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
-                var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, argType));
+                var defSetArt = erb.mustEr(ExporterRoot.DEFINITION_SET.artifactExporterExport(xx, loc, set));
+                if (defSetArt.optIsNone()) return erb.failed();
+                if (data.argType.optIsNone() || data.compiledClass.optIsNone()) {
+                    throw new AssertionError(
+                            "function '" + data.name.optUnwrapOr("(unnamed)") + "' in a finished set is not compiled");
+                }
+                var argType = data.argType.optUnwrap();
+                var retType = data.retType;
+                var exceptionType = data.exceptionType;
+                var compiledClass = data.compiledClass.optUnwrap();
+                var classArt =
+                        erb.mustEr(ExporterRoot.DEF_SET_FUNCTIONS_CLASS.artifactExporterExport(xx, loc, compiledClass));
+                var argArt = erb.mustEr(Exporters.exportType(xx, loc, argType));
                 Opt<Artifact> retArt = Opt.none();
                 if (retType.optIsSome()) {
-                    retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, retType.optUnwrap()));
+                    retArt = erb.mustEr(Exporters.exportType(xx, loc, retType.optUnwrap()));
                 }
                 Opt<Artifact> excArt = Opt.none();
                 if (exceptionType.optIsSome()) {
-                    excArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
+                    excArt = erb.mustEr(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
                 }
-                var externals =
-                        erb.mustErMaybeUnreachable(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
+                var externals = erb.mustEr(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
+                var metadataArt = erb.mustEr(TypeMetadata.exportFunction(
+                        xx,
+                        loc,
+                        new TypeMetadata.Share.Cell(data.metadataIdCell),
+                        fc.typeDesc(),
+                        data.argType,
+                        data.retType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetFunction(
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         data.name,
+                        data.identity,
                         argArt.optUnwrap(),
                         retArt,
                         excArt,
                         data.jvmMethodName,
                         classArt.optUnwrap(),
-                        externals.optUnwrap());
+                        externals.optUnwrap(),
+                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration),
+                        metadataArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
         }
@@ -165,8 +183,12 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     },
                     (body) -> {
                         var funcData = new SourceFunctionData(
-                                body.name(), DynRuntime.freshUnique(xx.vx), body.jvmMethodName());
+                                body.name(),
+                                body.identity(),
+                                body.jvmMethodName(),
+                                body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);
+                        funcData.metadataIdCell.set(TypeMetadata.importedId(body.metadata()));
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());
@@ -177,29 +199,32 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                             deps.add(body.exceptionType().optUnwrap());
                         for (var ext : body.capturedExternals()) {
                             switch (ext) {
-                                case ArtifactExternal.StageLift sl -> deps.add(sl.sourceTypeArtifact());
-                                case ArtifactExternal.Lowered lw -> deps.add(lw.artifact());
-                                case ArtifactExternal.HostType ht -> deps.add(ht.artifact());
-                                case ArtifactExternal.HostValue hv -> deps.add(hv.artifact());
-                                case ArtifactExternal.ExportedData ed -> {
-                                    deps.add(ed.artifact());
-                                    deps.add(ed.type());
+                                case ArtifactExternal.StageLift artifactExternal ->
+                                    deps.add(artifactExternal.sourceTypeArtifact());
+                                case ArtifactExternal.Lowered artifactExternal -> deps.add(artifactExternal.artifact());
+                                case ArtifactExternal.HostType artifactExternal ->
+                                    deps.add(artifactExternal.artifact());
+                                case ArtifactExternal.HostValue artifactExternal ->
+                                    deps.add(artifactExternal.artifact());
+                                case ArtifactExternal.ExportedData artifactExternal -> {
+                                    deps.add(artifactExternal.artifact());
+                                    deps.add(artifactExternal.type());
                                 }
-                                case ArtifactExternal.StagedExpr ignored -> {}
-                                case ArtifactExternal.UniqueRef ignored -> {}
-                                case ArtifactExternal.Loc ignored -> {}
+                                case ArtifactExternal.Graft artifactExternal -> deps.add(artifactExternal.artifact());
+                                case ArtifactExternal.UniqueRef artifactExternal -> {}
+                                case ArtifactExternal.Loc artifactExternal -> {}
+                                case ArtifactExternal.Origin artifactExternal -> {}
                             }
                         }
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var defSetAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, body.defSet());
-                            var defSetVal =
-                                    switch (defSetAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceFunctionConst::finalizer defSet artifact: "
-                                                            + f.failedErrors());
-                                    };
+                            var defSetVal = switch (defSetAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceFunctionConst::finalizer defSet artifact: "
+                                                    + result.failedErrors());
+                            };
                             var set = MustCast.mustCast(DefinitionSet.class, defSetVal);
                             funcData.initSetReflectively(set);
                             var classAny =
@@ -207,57 +232,51 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                             funcData.compiledClass = Opt.some(MustCast.mustCast(
                                     DefSetFunctionsClass.class,
                                     switch (classAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
                                             throw new IllegalStateException(
                                                     "TypeSourceFunctionConst::finalizer compiled class: "
-                                                            + f.failedErrors());
+                                                            + result.failedErrors());
                                     }));
                             var argRes =
                                     ArtifactSupport.independentFinalizeImportTypeArtifact(xx2, loc2, body.argType());
-                            var argVal =
-                                    switch (argRes) {
-                                        case EResult.Ok<Type> ok -> ok.value();
-                                        case EResult.Failed<Type> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceFunctionConst::finalizer arg type: " + f.failedErrors());
-                                    };
+                            var argVal = switch (argRes) {
+                                case EResult.Ok<Type> result -> result.value();
+                                case EResult.Failed<Type> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceFunctionConst::finalizer arg type: " + result.failedErrors());
+                            };
                             funcData.argType = Opt.some(argVal);
                             if (body.retType().optIsSome()) {
                                 var retRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                         xx2, loc2, body.retType().optUnwrap());
-                                var retVal =
-                                        switch (retRes) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
-                                                throw new IllegalStateException(
-                                                        "TypeSourceFunctionConst::finalizer ret type: "
-                                                                + f.failedErrors());
-                                        };
+                                var retVal = switch (retRes) {
+                                    case EResult.Ok<Type> result -> result.value();
+                                    case EResult.Failed<Type> result ->
+                                        throw new IllegalStateException("TypeSourceFunctionConst::finalizer ret type: "
+                                                + result.failedErrors());
+                                };
                                 funcData.retType = Opt.some(retVal);
                             }
                             if (body.exceptionType().optIsSome()) {
                                 var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                         xx2, loc2, body.exceptionType().optUnwrap());
-                                var excVal =
-                                        switch (excRes) {
-                                            case EResult.Ok<Type> ok -> ok.value();
-                                            case EResult.Failed<Type> f ->
-                                                throw new IllegalStateException(
-                                                        "TypeSourceFunctionConst::finalizer exception type: "
-                                                                + f.failedErrors());
-                                        };
+                                var excVal = switch (excRes) {
+                                    case EResult.Ok<Type> result -> result.value();
+                                    case EResult.Failed<Type> result ->
+                                        throw new IllegalStateException(
+                                                "TypeSourceFunctionConst::finalizer exception type: "
+                                                        + result.failedErrors());
+                                };
                                 funcData.exceptionType = Opt.some(excVal);
                             }
                             var extRes = ExternalCodec.importExternals(xx2, loc2, body.capturedExternals());
-                            var extVal =
-                                    switch (extRes) {
-                                        case EResult.Ok<TList<EvalContext.ExternalEntry>> ok -> ok.value();
-                                        case EResult.Failed<TList<EvalContext.ExternalEntry>> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceFunctionConst::finalizer externals: "
-                                                            + f.failedErrors());
-                                    };
+                            var extVal = switch (extRes) {
+                                case EResult.Ok<TList<EvalContext.ExternalEntry>> result -> result.value();
+                                case EResult.Failed<TList<EvalContext.ExternalEntry>> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceFunctionConst::finalizer externals: " + result.failedErrors());
+                            };
                             funcData.capturedExternals.addAll(extVal);
                             funcData.compiledStaticFieldValues =
                                     Opt.some(DefSetFunctionsEmitter.rebuildStaticFieldValues(funcData));
@@ -285,7 +304,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
         }
 
         @Override
-        public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
             return Binding.bindingDrop(xx, loc, this);
         }
     }
@@ -325,5 +344,10 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(AspectArtifactSourceFunctionConst.INSTANCE.aspectArtifactExporter());
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

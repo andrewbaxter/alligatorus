@@ -44,6 +44,7 @@ import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataSourceInterfaceTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -51,12 +52,23 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6196L)
 public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> type) implements Aspect, Type {
 
     public static final TypeTypeSourceInterfaceDynamic GENERIC = new TypeTypeSourceInterfaceDynamic(Opt.none());
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -123,13 +135,14 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
                 .optIsSome()) {
             var sourceRes = DynUtil.materialize(xx, loc, cv);
             return switch (sourceRes) {
-                case EResult.Ok<CodeDynamicReg> ok -> {
+                case EResult.Ok<CodeDynamicReg> result -> {
                     var b = new JavaBytecodeBuilder(loc);
                     var out = b.invokeVirtual(
-                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL, b.reg(ok.value()));
-                    yield EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+                            GenCodegenDescriptors.TYPE_SOURCE_INTERFACE_DYNAMIC_GET_INTERFACE_CELL,
+                            b.reg(result.value()));
+                    yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
                 }
-                case EResult.Failed<CodeDynamicReg> f -> f.failedReerr();
+                case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();
             };
         }
         return EResult.err(loc, "Cannot cast interface to " + destType.typeDesc());
@@ -150,7 +163,7 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var loaded = b.external(entry);
-        return EResult.ok(DynUtil.regToValue(b.code(), loaded, this));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), loaded, this));
     }
 
     @Override
@@ -195,9 +208,9 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
             if (tt.type.optIsSome()) {
                 var iRes = Exporters.exportType(xx, loc, tt.type.optUnwrap());
                 switch (iRes) {
-                    case EResult.Ok<Artifact> ok -> ifaceArt = Opt.some(ok.value());
-                    case EResult.Failed<Artifact> f -> {
-                        return f.failedReerr();
+                    case EResult.Ok<Artifact> result -> ifaceArt = Opt.some(result.value());
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
             }
@@ -219,11 +232,16 @@ public record TypeTypeSourceInterfaceDynamic(Opt<TypeSourceInterfaceDynamic> typ
             if (body.interface_().optIsNone()) return EResult.ok(GENERIC);
             var iRes = ArtifactSupport.importArtifact(xx, loc, body.interface_().optUnwrap());
             return switch (iRes) {
-                case EResult.Ok<Object> ok ->
+                case EResult.Ok<Object> result ->
                     EResult.ok(new TypeTypeSourceInterfaceDynamic(
-                            Opt.some(MustCast.mustCast(TypeSourceInterfaceDynamic.class, ok.value()))));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                            Opt.some(MustCast.mustCast(TypeSourceInterfaceDynamic.class, result.value()))));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

@@ -8,8 +8,10 @@ import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectStringConst;
 import compilerxyz.main.gen.GenAspectStringConst;
 import compilerxyz.main.gen.GenSourceSpecAbsolute;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 
 public final class SourceSpecs {
@@ -22,8 +24,8 @@ public final class SourceSpecs {
     public static EResult<Value> argValue(QExprId loc, CodeValue argument, String context) {
         Opt.Some<Value> some;
         switch (argument.value()) {
-            case Opt.Some<Value> s -> some = s;
-            case Opt.None<Value> n -> {
+            case Opt.Some<Value> opt -> some = opt;
+            case Opt.None<Value> opt -> {
                 return EResult.err(loc, context + ": argument has no compile-time value");
             }
         }
@@ -33,8 +35,8 @@ public final class SourceSpecs {
     public static EResult<String> constString(ExprContext xx, QExprId loc, Value value, String context) {
         Opt.Some<AspectStringConst> some;
         switch (GenAspectStringConst.getMaybe(xx, value.valueType())) {
-            case Opt.Some<AspectStringConst> s -> some = s;
-            case Opt.None<AspectStringConst> n -> {
+            case Opt.Some<AspectStringConst> opt -> some = opt;
+            case Opt.None<AspectStringConst> opt -> {
                 return EResult.err(
                         loc,
                         context + ": expected a const string, got "
@@ -42,5 +44,18 @@ public final class SourceSpecs {
             }
         }
         return EResult.ok(some.value().aspectStringConstGet(value));
+    }
+
+    public static EResult<SourceSpecAbsolute> constSpec(ExprContext xx, QExprId loc, Value value, String context) {
+        var type = value.valueType();
+        if (type.typeAspect(xx, GenTrivialIdentityAspects.TYPE_OBJECT_CONST_IDENTITY)
+                        .optIsNone()
+                || type.typeAspect(xx, GenTrivialIdentityAspects.SOURCE_SPEC_ABSOLUTE_IDENTITY)
+                        .optIsNone()) {
+            return EResult.err(loc, context + ": expected a source spec, got " + type.typeDesc());
+        }
+        return EResult.ok(MustCast.mustCast(
+                SourceSpecAbsolute.class,
+                MustCast.mustCast(ValueObjectConst.class, value).data()));
     }
 }

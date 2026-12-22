@@ -37,9 +37,9 @@ public final class AspectFunctionPanicConst implements AspectFunction {
         var converted = convertedOpt.optUnwrap();
         CodeDynamicReg msg;
         switch (DynUtil.materialize(xx, loc, converted)) {
-            case EResult.Ok<CodeDynamicReg> ok -> msg = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> msg = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var panicInternal = JavaInternalName.fromClass(DynPanic.class);

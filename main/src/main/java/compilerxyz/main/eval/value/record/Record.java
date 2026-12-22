@@ -26,7 +26,6 @@ import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
-import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.composite.CompositeField;
 import compilerxyz.main.eval.value.composite.TypeCompositeDynamic;
@@ -34,12 +33,16 @@ import compilerxyz.main.eval.value.constkey.TypeConstkeyDynamic;
 import compilerxyz.main.gen.AspectType;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectDropDynamic;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFieldUseConst;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectLower;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
@@ -71,136 +74,134 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     }
 
     public static Record empty() {
-        return new Record(IOrderedMap.from(new TOrderedMap<>()));
+        return new Record(IOrderedMap.ofEntries());
     }
 
     public EResult<CodeValue> accessOrDrop(ExprContext xx, QExprId loc, CodeValue selfCv, Opt<ConstKey> accessKey) {
         if (selfCv.value().optIsNone()) {
             throw new IllegalStateException("Record::accessOrDrop: CodeValue has no value");
         }
-        return switch (selfCv.value().optUnwrap()) {
-            case Record record -> {
-                var b = new JavaBytecodeBuilder(loc);
-                var carryRes = b.addCode(loc, selfCv.code());
-                if (carryRes.optIsSome()) yield EResult.errs(carryRes.optUnwrap());
-                EvalOutcome accessedOutcome = null;
-                var held = new TList<CodeValue>();
-                var fieldErrors = new TList<ExprErr>();
-                for (var entry : record.fields()) {
-                    var k = entry.getKey();
-                    var f = entry.getValue();
-                    boolean isAccessed =
-                            accessKey.optIsSome() && accessKey.optUnwrap().equals(k);
-                    RecordField.EvalRes er;
-                    switch (f) {
-                        case RecordField.EvalRes erVal -> er = erVal;
-                        case RecordField.Dynamic d ->
-                            throw new IllegalStateException("Record::accessOrDropSourceless: field '"
-                                    + k.constKeyToCanonical()
-                                    + "' is not EvalRes; sourceless value record cannot carry a"
-                                    + " RecordField.Dynamic entry");
-                    }
-                    CodeValue fieldCv;
-                    switch (er.result()) {
-                        case EResult.Ok<CodeValue> ok -> fieldCv = ok.value();
-                        case EResult.Failed<CodeValue> failed -> {
-                            fieldErrors.addAll(failed.failedErrors());
-                            continue;
+        var record = MustCast.mustCast(Record.class, selfCv.value().optUnwrap());
+        var b = new JavaBytecodeBuilder(loc);
+        var carryRes = b.addCode(loc, selfCv.code());
+        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+        EvalOutcome accessedOutcome = null;
+        var held = new TList<CodeValue>();
+        var fieldErrors = new TList<ExprErr>();
+        for (var entry : record.fields()) {
+            var k = entry.getKey();
+            var f = entry.getValue();
+            boolean isAccessed = accessKey.optIsSome() && accessKey.optUnwrap().equals(k);
+            RecordField.EvalRes er;
+            switch (f) {
+                case RecordField.EvalRes recordField -> er = recordField;
+                case RecordField.Dynamic recordField ->
+                    throw new IllegalStateException("Record::accessOrDropSourceless: field '"
+                            + k.constKeyToCanonical()
+                            + "' is not EvalRes; sourceless value record cannot carry a"
+                            + " RecordField.Dynamic entry");
+            }
+            CodeValue fieldCv;
+            switch (er.result()) {
+                case EResult.Ok<CodeValue> result -> fieldCv = result.value();
+                case EResult.Failed<CodeValue> result -> {
+                    fieldErrors.addAll(result.failedErrors());
+                    continue;
+                }
+            }
+            if (fieldCv.value().optIsNone()) {
+                return EResult.err(
+                        loc,
+                        "Field '" + k.constKeyToCanonical()
+                                + "' yields no value (a statement, a block falling through without a return, or"
+                                + " one never falling through: throw/panic); this expression is not valid in a"
+                                + " record field position");
+            }
+            Type fieldType = fieldCv.value().optUnwrap().valueType();
+            if (isAccessed) {
+                var useCv = fieldCv;
+                var useConstOpt = GenAspectFieldUseConst.getMaybe(xx, fieldType);
+                if (useConstOpt.optIsSome()) {
+                    switch (useConstOpt.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, fieldCv)) {
+                        case EResult.Ok<CodeValue> result -> useCv = result.value();
+                        case EResult.Failed<CodeValue> result -> {
+                            return result.failedReerr();
                         }
                     }
-                    if (fieldCv.value().optIsNone()) {
-                        yield EResult.err(
-                                loc,
-                                "Field '" + k.constKeyToCanonical()
-                                        + "' yields no value (a statement, a block falling through without a return, or"
-                                        + " one never falling through: throw/panic); this expression is not valid in a"
-                                        + " record field position");
-                    }
-                    Type fieldType = fieldCv.value().optUnwrap().valueType();
-                    if (isAccessed) {
-                        var useCv = fieldCv;
-                        var useConstOpt = GenAspectFieldUseConst.getMaybe(xx, fieldType);
-                        if (useConstOpt.optIsSome()) {
-                            switch (useConstOpt.optUnwrap().aspectFieldUseConstFieldUseConst(xx, loc, fieldCv)) {
-                                case EResult.Ok<CodeValue> ok -> useCv = ok.value();
-                                case EResult.Failed<CodeValue> failed -> {
-                                    yield failed.failedReerr();
-                                }
-                            }
-                        }
-                        var useAdd = b.addCode(loc, useCv.code());
-                        if (useAdd.optIsSome()) yield EResult.errs(useAdd.optUnwrap());
-                        accessedOutcome = useCv.outcome();
+                }
+                var useAdd = b.addCode(loc, useCv.code());
+                if (useAdd.optIsSome()) return EResult.errs(useAdd.optUnwrap());
+                accessedOutcome = useCv.outcome();
+                continue;
+            }
+            var fieldAdd = b.addCode(loc, fieldCv.code());
+            if (fieldAdd.optIsSome()) return EResult.errs(fieldAdd.optUnwrap());
+            held.add(fieldCv);
+        }
+        if (!fieldErrors.isEmpty()) return EResult.errs(fieldErrors);
+        var dropErrors = new TList<ExprErr>();
+        for (int hi = held.size() - 1; hi >= 0; hi--) {
+            var heldCv = held.get(hi);
+            var fullDropOpt =
+                    GenAspectDropDynamic.getMaybe(xx, heldCv.value().optUnwrap().valueType());
+            if (fullDropOpt.optIsSome()) {
+                Code dropCode;
+                switch (fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv)) {
+                    case EResult.Ok<Code> result -> dropCode = result.value();
+                    case EResult.Failed<Code> result -> {
+                        dropErrors.addAll(result.failedErrors());
                         continue;
                     }
-                    var fieldAdd = b.addCode(loc, fieldCv.code());
-                    if (fieldAdd.optIsSome()) yield EResult.errs(fieldAdd.optUnwrap());
-                    held.add(fieldCv);
                 }
-                if (!fieldErrors.isEmpty()) yield EResult.errs(fieldErrors);
-                var dropErrors = new TList<ExprErr>();
-                for (int hi = held.size() - 1; hi >= 0; hi--) {
-                    var heldCv = held.get(hi);
-                    var fullDropOpt = GenAspectDropDynamic.getMaybe(
-                            xx, heldCv.value().optUnwrap().valueType());
-                    if (fullDropOpt.optIsSome()) {
-                        Code dropCode;
-                        switch (fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv)) {
-                            case EResult.Ok<Code> ok -> dropCode = ok.value();
-                            case EResult.Failed<Code> failed -> {
-                                dropErrors.addAll(failed.failedErrors());
-                                continue;
-                            }
-                        }
-                        var dropAdd = b.addCode(loc, dropCode);
-                        if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
-                    }
-                }
-                if (!dropErrors.isEmpty()) yield EResult.errs(dropErrors);
-                if (accessKey.optIsSome()) {
-                    if (accessedOutcome == null) {
-                        yield EResult.err(
-                                loc,
-                                "Field '" + accessKey.optUnwrap().constKeyToCanonical()
-                                        + "' not found on record value");
-                    }
-                    if (b.isEmpty()) yield EResult.ok(new CodeValue(Code.none(loc), accessedOutcome));
-                    yield EResult.ok(new CodeValue(Code.target(b.code()), accessedOutcome));
-                }
-                if (b.isEmpty()) yield EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
-                yield EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+                var dropAdd = b.addCode(loc, dropCode);
+                if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
             }
-            default ->
-                throw new IllegalStateException("Record::accessOrDrop: expected a record value, got "
-                        + selfCv.value().optUnwrap().getClass());
-        };
+        }
+        if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
+        if (accessKey.optIsSome()) {
+            if (accessedOutcome == null) {
+                return EResult.err(
+                        loc, "Field '" + accessKey.optUnwrap().constKeyToCanonical() + "' not found on record value");
+            }
+            if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), accessedOutcome));
+            return EResult.ok(new CodeValue(Code.target(b.code()), accessedOutcome));
+        }
+        if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
     public String typeDesc() {
         var parts = new TList<String>(fields.size());
         for (var e : fields) {
-            var tDesc =
-                    switch (e.getValue()) {
-                        case RecordField.Dynamic d -> d.type().typeDesc();
-                        case RecordField.EvalRes r -> {
-                            var innerOpt =
-                                    switch (r.result()) {
-                                        case EResult.Ok<CodeValue> ok -> Opt.some(ok.value());
-                                        case EResult.Mixed<CodeValue> mixed -> Opt.some(mixed.value());
-                                        case EResult.Errs<CodeValue> errs -> Opt.<CodeValue>none();
-                                    };
-                            if (innerOpt.optIsSome()
-                                    && innerOpt.optUnwrap().value().optIsSome()) {
-                                yield innerOpt.optUnwrap()
-                                        .value()
-                                        .optUnwrap()
-                                        .valueType()
-                                        .typeDesc();
-                            }
-                            yield "?";
-                        }
+            var tDesc = switch (e.getValue()) {
+                case RecordField.Dynamic recordField -> recordField.type().typeDesc();
+                case RecordField.EvalRes recordField -> {
+                    var innerOpt = switch (recordField.result()) {
+                        case EResult.Ok<CodeValue> result -> Opt.some(result.value());
+                        case EResult.Mixed<CodeValue> result -> Opt.some(result.value());
+                        case EResult.Errs<CodeValue> result -> Opt.<CodeValue>none();
                     };
+                    if (innerOpt.optIsSome() && innerOpt.optUnwrap().value().optIsSome()) {
+                        yield innerOpt.optUnwrap()
+                                .value()
+                                .optUnwrap()
+                                .valueType()
+                                .typeDesc();
+                    }
+                    yield "?";
+                }
+            };
             parts.add(e.getKey().constKeyToCanonical() + ": " + tDesc);
         }
         return "record(" + String.join(", ", parts) + ")";
@@ -209,16 +210,16 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     public Type valueType() {
         for (var entry : fields) {
             switch (entry.getValue()) {
-                case RecordField.EvalRes er -> {
-                    switch (er.result()) {
-                        case EResult.Ok<CodeValue> ok -> {}
-                        case EResult.Failed<CodeValue> failed ->
+                case RecordField.EvalRes recordField -> {
+                    switch (recordField.result()) {
+                        case EResult.Ok<CodeValue> result -> {}
+                        case EResult.Failed<CodeValue> result ->
                             throw new IllegalStateException("Record::valueType: field '"
                                     + entry.getKey().constKeyToCanonical() + "' holds errors: "
-                                    + failed.failedErrors());
+                                    + result.failedErrors());
                     }
                 }
-                case RecordField.Dynamic d -> {}
+                case RecordField.Dynamic recordField -> {}
             }
         }
         return this;
@@ -230,8 +231,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             out.put(
                     entry.getKey(),
                     switch (entry.getValue()) {
-                        case RecordField.Dynamic d -> new CompositeField.Slot(TypeForms.registerForm(xx, d.type()));
-                        case RecordField.EvalRes er -> new CompositeField.Held(er.result());
+                        case RecordField.Dynamic recordField ->
+                            new CompositeField.Slot(TypeForms.registerForm(xx, recordField.type()));
+                        case RecordField.EvalRes recordField -> new CompositeField.Held(recordField.result());
                     });
         }
         return new TypeCompositeDynamic(IOrderedMap.from(out));
@@ -239,6 +241,9 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataRecord(this));
+        }
         if (key.equals(GenTrivialIdentityAspects.RECORD_IDENTITY)) {
             return Opt.some(this);
         }
@@ -251,11 +256,41 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             }
             return Opt.some(new AspectTypeRecord(IOrderedMap.from(fieldAspects)));
         }
+        if (key.equals(GenAspectLower.AspectId)) {
+            return Opt.some(AspectLowerRecord.INSTANCE);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            for (var field : fields()) {
+                switch (field.getValue()) {
+                    case RecordField.Dynamic recordField -> {
+                        return Opt.none();
+                    }
+                    case RecordField.EvalRes recordField -> {
+                        switch (recordField.result()) {
+                            case EResult.Failed<CodeValue> result -> {
+                                return Opt.none();
+                            }
+                            case EResult.Ok<CodeValue> result -> {
+                                var cv = result.value();
+                                if (cv.value().optIsNone()) return Opt.none();
+                                if (GenAspectConstKey.getMaybe(
+                                                xx, cv.value().optUnwrap().valueType())
+                                        .optIsNone()) return Opt.none();
+                            }
+                        }
+                    }
+                }
+            }
+            return Opt.some(AspectConstKeyRecord.INSTANCE);
+        }
         if (key.equals(GenAspectRecord.AspectId)) {
             return Opt.some(new AspectRecordRecord(this));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(new AspectFieldRecord(this));
+        }
+        if (key.equals(GenAspectSet.AspectId)) {
+            return Opt.some(new AspectSetRecord(this));
         }
         if (key.equals(GenAspectDropDynamic.AspectId)) {
             return Opt.some(new AspectDropDynamicRecord(this));
@@ -264,7 +299,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             return Opt.some(new AspectBindRecord(this));
         }
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(dynamicForm(xx)));
+            return Opt.some(new AspectConstDynamicRecord(this));
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return GenAspectInitialBind.getMaybe(xx, dynamicForm(xx)).optMap(a -> a);
@@ -287,20 +322,20 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                 for (var entry : record.fields()) {
                     var key = entry.getKey();
                     switch (entry.getValue()) {
-                        case RecordField.Dynamic d -> {
-                            var artOpt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, d.type()));
+                        case RecordField.Dynamic recordField -> {
+                            var artOpt = erb.mustEr(Exporters.exportType(xx, loc, recordField.type()));
                             if (artOpt.optIsSome())
                                 fieldArts.put(key, new ArtifactRecordField(false, artOpt.optUnwrap()));
                         }
-                        case RecordField.EvalRes r -> {
-                            var cvOpt = erb.mustErMaybeUnreachable(r.result());
+                        case RecordField.EvalRes recordField -> {
+                            var cvOpt = erb.mustEr(recordField.result());
                             if (cvOpt.optIsNone()) continue;
                             var cv = cvOpt.optUnwrap();
                             if (cv.value().optIsNone()) {
                                 erb.errPush("Record field has no value to serialize");
                                 continue;
                             }
-                            var artOpt = erb.mustErMaybeUnreachable(
+                            var artOpt = erb.mustEr(
                                     Exporters.exportValue(xx, loc, cv.value().optUnwrap()));
                             if (artOpt.optIsSome())
                                 fieldArts.put(key, new ArtifactRecordField(true, artOpt.optUnwrap()));
@@ -343,28 +378,26 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                             var fields = new TOrderedMap<ConstKey, RecordField>();
                             for (var entry : body.fields().entrySet()) {
                                 if (entry.getValue().isValue()) {
-                                    var ea =
-                                            switch (ArtifactSupport.independentFinalizeImportArtifact(
-                                                    xx2, loc2, entry.getValue().artifact())) {
-                                                case EResult.Ok<Object> ok -> ok.value();
-                                                case EResult.Failed<Object> f ->
-                                                    throw new IllegalStateException(
-                                                            "Record::finalizer field exporter: " + f.failedErrors());
-                                            };
+                                    var ea = switch (ArtifactSupport.independentFinalizeImportArtifact(
+                                            xx2, loc2, entry.getValue().artifact())) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "Record::finalizer field exporter: " + result.failedErrors());
+                                    };
                                     var v = MustCast.mustCast(Value.class, ea);
                                     fields.put(
                                             entry.getKey(),
                                             new RecordField.EvalRes(EResult.ok(
                                                     new CodeValue(Code.none(loc2), EvalOutcome.ofValue(v)))));
                                 } else {
-                                    var t =
-                                            switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
-                                                    xx2, loc2, entry.getValue().artifact())) {
-                                                case EResult.Ok<Type> ok -> ok.value();
-                                                case EResult.Failed<Type> f ->
-                                                    throw new IllegalStateException(
-                                                            "Record::finalizer field type: " + f.failedErrors());
-                                            };
+                                    var t = switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                            xx2, loc2, entry.getValue().artifact())) {
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException(
+                                                    "Record::finalizer field type: " + result.failedErrors());
+                                    };
                                     fields.put(entry.getKey(), new RecordField.Dynamic(t));
                                 }
                             }
@@ -387,16 +420,14 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             var otherFieldOpt = o.fields().getOpt(entry.getKey());
             if (otherFieldOpt.optIsNone()) return false;
             var otherField = otherFieldOpt.optUnwrap();
-            var isSlot =
-                    switch (entry.getValue()) {
-                        case RecordField.Dynamic d -> true;
-                        case RecordField.EvalRes held -> false;
-                    };
-            var otherIsSlot =
-                    switch (otherField) {
-                        case RecordField.Dynamic d -> true;
-                        case RecordField.EvalRes held -> false;
-                    };
+            var isSlot = switch (entry.getValue()) {
+                case RecordField.Dynamic recordField -> true;
+                case RecordField.EvalRes recordField -> false;
+            };
+            var otherIsSlot = switch (otherField) {
+                case RecordField.Dynamic recordField -> true;
+                case RecordField.EvalRes recordField -> false;
+            };
             if (isSlot != otherIsSlot) return false;
             var thisType = recordFieldType(entry.getValue());
             var otherType = recordFieldType(otherField);
@@ -458,14 +489,13 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
 
     static Type recordFieldType(RecordField f) {
         return switch (f) {
-            case RecordField.Dynamic d -> d.type();
-            case RecordField.EvalRes er -> {
-                var innerOpt =
-                        switch (er.result()) {
-                            case EResult.Ok<CodeValue> ok -> Opt.some(ok.value());
-                            case EResult.Mixed<CodeValue> mixed -> Opt.some(mixed.value());
-                            case EResult.Errs<CodeValue> errs -> Opt.<CodeValue>none();
-                        };
+            case RecordField.Dynamic recordField -> recordField.type();
+            case RecordField.EvalRes recordField -> {
+                var innerOpt = switch (recordField.result()) {
+                    case EResult.Ok<CodeValue> result -> Opt.some(result.value());
+                    case EResult.Mixed<CodeValue> result -> Opt.some(result.value());
+                    case EResult.Errs<CodeValue> result -> Opt.<CodeValue>none();
+                };
                 if (innerOpt.optIsSome() && innerOpt.optUnwrap().value().optIsSome()) {
                     yield innerOpt.optUnwrap().value().optUnwrap().valueType();
                 }
@@ -492,19 +522,12 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         var carryRes = b.addCode(loc, cv.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
         var fieldResults = new TOrderedMap<ConstKey, EResult<CodeValue>>();
-        switch (cv.value().optUnwrap()) {
-            case Record record -> {
-                for (var entry : record.fields()) {
-                    switch (entry.getValue()) {
-                        case RecordField.EvalRes er -> fieldResults.put(entry.getKey(), er.result());
-                        case RecordField.Dynamic d ->
-                            throw new IllegalStateException("Record::typeCastTo: record value has a Dynamic field");
-                    }
-                }
+        for (var entry : MustCast.mustCast(Record.class, cv.value().optUnwrap()).fields()) {
+            switch (entry.getValue()) {
+                case RecordField.EvalRes recordField -> fieldResults.put(entry.getKey(), recordField.result());
+                case RecordField.Dynamic recordField ->
+                    throw new IllegalStateException("Record::typeCastTo: record value has a Dynamic field");
             }
-            default ->
-                throw new IllegalStateException("Record::typeCastTo: expected a record value, got "
-                        + cv.value().optUnwrap().getClass());
         }
         var elems = new TList<JavaBytecodeReg>();
         var erb = new Erb(loc);
@@ -528,7 +551,7 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
         var array = b.newObjectArray(elems);
         var out = b.invokeStatic(GenCodegenDescriptors.RECORD_NEW_DYNAMIC, array);
-        return EResult.ok(DynUtil.regToValue(b.code(), out, destType));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
     }
 
     @CodegenDescriptor
@@ -551,5 +574,15 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return typeArtifactExporter(xx);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
     }
 }

@@ -12,8 +12,8 @@ public final class AspectLookup {
 
     public static <A extends Aspect> Opt<A> getMaybe(ExprContext xx, Type type, Unique id, Class<A> aspectClass) {
         return switch (type.typeAspect(xx, id)) {
-            case Opt.Some<Aspect> s -> Opt.some(aspectClass.cast(s.value()));
-            case Opt.None<Aspect> n -> Opt.none();
+            case Opt.Some<Aspect> opt -> Opt.some(aspectClass.cast(opt.value()));
+            case Opt.None<Aspect> opt -> Opt.none();
         };
     }
 

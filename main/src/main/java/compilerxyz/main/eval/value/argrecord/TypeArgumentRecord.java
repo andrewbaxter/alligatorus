@@ -16,10 +16,13 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectRecord;
+import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.util.stream.Collectors;
 
@@ -31,6 +34,16 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
             types.put(entry.getKey(), entry.getValue().type());
         }
         return new TypeArgumentRecord(types);
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -50,6 +63,9 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
         }
         if (key.equals(GenAspectRecord.AspectId)) {
             return Opt.some(new AspectRecordArgumentRecord(this));
+        }
+        if (key.equals(GenAspectSet.AspectId)) {
+            return Opt.some(new AspectSetArgumentRecord(this));
         }
         return Opt.none();
     }
@@ -129,5 +145,10 @@ public record TypeArgumentRecord(TOrderedMap<ConstKey, Type> fieldTypes) impleme
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

@@ -26,9 +26,10 @@ public final class T0231EResultMatchOnlyTest {
     private static void assertReported(TList<SourceExpr> exprs, SourceExpr failing) {
         var reported = new TSet<Long>();
         switch (compile(exprs)) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> throw new AssertionError("compile must fail");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                for (var e : err.error()) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile must fail");
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                for (var e : result.error()) {
                     if (e.loc().expr().optIsSome()) reported.add(e.loc().expr().optUnwrap());
                 }
             }
@@ -45,7 +46,7 @@ public final class T0231EResultMatchOnlyTest {
     private static SourceExpr readEvery(TestMbShorthand e, SourceExpr result) {
         return e.matchOf(
                 result,
-                "r",
+                "_",
                 e.p("ok", e.call(e.mb.log(), e.s("ok"))),
                 e.p("errs", e.call(e.mb.log(), e.s("errs"))),
                 e.p("mixed", e.call(e.mb.log(), e.s("mixed"))));
@@ -57,11 +58,11 @@ public final class T0231EResultMatchOnlyTest {
         var errs = e.eresultErr(e.mb.typesString(), e.call(e.evalBuiltin("expr_loc"), e.stage(e.tup())), e.dstr("bad"));
         var logs = new TList<String>();
         switch (compile(TList.of(readEvery(e, ok(e)), readEvery(e, errs)))) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok -> {
-                for (var log : ok.value().logs()) logs.add(log.message());
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> {
+                for (var log : result.value().logs()) logs.add(log.message());
             }
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err ->
-                throw new AssertionError("compile failed: " + err.error());
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
         }
         assertIterableEquals(TList.of("ok", "errs"), logs);
     }
@@ -69,7 +70,7 @@ public final class T0231EResultMatchOnlyTest {
     @Test
     public void test00010MatchMissingMixedFails() {
         var e = new TestMbShorthand();
-        var match = e.matchOf(ok(e), "r", e.p("ok", e.seq()), e.p("errs", e.seq()));
+        var match = e.matchOf(ok(e), "_", e.p("ok", e.seq()), e.p("errs", e.seq()));
         assertReported(TList.of(match), match);
     }
 
@@ -77,7 +78,7 @@ public final class T0231EResultMatchOnlyTest {
     public void test00020MatchWithFallbackFails() {
         var e = new TestMbShorthand();
         var match = e.mb.matchOf(
-                ok(e), e.mb.str("r"), TList.of(new TestMb.Branch(e.mb.str("ok"), e.seq())), Opt.some(e.seq()));
+                ok(e), e.mb.str("_"), TList.of(new TestMb.Branch(e.mb.str("ok"), e.seq())), Opt.some(e.seq()));
         assertReported(TList.of(match), match);
     }
 

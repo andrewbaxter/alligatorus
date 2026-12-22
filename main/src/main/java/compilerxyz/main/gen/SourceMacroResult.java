@@ -2,6 +2,7 @@ package compilerxyz.main.gen;
 
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
@@ -30,8 +31,9 @@ public final class SourceMacroResult {
     public void impl(StagedExprCell implBody, Opt<Type> exceptionType, Opt<String> description) {
         var data = this.macro.data();
         var function = data.function;
+        function.set.requireOpen("implement the const function '" + function.name.optUnwrapOr("(unnamed)") + "'");
         if (function.argType.optIsSome()) {
-            throw new IllegalStateException("Const function already has an implementation");
+            throw new DynPanic("Const function already has an implementation");
         }
         var arg = new TOrderedMap<ConstKey, RecordField>();
         arg.put(new ConstKey.Str("xx"), new RecordField.Dynamic(GenExprContext.dynamicType()));

@@ -17,6 +17,7 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.dynamic.JavaMethodDescriptor;
+import compilerxyz.main.eval.value.source_object.SourceDataMethodData;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
 import compilerxyz.main.gen.GenAspectDynamic;
@@ -24,7 +25,9 @@ import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -34,12 +37,14 @@ public record TypeSourceMethodDynamic(
         Type receiver,
         TList<FunctionParam> params,
         Opt<Type> ret,
+        Opt<Type> exception,
         JavaInternalName klass,
         String methodName,
         JavaMethodDescriptor descriptor,
         boolean isInterface,
         boolean needsEvalContext,
-        Opt<DefinitionSet> set)
+        Opt<DefinitionSet> set,
+        SourceDataMethodData method)
         implements Aspect, Type {
 
     @Override
@@ -52,12 +57,25 @@ public record TypeSourceMethodDynamic(
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "dynamic source method";
     }
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataSourceMethodDynamic(this));
+        }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceMethodDynamic(this));
         }
@@ -102,6 +120,7 @@ public record TypeSourceMethodDynamic(
                 && receiver.typeIsEqual(xx, oOpt.optUnwrap().receiver)
                 && TypeFunctionConst.paramsEqual(xx, params, oOpt.optUnwrap().params)
                 && TypeFunctionConst.retEqual(xx, ret, oOpt.optUnwrap().ret)
+                && TypeFunctionConst.retEqual(xx, exception, oOpt.optUnwrap().exception)
                 && klass.equals(oOpt.optUnwrap().klass)
                 && methodName.equals(oOpt.optUnwrap().methodName)
                 && isInterface == oOpt.optUnwrap().isInterface
@@ -127,5 +146,10 @@ public record TypeSourceMethodDynamic(
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

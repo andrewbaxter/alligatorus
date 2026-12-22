@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import spoon.reflect.CtModel;
+import spoon.reflect.code.CtAbstractSwitch;
 import spoon.reflect.code.CtAssignment;
 import spoon.reflect.code.CtBinaryOperator;
 import spoon.reflect.code.CtCatchVariable;
@@ -60,6 +61,7 @@ public final class ModelIndex {
     public final List<CtConstructor<?>> constructors = new ArrayList<>();
     public final List<CtLambda<?>> lambdas = new ArrayList<>();
     public final List<CtCatchVariable<?>> catchVariables = new ArrayList<>();
+    public final List<CtAbstractSwitch<?>> switches = new ArrayList<>();
 
     private final Map<String, ExecAccesses> byExecutable = new HashMap<>();
     private final Map<String, ExecAccesses> byTypeInitializers = new HashMap<>();
@@ -79,6 +81,7 @@ public final class ModelIndex {
             if (e instanceof CtConstructor<?> c) constructors.add(c);
             if (e instanceof CtLambda<?> l) lambdas.add(l);
             if (e instanceof CtCatchVariable<?> cv) catchVariables.add(cv);
+            if (e instanceof CtAbstractSwitch<?> sw) switches.add(sw);
             if (e instanceof CtTypeReference<?> tr) {
                 typeReferences.add(tr);
                 for (var acc : ownerAccesses(e)) acc.typeReferences.add(tr);

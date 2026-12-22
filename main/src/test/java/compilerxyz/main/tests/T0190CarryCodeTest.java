@@ -41,9 +41,9 @@ public final class T0190CarryCodeTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> okRes;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> okRes = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
-                assertTrue(false, () -> "compile failed: " + e);
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> okRes = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                assertTrue(false, () -> "compile failed: " + result);
                 throw new AssertionError();
             }
         }
@@ -68,7 +68,7 @@ public final class T0190CarryCodeTest {
     @Test
     public void test00200StatementPosition() {
         var mb = new TestMb();
-        assertPushed(run(mb, carrying(mb, "b", mb.str("dropped"))));
+        assertPushed(run(mb, mb.bind("_", carrying(mb, "b", mb.str("dropped")))));
     }
 
     @Test
@@ -154,7 +154,7 @@ public final class T0190CarryCodeTest {
     @Test
     public void test02100DynamicStatementPosition() {
         var mb = new TestMb();
-        assertPushed(run(mb, carryingDynamicStr(mb, "b", "dropped")));
+        assertPushed(run(mb, mb.bind("_", carryingDynamicStr(mb, "b", "dropped"))));
     }
 
     @Test
@@ -282,14 +282,14 @@ public final class T0190CarryCodeTest {
         assertPushed(run(
                 mb,
                 mb.bind("other", intList(mb)),
-                mb.foreach(mb.scopeUse("other"), mb.str("e"), mb.call(mb.log(), carrying(mb, "b", mb.str("body"))))));
+                mb.foreach(mb.scopeUse("other"), mb.str("_"), mb.call(mb.log(), carrying(mb, "b", mb.str("body"))))));
     }
 
     @Test
     public void test03300ListConstructorTypeArgument() {
         var mb = new TestMb();
         var listType = mb.call(mb.typesList(), carrying(mb, "b", mb.typesString()));
-        assertPushed(run(mb, mb.bind("other", mb.call(mb.field(listType, mb.str("new")), mb.tupleOf(mb.str("x"))))));
+        assertPushed(run(mb, mb.bind("_", mb.call(mb.field(listType, mb.str("new")), mb.tupleOf(mb.str("x"))))));
     }
 
     @Test
@@ -305,9 +305,12 @@ public final class T0190CarryCodeTest {
         assertPushed(run(
                 mb,
                 mb.tryExpr(
-                        mb.seqOf(mb.call(mb.log(), carrying(mb, "b", mb.str("try"))), mb.tupleOf()),
+                        mb.seqOf(
+                                mb.call(mb.log(), carrying(mb, "b", mb.str("try"))),
+                                T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
+                                mb.tupleOf()),
                         Opt.some(new SourceExpr.TryCatch(
-                                mb.str("err"),
+                                mb.str("_"),
                                 mb.typesString(),
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.some(mb.seqOf(mb.call(mb.log(), mb.str("fin")), mb.tupleOf())))));
@@ -319,9 +322,12 @@ public final class T0190CarryCodeTest {
         assertPushed(run(
                 mb,
                 mb.tryExpr(
-                        mb.seqOf(mb.call(mb.log(), mb.str("body")), mb.tupleOf()),
+                        mb.seqOf(
+                                mb.call(mb.log(), mb.str("body")),
+                                T0165MutableDropForkTest.maybeThrow(mb, false, "never"),
+                                mb.tupleOf()),
                         Opt.some(new SourceExpr.TryCatch(
-                                mb.str("err"),
+                                mb.str("_"),
                                 mb.typesString(),
                                 mb.seqOf(mb.call(mb.log(), mb.str("caught")), mb.tupleOf()))),
                         Opt.some(mb.seqOf(mb.call(mb.log(), carrying(mb, "b", mb.str("fin"))), mb.tupleOf())))));
@@ -369,10 +375,9 @@ public final class T0190CarryCodeTest {
                                         new TestMb.RecordPair("ret", mb.optSomeType(mb.typesString())),
                                         new TestMb.RecordPair(
                                                 "impl_body",
-                                                mb.stage(
-                                                        mb.call(
-                                                                mb.field(mb.scopeUse("arg"), mb.str("toUpperCase")),
-                                                                mb.tupleOf()))),
+                                                mb.stage(mb.call(
+                                                        mb.field(mb.scopeUse("arg"), mb.str("toUpperCase")),
+                                                        mb.tupleOf()))),
                                         new TestMb.RecordPair("exception_type", mb.optNoneType()),
                                         new TestMb.RecordPair("description", mb.optNoneString())))),
                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),

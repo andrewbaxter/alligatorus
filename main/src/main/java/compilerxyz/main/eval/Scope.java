@@ -11,13 +11,19 @@ import compilerxyz.prelude.util.TOrderedMap;
 public final class Scope {
 
     public final EvalContext vx;
-    public final TList<ScopeLevel> levels = new TList<>();
+    private final TList<ScopeLevel> levels = new TList<>();
     public final Unique body;
     private final long id;
+    private final TList<Integer> entryAt = new TList<>();
 
     public Scope(EvalContext vx) {
         this.vx = vx;
-        this.body = vx.ix.uniqueNext();
+        this.body = vx.ix.uniqueNext(
+                switch (vx.body) {
+                    case Opt.Some<StatementSite> opt ->
+                        QExprId.root(opt.value().source(), Opt.some(opt.value().expr()));
+                    case Opt.None<StatementSite> opt -> vx.ix.rootLoc();
+                });
         this.id = vx.ix.scopeIdNext();
     }
 
@@ -27,14 +33,62 @@ public final class Scope {
         this.id = vx.ix.scopeIdNext();
     }
 
+    private Scope(EvalContext vx, Unique body, long id) {
+        this.vx = vx;
+        this.body = body;
+        this.id = id;
+    }
+
+    Scope dropView(int dropLevel) {
+        var out = new Scope(vx, body, id);
+        for (int i = 0; i < dropLevel; i++) {
+            switch (levels.get(i)) {
+                case ScopeLevel.Entry scopeLevel -> out.levels.add(scopeLevel);
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
+            }
+        }
+        out.indexEntries();
+        return out;
+    }
+
     public int levelCount() {
         return levels.size();
     }
 
+    public ScopeLevel levelAt(int index) {
+        return levels.get(index);
+    }
+
+    public ScopeLevel levelTop() {
+        return levels.get(levels.size() - 1);
+    }
+
+    public ScopeLevel pop() {
+        var top = levels.removeLast();
+        trimEntryAt();
+        return top;
+    }
+
+    private void trimEntryAt() {
+        while (!entryAt.isEmpty() && entryAt.get(entryAt.size() - 1) >= levels.size()) entryAt.removeLast();
+    }
+
     public ScopeLevel.Entry pushNamed(ConstKey name, Binding binding) {
+        return pushEntry(name, binding, Opt.none());
+    }
+
+    ScopeLevel.Entry pushBound(ConstKey name, Binding binding, QExprId site) {
+        return pushEntry(name, binding, Opt.some(site));
+    }
+
+    private ScopeLevel.Entry pushEntry(ConstKey name, Binding binding, Opt<QExprId> site) {
         var id = vx.nextDropState();
         var entry = new ScopeLevel.Entry(
-                Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()));
+                Opt.some(name), binding, false, id, id, new ScopeLevel.Emission(vx.nextEmission()), site);
+        entryAt.add(levels.size());
         levels.add(entry);
         return entry;
     }
@@ -52,26 +106,41 @@ public final class Scope {
         return level;
     }
 
-    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop, boolean function) {
+    public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop, boolean function, QExprId at) {
         var level = new ScopeLevel.Labeled(
                 label,
                 returnStop,
                 function,
                 new JumpKey(),
                 new ScopeLevel.Landing(),
-                new ScopeLevel.Emission(vx.nextEmission()));
+                new ScopeLevel.Emission(vx.nextEmission()),
+                at);
         levels.add(level);
         return level;
     }
 
-    public ScopeLevel.Labeled pushMergeLabeled() {
+    public ScopeLevel.Labeled pushMergeLabeled(QExprId at) {
         var level = new ScopeLevel.Labeled(
                 Opt.none(),
                 false,
                 false,
                 new JumpKey(),
                 new ScopeLevel.Landing(),
-                new ScopeLevel.Emission(vx.nextEmission()));
+                new ScopeLevel.Emission(vx.nextEmission()),
+                at);
+        levels.add(level);
+        return level;
+    }
+
+    public ScopeLevel.Catch pushCatch(JumpKey handler, QExprId at) {
+        var level = new ScopeLevel.Catch(
+                handler, new ScopeLevel.Emission(vx.nextEmission()), new ScopeLevel.LandingCatch(), at);
+        levels.add(level);
+        return level;
+    }
+
+    public ScopeLevel.Finally pushFinally() {
+        var level = new ScopeLevel.Finally(new ScopeLevel.LandingFinally(), new ScopeLevel.Emission(vx.nextEmission()));
         levels.add(level);
         return level;
     }
@@ -80,18 +149,19 @@ public final class Scope {
         while (levels.size() > targetCount) {
             levels.removeLast();
         }
+        trimEntryAt();
     }
 
     public Opt<ScopeLevel.Entry> entryOfEmission(ScopeLevel.Emission emission) {
         for (var level : levels) {
             switch (level) {
-                case ScopeLevel.Entry entry -> {
-                    if (entry.emission.id == emission.id) return Opt.some(entry);
+                case ScopeLevel.Entry scopeLevel -> {
+                    if (scopeLevel.emission.id == emission.id) return Opt.some(scopeLevel);
                 }
-                case ScopeLevel.Temp t -> {}
-                case ScopeLevel.Labeled l -> {}
-                case ScopeLevel.Catch c -> {}
-                case ScopeLevel.Finally f -> {}
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
             }
         }
         return Opt.none();
@@ -102,29 +172,65 @@ public final class Scope {
         for (var level : levels) {
             out.levels.add(
                     switch (level) {
-                        case ScopeLevel.Entry entry ->
+                        case ScopeLevel.Entry scopeLevel ->
                             new ScopeLevel.Entry(
-                                    entry.name,
-                                    entry.binding.bindingFork(),
-                                    entry.stackOnly,
-                                    entry.state,
-                                    entry.dropState,
-                                    entry.emission);
-                        case ScopeLevel.Temp temp ->
-                            new ScopeLevel.Temp(temp.value, temp.state, temp.dropState, temp.emission);
-                        case ScopeLevel.Labeled labeled ->
+                                    scopeLevel.name,
+                                    scopeLevel.binding.bindingFork(),
+                                    scopeLevel.stackOnly,
+                                    scopeLevel.state,
+                                    scopeLevel.dropState,
+                                    scopeLevel.emission,
+                                    scopeLevel.site);
+                        case ScopeLevel.Temp scopeLevel ->
+                            new ScopeLevel.Temp(
+                                    scopeLevel.value, scopeLevel.state, scopeLevel.dropState, scopeLevel.emission);
+                        case ScopeLevel.Labeled scopeLevel ->
                             new ScopeLevel.Labeled(
-                                    labeled.label,
-                                    labeled.returnStop,
-                                    labeled.function,
-                                    labeled.end,
-                                    labeled.landing,
-                                    labeled.emission);
-                        case ScopeLevel.Catch catch_ -> new ScopeLevel.Catch(catch_.handler, catch_.emission);
-                        case ScopeLevel.Finally finally_ -> new ScopeLevel.Finally(finally_.pending, finally_.emission);
+                                    scopeLevel.label,
+                                    scopeLevel.returnStop,
+                                    scopeLevel.function,
+                                    scopeLevel.end,
+                                    scopeLevel.landing,
+                                    scopeLevel.emission,
+                                    scopeLevel.at);
+                        case ScopeLevel.Catch scopeLevel ->
+                            new ScopeLevel.Catch(
+                                    scopeLevel.handler, scopeLevel.emission, scopeLevel.landing, scopeLevel.at);
+                        case ScopeLevel.Finally scopeLevel ->
+                            new ScopeLevel.Finally(scopeLevel.landing, scopeLevel.emission);
                     });
         }
+        out.indexEntries();
         return out;
+    }
+
+    Opt<ScopeLevel.Entry> entryNamed(ConstKey name) {
+        for (int k = entryAt.size() - 1; k >= 0; k--) {
+            switch (levels.get(entryAt.get(k))) {
+                case ScopeLevel.Entry scopeLevel -> {
+                    if (scopeLevel.name.optIsSome()
+                            && scopeLevel.name.optUnwrap().equals(name)) return Opt.some(scopeLevel);
+                }
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
+            }
+        }
+        return Opt.none();
+    }
+
+    private void indexEntries() {
+        entryAt.clear();
+        for (int i = 0; i < levels.size(); i++) {
+            switch (levels.get(i)) {
+                case ScopeLevel.Entry scopeLevel -> entryAt.add(i);
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
+            }
+        }
     }
 
     private record MergedEntry(Binding binding, long state, long dropState) {}
@@ -141,79 +247,79 @@ public final class Scope {
         var merged = new TList<Opt<MergedEntry>>(levels.size());
         for (int i = 0; i < levels.size(); i++) {
             switch (levels.get(i)) {
-                case ScopeLevel.Temp t -> {
+                case ScopeLevel.Temp scopeLevel -> {
                     merged.add(Opt.none());
                 }
-                case ScopeLevel.Labeled l -> {
+                case ScopeLevel.Labeled scopeLevel -> {
                     merged.add(Opt.none());
                 }
-                case ScopeLevel.Catch c -> {
+                case ScopeLevel.Catch scopeLevel -> {
                     merged.add(Opt.none());
                 }
-                case ScopeLevel.Finally f -> {
+                case ScopeLevel.Finally scopeLevel -> {
                     merged.add(Opt.none());
                 }
-                case ScopeLevel.Entry entry -> {
+                case ScopeLevel.Entry scopeLevel -> {
                     var branchBindings = new TList<Binding>(others.size());
                     boolean anyStateDiffers = false;
                     boolean anyDropStateDiffers = false;
                     for (var other : others) {
                         switch (other.levels.get(i)) {
-                            case ScopeLevel.Entry otherEntry -> {
-                                branchBindings.add(otherEntry.binding);
-                                if (otherEntry.state != entry.state) anyStateDiffers = true;
-                                if (otherEntry.dropState != entry.dropState) anyDropStateDiffers = true;
+                            case ScopeLevel.Entry scopeLevelVariant -> {
+                                branchBindings.add(scopeLevelVariant.binding);
+                                if (scopeLevelVariant.state != scopeLevel.state) anyStateDiffers = true;
+                                if (scopeLevelVariant.dropState != scopeLevel.dropState) anyDropStateDiffers = true;
                             }
-                            case ScopeLevel.Temp t -> {
+                            case ScopeLevel.Temp scopeLevelVariant -> {
                                 return Opt.some(TList.of(
                                         ExprErr.opaque(loc, "Scope.merge: branch level kind mismatch at " + i)));
                             }
-                            case ScopeLevel.Labeled l -> {
+                            case ScopeLevel.Labeled scopeLevelVariant -> {
                                 return Opt.some(TList.of(
                                         ExprErr.opaque(loc, "Scope.merge: branch level kind mismatch at " + i)));
                             }
-                            case ScopeLevel.Catch c -> {
+                            case ScopeLevel.Catch scopeLevelVariant -> {
                                 return Opt.some(TList.of(
                                         ExprErr.opaque(loc, "Scope.merge: branch level kind mismatch at " + i)));
                             }
-                            case ScopeLevel.Finally f -> {
+                            case ScopeLevel.Finally scopeLevelVariant -> {
                                 return Opt.some(TList.of(
                                         ExprErr.opaque(loc, "Scope.merge: branch level kind mismatch at " + i)));
                             }
                         }
                     }
                     Binding mergedBinding;
-                    switch (entry.binding.bindingMerge(xx, loc, branchBindings)) {
-                        case EResult.Ok<Binding> ok -> mergedBinding = ok.value();
-                        case EResult.Failed<Binding> f -> {
-                            return Opt.some(f.failedErrors());
+                    switch (scopeLevel.binding.bindingMerge(xx, loc, branchBindings)) {
+                        case EResult.Ok<Binding> result -> mergedBinding = result.value();
+                        case EResult.Failed<Binding> result -> {
+                            return Opt.some(result.failedErrors());
                         }
                     }
                     if (!anyStateDiffers) {
-                        merged.add(Opt.some(new MergedEntry(mergedBinding, entry.state, entry.dropState)));
+                        merged.add(Opt.some(new MergedEntry(mergedBinding, scopeLevel.state, scopeLevel.dropState)));
                     } else {
                         merged.add(Opt.some(new MergedEntry(
                                 mergedBinding,
                                 vx.nextDropState(),
-                                anyDropStateDiffers ? vx.nextDropState() : entry.dropState)));
+                                anyDropStateDiffers ? vx.nextDropState() : scopeLevel.dropState)));
                     }
                 }
             }
         }
         for (int i = 0; i < levels.size(); i++) {
             switch (levels.get(i)) {
-                case ScopeLevel.Entry entry -> {
+                case ScopeLevel.Entry scopeLevel -> {
                     var m = merged.get(i);
                     if (m.optIsSome()) {
-                        entry.binding = m.optUnwrap().binding();
-                        entry.state = m.optUnwrap().state();
-                        entry.dropState = m.optUnwrap().dropState();
+                        scopeLevel.binding = m.optUnwrap().binding();
+                        scopeLevel.state = m.optUnwrap().state();
+                        scopeLevel.dropState = m.optUnwrap().dropState();
                     }
                 }
-                case ScopeLevel.Temp t -> {}
-                case ScopeLevel.Labeled l -> {}
-                case ScopeLevel.Catch c -> {}
-                case ScopeLevel.Finally f -> {}
+                case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Labeled scopeLevel -> {}
+                case ScopeLevel.Catch scopeLevel -> {}
+                case ScopeLevel.Finally scopeLevel -> {}
             }
         }
         return Opt.none();
@@ -224,5 +330,6 @@ public final class Scope {
         var src = TList.from(other.levels);
         levels.clear();
         levels.addAll(src);
+        indexEntries();
     }
 }

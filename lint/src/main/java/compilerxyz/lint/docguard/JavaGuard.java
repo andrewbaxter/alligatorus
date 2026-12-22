@@ -34,9 +34,8 @@ public final class JavaGuard {
     public static final String CHANGED_JAVADOC = "changed-javadoc";
     public static final String PARSE_ERROR = "parse-error";
 
-    private static final Formatter FORMATTER = Formatter.createFormatter(JavaFormatterOptions.builder()
-            .style(JavaFormatterOptions.Style.PALANTIR)
-            .build());
+    private static final Formatter FORMATTER = Formatter.createFormatter(
+            JavaFormatterOptions.builder().style(JavaFormatterOptions.Style.OJF).build());
 
     private final String file;
 

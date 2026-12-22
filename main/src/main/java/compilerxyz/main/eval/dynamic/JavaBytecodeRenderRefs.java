@@ -6,7 +6,6 @@ import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
 public final class JavaBytecodeRenderRefs {
@@ -16,7 +15,6 @@ public final class JavaBytecodeRenderRefs {
     private final TList<EvalContext.ExternalEntry> externals = new TList<>();
     private final TList<JavaStaticFieldRef> fieldRefs = new TList<>();
     private final TOrderedMap<DefSetId, DefinitionSet> defSets = new TOrderedMap<>();
-    private final TList<JavaStaticFieldRef> chunkFields = new TList<>();
 
     public JavaBytecodeRenderRefs(JavaInternalName owner, String prefix) {
         this.owner = owner;
@@ -38,18 +36,12 @@ public final class JavaBytecodeRenderRefs {
         return ref;
     }
 
-    JavaStaticFieldRef chunkField(JavaDataDescriptor descriptor) {
-        var ref = new JavaStaticFieldRef(owner, prefix + Prefixes.CHUNK_PREFIX + chunkFields.size(), descriptor);
-        chunkFields.add(ref);
-        return ref;
-    }
-
     void defSet(DefinitionSet set) {
         defSets.putIfAbsent(set.defSetId, set);
     }
 
     public boolean isEmpty() {
-        return externals.isEmpty() && defSets.isEmpty() && chunkFields.isEmpty();
+        return externals.isEmpty() && defSets.isEmpty();
     }
 
     public TList<EvalContext.ExternalEntry> externals() {
@@ -60,16 +52,17 @@ public final class JavaBytecodeRenderRefs {
         return defSets;
     }
 
-    public void declareFields(ClassWriter cw, TOrderedMap<String, Object> staticFieldValues) {
+    JavaClassPool fieldsPool() {
+        var pool = JavaClassPool.ofClassRefs(TList.of());
+        for (var ref : fieldRefs) pool.addAll(JavaClassPool.ofField(ref.name, ref.descriptor.value()));
+        return pool;
+    }
+
+    public void declareFields(JavaClassOutput out, TOrderedMap<String, Object> staticFieldValues) {
         for (int i = 0; i < externals.size(); i++) {
             var ref = fieldRefs.get(i);
-            cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, ref.name, ref.descriptor.value(), null, null)
-                    .visitEnd();
+            out.declareField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, ref.name, ref.descriptor);
             staticFieldValues.put(ref.name, externals.get(i).external().externalHostValue());
-        }
-        for (var ref : chunkFields) {
-            cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, ref.name, ref.descriptor.value(), null, null)
-                    .visitEnd();
         }
     }
 }

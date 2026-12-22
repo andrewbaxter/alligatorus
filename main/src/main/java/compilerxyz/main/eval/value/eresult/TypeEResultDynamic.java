@@ -18,6 +18,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectDynamicFixed;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.aspect.AspectReferenceDynamicSlot;
 import compilerxyz.main.eval.aspect.AspectSetDynamicDefault;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
@@ -26,16 +27,19 @@ import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectBindDynamic;
 import compilerxyz.main.gen.GenAspectConsumeDynamic;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicConst;
 import compilerxyz.main.gen.GenAspectElementUseDynamic;
 import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
+import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactEResultTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -66,6 +70,16 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "eresult(" + elementType.typeDesc() + ")";
     }
@@ -78,8 +92,14 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindEResultDynamic<>(this));
         }
+        if (key.equals(GenAspectDiscard.AspectId)) {
+            return Opt.some(AspectDiscardEResult.INSTANCE);
+        }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(new AspectUnionEResultDynamic<>(this));
+        }
+        if (key.equals(GenAspectReference.AspectId)) {
+            return Opt.some(new AspectReferenceDynamicSlot(this));
         }
         if (key.equals(GenAspectConsumeDynamic.AspectId)) {
             return Opt.some(new AspectConsumeDynamicEResultDynamic<>(this));
@@ -160,9 +180,9 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, cell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, eresult.elementType())) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> failed -> {
-                        return failed.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactEResultType(elementArt);
@@ -199,10 +219,10 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
                             Type elementT;
                             switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                     xx2, loc2, body.elementType())) {
-                                case EResult.Ok<Type> ok -> elementT = ok.value();
-                                case EResult.Failed<Type> failed ->
+                                case EResult.Ok<Type> result -> elementT = result.value();
+                                case EResult.Failed<Type> result ->
                                     throw new IllegalStateException(
-                                            "TypeEResultDynamic::finalizer element type: " + failed.failedErrors());
+                                            "TypeEResultDynamic::finalizer element type: " + result.failedErrors());
                             }
                             var out = new TypeEResultDynamic<>(elementT);
                             out.artifactIdCell().set(idValue);
@@ -212,4 +232,9 @@ public final class TypeEResultDynamic<T extends Type> implements Aspect, Type {
                     });
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

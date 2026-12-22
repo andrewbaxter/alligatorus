@@ -30,9 +30,9 @@ final class StringCastBytes {
     static EResult<CodeValue> cast(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         CodeDynamicReg stringDyn;
         switch (DynUtil.materialize(xx, loc, new TypeStringDynamic(), cv)) {
-            case EResult.Ok<CodeDynamicReg> ok -> stringDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> f -> {
-                return f.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> stringDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var stringDesc = JavaDataDescriptor.fromClass(String.class);
@@ -44,6 +44,6 @@ final class StringCastBytes {
                 JavaMethodDescriptor.fromParts(JavaDataDescriptor.fromClass(byte[].class), TList.of(stringDesc)),
                 string);
         return destType.typeCastFrom(
-                xx, loc, DynUtil.regToValue(b.code(), bytes, new TypeArrayDynamic<>(new TypeByteDynamic())));
+                xx, loc, DynUtil.regToValue(xx, b.code(), bytes, new TypeArrayDynamic<>(new TypeByteDynamic())));
     }
 }

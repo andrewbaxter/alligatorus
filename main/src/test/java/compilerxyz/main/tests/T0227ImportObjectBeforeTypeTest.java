@@ -27,6 +27,7 @@ public final class T0227ImportObjectBeforeTypeTest {
                                 "text",
                                 e.mb.tupleOf(),
                                 e.retSome(e.mb.typesString()),
+                                e.mb.optNoneType(),
                                 e.stage(e.v("inner"))),
                         e.let("holder", e.callM0(e.v("d"), "interface")),
                         e.interfaceImpl(e.v("holder")),
@@ -36,7 +37,8 @@ public final class T0227ImportObjectBeforeTypeTest {
                                 e.rec(
                                         e.p("name", e.s("get")),
                                         e.p("arg", e.mb.tupleOf()),
-                                        e.p("ret", e.retSome(e.fld(e.v("box"), "type"))))),
+                                        e.p("ret", e.retSome(e.fld(e.v("box"), "type"))),
+                                        e.p("exception_type", e.mb.optNoneType()))),
                         e.let("cell", e.defObject(e.v("d"), "cell")),
                         e.objectImpl(e.v("cell"), e.fld(e.v("box"), "type")),
                         e.implInterface(e.v("cell"), e.fld(e.v("holder"), "type"), e.p("get", e.v("inner"))),

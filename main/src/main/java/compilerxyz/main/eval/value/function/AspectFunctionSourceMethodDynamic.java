@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.function;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
@@ -14,6 +15,7 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
 
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
+        CallRecords.called(xx, type.method());
         var callRes = TypeMethodShared.callDynamic(
                 xx,
                 loc,
@@ -25,12 +27,14 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
                 type.methodName(),
                 type.descriptor(),
                 type.isInterface(),
-                type.needsEvalContext());
+                type.needsEvalContext(),
+                false,
+                false);
         if (type.set().optIsNone()) return callRes;
         CodeValue call;
         switch (callRes) {
-            case EResult.Ok<CodeValue> ok -> call = ok.value();
-            case EResult.Failed<CodeValue> failed -> {
+            case EResult.Ok<CodeValue> result -> call = result.value();
+            case EResult.Failed<CodeValue> result -> {
                 return callRes;
             }
         }
@@ -43,6 +47,6 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
 
     @Override
     public Opt<Type> aspectFunctionExceptionType(ExprContext xx, QExprId loc, CodeValue self) {
-        return Opt.none();
+        return type.exception();
     }
 }

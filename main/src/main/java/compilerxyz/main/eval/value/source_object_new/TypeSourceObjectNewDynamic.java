@@ -42,6 +42,16 @@ import java.util.function.Function;
 public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return type.description.optUnwrapOr("definition_set_object_new");
     }
@@ -83,7 +93,7 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
         }
 
         @Override
-        public EResult<Code> bindingDrop(ExprContext xx, QExprId loc) {
+        public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
             return Binding.bindingDrop(xx, loc, this);
         }
     }
@@ -128,10 +138,10 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
             return ArtifactSupport.implExportIndependentArtifact(xx, dt.newArtifactIdCell, () -> {
                 var objectArtRes = Exporters.exportType(xx, loc, dt);
                 return switch (objectArtRes) {
-                    case EResult.Ok<Artifact> ok ->
-                        EResult.ok(makeBody.apply(
-                                ArtifactDataSourceObjectNewCodec.toValue(new ArtifactDataSourceObjectNew(ok.value()))));
-                    case EResult.Failed<Artifact> f -> f.failedReerr();
+                    case EResult.Ok<Artifact> result ->
+                        EResult.ok(makeBody.apply(ArtifactDataSourceObjectNewCodec.toValue(
+                                new ArtifactDataSourceObjectNew(result.value()))));
+                    case EResult.Failed<Artifact> result -> result.failedReerr();
                 };
             });
         }
@@ -164,14 +174,13 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
                         deps.add(objectArt);
                         ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                             var parentAny = ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, objectArt);
-                            var parentVal =
-                                    switch (parentAny) {
-                                        case EResult.Ok<Object> ok -> ok.value();
-                                        case EResult.Failed<Object> f ->
-                                            throw new IllegalStateException(
-                                                    "TypeSourceObjectNewDynamic::finalizer parent object: "
-                                                            + f.failedErrors());
-                                    };
+                            var parentVal = switch (parentAny) {
+                                case EResult.Ok<Object> result -> result.value();
+                                case EResult.Failed<Object> result ->
+                                    throw new IllegalStateException(
+                                            "TypeSourceObjectNewDynamic::finalizer parent object: "
+                                                    + result.failedErrors());
+                            };
                             var dtData = MustCast.mustCast(TypeSourceObjectDynamic.class, parentVal);
                             dtData.newArtifactIdCell.set(idValue);
                             return new TypeSourceObjectNewDynamic(dtData);
@@ -184,5 +193,10 @@ public record TypeSourceObjectNewDynamic(TypeSourceObjectDynamic type) implement
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.SOURCE_OBJECT_NEW);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

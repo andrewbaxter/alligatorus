@@ -27,6 +27,10 @@
             <artifactId>gson</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.ow2.asm</groupId>
             <artifactId>asm</artifactId>
         </dependency>
@@ -37,10 +41,6 @@
         <dependency>
             <groupId>org.ow2.asm</groupId>
             <artifactId>asm-analysis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.github.ben-manes.caffeine</groupId>
-            <artifactId>caffeine</artifactId>
         </dependency>
         <dependency>
             <groupId>org.pcollections</groupId>
@@ -125,10 +125,6 @@
                                 <argument>${project.basedir}/../merman/langserver/schema.json</argument>
                                 <argument>--package</argument>
                                 <argument>compilerxyz.main.langserver</argument>
-                                <argument>--runtime-package</argument>
-                                <argument>compilerxyz.main.safejson</argument>
-                                <argument>--prelude-package</argument>
-                                <argument>compilerxyz.prelude.util</argument>
                                 <argument>--out</argument>
                                 <argument>${project.build.directory}/generated-sources/langserver</argument>
                             </arguments>

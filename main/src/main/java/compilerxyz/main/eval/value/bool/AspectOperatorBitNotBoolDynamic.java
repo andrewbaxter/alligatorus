@@ -20,13 +20,13 @@ public final class AspectOperatorBitNotBoolDynamic implements AspectOperatorBitN
     public EResult<CodeValue> aspectOperatorBitNotBitNot(ExprContext xx, QExprId loc, CodeValue base) {
         CodeDynamicReg baseDyn;
         switch (DynUtil.materialize(xx, loc, new TypeBoolDynamic(), base)) {
-            case EResult.Ok<CodeDynamicReg> ok -> baseDyn = ok.value();
-            case EResult.Failed<CodeDynamicReg> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeDynamicReg> result -> baseDyn = result.value();
+            case EResult.Failed<CodeDynamicReg> result -> {
+                return result.failedReerr();
             }
         }
         var b = new JavaBytecodeBuilder(loc);
         var out = b.op(Opcodes.IXOR, JavaDataDescriptor.DESC_BOOL, b.reg(baseDyn), b.constBool(true));
-        return EResult.ok(DynUtil.regToValue(b.code(), out, new TypeBoolDynamic()));
+        return EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeBoolDynamic()));
     }
 }

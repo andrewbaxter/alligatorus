@@ -20,9 +20,9 @@ public final class AspectFieldFloatConst implements AspectField {
         var dyn = new TypeFloatDynamic();
         CodeValue converted;
         switch (Numerics.castTo(xx, loc, self, NumericKind.FLOAT, dyn)) {
-            case EResult.Ok<CodeValue> ok -> converted = ok.value();
-            case EResult.Failed<CodeValue> failed -> {
-                return failed.failedReerr();
+            case EResult.Ok<CodeValue> result -> converted = result.value();
+            case EResult.Failed<CodeValue> result -> {
+                return result.failedReerr();
             }
         }
         return GenAspectField.getMaybe(xx, dyn).optUnwrap().aspectFieldField(xx, loc, converted, key);

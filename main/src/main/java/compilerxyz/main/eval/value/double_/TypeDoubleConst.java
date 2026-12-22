@@ -16,6 +16,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
+import compilerxyz.main.eval.value.numeric.AspectConstKeyNumericConst;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAddNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorAndNumeric;
 import compilerxyz.main.eval.value.numeric.AspectOperatorBitNotNumeric;
@@ -39,6 +40,7 @@ import compilerxyz.main.eval.value.numeric.Numerics;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectField;
 import compilerxyz.main.gen.GenAspectFloatConst;
 import compilerxyz.main.gen.GenAspectLift;
@@ -64,15 +66,27 @@ import compilerxyz.main.gen.GenAspectOperatorUshr;
 import compilerxyz.main.gen.GenAspectOperatorXor;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueNumberFloat;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6176L)
 public record TypeDoubleConst() implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -82,7 +96,7 @@ public record TypeDoubleConst() implements Aspect, Type {
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(new TypeDoubleDynamic()));
+            return Opt.some(new AspectConstDynamicOf(this, new TypeDoubleDynamic()));
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_DOUBLE_CONST_IDENTITY)) {
             return Opt.some(this);
@@ -149,6 +163,9 @@ public record TypeDoubleConst() implements Aspect, Type {
         }
         if (key.equals(GenAspectNumericConst.AspectId)) {
             return Opt.some(AspectNumericConstDoubleConst.INSTANCE);
+        }
+        if (key.equals(GenAspectConstKey.AspectId)) {
+            return Opt.some(new AspectConstKeyNumericConst(AspectNumericConstDoubleConst.INSTANCE));
         }
         if (key.equals(GenAspectField.AspectId)) {
             return Opt.some(AspectFieldDoubleConst.INSTANCE);
@@ -225,5 +242,10 @@ public record TypeDoubleConst() implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.DOUBLE_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

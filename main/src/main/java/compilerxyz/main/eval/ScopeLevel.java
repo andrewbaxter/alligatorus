@@ -20,15 +20,23 @@ public sealed interface ScopeLevel {
         public long state;
         public long dropState;
         final Emission emission;
+        final Opt<QExprId> site;
 
         public Entry(
-                Opt<ConstKey> name, Binding binding, boolean stackOnly, long state, long dropState, Emission emission) {
+                Opt<ConstKey> name,
+                Binding binding,
+                boolean stackOnly,
+                long state,
+                long dropState,
+                Emission emission,
+                Opt<QExprId> site) {
             this.name = name;
             this.binding = binding;
             this.stackOnly = stackOnly;
             this.state = state;
             this.dropState = dropState;
             this.emission = emission;
+            this.site = site;
         }
 
         @Override
@@ -66,6 +74,7 @@ public sealed interface ScopeLevel {
         public final JumpKey end;
         public final Landing landing;
         final Emission emission;
+        public final QExprId at;
 
         public Labeled(
                 Opt<String> label,
@@ -73,13 +82,15 @@ public sealed interface ScopeLevel {
                 boolean function,
                 JumpKey end,
                 Landing landing,
-                Emission emission) {
+                Emission emission,
+                QExprId at) {
             this.label = label;
             this.returnStop = returnStop;
             this.function = function;
             this.end = end;
             this.landing = landing;
             this.emission = emission;
+            this.at = at;
         }
 
         @Override
@@ -92,10 +103,14 @@ public sealed interface ScopeLevel {
     final class Catch implements ScopeLevel {
         public final JumpKey handler;
         final Emission emission;
+        public final LandingCatch landing;
+        public final QExprId at;
 
-        public Catch(JumpKey handler, Emission emission) {
+        public Catch(JumpKey handler, Emission emission, LandingCatch landing, QExprId at) {
             this.handler = handler;
             this.emission = emission;
+            this.landing = landing;
+            this.at = at;
         }
 
         @Override
@@ -106,12 +121,12 @@ public sealed interface ScopeLevel {
 
     @BuiltinFull(uniqueId = 6504L)
     final class Finally implements ScopeLevel {
-        public final TList<FinallyPending> pending;
+        public final LandingFinally landing;
 
         final Emission emission;
 
-        public Finally(TList<FinallyPending> pending, Emission emission) {
-            this.pending = pending;
+        public Finally(LandingFinally landing, Emission emission) {
+            this.landing = landing;
             this.emission = emission;
         }
 
@@ -121,18 +136,41 @@ public sealed interface ScopeLevel {
         }
     }
 
+    @BuiltinFull(uniqueId = 6605L)
+    record LabeledExit(Labeled target, JumpKey stub, Opt<Type> argument, Opt<Value> value) {}
+
     @BuiltinFull(uniqueId = 6531L)
-    record FinallyPending(JumpKey self, DestKey key) {}
+    final class FinallyPending {
+        public final JumpKey self;
+        public final Opt<LabeledExit> exit;
+        final TList<Long> dropStates;
+        final TList<Scope> arrivals = new TList<>();
+
+        public FinallyPending(JumpKey self, Opt<LabeledExit> exit, TList<Long> dropStates) {
+            this.self = self;
+            this.exit = exit;
+            this.dropStates = dropStates;
+        }
+    }
 
     @BuiltinFull(uniqueId = 6489L)
-    record Arrival(QExprId loc, Opt<Value> value, Scope scope) {}
+    record Arrival(Opt<Value> value, Opt<Type> argument, JumpKey stub, Scope scope) {}
 
     @BuiltinFull(uniqueId = 6490L)
     final class Landing {
         public final TList<Arrival> arrivals = new TList<>();
-        public Opt<Type> resultType = Opt.none();
+        public int sites = 0;
+        public boolean valued = false;
+    }
 
-        public boolean carries = false;
+    @BuiltinFull(uniqueId = 6603L)
+    final class LandingCatch {
+        public final TList<Scope> arrivals = new TList<>();
+    }
+
+    @BuiltinFull(uniqueId = 6604L)
+    final class LandingFinally {
+        public final TList<FinallyPending> pending = new TList<>();
     }
 
     @BuiltinFull(uniqueId = 6491L)
@@ -180,13 +218,13 @@ public sealed interface ScopeLevel {
 
         public int argumentIntern(ExprContext xx, Opt<Type> argument) {
             return switch (argument) {
-                case Opt.None<Type> ignored -> -1;
-                case Opt.Some<Type> some -> {
+                case Opt.None<Type> opt -> -1;
+                case Opt.Some<Type> opt -> {
                     var types = argumentTypes();
                     for (int i = 0; i < types.size(); i++) {
-                        if (types.get(i).typeIsEqual(xx, some.value())) yield i;
+                        if (types.get(i).typeIsEqual(xx, opt.value())) yield i;
                     }
-                    types.add(some.value());
+                    types.add(opt.value());
                     yield types.size() - 1;
                 }
             };

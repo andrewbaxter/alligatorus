@@ -8,6 +8,7 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
@@ -27,7 +28,11 @@ import java.util.function.Function;
 
 @BuiltinFull(uniqueId = 6213L, lift = false)
 @BuiltinPath("types.value_object_const")
-public record ValueObjectConst(Type type, Object data) implements Value {
+public record ValueObjectConst(Type type, Object data, Opt<QExprId> origin) implements Value {
+    public ValueObjectConst(Type type, Object data) {
+        this(type, data, Opt.none());
+    }
+
     @Override
     public Type valueType() {
         return type;
@@ -46,7 +51,10 @@ public record ValueObjectConst(Type type, Object data) implements Value {
             var typeOpt = erb.mustEr(Exporters.exportType(xx, loc, voc.type()));
             var dataOpt = erb.mustEr(Exporters.exportData(xx, loc, voc.type(), voc.data()));
             if (typeOpt.optIsNone() || dataOpt.optIsNone()) return erb.failed();
-            var body = new ArtifactValueObjectConst(typeOpt.optUnwrap(), dataOpt.optUnwrap());
+            var body = new ArtifactValueObjectConst(
+                    typeOpt.optUnwrap(),
+                    dataOpt.optUnwrap(),
+                    voc.origin().optMap(ArtifactExpr.ArtifactQExprId::fromQExprId));
             return EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactValueObjectConstCodec.toValue(body))));
         }
 
@@ -64,13 +72,20 @@ public record ValueObjectConst(Type type, Object data) implements Value {
             var typeOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.type()));
             var dataOpt = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, body.data()));
             if (typeOpt.optIsNone() || dataOpt.optIsNone()) return erb.failed();
-            return EResult.ok(
-                    new ValueObjectConst(MustCast.mustCast(Type.class, typeOpt.optUnwrap()), dataOpt.optUnwrap()));
+            return EResult.ok(new ValueObjectConst(
+                    MustCast.mustCast(Type.class, typeOpt.optUnwrap()),
+                    dataOpt.optUnwrap(),
+                    body.origin().optMap(ArtifactExpr.ArtifactQExprId::toQExprId)));
         }
     };
 
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.OBJECT_CONST);
+    }
+
+    @Override
+    public Value valueUnderlying() {
+        return this;
     }
 }

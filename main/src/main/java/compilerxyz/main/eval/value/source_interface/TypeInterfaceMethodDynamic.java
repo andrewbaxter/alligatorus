@@ -8,20 +8,24 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
+import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectFunction;
+import compilerxyz.main.gen.GenAspectMetadata;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetInterfaceMethodCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -37,12 +41,25 @@ import java.util.function.Function;
 public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodData method) implements Aspect, Type {
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "interface method " + method.key.constKeyToCanonical();
     }
 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
+        if (key.equals(GenAspectMetadata.AspectId)) {
+            return Opt.some(new AspectMetadataInterfaceMethodDynamic(this));
+        }
         if (key.equals(GenAspectBind.AspectId)) {
             return Opt.some(AspectBindConstValue.INSTANCE);
         }
@@ -108,16 +125,34 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
             }
             return ArtifactSupport.implExportIndependentArtifact(xx, method.artifactIdCell, () -> {
                 var erb = new Erb(loc);
-                var ifaceArt = erb.mustErMaybeUnreachable(
-                        Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(iface)));
-                var argArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, method.argType));
+                var ifaceArt = erb.mustEr(Exporters.exportType(xx, loc, new TypeSourceInterfaceDynamic(iface)));
+                var argArt = erb.mustEr(Exporters.exportType(xx, loc, method.argType));
                 Opt<Artifact> retArt = Opt.none();
                 if (method.retType.optIsSome()) {
-                    retArt = erb.mustErMaybeUnreachable(Exporters.exportType(xx, loc, method.retType.optUnwrap()));
+                    retArt = erb.mustEr(Exporters.exportType(xx, loc, method.retType.optUnwrap()));
                 }
+                Opt<Artifact> excArt = Opt.none();
+                if (method.exceptionType.optIsSome()) {
+                    excArt = erb.mustEr(Exporters.exportType(xx, loc, method.exceptionType.optUnwrap()));
+                }
+                var metadataArt = erb.mustEr(TypeMetadata.exportFunction(
+                        xx,
+                        loc,
+                        new TypeMetadata.Share.Cell(method.metadataIdCell),
+                        ref.typeDesc(),
+                        Opt.some(method.argType),
+                        method.retType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
-                        ifaceArt.optUnwrap(), method.key, method.jvmName, argArt.optUnwrap(), retArt);
+                        ifaceArt.optUnwrap(),
+                        method.key,
+                        method.jvmName,
+                        argArt.optUnwrap(),
+                        retArt,
+                        excArt,
+                        method.site.optUnwrap(),
+                        method.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
+                        metadataArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -134,79 +169,107 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                 + e.getMessage());
             }
             return switch (body) {
-                case ArtifactDataDefSetInterfaceMethod.Builtin b -> {
+                case ArtifactDataDefSetInterfaceMethod.Builtin artifactDataDefSetInterfaceMethod -> {
                     if (id.optIsSome()) {
                         yield EResult.err(
                                 loc, "TypeInterfaceMethodDynamic: builtin interface method carries an artifact id");
                     }
-                    var builtinData = GenBuiltinInterfaces.byIdentity(b.iface());
+                    var builtinData = GenBuiltinInterfaces.byIdentity(artifactDataDefSetInterfaceMethod.iface());
                     if (builtinData.optIsNone()) {
-                        yield EResult.err(loc, "TypeInterfaceMethodDynamic: unknown builtin interface " + b.iface());
+                        yield EResult.err(
+                                loc,
+                                "TypeInterfaceMethodDynamic: unknown builtin interface "
+                                        + artifactDataDefSetInterfaceMethod.iface());
                     }
                     var cell = InterfaceCell.ofBuiltin(builtinData.optUnwrap());
-                    for (var m : cell.frozen().methods) {
-                        if (m.key.equals(b.key())) {
+                    for (var m : builtinData.optUnwrap().methods) {
+                        if (m.key.equals(artifactDataDefSetInterfaceMethod.key())) {
                             yield EResult.ok(new TypeInterfaceMethodDynamic(cell, m));
                         }
                     }
-                    throw new IllegalStateException("TypeInterfaceMethodDynamic: builtin interface " + b.iface()
-                            + " has no method " + b.key().constKeyToCanonical());
+                    throw new IllegalStateException("TypeInterfaceMethodDynamic: builtin interface "
+                            + artifactDataDefSetInterfaceMethod.iface() + " has no method "
+                            + artifactDataDefSetInterfaceMethod.key().constKeyToCanonical());
                 }
-                case ArtifactDataDefSetInterfaceMethod.User u -> {
+                case ArtifactDataDefSetInterfaceMethod.User artifactDataDefSetInterfaceMethod -> {
                     if (id.optIsNone()) {
                         yield EResult.err(
                                 loc, "TypeInterfaceMethodDynamic: source interface method requires an artifact id");
                     }
                     var idValue = id.optUnwrap();
                     yield ArtifactSupport.implImportIndependentArtifact(
-                            xx, loc, idValue, data, (raw) -> new Result.Ok<>(u), (user) -> {
+                            xx,
+                            loc,
+                            idValue,
+                            data,
+                            (raw) -> new Result.Ok<>(artifactDataDefSetInterfaceMethod),
+                            (user) -> {
                                 var deps = new TList<Artifact>();
                                 deps.add(user.iface());
                                 deps.add(user.argType());
                                 if (user.retType().optIsSome())
                                     deps.add(user.retType().optUnwrap());
+                                if (user.exceptionType().optIsSome())
+                                    deps.add(user.exceptionType().optUnwrap());
                                 ArtifactSupport.ImportIndependentResult.Finalizer fin = (xx2, loc2) -> {
                                     var ifaceAny =
                                             ArtifactSupport.independentFinalizeImportArtifact(xx2, loc2, user.iface());
-                                    var ifaceVal =
-                                            switch (ifaceAny) {
-                                                case EResult.Ok<Object> ok -> ok.value();
-                                                case EResult.Failed<Object> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeInterfaceMethodDynamic::finalizer iface: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var ifaceVal = switch (ifaceAny) {
+                                        case EResult.Ok<Object> result -> result.value();
+                                        case EResult.Failed<Object> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeInterfaceMethodDynamic::finalizer iface: "
+                                                            + result.failedErrors());
+                                    };
                                     var cell = MustCast.mustCast(TypeSourceInterfaceDynamic.class, ifaceVal)
                                             .cell();
                                     var argRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                             xx2, loc2, user.argType());
-                                    var argVal =
-                                            switch (argRes) {
-                                                case EResult.Ok<Type> ok -> ok.value();
-                                                case EResult.Failed<Type> f ->
-                                                    throw new IllegalStateException(
-                                                            "TypeInterfaceMethodDynamic::finalizer arg: "
-                                                                    + f.failedErrors());
-                                            };
+                                    var argVal = switch (argRes) {
+                                        case EResult.Ok<Type> result -> result.value();
+                                        case EResult.Failed<Type> result ->
+                                            throw new IllegalStateException(
+                                                    "TypeInterfaceMethodDynamic::finalizer arg: "
+                                                            + result.failedErrors());
+                                    };
                                     Opt<Type> retVal = Opt.none();
                                     if (user.retType().optIsSome()) {
                                         var retRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
                                                 xx2, loc2, user.retType().optUnwrap());
                                         retVal = Opt.some(
                                                 switch (retRes) {
-                                                    case EResult.Ok<Type> ok -> ok.value();
-                                                    case EResult.Failed<Type> f ->
+                                                    case EResult.Ok<Type> result -> result.value();
+                                                    case EResult.Failed<Type> result ->
                                                         throw new IllegalStateException(
                                                                 "TypeInterfaceMethodDynamic::finalizer ret: "
-                                                                        + f.failedErrors());
+                                                                        + result.failedErrors());
                                                 });
                                     }
+                                    Opt<Type> excVal = Opt.none();
+                                    if (user.exceptionType().optIsSome()) {
+                                        var excRes = ArtifactSupport.independentFinalizeImportTypeArtifact(
+                                                xx2, loc2, user.exceptionType().optUnwrap());
+                                        excVal = Opt.some(
+                                                switch (excRes) {
+                                                    case EResult.Ok<Type> result -> result.value();
+                                                    case EResult.Failed<Type> result ->
+                                                        throw new IllegalStateException(
+                                                                "TypeInterfaceMethodDynamic::finalizer exception type: "
+                                                                        + result.failedErrors());
+                                                });
+                                    }
+                                    var metadataCell = new ArtifactSupport.ArtifactIdHolder();
+                                    metadataCell.set(TypeMetadata.importedId(user.metadata()));
                                     var method = new InterfaceMethodData(
                                             user.key(),
                                             argVal,
                                             retVal,
+                                            excVal,
                                             user.jvmName(),
-                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal));
+                                            InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal),
+                                            Opt.some(user.site()),
+                                            user.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId),
+                                            metadataCell);
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };
@@ -217,4 +280,9 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
             };
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

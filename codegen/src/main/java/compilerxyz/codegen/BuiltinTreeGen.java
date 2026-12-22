@@ -44,7 +44,7 @@ public final class BuiltinTreeGen {
     public static final CodeBlock TUC_TYPE_EXPR = CodeBlock.of("new $T()", TYPE_UNIQUE_CONST);
     public static final ClassName TYPE_FUNCTION_DYNAMIC =
             ClassName.get("compilerxyz.main.eval.value.function", "TypeFunctionConst");
-    public static final ClassName IMPORT_STATE_ID = ClassName.get("compilerxyz.main.eval", "ImportStateId");
+    public static final ClassName COMPILE_CONFIG_ID = ClassName.get("compilerxyz.main.eval", "CompileConfigId");
     public static final ClassName TYPE = ClassName.get("compilerxyz.main.eval", "Type");
     public static final ClassName TLIST = ClassName.get("compilerxyz.prelude.util", "TList");
     public static final ClassName EXPR_CONTEXT = ClassName.get("compilerxyz.main.eval", "ExprContext");
@@ -68,10 +68,10 @@ public final class BuiltinTreeGen {
 
     public static String[] emitNode(NodeSpec node, EmitState st) {
         return switch (node) {
-            case Branch b -> {
+            case Branch nodeSpec -> {
                 var fields = st.next("fields");
                 st.body.addStatement("var $N = new $T<$T, $T>()", fields, TORDERED_MAP, CONST_KEY, ARGUMENT_ENTRY);
-                for (var c : b.children()) {
+                for (var c : nodeSpec.children()) {
                     var childVars = emitNode(c.node(), st);
                     if (childVars.length == 1) {
                         st.body.addStatement("$N.put(new $T($S), $N)", fields, CONST_KEY_STR, c.name(), childVars[0]);
@@ -92,13 +92,13 @@ public final class BuiltinTreeGen {
                 st.body.addStatement("$T $N = $T.of($N)", TYPE, type, TYPE_ARGUMENT_RECORD, fields);
                 yield new String[] {binding, type};
             }
-            case LeafSpec ls -> {
-                CodeBlock innerExpr = ls.data();
-                CodeBlock valueTypeExpr = ls.type();
+            case LeafSpec nodeSpec -> {
+                CodeBlock innerExpr = nodeSpec.data();
+                CodeBlock valueTypeExpr = nodeSpec.type();
 
                 var value = st.next("value");
                 var entry = st.next("entry");
-                if (ls.function()) {
+                if (nodeSpec.function()) {
                     st.body.addStatement("$T $N = new $T($L)", VALUE, value, VALUE_EMPTY, innerExpr);
                 } else {
                     st.body.addStatement(
@@ -153,15 +153,14 @@ public final class BuiltinTreeGen {
                             "type",
                             "aspect",
                             "codedyn",
-                            "cve")),
+                            "code_value")),
             new Pair<>(
                     "eval",
                     IList.of(
                             "aspect_lookup",
                             "cast_value",
                             "const_eval",
-                            "codevalue",
-                            "codevalue_dynamic",
+                            "code_value",
                             "str_to_json",
                             "constkey_to_str",
                             "gen_binding_name",
@@ -180,6 +179,8 @@ public final class BuiltinTreeGen {
                             "aspect_field_id",
                             "aspect_bind_id",
                             "aspect_drop_dynamic_id",
+                            "aspect_reference",
+                            "aspect_reference_id",
                             "aspect_consume_dynamic_id",
                             "aspect_bind_dynamic_id",
                             "aspect_set_id",
@@ -232,9 +233,9 @@ public final class BuiltinTreeGen {
 
     public static void collectAndValidate(NodeSpec node, String path, TSet<String> seenNames, TSet<Long> scopeIds) {
         switch (node) {
-            case Branch b -> {
+            case Branch nodeSpec -> {
                 var seenChildren = new TSet<String>();
-                for (var c : b.children()) {
+                for (var c : nodeSpec.children()) {
                     if (!seenChildren.add(c.name())) {
                         throw new IllegalStateException(
                                 "duplicate child name at " + (path.isEmpty() ? "<root>" : path) + ": " + c.name());
@@ -243,7 +244,7 @@ public final class BuiltinTreeGen {
                             c.node(), path.isEmpty() ? c.name() : path + "/" + c.name(), seenNames, scopeIds);
                 }
             }
-            case LeafSpec ls -> {}
+            case LeafSpec nodeSpec -> {}
         }
     }
 }

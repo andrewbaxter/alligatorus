@@ -16,6 +16,7 @@ import compilerxyz.main.eval.value.function.FunctionParam;
 import compilerxyz.main.eval.value.function.TypeSourceMethodDynamic;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.gen.AspectField;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -47,11 +48,8 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         var retType = found.retType;
         var argType = found.argType.optUnwrapOr(Record.empty());
         var fieldName = found.jvmMethodName;
-        var selfMethodVdOpt = DynUtil.runtimeValue(self);
-        if (selfMethodVdOpt.optIsNone()) {
-            return EResult.err(loc, "TypeSourceObjectDynamic::field: receiver is not a ValueDynamic");
-        }
-        var selfMethodVd = selfMethodVdOpt.optUnwrap();
+        var selfMethodVd =
+                MustCast.mustCast(ValueDynamic.class, self.value().optUnwrap().valueUnderlying());
 
         JavaDataDescriptor retJvmDesc;
         if (retType.optIsSome()) {
@@ -62,9 +60,9 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
         var slotsRes = DynUtil.argSignatureSlots(xx, argType);
         TList<DynUtil.ArgSignatureSlot> slots;
         switch (slotsRes) {
-            case EResult.Ok<TList<DynUtil.ArgSignatureSlot>> ok -> slots = ok.value();
-            case EResult.Failed<TList<DynUtil.ArgSignatureSlot>> f -> {
-                return f.failedReerr();
+            case EResult.Ok<TList<DynUtil.ArgSignatureSlot>> result -> slots = result.value();
+            case EResult.Failed<TList<DynUtil.ArgSignatureSlot>> result -> {
+                return result.failedReerr();
             }
         }
         var argDescs = new TList<JavaDataDescriptor>(slots.size());
@@ -75,12 +73,14 @@ public record AspectFieldSourceObjectDynamic(TypeSourceObjectDynamic type) imple
                 type,
                 TList.of(new FunctionParam("arg", argType)),
                 retType,
+                found.exceptionType,
                 objectInternalName,
                 fieldName,
                 descObjObj,
                 false,
                 false,
-                type.set != null ? Opt.some(type.set) : Opt.none());
+                type.set != null ? Opt.some(type.set) : Opt.none(),
+                found);
         return EResult.ok(
                 new CodeValue(self.code(), EvalOutcome.ofValue(new ValueDynamic(selfMethodVd.source(), fieldType))));
     }

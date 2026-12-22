@@ -35,10 +35,11 @@ public final class AspectFunctionOptionConstructorConst implements AspectFunctio
         var elementType = aspectTypeOpt.optUnwrap().aspectTypeType(argValue);
         var optType = GenOptions.optionDynamic(xx, TypeForms.dynamicForm(xx, elementType));
         return switch (Eval.codeConcat(xx, loc, self.code(), argument.code())) {
-            case EResult.Ok<Code> ok ->
+            case EResult.Ok<Code> result ->
                 EResult.ok(new CodeValue(
-                        ok.value(), EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeOption(optType), optType))));
-            case EResult.Failed<Code> f -> f.failedReerr();
+                        result.value(),
+                        EvalOutcome.ofValue(new ValueObjectConst(new TypeTypeOption(optType), optType))));
+            case EResult.Failed<Code> result -> result.failedReerr();
         };
     }
 

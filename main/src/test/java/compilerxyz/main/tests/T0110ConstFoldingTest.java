@@ -31,8 +31,8 @@ public final class T0110ConstFoldingTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -59,8 +59,8 @@ public final class T0110ConstFoldingTest {
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> o -> resOk = o;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> e -> {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
                 assertTrue(false, () -> "compile failed: " + res);
                 return;
             }
@@ -86,8 +86,7 @@ public final class T0110ConstFoldingTest {
         var ok = Helpers.compileCaptured(modules);
         assertEquals(1, ok.logs().size());
         assertEquals("3", ok.logs().get(0).message());
-        assertEquals(
-                """
+        assertEquals("""
         // class version 55.0 (55)
         // access flags 0x31
         public final class compilerxyz/main/eval/gen/EvalRoot$0 {
@@ -100,17 +99,20 @@ public final class T0110ConstFoldingTest {
           public static run()Ljava/lang/Object;
             LDC 3
             ISTORE 0
-            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
-            GETFIELD compilerxyz/main/eval/ExprContext.vx : Lcompilerxyz/main/eval/EvalContext;
             ILOAD 0
             INVOKESTATIC compilerxyz/main/eval/value/numeric/NumericFormat.formatInt (I)Ljava/lang/String;
+            ASTORE 1
+            GETSTATIC compilerxyz/main/eval/gen/EvalRoot$0.__exprContext : Lcompilerxyz/main/eval/ExprContext;
+            INVOKESTATIC compilerxyz/main/eval/EvalRunning.of (Lcompilerxyz/main/eval/ExprContext;)Lcompilerxyz/main/eval/EvalContext;
+            ASTORE 2
+            ALOAD 2
+            ALOAD 1
             INVOKESTATIC compilerxyz/main/eval/builtin/BuiltinBodies.log (Lcompilerxyz/main/eval/EvalContext;Ljava/lang/String;)V
             ACONST_NULL
             ARETURN
             MAXSTACK = 2
-            MAXLOCALS = 1
+            MAXLOCALS = 3
         }
-        """,
-                Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
+        """, Helpers.disassembled(ok, "compilerxyz.main.eval.gen.EvalRoot$0"));
     }
 }

@@ -23,8 +23,10 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectFunction;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 
 @BuiltinLight(uniqueId = 6562L)
 public record TypeNumericConvertDynamic(NumericKind kind, TypeNumericConvertDynamic.Conversion conversion)
@@ -40,6 +42,16 @@ public record TypeNumericConvertDynamic(NumericKind kind, TypeNumericConvertDyna
         Conversion(String langName) {
             this.langName = langName;
         }
+    }
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
     }
 
     @Override
@@ -86,9 +98,9 @@ public record TypeNumericConvertDynamic(NumericKind kind, TypeNumericConvertDyna
                 other,
                 GenTrivialIdentityAspects.TYPE_NUMERIC_CONVERT_DYNAMIC_IDENTITY,
                 TypeNumericConvertDynamic.class)) {
-            case Opt.Some<TypeNumericConvertDynamic> o ->
-                o.value().kind() == kind && o.value().conversion() == conversion;
-            case Opt.None<TypeNumericConvertDynamic> ignored -> false;
+            case Opt.Some<TypeNumericConvertDynamic> opt ->
+                opt.value().kind() == kind && opt.value().conversion() == conversion;
+            case Opt.None<TypeNumericConvertDynamic> opt -> false;
         };
     }
 
@@ -111,5 +123,10 @@ public record TypeNumericConvertDynamic(NumericKind kind, TypeNumericConvertDyna
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.none();
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

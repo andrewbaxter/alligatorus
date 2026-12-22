@@ -22,9 +22,11 @@ import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectBind;
 import compilerxyz.main.gen.GenAspectConstDynamic;
+import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactEResultTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactEResultValueCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
@@ -48,6 +50,16 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
     }
 
     @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
+
+    @Override
     public String typeDesc() {
         return "const eresult(" + elementType.typeDesc() + ")";
     }
@@ -59,6 +71,9 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
         }
         if (key.equals(GenTrivialIdentityAspects.TYPE_E_RESULT_CONST_IDENTITY)) {
             return Opt.some(this);
+        }
+        if (key.equals(GenAspectDiscard.AspectId)) {
+            return Opt.some(AspectDiscardEResult.INSTANCE);
         }
         if (key.equals(GenAspectUnion.AspectId)) {
             return Opt.some(
@@ -96,14 +111,14 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
             var erb = new Erb(loc);
             EResult<Object> host;
             if (body.ok().optIsSome()) {
-                var imported = erb.mustErMaybeUnreachable(
+                var imported = erb.mustEr(
                         ArtifactSupport.importArtifact(xx, loc, body.ok().optUnwrap()));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 host = EResult.ok(imported.optUnwrap());
             } else {
                 var errs = new TList<ExprErr>(body.errs().size());
                 for (var errArt : body.errs()) {
-                    var imported = erb.mustErMaybeUnreachable(ArtifactSupport.importArtifact(xx, loc, errArt));
+                    var imported = erb.mustEr(ArtifactSupport.importArtifact(xx, loc, errArt));
                     if (imported.optIsNone()) continue;
                     errs.add(MustCast.mustCast(ExprErr.class, imported.optUnwrap()));
                 }
@@ -122,9 +137,9 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
             return ArtifactSupport.implExportIndependentArtifact(xx, eresult.artifactIdCell, () -> {
                 Artifact elementArt;
                 switch (Exporters.exportType(xx, loc, eresult.elementType)) {
-                    case EResult.Ok<Artifact> ok -> elementArt = ok.value();
-                    case EResult.Failed<Artifact> failed -> {
-                        return failed.failedReerr();
+                    case EResult.Ok<Artifact> result -> elementArt = result.value();
+                    case EResult.Failed<Artifact> result -> {
+                        return result.failedReerr();
                     }
                 }
                 var body = new ArtifactEResultType(elementArt);
@@ -161,10 +176,10 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
                             Type elementT;
                             switch (ArtifactSupport.independentFinalizeImportTypeArtifact(
                                     xx2, loc2, body.elementType())) {
-                                case EResult.Ok<Type> ok -> elementT = ok.value();
-                                case EResult.Failed<Type> failed ->
+                                case EResult.Ok<Type> result -> elementT = result.value();
+                                case EResult.Failed<Type> result ->
                                     throw new IllegalStateException(
-                                            "TypeEResultConst::finalizer element type: " + failed.failedErrors());
+                                            "TypeEResultConst::finalizer element type: " + result.failedErrors());
                             }
                             var out = new TypeEResultConst<>(elementT);
                             out.artifactIdCell.set(idValue);
@@ -207,5 +222,10 @@ public final class TypeEResultConst<T extends Type> implements Aspect, Type {
     @Override
     public Opt<ArtifactExporter> typeArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.ERESULT_CONST_TYPE);
+    }
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
     }
 }

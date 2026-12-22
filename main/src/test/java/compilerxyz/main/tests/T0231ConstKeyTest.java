@@ -16,8 +16,8 @@ public final class T0231ConstKeyTest {
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         Result.Ok<Compile.CompileResult, ?> ok;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-            case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+            case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var out = new TList<String>();
         for (var log : ok.value().logs()) out.add(log.message());
@@ -109,8 +109,8 @@ public final class T0231ConstKeyTest {
         var modules = new TMap<String, SourceModule>();
         modules.put(
                 "lib",
-                new SourceModule.V1(TList.of(e.ret(e.lower(
-                        seqAfter(e, mapOfEveryKind(e), e.ret(e.rec(e.p("m", e.v("m")), e.p("u", e.v("u"))))))))));
+                new SourceModule.V1(TList.of(e.ret(e.lower(seqAfter(
+                        e, mapOfEveryKind(e), e.ret(e.rec(e.p("m", e.v("m")), e.p("u", e.v("u"))))))))));
         modules.put(
                 "main",
                 new SourceModule.V1(TList.of(e.seq(
@@ -207,14 +207,19 @@ public final class T0231ConstKeyTest {
                 e.callM(
                         e.v("iface"),
                         "func",
-                        e.rec(e.p("name", e.n(3)), e.p("arg", e.tup()), e.p("ret", e.retSome(e.mb.typesInt())))),
+                        e.rec(
+                                e.p("name", e.n(3)),
+                                e.p("arg", e.tup()),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.callM(
                         e.v("iface"),
                         "func",
                         e.rec(
                                 e.p("name", recordKey(e)),
                                 e.p("arg", e.mb.typesInt()),
-                                e.p("ret", e.retSome(e.mb.typesInt())))),
+                                e.p("ret", e.retSome(e.mb.typesInt())),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.let("counter", e.defObject(e.v("d"), "counter")),
                 e.objectImpl(e.v("counter"), e.mb.typesInt()),
                 e.callM(
@@ -223,7 +228,8 @@ public final class T0231ConstKeyTest {
                         e.rec(
                                 e.p("arg", e.mb.typesInt()),
                                 e.p("ret", e.retSome(e.mb.typesInt())),
-                                e.p("impl_body", e.mb.stage(e.mb.operatorSub(e.v("inner"), e.v("arg")))))),
+                                e.p("impl_body", e.mb.stage(e.mb.operatorSub(e.v("inner"), e.v("arg")))),
+                                e.p("exception_type", e.mb.optNoneType()))),
                 e.callM(
                         e.v("counter"),
                         "impl_interface",
@@ -268,5 +274,27 @@ public final class T0231ConstKeyTest {
                 e.let("t", e.tup(e.dstr("c"), e.dstr("d"))),
                 e.call(e.mb.log(), e.mb.field(e.v("t"), e.n(1))));
         assertIterableEquals(TList.of("a", "b", "d"), logsOfMain(main));
+    }
+
+    private static void assertNotAKey(SourceExpr key) {
+        var e = new TestMbShorthand();
+        var modules = new TMap<String, SourceModule>();
+        modules.put(
+                "main",
+                new SourceModule.V1(TList.of(e.seq(
+                        e.let("r", recordOfKeys(e, e.s("name"), e.dstr("string"))),
+                        e.call(e.mb.log(), e.mb.field(e.v("r"), key))))));
+        switch (Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"))) {
+            case Result.Ok<Compile.CompileResult, ?> result -> throw new AssertionError("expected a compile error");
+            case Result.Err<Compile.CompileResult, ?> result -> {}
+        }
+    }
+
+    @Test
+    public void test00800NonConstantsAreNotKeys() {
+        var e = new TestMbShorthand();
+        assertNotAKey(e.tup(e.n(1), e.dstr("a")));
+        assertNotAKey(e.mb.num(1.5));
+        assertNotAKey(e.tup(e.n(1), e.mb.num(1.5)));
     }
 }

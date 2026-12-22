@@ -4,7 +4,6 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.Opt;
-import compilerxyz.prelude.util.TOrderedMap;
 import java.nio.file.Path;
 
 public record ImportCredentials(IOrderedMap<String, String> values, Scope scope) {
@@ -15,29 +14,29 @@ public record ImportCredentials(IOrderedMap<String, String> values, Scope scope)
     }
 
     public static ImportCredentials none() {
-        return new ImportCredentials(IOrderedMap.from(new TOrderedMap<>()), new Scope.Paths(IList.of()));
+        return new ImportCredentials(IOrderedMap.ofEntries(), new Scope.Paths(IList.of()));
     }
 
     public Opt<String> importCredentialsRefused(SourceSpecAbsolute module) {
         return switch (module) {
-            case SourceSpecAbsolute.Local l ->
+            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
                 switch (scope) {
-                    case Scope.AllLocal a -> Opt.none();
-                    case Scope.Paths p -> {
-                        var path = Path.of(l.path()).normalize();
-                        for (var allowed : p.paths()) {
+                    case Scope.AllLocal scopeVariant -> Opt.none();
+                    case Scope.Paths scopeVariant -> {
+                        var path = Path.of(sourceSpecAbsolute.path()).normalize();
+                        for (var allowed : scopeVariant.paths()) {
                             if (path.startsWith(Path.of(allowed).normalize())) yield Opt.none();
                         }
-                        yield Opt.some("import credentials are not available to " + l.path() + " (allowed paths: "
-                                + p.paths() + ")");
+                        yield Opt.some("import credentials are not available to " + sourceSpecAbsolute.path()
+                                + " (allowed paths: " + scopeVariant.paths() + ")");
                     }
                 };
-            case SourceSpecAbsolute.Remote r ->
-                Opt.some(
-                        "import credentials are only available to local modules, not " + r.sourceSpecAbsoluteSpecKey());
-            case SourceSpecAbsolute.Virtual v ->
-                Opt.some(
-                        "import credentials are only available to local modules, not " + v.sourceSpecAbsoluteSpecKey());
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                Opt.some("import credentials are only available to local modules, not "
+                        + sourceSpecAbsolute.sourceSpecAbsoluteSpecKey());
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
+                Opt.some("import credentials are only available to local modules, not "
+                        + sourceSpecAbsolute.sourceSpecAbsoluteSpecKey());
         };
     }
 }

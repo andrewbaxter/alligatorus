@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.eval.builtin.DirHandle;
@@ -35,7 +36,6 @@ import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
 import compilerxyz.main.eval.value.eresult.TypeTypeEResult;
 import compilerxyz.main.eval.value.expr.TypeExpr;
 import compilerxyz.main.eval.value.expr.TypeExprConst;
-import compilerxyz.main.eval.value.expr.TypeExprStagedPlaceholder;
 import compilerxyz.main.eval.value.float_.TypeFloatConst;
 import compilerxyz.main.eval.value.float_.TypeFloatDynamic;
 import compilerxyz.main.eval.value.float_.TypeFloatDynamicBox;
@@ -75,7 +75,9 @@ import compilerxyz.main.eval.value.source_object.TypeSourceObjectConst;
 import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.eval.value.source_object.TypeTypeSourceObjectConst;
 import compilerxyz.main.eval.value.source_object_new.TypeSourceObjectNewDynamic;
+import compilerxyz.main.eval.value.source_record.TypeSourceRecordConst;
 import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
+import compilerxyz.main.eval.value.source_record.ValueSourceRecordConst;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionConst;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
 import compilerxyz.main.eval.value.source_union.TypeTypeSourceUnionConst;
@@ -339,16 +341,16 @@ public enum ExporterRoot implements ArtifactExporter {
             return DirHandle.DELEGATE;
         }
     },
-    EXPR_STAGED_PLACEHOLDER("expr_staged_placeholder") {
-        @Override
-        ExporterRootDelegate delegate() {
-            return nullaryType(TypeExprStagedPlaceholder::new);
-        }
-    },
     QEXPR_ID("qexpr_id") {
         @Override
         ExporterRootDelegate delegate() {
             return QExprId.DELEGATE;
+        }
+    },
+    TYPE_METADATA("type_metadata") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeMetadata.DELEGATE;
         }
     },
     EXPR_ERR("expr_err") {
@@ -451,6 +453,18 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return TypeSourceRecordDynamic.DELEGATE;
+        }
+    },
+    SOURCE_RECORD_CONST_TYPE("source_record_const_type") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return TypeSourceRecordConst.TYPE_DELEGATE;
+        }
+    },
+    SOURCE_RECORD_VALUE_CONST("source_record_value_const") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return ValueSourceRecordConst.DELEGATE;
         }
     },
     SOURCE_UNION_DYNAMIC("source_union_dynamic") {
@@ -917,26 +931,26 @@ public enum ExporterRoot implements ArtifactExporter {
                 ExprContext xx, QExprId loc, Opt<ArtifactIdSource> id, JsonValue data) {
             JsonValueString s;
             switch (data) {
-                case JsonValueString js -> s = js;
-                case JsonValueNull ignored -> {
+                case JsonValueString json -> s = json;
+                case JsonValueNull json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueBoolean ignored -> {
+                case JsonValueBoolean json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueNumber ignored -> {
+                case JsonValueNumber json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueArray ignored -> {
+                case JsonValueArray json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
-                case JsonValueObject ignored -> {
+                case JsonValueObject json -> {
                     return EResult.err(loc, "ExporterRoot::ROOT::import: expected string tag, got " + data);
                 }
             }
             return switch (fromTag(s.value())) {
-                case Opt.Some<ExporterRoot> some -> EResult.ok(some.value());
-                case Opt.None<ExporterRoot> n ->
+                case Opt.Some<ExporterRoot> opt -> EResult.ok(opt.value());
+                case Opt.None<ExporterRoot> opt ->
                     EResult.err(loc, "ExporterRoot::ROOT::import: unknown tag " + s.value());
             };
         }

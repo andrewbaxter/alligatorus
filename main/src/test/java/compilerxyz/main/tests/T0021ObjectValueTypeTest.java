@@ -26,7 +26,8 @@ public final class T0021ObjectValueTypeTest {
                                 e.v("o"),
                                 e.mb.evalValue(),
                                 e.p("type", e.v("outer")),
-                                e.p("artifact_exporter", e.mb.artifactExporterImpl("o"))),
+                                e.p("artifact_exporter", e.mb.artifactExporterImpl("o")),
+                                e.p("underlying", e.v("outer"))),
                         e.implInterface(
                                 e.v("o"),
                                 e.mb.evalType(),
@@ -37,14 +38,17 @@ public final class T0021ObjectValueTypeTest {
                                 e.p("cast_from", e.mb.panic(e.s("cast_to unreachable"))),
                                 e.p("can_cast_to", e.mb.as(e.b(false), e.mb.typesBool())),
                                 e.p("cast_to", e.mb.panic(e.s("cast_to unreachable"))),
+                                e.p("merge", e.mb.typeMergeDefault()),
+                                e.p("underlying", e.v("outer")),
+                                e.p("value_of_underlying", e.fld(e.v("arg"), "underlying")),
                                 e.p("is_equal", e.b(false))),
                         e.finish(e.v("d")))));
         var res = Helpers.compile(Helpers.newGx(modules), new SourceSpecAbsolute.Virtual("main"));
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> ok ->
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
                 throw new AssertionError("expected the definition to be rejected");
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> err -> {
-                var text = err.error().toString();
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
+                var text = result.error().toString();
                 assertTrue(text.contains("implements both eval.value and eval.type"), text);
             }
         }

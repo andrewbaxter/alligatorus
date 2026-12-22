@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_macro;
 
+import compilerxyz.main.eval.CallRecords;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefinitionSetClassLoader;
 import compilerxyz.main.eval.EResult;
@@ -18,6 +19,7 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var function = type.data().function;
+        CallRecords.called(xx, function);
         var set = function.set;
         var name = function.name.optUnwrapOr("(unnamed)");
         if (!set.finished) {
@@ -30,9 +32,9 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
         var loaderRes = set.install(xx, loc);
         DefinitionSetClassLoader loader;
         switch (loaderRes) {
-            case EResult.Ok<DefinitionSetClassLoader> ok -> loader = ok.value();
-            case EResult.Failed<DefinitionSetClassLoader> f -> {
-                return f.failedReerr();
+            case EResult.Ok<DefinitionSetClassLoader> resultVariant -> loader = resultVariant.value();
+            case EResult.Failed<DefinitionSetClassLoader> resultVariant -> {
+                return resultVariant.failedReerr();
             }
         }
         var binaryName = function.compiledClass.optUnwrap().binaryName;
@@ -53,8 +55,8 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
         }
         EResult<?> host = MustCast.mustCast(EResult.class, result);
         return switch (host) {
-            case EResult.Ok<?> ok -> EResult.ok(MustCast.mustCast(CodeValue.class, ok.value()));
-            case EResult.Failed<?> f -> f.failedReerr();
+            case EResult.Ok<?> resultVariant -> EResult.ok(MustCast.mustCast(CodeValue.class, resultVariant.value()));
+            case EResult.Failed<?> resultVariant -> resultVariant.failedReerr();
         };
     }
 

@@ -13,8 +13,8 @@ public record AspectBindDynamicCompositeDynamic(TypeCompositeDynamic type) imple
     @Override
     public EResult<Opt<BindSubDynamic>> aspectBindDynamicBindDynamic(ExprContext xx, QExprId loc, CodeValue cv) {
         return switch (type.instantiate(xx, loc, cv)) {
-            case EResult.Ok<CodeValue> sourcedOk -> DynUtil.bindDynamicDefault(xx, loc, sourcedOk.value());
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> DynUtil.bindDynamicDefault(xx, loc, result.value());
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 }

@@ -1,6 +1,10 @@
 package compilerxyz.main.eval.value.source_object;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.BindingId;
+import compilerxyz.main.eval.BodyDeclaration;
+import compilerxyz.main.eval.CallRecords;
+import compilerxyz.main.eval.CallTarget;
 import compilerxyz.main.eval.ConstEval;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
@@ -10,7 +14,9 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Scope;
+import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -30,7 +36,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 
-public final class SourceDataMethodData {
+public final class SourceDataMethodData implements CallTarget {
     public static Type dynamicType() {
         return GenType.dynamicType();
     }
@@ -41,7 +47,11 @@ public final class SourceDataMethodData {
 
     public Opt<Type> argType = Opt.none();
     public Opt<Type> retType = Opt.none();
+    public Opt<Type> exceptionType = Opt.none();
     public Opt<Value> implExpr = Opt.none();
+    public final QExprId declaration;
+    public final Opt<QExprId> keyLiteral;
+    public final ArtifactSupport.ArtifactIdHolder metadataIdCell = new ArtifactSupport.ArtifactIdHolder();
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;
@@ -51,10 +61,25 @@ public final class SourceDataMethodData {
     public Opt<TList<ArgSignatureSlot>> compiledArgSlots = Opt.none();
     public Opt<TList<BindingId>> compiledArgSlotIds = Opt.none();
 
-    public SourceDataMethodData(ConstKey key, String jvmMethodName) {
+    public SourceDataMethodData(ConstKey key, String jvmMethodName, QExprId declaration, Opt<QExprId> keyLiteral) {
         this.key = key;
+        this.declaration = declaration;
+        this.keyLiteral = keyLiteral;
         this.jvmMethodName = jvmMethodName;
         this.capturedExternals = new TList<>();
+    }
+
+    public String display() {
+        var out = new StringBuilder("func(");
+        out.append(argType.optMap(Type::typeDesc).optUnwrapOr("()"));
+        out.append(')');
+        if (retType.optIsSome()) out.append(" -> ").append(retType.optUnwrap().typeDesc());
+        return out.toString();
+    }
+
+    @Override
+    public Opt<StatementSite> callTargetSite() {
+        return Opt.some(CallRecords.siteOf(declaration));
     }
 
     public Opt<String> incomplete(String dtName) {
@@ -83,7 +108,8 @@ public final class SourceDataMethodData {
         var implExprAst = MustCast.mustCast(Expr.class, implExprValue);
         var bodyLoc = implExprAst.loc();
         var retT = retType;
-        var innerVx = new EvalContext(xx.vx.ix);
+        var innerVx = CallRecords.bodyContext(
+                xx, new BodyDeclaration.Direct(CallRecords.siteOf(declaration), CallRecords.siteOf(bodyLoc)));
         var innerTarget = new TargetDynamic(Opt.some(JavaInternalName.of(objectInternalName)));
         var selfId = new BindingId();
         innerBindingId = Opt.some(selfId);
@@ -94,11 +120,11 @@ public final class SourceDataMethodData {
         bodyScope.pushAll(Eval.bodyBuiltinScope(xx));
         var erb = new Erb(bodyLoc);
         if (GenAspectInitialBind.getMaybe(xx, outerType).optIsSome()) {
-            var outerOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, outerType, outerId));
+            var outerOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, outerType, outerId));
             if (outerOpt.optIsSome()) bodyScope.pushNamed(new ConstKey.Str("outer"), outerOpt.optUnwrap());
         }
         if (GenAspectInitialBind.getMaybe(xx, underlyingType).optIsSome()) {
-            var selfOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, underlyingType, selfId));
+            var selfOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, underlyingType, selfId));
             if (selfOpt.optIsSome()) bodyScope.pushNamed(new ConstKey.Str("inner"), selfOpt.optUnwrap());
         }
         if (!erb.errors().isEmpty()) return Opt.some(erb.errors());
@@ -118,7 +144,7 @@ public final class SourceDataMethodData {
                 for (var entry : recordOpt.optUnwrap().aspectRecordFieldTypes().entrySet()) {
                     var slotId = new BindingId();
                     argSlotIds.add(slotId);
-                    var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, entry.getValue(), slotId));
+                    var bOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, entry.getValue(), slotId));
                     if (bOpt.optIsNone()) continue;
                     fields.put(entry.getKey(), new ArgumentEntry(bOpt.optUnwrap(), entry.getValue()));
                 }
@@ -127,12 +153,12 @@ public final class SourceDataMethodData {
             } else {
                 var slotId = new BindingId();
                 argSlotIds.add(slotId);
-                var bOpt = erb.mustEr(DynUtil.initialBind(xx, bodyLoc, argT, slotId));
+                var bOpt = erb.mustEr(DynUtil.initialBind(xx, declaration, argT, slotId));
                 if (bOpt.optIsNone()) return Opt.some(erb.errors());
                 bodyScope.pushNamed(new ConstKey.Str("arg"), bOpt.optUnwrap());
             }
         }
-        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.importState, Opt.none(), Opt.none());
+        var methodXx = new ExprContext(bodyScope, innerTarget, innerVx, xx.compileConfig, exceptionType, Opt.none());
 
         var implEvOpt = erb.mustEr(ConstEval.constEval(methodXx, implExprAst));
         if (implEvOpt.optIsNone()) return Opt.some(erb.errors());

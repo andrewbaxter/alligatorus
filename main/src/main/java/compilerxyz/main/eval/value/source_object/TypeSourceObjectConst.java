@@ -31,6 +31,7 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactSourceObjectConstTypeCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.safejson.Json;
@@ -38,10 +39,21 @@ import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.prelude.annotations.BuiltinLight;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
+import compilerxyz.prelude.util.TList;
 import java.util.function.Function;
 
 @BuiltinLight(uniqueId = 6137L)
 public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements Aspect, Type {
+
+    @Override
+    public Type typeUnderlying(ExprContext xx) {
+        return this;
+    }
+
+    @Override
+    public Value typeValueOfUnderlying(ExprContext xx, Value underlying) {
+        return underlying;
+    }
 
     @Override
     public String typeDesc() {
@@ -51,7 +63,7 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
     @Override
     public Opt<Aspect> typeAspect(ExprContext xx, Unique key) {
         if (key.equals(GenAspectConstDynamic.AspectId)) {
-            return Opt.some(new AspectConstDynamicOf(dynamic));
+            return Opt.some(new AspectConstDynamicOf(this, dynamic));
         }
         if (key.equals(GenAspectInitialBind.AspectId)) {
             return Opt.some(new AspectInitialBindSourceObjectConst(this));
@@ -116,8 +128,8 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         var dynRes = new ConvertSourceObjectConst(this).convertToDynamic(xx, loc, cv);
         return switch (dynRes) {
-            case EResult.Ok<CodeValue> ok -> dynamic.typeCastTo(xx, loc, ok.value(), destType);
-            case EResult.Failed<CodeValue> f -> f.failedReerr();
+            case EResult.Ok<CodeValue> result -> dynamic.typeCastTo(xx, loc, result.value(), destType);
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
@@ -133,10 +145,10 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
             var type = MustCast.mustCast(TypeSourceObjectConst.class, self);
             var dynamicArtRes = Exporters.exportType(xx, loc, type.dynamic);
             return switch (dynamicArtRes) {
-                case EResult.Ok<Artifact> ok ->
+                case EResult.Ok<Artifact> result ->
                     EResult.ok(new Artifact.Inline(makeBody.apply(ArtifactSourceObjectConstTypeCodec.toValue(
-                            new ArtifactSourceObjectConstType(ok.value())))));
-                case EResult.Failed<Artifact> f -> f.failedReerr();
+                            new ArtifactSourceObjectConstType(result.value())))));
+                case EResult.Failed<Artifact> result -> result.failedReerr();
             };
         }
 
@@ -152,10 +164,16 @@ public record TypeSourceObjectConst(TypeSourceObjectDynamic dynamic) implements 
             }
             var dynamicRes = ArtifactSupport.importArtifact(xx, loc, body.dynamic());
             return switch (dynamicRes) {
-                case EResult.Ok<Object> ok ->
-                    EResult.ok(new TypeSourceObjectConst(MustCast.mustCast(TypeSourceObjectDynamic.class, ok.value())));
-                case EResult.Failed<Object> f -> f.failedReerr();
+                case EResult.Ok<Object> result ->
+                    EResult.ok(new TypeSourceObjectConst(
+                            MustCast.mustCast(TypeSourceObjectDynamic.class, result.value())));
+                case EResult.Failed<Object> result -> result.failedReerr();
             };
         }
     };
+
+    @Override
+    public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
+        return Type.typeMergeDefault(xx, loc, this, others);
+    }
 }

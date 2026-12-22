@@ -5,22 +5,26 @@ import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.Artifacts;
+import compilerxyz.main.eval.BindSite;
+import compilerxyz.main.eval.BindUse;
+import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.ImportStateId;
 import compilerxyz.main.eval.SourceId;
+import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compile.CompileResult;
+import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.ImportCredentials;
-import compilerxyz.main.langhelp.ImportStates;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.tools.ToolEdit;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -29,6 +33,7 @@ import compilerxyz.main.safejson.JsonValueNumber;
 import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -46,6 +51,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.objectweb.asm.ClassReader;
@@ -70,20 +76,19 @@ public final class Helpers {
         var found = new TList<ArtifactBody>();
         for (var entry : artifacts.data.entrySet()) {
             var body = entry.getValue();
-            var matches =
-                    switch (body.exporter()) {
-                        case ArtifactBodyExporter.Body b ->
-                            switch (b.inner().data()) {
-                                case JsonValueString s -> s.value().equals(tag);
-                                case JsonValueNull ignored -> false;
-                                case JsonValueBoolean ignored -> false;
-                                case JsonValueNumber ignored -> false;
-                                case JsonValueArray ignored -> false;
-                                case JsonValueObject ignored -> false;
-                            };
-                        case ArtifactBodyExporter.Root ignored -> false;
-                        case ArtifactBodyExporter.SourceRef ignored -> false;
+            var matches = switch (body.exporter()) {
+                case ArtifactBodyExporter.Body artifactBodyExporter ->
+                    switch (artifactBodyExporter.inner().data()) {
+                        case JsonValueString json -> json.value().equals(tag);
+                        case JsonValueNull json -> false;
+                        case JsonValueBoolean json -> false;
+                        case JsonValueNumber json -> false;
+                        case JsonValueArray json -> false;
+                        case JsonValueObject json -> false;
                     };
+                case ArtifactBodyExporter.Root artifactBodyExporter -> false;
+                case ArtifactBodyExporter.SourceRef artifactBodyExporter -> false;
+            };
             if (matches) found.add(body);
         }
         return found;
@@ -91,48 +96,47 @@ public final class Helpers {
 
     public static JsonValue jsonRedacted(JsonValue value) {
         return switch (value) {
-            case JsonValueObject o -> {
+            case JsonValueObject json -> {
                 var out = new TOrderedMap<String, JsonValue>();
-                for (var k : o.keys()) {
-                    var v = o.get(k).optUnwrap();
-                    var redacted =
-                            switch (v) {
-                                case JsonValueString ignored ->
-                                    k.equals("compiled_bytecode") || k.equals("bytecode") ? jsonStr("BYTECODE") : v;
-                                case JsonValueNumber ignored -> v;
-                                case JsonValueNull ignored -> v;
-                                case JsonValueBoolean ignored -> v;
-                                case JsonValueArray ignored -> k.equals("locs") ? jsonStr("LOCS") : jsonRedacted(v);
-                                case JsonValueObject inner -> {
-                                    var someOpt = inner.get("some");
-                                    boolean someIsString = someOpt.optIsSome()
-                                            && switch (someOpt.optUnwrap()) {
-                                                case JsonValueString ignored2 -> true;
-                                                case JsonValueNumber ignored2 -> false;
-                                                case JsonValueNull ignored2 -> false;
-                                                case JsonValueBoolean ignored2 -> false;
-                                                case JsonValueArray ignored2 -> false;
-                                                case JsonValueObject ignored2 -> false;
-                                            };
-                                    if (k.equals("compiled_bytecode") && someIsString) {
-                                        yield jsonObj(jsonField("some", jsonStr("BYTECODE")));
-                                    }
-                                    yield jsonRedacted(v);
-                                }
-                            };
+                for (var k : json.keys()) {
+                    var v = json.get(k).optUnwrap();
+                    var redacted = switch (v) {
+                        case JsonValueString jsonVariant ->
+                            k.equals("compiled_bytecode") || k.equals("bytecode") ? jsonStr("BYTECODE") : v;
+                        case JsonValueNumber jsonVariant -> v;
+                        case JsonValueNull jsonVariant -> v;
+                        case JsonValueBoolean jsonVariant -> v;
+                        case JsonValueArray jsonVariant -> k.equals("locs") ? jsonStr("LOCS") : jsonRedacted(v);
+                        case JsonValueObject jsonVariant -> {
+                            var someOpt = jsonVariant.get("some");
+                            boolean someIsString = someOpt.optIsSome()
+                                    && switch (someOpt.optUnwrap()) {
+                                        case JsonValueString ignored2 -> true;
+                                        case JsonValueNumber ignored2 -> false;
+                                        case JsonValueNull ignored2 -> false;
+                                        case JsonValueBoolean ignored2 -> false;
+                                        case JsonValueArray ignored2 -> false;
+                                        case JsonValueObject ignored2 -> false;
+                                    };
+                            if (k.equals("compiled_bytecode") && someIsString) {
+                                yield jsonObj(jsonField("some", jsonStr("BYTECODE")));
+                            }
+                            yield jsonRedacted(v);
+                        }
+                    };
                     out.put(k, redacted);
                 }
                 yield new JsonValueObject(out);
             }
-            case JsonValueArray a -> {
-                var out = new TList<JsonValue>(a.len());
-                for (var e : a.elements()) out.add(Helpers.jsonRedacted(e));
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var e : json.elements()) out.add(Helpers.jsonRedacted(e));
                 yield new JsonValueArray(out);
             }
-            case JsonValueNull n -> n;
-            case JsonValueBoolean b -> b;
-            case JsonValueNumber n -> n;
-            case JsonValueString s -> s;
+            case JsonValueNull json -> json;
+            case JsonValueBoolean json -> json;
+            case JsonValueNumber json -> json;
+            case JsonValueString json -> json;
         };
     }
 
@@ -160,16 +164,15 @@ public final class Helpers {
     }
 
     public static Result<CompileResult, TList<ExprErr>> compile(GlobalContext gx, SourceSpecAbsolute entry) {
-        var resolved =
-                switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
-                    case Result.Err<Sources.SourceResolved, String> err ->
-                        throw new AssertionError("test entry does not resolve: " + err.error());
-                    case Result.Ok<Sources.SourceResolved, String> ok -> ok.value();
-                };
+        var resolved = switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
+            case Result.Err<Sources.SourceResolved, String> result ->
+                throw new AssertionError("test entry does not resolve: " + result.error());
+            case Result.Ok<Sources.SourceResolved, String> result -> result.value();
+        };
         return switch (resolved) {
-            case Sources.SourceResolved.Module m -> Compile.compile(gx, entry, m);
-            case Sources.SourceResolved.Bundle b -> throw new AssertionError("test entry is a bundle: " + entry);
-            case Sources.SourceResolved.File f -> throw new AssertionError("test entry is not a module: " + entry);
+            case Sources.SourceResolved.Module sourceResolved -> Compile.compile(gx, entry, sourceResolved);
+            case Sources.SourceResolved.Bundle sourceResolved ->
+                throw new AssertionError("test entry is a bundle: " + entry);
         };
     }
 
@@ -179,8 +182,8 @@ public final class Helpers {
         var res = compile(gx, new Virtual("main"));
         Result.Ok<CompileResult, TList<ExprErr>> ok;
         switch (res) {
-            case Result.Ok<CompileResult, TList<ExprErr>> o -> ok = o;
-            case Result.Err<CompileResult, TList<ExprErr>> e -> throw new AssertionError("compile failed: " + res);
+            case Result.Ok<CompileResult, TList<ExprErr>> result -> ok = result;
+            case Result.Err<CompileResult, TList<ExprErr>> result -> throw new AssertionError("compile failed: " + res);
         }
         return ok.value();
     }
@@ -210,13 +213,131 @@ public final class Helpers {
         Files.writeString(file, sw.toString());
     }
 
+    public static void applyToolEdits(Iterable<ToolEdit> edits) throws IOException {
+        for (var edit : edits) {
+            var file = Path.of(((SourceSpecAbsolute.Local) edit.source()).path());
+            var module = JsonValues.parse(Files.readString(file));
+            var path = new TList<String>();
+            for (var segment : edit.path().split("\\.")) {
+                if (!segment.isEmpty()) path.add(segment);
+            }
+            var edited = switch (edit.expr()) {
+                case Opt.None<Long> expr -> setToolPath(module, path, 0, edit.value());
+                case Opt.Some<Long> expr -> setToolPathAt(module, expr.value(), path, edit.value());
+            };
+            var max = new long[] {-1};
+            toolIdsMax(edited, max);
+            Files.writeString(file, JsonValues.serialize(toolIdsFresh(edited, max)));
+        }
+    }
+
+    private static JsonValue setToolPathAt(JsonValue value, long id, TList<String> path, JsonValue replacement) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var idOpt = json.get("id");
+                var matches = idOpt.optIsSome()
+                        && switch (idOpt.optUnwrap()) {
+                            case JsonValueNumberInt jsonValue -> jsonValue.value() == id;
+                            default -> false;
+                        };
+                if (matches) yield setToolPath(json, path, 0, replacement);
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys())
+                    out.put(key, setToolPathAt(json.get(key).optUnwrap(), id, path, replacement));
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(setToolPathAt(element, id, path, replacement));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    private static JsonValue setToolPath(JsonValue at, TList<String> path, int index, JsonValue value) {
+        if (index == path.size()) return value;
+        var segment = path.get(index);
+        var slice = segment.indexOf('[');
+        if (slice >= 0 && index == path.size() - 1) {
+            var bounds = segment.substring(slice + 1, segment.length() - 1).split(":");
+            var begin = Integer.parseInt(bounds[0]);
+            var end = Integer.parseInt(bounds[1]);
+            var list = (JsonValueArray)
+                    ((JsonValueObject) at).get(segment.substring(0, slice)).optUnwrap();
+            var out = new TList<JsonValue>();
+            for (int i = 0; i < begin; i++) out.add(list.elements().get(i));
+            out.addAll(((JsonValueArray) value).elements());
+            for (int i = end; i < list.len(); i++) out.add(list.elements().get(i));
+            return setToolPath(at, TList.from(List.of(segment.substring(0, slice))), 0, new JsonValueArray(out));
+        }
+        var object = (JsonValueObject) at;
+        var out = new TOrderedMap<String, JsonValue>();
+        for (var key : object.keys()) {
+            var inner = object.get(key).optUnwrap();
+            out.put(key, key.equals(segment) ? setToolPath(inner, path, index + 1, value) : inner);
+        }
+        return new JsonValueObject(out);
+    }
+
+    private static void toolIdsMax(JsonValue value, long[] max) {
+        switch (value) {
+            case JsonValueObject json -> {
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    switch (inner) {
+                        case JsonValueNumberInt number
+                        when key.equals("id") -> max[0] = Math.max(max[0], number.value());
+                        default -> toolIdsMax(inner, max);
+                    }
+                }
+            }
+            case JsonValueArray json -> {
+                for (var element : json.elements()) toolIdsMax(element, max);
+            }
+            default -> {}
+        }
+    }
+
+    private static JsonValue toolIdsFresh(JsonValue value, long[] max) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    switch (inner) {
+                        case JsonValueNumberInt number
+                        when key.equals("id") && number.value() < 0 -> {
+                            max[0]++;
+                            out.put(key, new JsonValueNumberInt(max[0]));
+                        }
+                        default -> out.put(key, toolIdsFresh(inner, max));
+                    }
+                }
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(toolIdsFresh(element, max));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    public static TList<SourceExpr> readModule(Path file) throws IOException {
+        return switch (SourceModuleCodec.deserialize(Files.readString(file))) {
+            case SourceModule.V1 module -> module.exprs();
+        };
+    }
+
     public static Compile.CompileResult compileOk(Path entry, Path cacheDir) {
         try (var cache = new CacheReal(cacheDir)) {
             var res = compile(newGxReal(cache), new SourceSpecAbsolute.Local(entry.toString()));
             Result.Ok<Compile.CompileResult, ?> ok;
             switch (res) {
-                case Result.Ok<Compile.CompileResult, ?> o -> ok = o;
-                case Result.Err<Compile.CompileResult, ?> err -> throw new AssertionError("compile failed: " + res);
+                case Result.Ok<Compile.CompileResult, ?> result -> ok = result;
+                case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
             }
             return ok.value();
         }
@@ -231,7 +352,8 @@ public final class Helpers {
     }
 
     public static GlobalContext newGxReal(CacheReal cache) {
-        return GlobalContext.newContext(cache, cache, cache, cache, emptyImportCredentials());
+        var session = cache.cacheSession();
+        return GlobalContext.newContext(session, cache, session, cache, emptyImportCredentials());
     }
 
     public static GxAndArtifacts newGxWithArtifacts(TMap<String, SourceModule> modules) {
@@ -250,23 +372,23 @@ public final class Helpers {
         var artifacts = new TestArtifacts();
         var testSources = new TestSources(sources);
         var gx = GlobalContext.newContext(
-                testSources, artifacts, new TestCompiles(), new TestImportStates(), importCredentials);
+                testSources, artifacts, new TestCompiles(), new TestCompileConfigs(), importCredentials);
 
         return new GxAndArtifacts(gx, artifacts, testSources);
     }
 
     public record GxAndArtifacts(GlobalContext gx, TestArtifacts artifacts, TestSources sources) {}
 
-    public static final class TestImportStates implements ImportStates {
-        private final TMap<String, ImportStateId> ids = new TMap<>();
+    public static final class TestCompileConfigs implements CompileConfigs {
+        private final TMap<String, CompileConfigId> ids = new TMap<>();
         private long next = 1;
 
         @Override
-        public synchronized ImportStateId importStatesIntern(ImportStateId parent, String key, SourceId minting) {
+        public synchronized CompileConfigId compileConfigsIntern(CompileConfigId parent, String key, SourceId minting) {
             var mapKey = parent.value() + ":" + key;
             var found = ids.getOpt(mapKey);
             if (found.optIsSome()) return found.optUnwrap();
-            var id = new ImportStateId(next);
+            var id = new CompileConfigId(next);
             next++;
             ids.put(mapKey, id);
             return id;
@@ -275,18 +397,10 @@ public final class Helpers {
 
     public static final class TestArtifacts implements Artifacts {
         public final TMap<ArtifactIdSource, ArtifactBody> data = new TMap<>();
-        private long nextId = 0;
 
         @Override
         public synchronized Opt<ArtifactBody> artifactsGet(ArtifactIdSource id) {
             return data.getOpt(id);
-        }
-
-        @Override
-        public synchronized ArtifactIdSource artifactsReserveId(CompileId compileId) {
-            var id = nextId;
-            nextId++;
-            return new ArtifactIdSource(compileId, id);
         }
 
         @Override
@@ -303,6 +417,8 @@ public final class Helpers {
             final ReentrantLock lock = new ReentrantLock();
             Opt<CompileRes> value = Opt.none();
             TList<CompileId> deps = new TList<>();
+            TMap<BindSite, BindUse> binds = new TMap<>();
+            TList<TraceEntry> trace = new TList<>();
         }
 
         @Override
@@ -324,10 +440,42 @@ public final class Helpers {
                 var product = compute.get();
                 e.value = Opt.some(product.res());
                 e.deps = product.deps();
+                e.binds = product.binds();
+                e.trace = product.trace();
                 return product.res();
             } finally {
                 e.lock.unlock();
             }
+        }
+
+        public TList<TraceEntry> compilesTracesMerged() {
+            var out = new TList<TraceEntry>();
+            mapLock.lock();
+            try {
+                for (var e : entries.entrySet()) out.addAll(e.getValue().trace);
+            } finally {
+                mapLock.unlock();
+            }
+            return out;
+        }
+
+        public TMap<BindSite, BindUse> compilesBindsMerged() {
+            var out = new TMap<BindSite, BindUse>();
+            mapLock.lock();
+            try {
+                for (var e : entries.entrySet()) {
+                    for (var bind : e.getValue().binds.entrySet()) {
+                        out.put(
+                                bind.getKey(),
+                                out.getOpt(bind.getKey())
+                                        .optUnwrapOr(BindUse.NONE)
+                                        .bindUseMerge(bind.getValue()));
+                    }
+                }
+            } finally {
+                mapLock.unlock();
+            }
+            return out;
         }
 
         @Override
@@ -352,11 +500,11 @@ public final class Helpers {
                 try {
                     if (e.value.optIsNone()) continue;
                     switch (e.value.optUnwrap().result()) {
-                        case CompileResResult.Err err -> {
-                            out.addAll(err.errors());
+                        case CompileResResult.Err compileResResult -> {
+                            out.addAll(compileResResult.errors());
                             for (var dep : e.deps) pending.add(dep);
                         }
-                        case CompileResResult.Ok ignored -> {}
+                        case CompileResResult.Ok compileResResult -> {}
                     }
                 } finally {
                     e.lock.unlock();
@@ -382,20 +530,20 @@ public final class Helpers {
             var rejected = ImportRequest.headersRejected(request);
             if (rejected.optIsSome()) return Result.err(rejected.optUnwrap());
             return switch (request.spec()) {
-                case SourceSpecAbsolute.Virtual v -> {
-                    var foundOpt = modules.getOpt(v.name());
-                    if (foundOpt.optIsNone()) yield Result.err("Module not found: " + v.name());
+                case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {
+                    var foundOpt = modules.getOpt(sourceSpecAbsolute.name());
+                    if (foundOpt.optIsNone()) yield Result.err("Module not found: " + sourceSpecAbsolute.name());
                     var found = foundOpt.optUnwrap();
                     yield Result.ok(found);
                 }
-                case SourceSpecAbsolute.Local l -> {
-                    var foundOpt = modules.getOpt(l.path());
-                    if (foundOpt.optIsNone()) yield Result.err("Module not found: " + l.path());
+                case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                    var foundOpt = modules.getOpt(sourceSpecAbsolute.path());
+                    if (foundOpt.optIsNone()) yield Result.err("Module not found: " + sourceSpecAbsolute.path());
                     yield Result.ok(foundOpt.optUnwrap());
                 }
-                case SourceSpecAbsolute.Remote r ->
+                case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
                     Result.err("test sources do not support remote imports: "
-                            + r.origin().remoteOriginDesc());
+                            + sourceSpecAbsolute.origin().remoteOriginDesc());
             };
         }
 
