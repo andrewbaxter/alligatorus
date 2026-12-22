@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.langhelp.cache.CacheReal;
-import compilerxyz.main.langhelp.serve.ServeRename;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueNumberInt;
@@ -118,25 +117,25 @@ public final class T0282RenameTest {
         try (var cache = new CacheReal(cacheDir)) {
             var unit = new CompileId(
                     new CompileConfigId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(main.toString())));
-            switch (ServeRename.rename(cache, unit, id(useKey), "renamed")) {
-                case Result.Ok<ServeRename.Renamed, String> result -> {
+            switch (TraceRename.rename(cache, unit, id(useKey), "renamed")) {
+                case Result.Ok<TraceRename.Renamed, String> result -> {
                     assertEquals(
                             2, result.value().edits().size(), result.value().toString());
                     assertTrue(
                             result.value().uncovered().isEmpty(), result.value().toString());
                 }
-                case Result.Err<ServeRename.Renamed, String> result -> throw new AssertionError(result.error());
+                case Result.Err<TraceRename.Renamed, String> result -> throw new AssertionError(result.error());
             }
             assertEquals("renamed", literalIn(lib, id(methodName)));
             assertEquals("renamed", literalIn(main, id(useKey)));
-            switch (ServeRename.rename(cache, unit, id(hUseName), "holder")) {
-                case Result.Ok<ServeRename.Renamed, String> result -> {
+            switch (TraceRename.rename(cache, unit, id(hUseName), "holder")) {
+                case Result.Ok<TraceRename.Renamed, String> result -> {
                     assertEquals(
                             2, result.value().edits().size(), result.value().toString());
                     assertTrue(
                             result.value().uncovered().isEmpty(), result.value().toString());
                 }
-                case Result.Err<ServeRename.Renamed, String> result -> throw new AssertionError(result.error());
+                case Result.Err<TraceRename.Renamed, String> result -> throw new AssertionError(result.error());
             }
             assertEquals("holder", literalIn(main, id(hName)));
             assertEquals("holder", literalIn(main, id(hUseName)));

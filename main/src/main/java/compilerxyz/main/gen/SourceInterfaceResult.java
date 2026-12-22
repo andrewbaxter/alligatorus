@@ -44,7 +44,7 @@ public final class SourceInterfaceResult {
             building.aspectId = Opt.some(DynRuntime.freshUnique(vx, site));
         }
         building.description = description;
-        this.type.cell().interfaceCellMetadataDrop();
+        this.type.cell().interfaceCellMutated(DynRuntime.freshUnique(vx, site));
     }
 
     @BuiltinEvalContext
@@ -84,7 +84,7 @@ public final class SourceInterfaceResult {
                 InterfaceMethodData.deriveDescriptor(builderXx, arg, ret),
                 CallRecords.siteOf(site),
                 keyOrigin));
-        this.type.cell().interfaceCellMetadataDrop();
+        this.type.cell().interfaceCellMutated(DynRuntime.freshUnique(vx, site));
         vx.ix.trace.fieldDef(site, this.type.cell().identity, name, keyOrigin);
     }
 

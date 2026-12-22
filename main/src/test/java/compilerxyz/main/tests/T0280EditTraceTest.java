@@ -29,12 +29,13 @@ public final class T0280EditTraceTest {
         var e = new TestMbShorthand();
         var methodName = e.mb.str("used");
         var useKey = e.mb.str("used");
+        var funcCall = e.call(e.fld(e.v("obj"), "func"), methodName);
         var holderSeq = e.seq(
                 e.let("d", e.define()),
                 e.let("obj", e.defObject(e.v("d"), "holder")),
                 e.objectImpl(e.v("obj"), e.rec(e.p("out", e.strListType()))),
                 e.callM(
-                        e.call(e.fld(e.v("obj"), "func"), methodName),
+                        funcCall,
                         "impl",
                         e.rec(
                                 e.p("arg", e.mb.tupleOf()),
@@ -77,12 +78,16 @@ public final class T0280EditTraceTest {
         var flowsAtHolder = new TList<TraceFlow>();
         var bindKeyLiterals = new TList<Boolean>();
         var bindTypeIds = new TList<Opt<Unique>>();
+        var bindStateIds = new TList<Opt<Unique>>();
         var usesOfUsed = new TList<Opt<Long>>();
         for (var entry : trace) {
             switch (entry.variant()) {
                 case TraceEntry.Variant.Bind variant -> {
                     if (entry.loc().expr().equals(Opt.some(id(xBind)))) bindsAtX.add(variant.display());
-                    if (entry.loc().expr().equals(Opt.some(id(hBind)))) bindTypeIds.add(variant.typeId());
+                    if (entry.loc().expr().equals(Opt.some(id(hBind)))) {
+                        bindTypeIds.add(variant.typeId());
+                        bindStateIds.add(variant.stateId());
+                    }
                     if (entry.loc().expr().equals(Opt.some(id(xBind)))) {
                         bindKeyLiterals.add(variant.keyLiteral().optIsSome());
                     }
@@ -114,6 +119,13 @@ public final class T0280EditTraceTest {
         assertIterableEquals(TList.of(id(mkBind)), scopeUsesOfMk, scopeUsesOfMk.toString());
         assertIterableEquals(TList.of(Opt.some(id(methodName))), defsOfUsed, defEntries.toString());
         assertIterableEquals(defTypeIds, bindTypeIds, bindTypeIds.toString());
+        assertEquals(1, bindStateIds.size(), bindStateIds.toString());
+        var stateLoc = switch (bindStateIds.get(0).optUnwrap()) {
+            case Unique.Source unique -> unique.creation().loc().expr();
+            case Unique.Builtin unique -> throw new AssertionError(unique.toString());
+        };
+        assertEquals(Opt.some(id(funcCall)), stateLoc, bindStateIds.toString());
+        assertTrue(!bindStateIds.get(0).equals(bindTypeIds.get(0)), bindStateIds.toString());
         assertIterableEquals(TList.of(Opt.some(id(useKey))), usesOfUsed, usesOfUsed.toString());
         assertIterableEquals(TList.of(true), bindKeyLiterals, bindKeyLiterals.toString());
         assertEquals(1, flowsAtHolder.size(), flowsAtHolder.toString());

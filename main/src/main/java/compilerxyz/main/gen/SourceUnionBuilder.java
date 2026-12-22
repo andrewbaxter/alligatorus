@@ -4,6 +4,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source_union.SourceUnionVariant;
 import compilerxyz.main.eval.value.source_union.TypeSourceUnionDynamic;
@@ -35,7 +36,7 @@ public final class SourceUnionBuilder {
         var variantIndex = this.union.variants.size();
         this.union.variants.add(new SourceUnionVariant(tag, typeRef, keyOrigin));
         this.union.active.add(variantIndex);
-        this.union.metadataDrop();
+        this.union.mutated(DynRuntime.freshUnique(vx, site));
         vx.ix.trace.fieldDef(site, this.union.identity, tag, keyOrigin);
         return new ValueEmpty(new TypeSourceUnionNewDynamic(this.union, variantIndex));
     }

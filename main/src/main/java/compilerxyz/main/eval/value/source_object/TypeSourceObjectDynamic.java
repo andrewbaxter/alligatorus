@@ -58,6 +58,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectReference;
+import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
@@ -86,6 +87,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
     public Opt<String> description = Opt.none();
     public Opt<Type> underlyingType = Opt.none();
     public final Unique identity;
+
+    public Unique state;
     public final String binaryName;
 
     public final TList<SourceDataMethodData> methods;
@@ -103,7 +106,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         return metadata.optUnwrap();
     }
 
-    public void metadataDrop() {
+    public void mutated(Unique state) {
+        this.state = state;
         metadata = Opt.none();
     }
 
@@ -149,22 +153,25 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         return EResult.ok(exporterInstance.optUnwrap());
     }
 
-    public TypeSourceObjectDynamic(DefSetId setId, String name, Unique identity, DefinitionSet set, String binaryName) {
+    public TypeSourceObjectDynamic(
+            DefSetId setId, String name, Unique identity, Unique state, DefinitionSet set, String binaryName) {
         this.setId = setId;
         this.set = set;
         this.name = Opt.some(name);
         this.identity = identity;
+        this.state = state;
         this.binaryName = binaryName;
         this.methods = new TList<>();
         this.interfaceImpls = new TList<>();
     }
 
     @SuppressWarnings("NullAway")
-    public TypeSourceObjectDynamic(DefSetId setId, Opt<String> name, Unique identity, String binaryName) {
+    public TypeSourceObjectDynamic(DefSetId setId, Opt<String> name, Unique identity, Unique state, String binaryName) {
         this.setId = setId;
         this.set = (DefinitionSet) null;
         this.name = name;
         this.identity = identity;
+        this.state = state;
         this.binaryName = binaryName;
         this.methods = new TList<>();
         this.interfaceImpls = new TList<>();
@@ -221,6 +228,9 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectEnumerate.AspectId)) {
             return Opt.some(new AspectEnumerateSourceObjectDynamic(this));
+        }
+        if (key.equals(GenAspectState.AspectId)) {
+            return Opt.some(new AspectStateSourceObjectDynamic(this));
         }
         if (key.equals(GenAspectElementUseDynamic.AspectId)) {
             return Opt.some(new AspectElementUseDynamicDefault(this));
@@ -486,6 +496,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         set.defSetId,
                         dt.name,
                         dt.identity,
+                        dt.state,
                         metadataArt.optUnwrap(),
                         underlyingArt.optUnwrap(),
                         methods,
@@ -522,7 +533,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     },
                     (body) -> {
                         var dt = new TypeSourceObjectDynamic(
-                                body.defSetId(), body.name(), body.identity(), body.binaryName());
+                                body.defSetId(), body.name(), body.identity(), body.state(), body.binaryName());
                         dt.artifactIdCell.set(idValue);
                         dt.compiledClass = body.compiledClass().optMap(ArtifactJavaClassCompiled::toCompiled);
                         dt.compiledExporterClass =

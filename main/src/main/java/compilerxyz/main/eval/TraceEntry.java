@@ -12,6 +12,7 @@ public record TraceEntry(ArtifactExpr.ArtifactQExprId loc, Variant variant) impl
         record Bind(
                 Opt<ArtifactExpr.ArtifactQExprId> keyLiteral,
                 Opt<Unique> typeId,
+                Opt<Unique> stateId,
                 String display,
                 Opt<Artifact> metadata,
                 TList<Supplement> supplements)

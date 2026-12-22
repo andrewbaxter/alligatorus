@@ -1,4 +1,4 @@
-package compilerxyz.main.langhelp.serve;
+package compilerxyz.main.tests;
 
 import com.github.luben.zstd.ZstdInputStream;
 import com.github.luben.zstd.ZstdOutputStream;
@@ -35,8 +35,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public final class ServeRename {
-    private ServeRename() {}
+public final class TraceRename {
+    private TraceRename() {}
 
     public record Edit(SourceSpecAbsolute source, long expr, String to) {}
 
@@ -248,6 +248,13 @@ public final class ServeRename {
                                 if (variant.typeId().equals(Opt.some(targetVariant.typeId()))
                                         && variant.key().equals(targetVariant.key())) {
                                     collect.site(entry.loc(), variant.keyLiteral(), "the key is not a source literal");
+                                } else if (variant.typeId().optIsNone()
+                                        && variant.key().equals(targetVariant.key())) {
+                                    collect.site(
+                                            entry.loc(),
+                                            Opt.none(),
+                                            "the receiver type does not enumerate, so the use cannot be tied to"
+                                                    + " a definition");
                                 }
                             }
                             case TraceEntry.Variant.Bind variant -> {}
@@ -356,7 +363,7 @@ public final class ServeRename {
             try {
                 Files.write(entry.getKey(), entry.getValue());
             } catch (IOException e) {
-                throw new RuntimeException("ServeRename: writing " + entry.getKey(), e);
+                throw new RuntimeException("TraceRename: writing " + entry.getKey(), e);
             }
         }
         return Result.ok(new Renamed(edits, collect.uncovered));

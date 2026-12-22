@@ -365,28 +365,29 @@ public final class T0221ServeTest {
         var a = src.resolve("a.at").toString();
         var b = src.resolve("b.at").toString();
         writeModule(Path.of(b), TList.of(mb.return_(mb.str("v1"))));
-        writeModule(
-                Path.of(a),
-                TList.of(mb.bind(
-                        "v",
-                        mb.field(
-                                mb.importRecord(TList.of(
-                                        new SourceExpr.RecordEntry(mb.str("v"), mb.sourceLocal(mb.str("b.at"))))),
-                                mb.str("v")))));
+        var bind = mb.bind(
+                "v",
+                mb.field(
+                        mb.importRecord(
+                                TList.of(new SourceExpr.RecordEntry(mb.str("v"), mb.sourceLocal(mb.str("b.at"))))),
+                        mb.str("v")));
+        writeModule(Path.of(a), TList.of(bind));
         try (var h = new Harness(src, tmp.resolve("cache"))) {
             h.roots(a);
-            var fresh = traceOf(h.request(new RequestTrace(0, new SourceLocal(a))));
+            var fresh = traceOf(h.request(new RequestTrace(bind.id().value(), 0, new SourceLocal(a))));
             assertTrue(!fresh.stale());
             assertTrue(fresh.entriesJson().contains("\"bind\""), fresh.entriesJson());
+            var elsewhere = traceOf(h.request(new RequestTrace(bind.id().value() + 1000, 0, new SourceLocal(a))));
+            assertEquals("[]", elsewhere.entriesJson());
             assertEquals(new ResponsePause(), h.request(new RequestPause(true)));
             writeModule(Path.of(b), TList.of(mb.return_(mb.str("v2"))));
             h.readUntil(x -> dirty(x, a));
-            var stale = traceOf(h.request(new RequestTrace(0, new SourceLocal(a))));
+            var stale = traceOf(h.request(new RequestTrace(bind.id().value(), 0, new SourceLocal(a))));
             assertTrue(stale.stale());
             assertEquals(fresh.entriesJson(), stale.entriesJson());
             var reply = new ArrayList<Response>();
             h.requestAnnouncing(new RequestPause(false), reply);
-            var again = traceOf(h.request(new RequestTrace(0, new SourceLocal(a))));
+            var again = traceOf(h.request(new RequestTrace(bind.id().value(), 0, new SourceLocal(a))));
             assertTrue(!again.stale());
         }
     }

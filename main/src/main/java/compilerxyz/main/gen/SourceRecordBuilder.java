@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynPanic;
+import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.source_record.TypeSourceRecordDynamic;
 import compilerxyz.prelude.annotations.BuiltinCallSite;
@@ -48,6 +49,6 @@ public final class SourceRecordBuilder {
             vx.ix.trace.fieldDef(site, this.record.identity, entry.getKey(), Opt.none());
         }
         this.record.composite = Opt.some(TypeSourceRecordDynamic.compositeOfFields(types));
-        this.record.metadataDrop();
+        this.record.mutated(DynRuntime.freshUnique(vx, site));
     }
 }

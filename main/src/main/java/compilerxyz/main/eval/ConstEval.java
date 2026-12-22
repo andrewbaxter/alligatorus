@@ -12,6 +12,7 @@ import compilerxyz.main.eval.value.record.RecordField;
 import compilerxyz.main.eval.value.source.SourceSpecs;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
 import compilerxyz.main.eval.value.string.TypeStringConst;
+import compilerxyz.main.gen.AspectState;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.GenArtifact;
 import compilerxyz.main.gen.GenAspectBind;
@@ -44,12 +45,14 @@ import compilerxyz.main.gen.GenAspectOperatorUshr;
 import compilerxyz.main.gen.GenAspectOperatorXor;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.GenAspectSet;
+import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenAspectUnionConst;
-import compilerxyz.main.gen.GenCodeValue;
 import compilerxyz.main.gen.GenImportRequest;
+import compilerxyz.main.gen.GenSupplementInput;
 import compilerxyz.main.gen.IfBranch;
+import compilerxyz.main.gen.SupplementInput;
 import compilerxyz.main.gen.Target;
 import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
@@ -1737,7 +1740,7 @@ public final class ConstEval {
                             directiveFunction.retType = Opt.some(requestType);
                         }
                         case BlockDirective.MetadataSupplementer blockDirective -> {
-                            directiveFunction.argType = Opt.some(GenCodeValue.dynamicType());
+                            directiveFunction.argType = Opt.some(GenSupplementInput.dynamicType());
                             directiveFunction.retType = Opt.some(GenArtifact.dynamicType());
                         }
                     }
@@ -1851,13 +1854,15 @@ public final class ConstEval {
                         bindMetadata = erb.mustEr(enumerate.optUnwrap().aspectEnumerateMetadata(sx, bindLoc));
                         if (bindMetadata.optIsNone()) break bound;
                     }
-                    var supplements = erb.mustEr(
-                            sx.vx.ix.gx.compileConfigRegistry.compileConfigRegistrySupplement(sx, bindLoc, value));
+                    var bindStateId = GenAspectState.getMaybe(sx, valType).optMap(AspectState::aspectStateId);
+                    var supplements = erb.mustEr(sx.vx.ix.gx.compileConfigRegistry.compileConfigRegistrySupplement(
+                            sx, bindLoc, new SupplementInput(value, bindTypeId, bindStateId, bindMetadata)));
                     if (supplements.optIsNone()) break bound;
                     xx.vx.ix.trace.bind(
                             bindLoc,
                             DynUtil.literalOrigin(sx, base),
                             bindTypeId,
+                            bindStateId,
                             valType.typeDesc(),
                             bindMetadata,
                             supplements.optUnwrap());

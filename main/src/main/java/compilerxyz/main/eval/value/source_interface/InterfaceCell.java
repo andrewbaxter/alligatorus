@@ -27,6 +27,8 @@ public final class InterfaceCell {
 
     public final Unique identity;
 
+    private Unique stateId;
+
     public final String binaryName;
 
     private State state;
@@ -71,8 +73,13 @@ public final class InterfaceCell {
         return out.toString();
     }
 
-    public void interfaceCellMetadataDrop() {
+    public void interfaceCellMutated(Unique state) {
+        this.stateId = state;
         metadata = Opt.none();
+    }
+
+    public Unique stateId() {
+        return stateId;
     }
 
     void metadataImport(Artifact artifact) {
@@ -96,9 +103,10 @@ public final class InterfaceCell {
         };
     }
 
-    public InterfaceCell(Opt<DefinitionSet> set, Unique identity, String binaryName, State state) {
+    public InterfaceCell(Opt<DefinitionSet> set, Unique identity, Unique stateId, String binaryName, State state) {
         this.set = set;
         this.identity = identity;
+        this.stateId = stateId;
         this.binaryName = binaryName;
         this.state = state;
     }
@@ -123,6 +131,7 @@ public final class InterfaceCell {
         }
         return new InterfaceCell(
                 Opt.none(),
+                staticSrc.identity(),
                 staticSrc.identity(),
                 type.interfaceRepresented().optUnwrap().value().replace('/', '.'),
                 new State.Frozen(data));

@@ -30,14 +30,11 @@ import compilerxyz.main.langserver.FileState;
 import compilerxyz.main.langserver.Location;
 import compilerxyz.main.langserver.Log;
 import compilerxyz.main.langserver.Related;
-import compilerxyz.main.langserver.RenameEdit;
-import compilerxyz.main.langserver.RenameUncovered;
 import compilerxyz.main.langserver.RequestExportList;
 import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
-import compilerxyz.main.langserver.RequestRename;
 import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
 import compilerxyz.main.langserver.RequestTrace;
@@ -48,7 +45,6 @@ import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
-import compilerxyz.main.langserver.ResponseRename;
 import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
 import compilerxyz.main.langserver.ResponseTrace;
@@ -65,6 +61,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TSet;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -203,51 +200,50 @@ public final class ServeCompiler {
                         }
                         case RequestTrace request -> {
                             var spec = spec(request.source());
-                            var unit =
-                                    new CompileId(new CompileConfigId(request.importState()), cache.sourcesIdFor(spec));
+                            var sourceId = cache.sourcesIdFor(spec);
+                            var unit = new CompileId(new CompileConfigId(request.importState()), sourceId);
                             var entries = cache.compilesTraceGet(unit);
                             if (entries.optIsNone()) {
                                 yield new ResponseFailed("the source has no trace under that compile config");
                             }
-                            var stale = cache.compilesGet(unit).optIsNone()
-                                    || switch (spec) {
-                                        case SourceSpecAbsolute.Local sourceSpecAbsolute ->
-                                            dirty.contains(Path.of(sourceSpecAbsolute.path()));
-                                        case SourceSpecAbsolute.Remote sourceSpecAbsolute -> false;
-                                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> false;
-                                    };
-                            var json = new TList<JsonValue>();
-                            for (var entry : entries.optUnwrap()) json.add(TraceEntryCodec.toValue(entry));
-                            yield new ResponseTrace(JsonValues.serialize(new JsonValueArray(json)), stale);
-                        }
-                        case RequestRename request -> {
-                            var spec = spec(request.source());
-                            var unit =
-                                    new CompileId(new CompileConfigId(request.importState()), cache.sourcesIdFor(spec));
-                            yield switch (ServeRename.rename(cache, unit, request.expr(), request.name())) {
-                                case Result.Ok<ServeRename.Renamed, String> result -> {
-                                    var edits = new ArrayList<RenameEdit>();
-                                    for (var edit : result.value().edits()) {
-                                        edits.add(new RenameEdit(
-                                                new Location(Optional.of(edit.expr()), source(edit.source())),
-                                                edit.to()));
+                            var stale = cache.compilesGet(unit).optIsNone();
+                            if (!stale) {
+                                var seen = new TSet<CompileId>();
+                                var pending = new ArrayDeque<CompileId>();
+                                pending.add(unit);
+                                closure:
+                                while (!pending.isEmpty()) {
+                                    var at = pending.poll();
+                                    if (!seen.add(at)) continue;
+                                    var atSpec = cache.sourcesSpecOf(at.source());
+                                    if (atSpec.optIsNone()) continue;
+                                    switch (atSpec.optUnwrap()) {
+                                        case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                                            if (dirty.contains(Path.of(sourceSpecAbsolute.path()))) {
+                                                stale = true;
+                                                break closure;
+                                            }
+                                        }
+                                        case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
+                                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
                                     }
-                                    var uncovered = new ArrayList<RenameUncovered>();
-                                    for (var site : result.value().uncovered()) {
-                                        uncovered.add(new RenameUncovered(
-                                                new Location(
-                                                        site.expr().optIsSome()
-                                                                ? Optional.of(site.expr()
-                                                                        .optUnwrap())
-                                                                : Optional.empty(),
-                                                        source(site.source())),
-                                                site.reason()));
-                                    }
-                                    yield new ResponseRename(edits, uncovered);
+                                    for (var dep : cache.compilesDependencies(at)) pending.add(dep);
                                 }
-                                case Result.Err<ServeRename.Renamed, String> result ->
-                                    new ResponseFailed(result.error());
-                            };
+                            }
+                            var json = new TList<JsonValue>();
+                            for (var entry : entries.optUnwrap()) {
+                                var at = Opt.some(entry.loc());
+                                while (at.optIsSome()) {
+                                    var here = at.optUnwrap();
+                                    if (here.source() == sourceId.value()
+                                            && here.expr().equals(Opt.some(request.expr()))) {
+                                        json.add(TraceEntryCodec.toValue(entry));
+                                        break;
+                                    }
+                                    at = here.site();
+                                }
+                            }
+                            yield new ResponseTrace(JsonValues.serialize(new JsonValueArray(json)), stale);
                         }
                         case RequestSourceRead request -> {
                             var spec = spec(request.source());

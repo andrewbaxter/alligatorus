@@ -2,6 +2,7 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.eval.value.source_function.SourceFunctionData;
+import compilerxyz.main.gen.SupplementInput;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
@@ -69,7 +70,7 @@ public final class CompileConfigRegistry {
     }
 
     public EResult<TList<TraceEntry.Supplement>> compileConfigRegistrySupplement(
-            ExprContext xx, QExprId loc, CodeValue value) {
+            ExprContext xx, QExprId loc, SupplementInput input) {
         var out = new TList<TraceEntry.Supplement>();
         var state = xx.compileConfig;
         while (state.value() != ROOT.value()) {
@@ -82,8 +83,8 @@ public final class CompileConfigRegistry {
                             loc,
                             compileConfigEntry.set(),
                             compileConfigEntry.function(),
-                            CodeValue.class,
-                            value,
+                            SupplementInput.class,
+                            input,
                             "metadata supplementer");
                     switch (raw) {
                         case EResult.Ok<Object> result ->

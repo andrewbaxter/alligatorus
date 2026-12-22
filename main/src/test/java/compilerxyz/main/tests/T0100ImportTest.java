@@ -229,6 +229,10 @@ public final class T0100ImportTest {
                         jsonField("def_set_id", defSetIdJson()),
                         jsonField("name", jsonObj(jsonField("some", jsonStr("upper")))),
                         jsonField("identity", jsonObj(jsonField("source", creationJson(528)))),
+                        jsonField(
+                                "state",
+                                jsonObj(jsonField(
+                                        "source", creationJson(toStringDecl.id().value())))),
                         jsonField("metadata", artifactRef(3)),
                         jsonField("underlying_type", typeArtifact("string_dynamic")),
                         jsonField(

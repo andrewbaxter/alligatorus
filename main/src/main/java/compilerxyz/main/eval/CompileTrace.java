@@ -19,11 +19,17 @@ public final class CompileTrace {
             QExprId loc,
             Opt<QExprId> keyLiteral,
             Opt<Unique> typeId,
+            Opt<Unique> stateId,
             String display,
             Opt<Artifact> metadata,
             TList<TraceEntry.Supplement> supplements) {
         var bind = new TraceEntry.Variant.Bind(
-                keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId), typeId, display, metadata, supplements);
+                keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
+                typeId,
+                stateId,
+                display,
+                metadata,
+                supplements);
         var serialized = JsonValues.serialize(TraceEntryVariantBindCodec.toValue(bind));
         var last = bindLast.getOpt(loc);
         if (last.optIsSome() && last.optUnwrap().equals(serialized)) return;

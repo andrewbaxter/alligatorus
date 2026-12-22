@@ -40,6 +40,7 @@ import compilerxyz.main.gen.GenAspectFieldUseDynamic;
 import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.GenAspectReference;
+import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenBuiltinInterfaces;
 import compilerxyz.main.gen.GenCodegenDescriptors;
@@ -102,6 +103,9 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
         }
         if (key.equals(GenAspectEnumerate.AspectId)) {
             return Opt.some(new AspectEnumerateSourceInterfaceDynamic(cell));
+        }
+        if (key.equals(GenAspectState.AspectId)) {
+            return Opt.some(new AspectStateSourceInterfaceDynamic(cell));
         }
         if (key.equals(GenAspectType.AspectId)) {
             return Opt.some(AspectTypeSourceInterfaceDynamic.INSTANCE);
@@ -168,6 +172,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         cell.identity,
+                        cell.stateId(),
                         metadataArt.optUnwrap(),
                         frozen.description,
                         frozen.isAspect,
@@ -217,6 +222,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
                                 var cell = new InterfaceCell(
                                         Opt.none(),
                                         user.identity(),
+                                        user.state(),
                                         user.binaryName(),
                                         new InterfaceCell.State.Building(building));
                                 cell.compiledBytecode = user.compiledBytecode();

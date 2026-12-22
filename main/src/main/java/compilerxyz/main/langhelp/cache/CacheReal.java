@@ -1533,7 +1533,8 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             "compile_deps",
             "compile_data",
             "compile_binds",
-            "compile_fetches");
+            "compile_fetches",
+            "compile_traces");
 
     private static final IList<String> COMPILE_TABLES = IList.of(
             "compiles",
@@ -1865,23 +1866,21 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                         }
                         if (!changed.isEmpty()) return new StoreOutcome.ViewStale(changed);
                         Opt<Long> generation = Opt.none();
+                        try (var ps = conn.prepareStatement(
+                                "INSERT OR REPLACE INTO artifacts (compile_config, source, idx, body) VALUES (?, ?, ?, ?)")) {
+                            for (var e : artifacts.entrySet()) {
+                                var aid = e.getKey();
+                                ps.setLong(1, aid.compileId().compileConfig().value());
+                                ps.setLong(2, aid.compileId().source().value());
+                                ps.setLong(3, aid.index());
+                                ps.setString(4, e.getValue());
+                                ps.addBatch();
+                            }
+                            ps.executeBatch();
+                        }
                         switch (product.res().result()) {
                             case CompileResResult.Err compileResResult -> {}
                             case CompileResResult.Ok compileResResult -> {
-                                try (var ps = conn.prepareStatement(
-                                        "INSERT OR REPLACE INTO artifacts (compile_config, source, idx, body) VALUES (?, ?, ?, ?)")) {
-                                    for (var e : artifacts.entrySet()) {
-                                        var aid = e.getKey();
-                                        ps.setLong(
-                                                1,
-                                                aid.compileId().compileConfig().value());
-                                        ps.setLong(2, aid.compileId().source().value());
-                                        ps.setLong(3, aid.index());
-                                        ps.setString(4, e.getValue());
-                                        ps.addBatch();
-                                    }
-                                    ps.executeBatch();
-                                }
                                 try (var ps = conn.prepareStatement(
                                         "INSERT OR REPLACE INTO compiles"
                                                 + " (compile_config, source, result, local) VALUES (?, ?, ?, ?)",

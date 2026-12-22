@@ -63,6 +63,7 @@ public final class DefinitionSetBuilder {
                 this.inner.defSetId,
                 name,
                 identity,
+                DynRuntime.freshUnique(vx, site),
                 this.inner,
                 "SourceObject$" + setNameSuffix() + this.inner.objects.size());
         this.inner.objects.add(data);
@@ -73,7 +74,8 @@ public final class DefinitionSetBuilder {
     @BuiltinCallSite
     public SourceRecordBuilder record(EvalContext vx, QExprId site, String name) {
         this.inner.requireOpen("define the record '" + name + "'");
-        var data = new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx, site), name);
+        var data =
+                new TypeSourceRecordDynamic(DynRuntime.freshUnique(vx, site), DynRuntime.freshUnique(vx, site), name);
         data.set = Opt.some(this.inner);
         this.inner.records.add(data);
         return new SourceRecordBuilder(data, this.inner);
@@ -85,7 +87,10 @@ public final class DefinitionSetBuilder {
         this.inner.requireOpen("define a union");
         var identity = DynRuntime.freshUnique(vx, site);
         var data = new TypeSourceUnionDynamic(
-                this.inner, identity, "SourceUnion$" + setNameSuffix() + this.inner.unions.size());
+                this.inner,
+                identity,
+                DynRuntime.freshUnique(vx, site),
+                "SourceUnion$" + setNameSuffix() + this.inner.unions.size());
         this.inner.unions.add(data);
         return new SourceUnionBuilder(data);
     }
@@ -98,6 +103,7 @@ public final class DefinitionSetBuilder {
         var iface = new InterfaceCell(
                 Opt.some(this.inner),
                 identity,
+                DynRuntime.freshUnique(vx, site),
                 "compilerxyz.main.eval.gen.Interface$" + setNameSuffix() + this.inner.interfaces.size(),
                 new InterfaceCell.State.Building(new InterfaceBuilding()));
         this.inner.interfaces.add(iface);

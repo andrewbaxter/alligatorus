@@ -48,6 +48,7 @@ import compilerxyz.main.gen.GenAspectInitialBind;
 import compilerxyz.main.gen.GenAspectLift;
 import compilerxyz.main.gen.GenAspectReference;
 import compilerxyz.main.gen.GenAspectSet;
+import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.main.gen.GenType;
@@ -72,6 +73,8 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     public final String baseBinaryName;
 
     public final Unique identity;
+
+    public Unique state;
     public final TList<SourceUnionVariant> variants;
     public final TList<Integer> active;
     public final ArtifactIdHolder artifactIdCell;
@@ -91,7 +94,8 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         return metadata.optUnwrap();
     }
 
-    public void metadataDrop() {
+    public void mutated(Unique state) {
+        this.state = state;
         metadata = Opt.none();
     }
 
@@ -99,10 +103,11 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         metadata = Opt.some(TypeMetadata.imported(artifact));
     }
 
-    public TypeSourceUnionDynamic(DefinitionSet set, Unique identity, String baseBinaryName) {
+    public TypeSourceUnionDynamic(DefinitionSet set, Unique identity, Unique state, String baseBinaryName) {
         this.set = set;
         this.baseBinaryName = baseBinaryName;
         this.identity = identity;
+        this.state = state;
         this.variants = new TList<>();
         this.active = new TList<>();
         this.artifactIdCell = new ArtifactIdHolder();
@@ -110,10 +115,11 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
     }
 
     @SuppressWarnings("NullAway")
-    public TypeSourceUnionDynamic(Unique identity, String baseBinaryName) {
+    public TypeSourceUnionDynamic(Unique identity, Unique state, String baseBinaryName) {
         this.set = (DefinitionSet) null;
         this.baseBinaryName = baseBinaryName;
         this.identity = identity;
+        this.state = state;
         this.variants = new TList<>();
         this.active = new TList<>();
         this.artifactIdCell = new ArtifactIdHolder();
@@ -124,6 +130,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         this.set = base.set;
         this.baseBinaryName = base.baseBinaryName;
         this.identity = base.identity;
+        this.state = base.state;
         this.variants = base.variants;
         this.active = active;
         this.artifactIdCell = base.artifactIdCell;
@@ -216,6 +223,9 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
         }
         if (key.equals(GenAspectEnumerate.AspectId)) {
             return Opt.some(new AspectEnumerateSourceUnionDynamic(this));
+        }
+        if (key.equals(GenAspectState.AspectId)) {
+            return Opt.some(new AspectStateSourceUnionDynamic(this));
         }
         if (key.equals(GenAspectSet.AspectId)) {
             return Opt.some(new AspectSetSourceUnionDynamic(this));
@@ -330,6 +340,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         tu.identity,
+                        tu.state,
                         metadataArt.optUnwrap(),
                         variantsOut,
                         tu.baseBinaryName,
@@ -363,7 +374,7 @@ public final class TypeSourceUnionDynamic implements Aspect, Type {
                         return new Result.Ok<>(body);
                     },
                     (body) -> {
-                        var tu = new TypeSourceUnionDynamic(body.identity(), body.baseBinaryName());
+                        var tu = new TypeSourceUnionDynamic(body.identity(), body.state(), body.baseBinaryName());
                         tu.artifactIdCell.set(idValue);
                         tu.compiled.base = body.compiledBase().optMap(ArtifactJavaClassCompiled::toCompiled);
                         tu.compiled.variants =

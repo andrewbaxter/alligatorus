@@ -8,6 +8,7 @@ import compilerxyz.main.eval.Expr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.dynamic.DynPanic;
+import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.expr.StagedExprCell;
 import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source_interface.InterfaceCell;
@@ -37,13 +38,16 @@ public final class SourceObjectBuilder {
         this.new_ = new ValueEmpty(new TypeSourceObjectNewDynamic(type));
     }
 
-    public void impl(Type inner, Opt<String> description) {
+    @BuiltinEvalContext
+    @BuiltinCallSite
+    public void impl(EvalContext vx, QExprId site, Type inner, Opt<String> description) {
         this.object.set.requireOpen("implement the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         if (this.object.underlyingType.optIsSome()) {
             throw new DynPanic("Object already has an impl");
         }
         this.object.underlyingType = Opt.some(inner);
         this.object.description = description;
+        this.object.mutated(DynRuntime.freshUnique(vx, site));
     }
 
     @BuiltinEvalContext
@@ -55,13 +59,15 @@ public final class SourceObjectBuilder {
                 + dtData.name.optUnwrapOr("(unnamed)") + "'");
         var method = new SourceDataMethodData(name, "_" + dtData.methods.size(), site, keyOrigin);
         dtData.methods.add(method);
-        dtData.metadataDrop();
+        dtData.mutated(DynRuntime.freshUnique(vx, site));
         vx.ix.trace.fieldDef(site, dtData.identity, name, keyOrigin);
         return new SourceObjectMethodResult(method, dtData.set);
     }
 
+    @BuiltinEvalContext
     @BuiltinCallSite
-    public void implInterface(QExprId site, InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
+    public void implInterface(
+            EvalContext vx, QExprId site, InterfaceCell ifaceRef, TOrderedMap<ConstKey, StagedExprCell> record) {
         this.object.set.requireOpen(
                 "implement an interface on the object '" + this.object.name.optUnwrapOr("(unnamed)") + "'");
         var impls = new TOrderedMap<ConstKey, Expr>();
@@ -86,5 +92,6 @@ public final class SourceObjectBuilder {
         }
         ifaceRef.markImplemented();
         this.object.interfaceImpls.add(new SourceObjectInterfaceImplData(ifaceRef, impls, site));
+        this.object.mutated(DynRuntime.freshUnique(vx, site));
     }
 }

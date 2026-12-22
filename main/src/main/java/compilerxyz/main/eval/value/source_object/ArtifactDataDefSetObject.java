@@ -13,6 +13,7 @@ public record ArtifactDataDefSetObject(
         DefSetId defSetId,
         Opt<String> name,
         Unique identity,
+        Unique state,
         Artifact metadata,
         Artifact underlyingType,
         TList<ArtifactDataDefSetMethod> methods,
