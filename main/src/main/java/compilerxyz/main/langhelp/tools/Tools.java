@@ -16,5 +16,6 @@ public final class Tools {
             new ToolInlineFunction(),
             new ToolChangeSignature(),
             new ToolIntroduceInterface(),
-            new ToolInlineInterface());
+            new ToolInlineInterface(),
+            new ToolMove());
 }

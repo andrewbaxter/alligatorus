@@ -431,7 +431,8 @@ public final class T0221ServeTest {
                             "inline_function",
                             "change_signature",
                             "introduce_interface",
-                            "inline_interface"),
+                            "inline_interface",
+                            "move"),
                     names);
             var args = "{\"source\": {\"local\": {\"path\": \"" + a + "\"}}, \"import_state\": 0, \"expr\": "
                     + use.id().value() + ", \"name\": \"w\"}";
