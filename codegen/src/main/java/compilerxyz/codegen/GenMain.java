@@ -1921,6 +1921,44 @@ public final class GenMain {
             GenMain.write(outRoot, file, formatter);
         }
         {
+            var cls = TypeSpec.classBuilder("GenBuiltinPaths").addModifiers(Modifier.PUBLIC, Modifier.FINAL);
+            cls.addMethod(MethodSpec.constructorBuilder()
+                    .addModifiers(Modifier.PRIVATE)
+                    .build());
+            var m = MethodSpec.methodBuilder("pathOf")
+                    .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
+                    .returns(ParameterizedTypeName.get(BuiltinTreeGen.OPT, ClassName.get(String.class)))
+                    .addParameter(ParameterSpec.builder(BuiltinTreeGen.EXPR_CONTEXT, "xx")
+                            .build())
+                    .addParameter(
+                            ParameterSpec.builder(BuiltinTreeGen.TYPE, "type").build());
+            var identityNames = new TSet<String>();
+            for (var spec : scannedIdentities) identityNames.add(spec.name());
+            var trivial = ClassName.get(BuiltinTreeGen.GEN_PACKAGE, "GenTrivialIdentityAspects");
+            var pathed = new TSet<String>();
+            for (var entry : pathEntries) {
+                switch (entry) {
+                    case BuiltinPathScanner.TypeLeaf leaf -> {
+                        if (leaf.function() || !DynamicTypes.NULLARY.containsKey(leaf.typeClass())) continue;
+                        var snake = BuiltinIdentityScanner.snakeCase(
+                                String.join("", leaf.typeClass().simpleNames()));
+                        if (!identityNames.contains(snake) || !pathed.add(snake)) continue;
+                        var constant = snake.toUpperCase(Locale.ROOT) + "_IDENTITY";
+                        m.beginControlFlow("if (type.typeAspect(xx, $T.$N).optIsSome())", trivial, constant);
+                        m.addStatement("return $T.some($S)", BuiltinTreeGen.OPT, leaf.entryPath());
+                        m.endControlFlow();
+                    }
+                    case BuiltinPathScanner.FunctionLeaf leaf -> {}
+                }
+            }
+            m.addStatement("return $T.none()", BuiltinTreeGen.OPT);
+            cls.addMethod(m.build());
+            GenMain.write(
+                    outRoot,
+                    JavaFile.builder(BuiltinTreeGen.GEN_PACKAGE, cls.build()).build(),
+                    formatter);
+        }
+        {
             StaticJavaParser.getParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21);
             var index = new CodecsGen.TypeIndex();
             index.scan(runtimeSourceRoot);

@@ -15,6 +15,7 @@ public record TraceEntry(ArtifactExpr.ArtifactQExprId loc, Variant variant) impl
                 Opt<Unique> stateId,
                 Opt<Unique> valueIdentity,
                 String display,
+                Opt<String> path,
                 Opt<Artifact> metadata,
                 TList<Supplement> supplements)
                 implements Variant {}

@@ -16,6 +16,20 @@ public final class BuiltinIdentityScanner {
 
     public record IdentitySpec(String name, long value, boolean standalone) {}
 
+    public static String snakeCase(String className) {
+        var sb = new StringBuilder();
+        for (int i = 0; i < className.length(); i++) {
+            char c = className.charAt(i);
+            if (Character.isUpperCase(c)) {
+                if (i > 0) sb.append('_');
+                sb.append(Character.toLowerCase(c));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
     public static void collect(TypeDeclaration<?> t, String enclosingChain, TList<IdentitySpec> out) {
         var mySimple = t.getNameAsString();
         for (var a : t.getAnnotations()) {
@@ -38,24 +52,7 @@ public final class BuiltinIdentityScanner {
                 var useChained = !enclosingChain.isEmpty();
                 var name = useChained ? enclosingChain + mySimple : mySimple;
                 String className = name;
-                String snakeCase;
-                _snakeCase:
-                {
-                    var sb = new StringBuilder();
-                    for (int i = 0; i < className.length(); i++) {
-                        char c = className.charAt(i);
-                        if (Character.isUpperCase(c)) {
-                            if (i > 0) sb.append('_');
-                            sb.append(Character.toLowerCase(c));
-                        } else {
-                            sb.append(c);
-                        }
-                    }
-                    {
-                        snakeCase = sb.toString();
-                        break _snakeCase;
-                    }
-                }
+                var snakeCase = snakeCase(className);
                 out.add(new IdentitySpec(snakeCase, uniqueId, isIdentityOnly));
             }
         }

@@ -1,6 +1,7 @@
 package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.gen.codec.SourceExprCodec;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.cache.CacheReal;
@@ -23,6 +24,7 @@ import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.function.Function;
 
 public final class ToolModule {
     private ToolModule() {}
@@ -248,12 +250,101 @@ public final class ToolModule {
         return found;
     }
 
+    public static SourceExpr builtinPath(String path) {
+        SourceExpr expr = fresh(new SourceExpr.ScopeUse(freshStr(Eval.KEY_BUILTINS)));
+        for (var segment : path.split("\\.")) expr = fresh(new SourceExpr.Field(expr, freshStr(segment)));
+        return expr;
+    }
+
+    public static SourceExpr rewrite(SourceExpr expr, Function<SourceExpr, Opt<SourceExpr>> replacement) {
+        var replaced = replacement.apply(expr);
+        if (replaced.optIsSome()) return replaced.optUnwrap();
+        Function<SourceExpr, SourceExpr> sub = child -> rewrite(child, replacement);
+        Function<Opt<SourceExpr>, Opt<SourceExpr>> subOpt = child -> child.optMap(sub);
+        SourceExpr.Variant variant = switch (expr.variant()) {
+            case SourceExpr.As v -> new SourceExpr.As(sub.apply(v.base()), sub.apply(v.target()));
+            case SourceExpr.Bind v -> new SourceExpr.Bind(sub.apply(v.name()), sub.apply(v.value()));
+            case SourceExpr.Call v -> new SourceExpr.Call(sub.apply(v.func()), sub.apply(v.arg()));
+            case SourceExpr.Field v -> new SourceExpr.Field(sub.apply(v.base()), sub.apply(v.key()));
+            case SourceExpr.Foreach v ->
+                new SourceExpr.Foreach(sub.apply(v.base()), sub.apply(v.elementKey()), sub.apply(v.body()));
+            case SourceExpr.Graft v -> new SourceExpr.Graft(sub.apply(v.expr()));
+            case SourceExpr.If v -> {
+                var branches = new TList<SourceExpr.IfBranch>();
+                for (var branch : v.conditions()) {
+                    branches.add(new SourceExpr.IfBranch(sub.apply(branch.condition()), sub.apply(branch.body())));
+                }
+                yield new SourceExpr.If(branches, subOpt.apply(v.fallback()));
+            }
+            case SourceExpr.Import v -> new SourceExpr.Import(sub.apply(v.arg()));
+            case SourceExpr.ImportOverride v -> new SourceExpr.ImportOverride(sub.apply(v.body()));
+            case SourceExpr.RegisterMetadataSupplementer v ->
+                new SourceExpr.RegisterMetadataSupplementer(sub.apply(v.key()), sub.apply(v.body()));
+            case SourceExpr.Labeled v -> new SourceExpr.Labeled(v.label(), sub.apply(v.inner()));
+            case SourceExpr.Loop v -> new SourceExpr.Loop(sub.apply(v.body()));
+            case SourceExpr.Literal v -> v;
+            case SourceExpr.Lower v -> new SourceExpr.Lower(sub.apply(v.expr()));
+            case SourceExpr.Match v -> {
+                var cases = new TList<SourceExpr.MatchBranch>();
+                for (var branch : v.cases()) {
+                    cases.add(new SourceExpr.MatchBranch(sub.apply(branch.condition()), sub.apply(branch.body())));
+                }
+                yield new SourceExpr.Match(
+                        sub.apply(v.base()), sub.apply(v.elementKey()), cases, subOpt.apply(v.fallback()));
+            }
+            case SourceExpr.OperatorBinary v ->
+                new SourceExpr.OperatorBinary(v.op(), sub.apply(v.base()), sub.apply(v.reference()));
+            case SourceExpr.OperatorUnary v -> new SourceExpr.OperatorUnary(v.op(), sub.apply(v.base()));
+            case SourceExpr.Pipe v -> new SourceExpr.Pipe(sub.apply(v.self()), sub.apply(v.func()), sub.apply(v.arg()));
+            case SourceExpr.Record v -> {
+                var entries = new TList<SourceExpr.RecordEntry>();
+                for (var entry : v.entries()) {
+                    entries.add(new SourceExpr.RecordEntry(sub.apply(entry.key()), sub.apply(entry.value())));
+                }
+                yield new SourceExpr.Record(entries);
+            }
+            case SourceExpr.Return v -> new SourceExpr.Return(v.label(), subOpt.apply(v.value()));
+            case SourceExpr.ScopeUse v -> new SourceExpr.ScopeUse(sub.apply(v.key()));
+            case SourceExpr.Seq v -> {
+                var exprs = new TList<SourceExpr>();
+                for (var inner : v.exprs()) exprs.add(sub.apply(inner));
+                yield new SourceExpr.Seq(exprs);
+            }
+            case SourceExpr.Set v -> new SourceExpr.Set(sub.apply(v.base()), sub.apply(v.value()));
+            case SourceExpr.Stage v -> new SourceExpr.Stage(sub.apply(v.expr()));
+            case SourceExpr.Try v ->
+                new SourceExpr.Try(
+                        sub.apply(v.body()),
+                        v.catchClause()
+                                .optMap(clause -> new SourceExpr.TryCatch(
+                                        sub.apply(clause.bindingName()),
+                                        sub.apply(clause.exceptionType()),
+                                        sub.apply(clause.body()))),
+                        subOpt.apply(v.finallyBlock()));
+            case SourceExpr.Tuple v -> {
+                var exprs = new TList<SourceExpr>();
+                for (var inner : v.exprs()) exprs.add(sub.apply(inner));
+                yield new SourceExpr.Tuple(exprs);
+            }
+        };
+        return new SourceExpr(expr.id(), variant);
+    }
+
+    public static void ids(SourceExpr expr, TList<Long> out) {
+        out.add(expr.id().value());
+        for (var child : children(expr)) ids(child, out);
+    }
+
     public static SourceExpr freshStr(String value) {
         return new SourceExpr(new ExprId(FRESH_ID), new SourceExpr.Literal(new SourceLiteral.Str(value)));
     }
 
     public static SourceExpr fresh(SourceExpr.Variant variant) {
         return new SourceExpr(new ExprId(FRESH_ID), variant);
+    }
+
+    public static SourceExpr freshCopy(SourceExpr expr) {
+        return SourceExprCodec.fromValue(freshIds(SourceExprCodec.toValue(expr)));
     }
 
     public static JsonValue copy(SourceExpr expr, boolean keepIds) {

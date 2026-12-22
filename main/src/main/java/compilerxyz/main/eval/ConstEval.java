@@ -6,6 +6,7 @@ import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.TargetDynamic;
 import compilerxyz.main.eval.expr.StagedExprCell;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.record.BindingRecord;
 import compilerxyz.main.eval.value.record.Record;
 import compilerxyz.main.eval.value.record.RecordField;
@@ -49,6 +50,7 @@ import compilerxyz.main.gen.GenAspectState;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenAspectUnion;
 import compilerxyz.main.gen.GenAspectUnionConst;
+import compilerxyz.main.gen.GenBuiltinPaths;
 import compilerxyz.main.gen.GenImportRequest;
 import compilerxyz.main.gen.GenSupplementInput;
 import compilerxyz.main.gen.IfBranch;
@@ -1933,6 +1935,7 @@ public final class ConstEval {
                             bindStateId,
                             bindValueTypeId,
                             valType.typeDesc(),
+                            GenBuiltinPaths.pathOf(sx, TypeForms.registerForm(sx, valType)),
                             bindMetadata,
                             supplements.optUnwrap());
                     var bindAspectOpt = erb.mustEr(GenAspectBind.get(sx, exprLoc(sx, sub), valType));

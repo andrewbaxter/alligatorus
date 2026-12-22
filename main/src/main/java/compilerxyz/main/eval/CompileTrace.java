@@ -23,6 +23,7 @@ public final class CompileTrace {
             Opt<Unique> stateId,
             Opt<Unique> valueIdentity,
             String display,
+            Opt<String> path,
             Opt<Artifact> metadata,
             TList<TraceEntry.Supplement> supplements) {
         var bind = new TraceEntry.Variant.Bind(
@@ -31,6 +32,7 @@ public final class CompileTrace {
                 stateId,
                 valueIdentity,
                 display,
+                path,
                 metadata,
                 supplements);
         var serialized = JsonValues.serialize(TraceEntryVariantBindCodec.toValue(bind));

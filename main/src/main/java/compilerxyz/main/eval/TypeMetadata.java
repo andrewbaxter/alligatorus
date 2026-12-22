@@ -6,7 +6,9 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.artifact.ExporterRootDelegate;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.gen.GenAspectMetadata;
+import compilerxyz.main.gen.GenBuiltinPaths;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataFieldCodec;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataTypedCodec;
 import compilerxyz.main.gen.codec.UniqueCodec;
@@ -104,21 +106,23 @@ public final class TypeMetadata {
 
     private static EResult<ArtifactTypeMetadataTyped> exportType(ExprContext xx, QExprId loc, Type type) {
         var display = type.typeDesc();
+        var path = GenBuiltinPaths.pathOf(xx, TypeForms.registerForm(xx, type));
         var aspectOpt = GenAspectMetadata.getMaybe(xx, type);
-        if (aspectOpt.optIsNone()) return EResult.ok(new ArtifactTypeMetadataTyped(display, Opt.none(), Opt.none()));
+        if (aspectOpt.optIsNone())
+            return EResult.ok(new ArtifactTypeMetadataTyped(display, Opt.none(), Opt.none(), path));
         var aspect = aspectOpt.optUnwrap();
         var typeId = aspect.aspectMetadataIdentity();
         if (typeId.optIsSome()) {
             switch (typeId.optUnwrap()) {
                 case Unique.Builtin unique -> {
-                    return EResult.ok(new ArtifactTypeMetadataTyped(display, typeId, Opt.none()));
+                    return EResult.ok(new ArtifactTypeMetadataTyped(display, typeId, Opt.none(), path));
                 }
                 case Unique.Source unique -> {}
             }
         }
         return switch (aspect.aspectMetadataArtifact(xx, loc)) {
             case EResult.Ok<Artifact> result ->
-                EResult.ok(new ArtifactTypeMetadataTyped(display, typeId, Opt.some(result.value())));
+                EResult.ok(new ArtifactTypeMetadataTyped(display, typeId, Opt.some(result.value()), path));
             case EResult.Failed<Artifact> result -> result.failedReerr();
         };
     }
@@ -130,14 +134,14 @@ public final class TypeMetadata {
         for (var field : fields) {
             var typed = switch (field.nested) {
                 case Opt.None<Nested> opt ->
-                    Opt.some(new ArtifactTypeMetadataTyped(field.display, Opt.none(), Opt.none()));
+                    Opt.some(new ArtifactTypeMetadataTyped(field.display, Opt.none(), Opt.none(), Opt.none()));
                 case Opt.Some<Nested> opt ->
                     switch (opt.value()) {
                         case Nested.OfType nestedVariant -> erb.mustEr(exportType(xx, loc, nestedVariant.type()));
                         case Nested.Ready nestedVariant ->
                             erb.mustEr(nestedVariant.metadata().typeMetadataExport(xx, loc))
                                     .optMap(artifact -> new ArtifactTypeMetadataTyped(
-                                            field.display, Opt.none(), Opt.some(artifact)));
+                                            field.display, Opt.none(), Opt.some(artifact), Opt.none()));
                     };
             };
             if (typed.optIsNone()) continue;
