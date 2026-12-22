@@ -174,8 +174,8 @@ public final class BuiltinInterfacesGen {
         b.endControlFlow();
         if (interfaceRef.equals(TYPE)) {
             b.addStatement(
-                    "castRules.add(new $T.InvokeVirtualByDestIdentity($T.INTERFACE_CELL_IDENTITY,"
-                            + " $T.TYPE_OBJECT_DYNAMIC_GET_INTERFACE_CELL))",
+                    "castRules.add(new $T.InvokeStaticWithContextByDestIdentity($T.INTERFACE_CELL_IDENTITY,"
+                            + " $T.INTERFACE_CELL_OF_TYPE))",
                     TYPE_OBJECT_CAST_RULE,
                     genTrivial,
                     ClassName.get(GEN_PACKAGE, "GenCodegenDescriptors"));

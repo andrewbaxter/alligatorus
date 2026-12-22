@@ -5,13 +5,20 @@ import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.DefinitionSet;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.JavaInternalName;
 import compilerxyz.main.eval.value.object.ObjectAspectSource;
+import compilerxyz.main.eval.value.object.TypeObjectDynamic;
+import compilerxyz.main.gen.GenBuiltinInterfaces;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
 import compilerxyz.prelude.annotations.BuiltinFull;
+import compilerxyz.prelude.annotations.CodegenDescriptor;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
@@ -112,6 +119,31 @@ public final class InterfaceCell {
         this.stateId = stateId;
         this.binaryName = binaryName;
         this.state = state;
+    }
+
+    @CodegenDescriptor
+    public static InterfaceCell ofType(ExprContext xx, Type type) {
+        var source = AspectLookup.getMaybe(
+                xx,
+                type,
+                GenTrivialIdentityAspects.TYPE_SOURCE_INTERFACE_DYNAMIC_IDENTITY,
+                TypeSourceInterfaceDynamic.class);
+        if (source.optIsSome()) return source.optUnwrap().cell();
+        var builtin = AspectLookup.getMaybe(
+                xx, type, GenTrivialIdentityAspects.TYPE_OBJECT_DYNAMIC_IDENTITY, TypeObjectDynamic.class);
+        if (builtin.optIsSome() && builtin.optUnwrap().interfaceRepresented().optIsSome()) {
+            var aspSrcOpt = builtin.optUnwrap().aspectSource();
+            if (aspSrcOpt.optIsSome()) {
+                switch (aspSrcOpt.optUnwrap()) {
+                    case ObjectAspectSource.Static objectAspectSource -> {
+                        var data = GenBuiltinInterfaces.byIdentity(objectAspectSource.identity());
+                        if (data.optIsSome()) return ofBuiltin(data.optUnwrap());
+                    }
+                    case ObjectAspectSource.FromInterfaceData objectAspectSource -> {}
+                }
+            }
+        }
+        throw new DynPanic(type.typeDesc() + " is not an interface");
     }
 
     public static InterfaceCell ofBuiltin(InterfaceData data) {

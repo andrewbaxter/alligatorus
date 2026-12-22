@@ -8,9 +8,10 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
+import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JavaVirtualMethodRef;
+import compilerxyz.main.eval.dynamic.JavaStaticMethodRef;
+import compilerxyz.main.eval.dynamic.TargetDynamic;
 
 public sealed interface TypeObjectCastRule {
 
@@ -30,7 +31,8 @@ public sealed interface TypeObjectCastRule {
         }
     }
 
-    record InvokeVirtualByDestIdentity(Unique identity, JavaVirtualMethodRef method) implements TypeObjectCastRule {
+    record InvokeStaticWithContextByDestIdentity(Unique identity, JavaStaticMethodRef method)
+            implements TypeObjectCastRule {
         @Override
         public boolean typeObjectCastRuleMatches(ExprContext xx, Type destType) {
             return destType.typeAspect(xx, identity).optIsSome();
@@ -46,10 +48,11 @@ public sealed interface TypeObjectCastRule {
                 }
             }
             var b = new JavaBytecodeBuilder(loc);
-            var receiver = b.checkcast(JavaDataDescriptor.fromInternalName(method.owner), b.reg(source));
-            var out = b.invokeVirtual(method, receiver);
-            var retDesc = method.descriptor.returnDescriptor();
-            out = b.checkcastNarrow(retDesc, out);
+            var xxReg = b.getStatic(
+                    TargetDynamic.evalRootOf(xx),
+                    EvalRootEmitter.EXPR_CONTEXT_FIELD,
+                    EvalRootEmitter.DESC_EXPR_CONTEXT);
+            var out = b.invokeStatic(method, xxReg, b.reg(source));
             return EResult.ok(DynUtil.regToValue(xx, b.code(), out, destType));
         }
     }
