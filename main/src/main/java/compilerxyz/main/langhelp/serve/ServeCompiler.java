@@ -316,7 +316,12 @@ public final class ServeCompiler {
                                                         "a tool produced an edit in a virtual source");
                                         };
                                         edits.add(new Edit(
-                                                new Location(Optional.of(edit.expr()), source),
+                                                new Location(
+                                                        switch (edit.expr()) {
+                                                            case Opt.Some<Long> expr -> Optional.of(expr.value());
+                                                            case Opt.None<Long> expr -> Optional.empty();
+                                                        },
+                                                        source),
                                                 edit.path(),
                                                 JsonValues.serialize(edit.value())));
                                     }

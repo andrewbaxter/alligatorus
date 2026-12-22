@@ -191,7 +191,7 @@ public final class ToolRename implements Tool {
                         + " reads '" + current.optUnwrap() + "' while another site of the same name reads '"
                         + reads.optUnwrap() + "': the sites changed since they were compiled");
             }
-            edits.add(new ToolEdit(spec, literal.expr(), LITERAL_PATH, new JsonValueString(name)));
+            edits.add(new ToolEdit(spec, Opt.some(literal.expr()), LITERAL_PATH, new JsonValueString(name)));
         }
         var uncoveredJson = new TList<JsonValue>(uncovered.size());
         for (var entry : uncovered) {

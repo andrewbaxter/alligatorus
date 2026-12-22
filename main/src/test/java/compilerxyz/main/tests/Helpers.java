@@ -24,6 +24,7 @@ import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.ImportCredentials;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.tools.ToolEdit;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -32,6 +33,7 @@ import compilerxyz.main.safejson.JsonValueNumber;
 import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -49,6 +51,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.objectweb.asm.ClassReader;
@@ -208,6 +211,124 @@ public final class Helpers {
         SourceModuleCodec.encode(writer, new SourceModule.V1(exprs));
         writer.close();
         Files.writeString(file, sw.toString());
+    }
+
+    public static void applyToolEdits(Iterable<ToolEdit> edits) throws IOException {
+        for (var edit : edits) {
+            var file = Path.of(((SourceSpecAbsolute.Local) edit.source()).path());
+            var module = JsonValues.parse(Files.readString(file));
+            var path = new TList<String>();
+            for (var segment : edit.path().split("\\.")) {
+                if (!segment.isEmpty()) path.add(segment);
+            }
+            var edited = switch (edit.expr()) {
+                case Opt.None<Long> expr -> setToolPath(module, path, 0, edit.value());
+                case Opt.Some<Long> expr -> setToolPathAt(module, expr.value(), path, edit.value());
+            };
+            var max = new long[] {-1};
+            toolIdsMax(edited, max);
+            Files.writeString(file, JsonValues.serialize(toolIdsFresh(edited, max)));
+        }
+    }
+
+    private static JsonValue setToolPathAt(JsonValue value, long id, TList<String> path, JsonValue replacement) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var idOpt = json.get("id");
+                var matches = idOpt.optIsSome()
+                        && switch (idOpt.optUnwrap()) {
+                            case JsonValueNumberInt jsonValue -> jsonValue.value() == id;
+                            default -> false;
+                        };
+                if (matches) yield setToolPath(json, path, 0, replacement);
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys())
+                    out.put(key, setToolPathAt(json.get(key).optUnwrap(), id, path, replacement));
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(setToolPathAt(element, id, path, replacement));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    private static JsonValue setToolPath(JsonValue at, TList<String> path, int index, JsonValue value) {
+        if (index == path.size()) return value;
+        var segment = path.get(index);
+        var slice = segment.indexOf('[');
+        if (slice >= 0 && index == path.size() - 1) {
+            var bounds = segment.substring(slice + 1, segment.length() - 1).split(":");
+            var begin = Integer.parseInt(bounds[0]);
+            var end = Integer.parseInt(bounds[1]);
+            var list = (JsonValueArray)
+                    ((JsonValueObject) at).get(segment.substring(0, slice)).optUnwrap();
+            var out = new TList<JsonValue>();
+            for (int i = 0; i < begin; i++) out.add(list.elements().get(i));
+            out.addAll(((JsonValueArray) value).elements());
+            for (int i = end; i < list.len(); i++) out.add(list.elements().get(i));
+            return setToolPath(at, TList.from(List.of(segment.substring(0, slice))), 0, new JsonValueArray(out));
+        }
+        var object = (JsonValueObject) at;
+        var out = new TOrderedMap<String, JsonValue>();
+        for (var key : object.keys()) {
+            var inner = object.get(key).optUnwrap();
+            out.put(key, key.equals(segment) ? setToolPath(inner, path, index + 1, value) : inner);
+        }
+        return new JsonValueObject(out);
+    }
+
+    private static void toolIdsMax(JsonValue value, long[] max) {
+        switch (value) {
+            case JsonValueObject json -> {
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    switch (inner) {
+                        case JsonValueNumberInt number
+                        when key.equals("id") -> max[0] = Math.max(max[0], number.value());
+                        default -> toolIdsMax(inner, max);
+                    }
+                }
+            }
+            case JsonValueArray json -> {
+                for (var element : json.elements()) toolIdsMax(element, max);
+            }
+            default -> {}
+        }
+    }
+
+    private static JsonValue toolIdsFresh(JsonValue value, long[] max) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    switch (inner) {
+                        case JsonValueNumberInt number
+                        when key.equals("id") && number.value() < 0 -> {
+                            max[0]++;
+                            out.put(key, new JsonValueNumberInt(max[0]));
+                        }
+                        default -> out.put(key, toolIdsFresh(inner, max));
+                    }
+                }
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(toolIdsFresh(element, max));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    public static TList<SourceExpr> readModule(Path file) throws IOException {
+        return switch (SourceModuleCodec.deserialize(Files.readString(file))) {
+            case SourceModule.V1 module -> module.exprs();
+        };
     }
 
     public static Compile.CompileResult compileOk(Path entry, Path cacheDir) {

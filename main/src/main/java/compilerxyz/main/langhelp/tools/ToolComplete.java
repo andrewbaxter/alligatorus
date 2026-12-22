@@ -12,7 +12,6 @@ import compilerxyz.main.gen.GenSourceObjectBuilder;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataFieldCodec;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataTypedCodec;
 import compilerxyz.main.gen.codec.ConstKeyCodec;
-import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.safejson.JsonValue;
@@ -23,14 +22,10 @@ import compilerxyz.main.safejson.JsonValueNumber;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.syntax.SourceExpr;
-import compilerxyz.main.syntax.SourceLiteral;
-import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.io.IOException;
-import java.math.BigDecimal;
 
 public final class ToolComplete implements Tool {
     public static final String KIND_SCOPE = "scope";
@@ -217,7 +212,7 @@ public final class ToolComplete implements Tool {
                     yield found;
                 }
                 case SourceExpr.Field variant -> {
-                    var key = literalKey(variant.key());
+                    var key = ToolModule.literalKey(variant.key());
                     if (key.optIsNone()) yield Opt.none();
                     var base = typeBody(variant.base());
                     if (base.optIsNone()) yield Opt.none();
@@ -257,122 +252,6 @@ public final class ToolComplete implements Tool {
             if (ret.optIsNone()) return Opt.none();
             return typedBody(ret.optUnwrap());
         }
-    }
-
-    private static Opt<ConstKey> literalKey(SourceExpr expr) {
-        return switch (expr.variant()) {
-            case SourceExpr.Literal variant ->
-                switch (variant.value()) {
-                    case SourceLiteral.Str literal -> Opt.some(new ConstKey.Str(literal.value()));
-                    case SourceLiteral.Bool literal -> Opt.some(new ConstKey.Bool(literal.value()));
-                    case SourceLiteral.Number literal -> {
-                        var decimal = BigDecimal.valueOf(literal.value());
-                        if (decimal.stripTrailingZeros().scale() > 0) yield Opt.none();
-                        yield Opt.some(new ConstKey.Int(decimal.toBigIntegerExact()));
-                    }
-                };
-            default -> Opt.none();
-        };
-    }
-
-    private static boolean pathTo(SourceExpr expr, long id, TList<SourceExpr> path) {
-        path.add(expr);
-        if (expr.id().value() == id) return true;
-        var children = new TList<SourceExpr>();
-        switch (expr.variant()) {
-            case SourceExpr.As variant -> {
-                children.add(variant.base());
-                children.add(variant.target());
-            }
-            case SourceExpr.Bind variant -> {
-                children.add(variant.name());
-                children.add(variant.value());
-            }
-            case SourceExpr.Call variant -> {
-                children.add(variant.func());
-                children.add(variant.arg());
-            }
-            case SourceExpr.Field variant -> {
-                children.add(variant.base());
-                children.add(variant.key());
-            }
-            case SourceExpr.Foreach variant -> {
-                children.add(variant.base());
-                children.add(variant.elementKey());
-                children.add(variant.body());
-            }
-            case SourceExpr.Graft variant -> children.add(variant.expr());
-            case SourceExpr.If variant -> {
-                for (var branch : variant.conditions()) {
-                    children.add(branch.condition());
-                    children.add(branch.body());
-                }
-                if (variant.fallback().optIsSome())
-                    children.add(variant.fallback().optUnwrap());
-            }
-            case SourceExpr.Import variant -> children.add(variant.arg());
-            case SourceExpr.ImportOverride variant -> children.add(variant.body());
-            case SourceExpr.RegisterMetadataSupplementer variant -> {
-                children.add(variant.key());
-                children.add(variant.body());
-            }
-            case SourceExpr.Labeled variant -> children.add(variant.inner());
-            case SourceExpr.Loop variant -> children.add(variant.body());
-            case SourceExpr.Literal variant -> {}
-            case SourceExpr.Lower variant -> children.add(variant.expr());
-            case SourceExpr.Match variant -> {
-                children.add(variant.base());
-                children.add(variant.elementKey());
-                for (var branch : variant.cases()) {
-                    children.add(branch.condition());
-                    children.add(branch.body());
-                }
-                if (variant.fallback().optIsSome())
-                    children.add(variant.fallback().optUnwrap());
-            }
-            case SourceExpr.OperatorBinary variant -> {
-                children.add(variant.base());
-                children.add(variant.reference());
-            }
-            case SourceExpr.OperatorUnary variant -> children.add(variant.base());
-            case SourceExpr.Pipe variant -> {
-                children.add(variant.self());
-                children.add(variant.func());
-                children.add(variant.arg());
-            }
-            case SourceExpr.Record variant -> {
-                for (var entry : variant.entries()) {
-                    children.add(entry.key());
-                    children.add(entry.value());
-                }
-            }
-            case SourceExpr.Return variant -> {
-                if (variant.value().optIsSome()) children.add(variant.value().optUnwrap());
-            }
-            case SourceExpr.ScopeUse variant -> children.add(variant.key());
-            case SourceExpr.Seq variant -> children.addAll(variant.exprs());
-            case SourceExpr.Set variant -> {
-                children.add(variant.base());
-                children.add(variant.value());
-            }
-            case SourceExpr.Stage variant -> children.add(variant.expr());
-            case SourceExpr.Try variant -> {
-                children.add(variant.body());
-                if (variant.catchClause().optIsSome()) {
-                    children.add(variant.catchClause().optUnwrap().bindingName());
-                    children.add(variant.catchClause().optUnwrap().exceptionType());
-                    children.add(variant.catchClause().optUnwrap().body());
-                }
-                if (variant.finallyBlock().optIsSome())
-                    children.add(variant.finallyBlock().optUnwrap());
-            }
-            case SourceExpr.Tuple variant -> children.addAll(variant.exprs());
-        }
-        for (var child : children) {
-            if (pathTo(child, id, path)) return true;
-        }
-        path.removeLast();
-        return false;
     }
 
     private static JsonValue completion(ConstKey key, String display, String kind) {
@@ -422,25 +301,13 @@ public final class ToolComplete implements Tool {
         if (traceOpt.optIsNone()) return Result.err("the source has no trace under that compile config");
         var run = new Run(cache, location, traceOpt.optUnwrap());
         TList<SourceExpr> roots;
-        switch (cache.sourcesGetText(location.spec())) {
-            case Result.Err<String, String> text -> {
-                return Result.err("cannot read " + location.spec().sourceSpecAbsoluteSpecKey() + ": " + text.error());
+        switch (ToolModule.roots(cache, location.spec())) {
+            case Result.Err<TList<SourceExpr>, String> loaded -> {
+                return Result.err(loaded.error());
             }
-            case Result.Ok<String, String> text -> {
-                try {
-                    roots = switch (SourceModuleCodec.deserialize(text.value())) {
-                        case SourceModule.V1 module -> module.exprs();
-                    };
-                } catch (IOException e) {
-                    return Result.err(
-                            location.spec().sourceSpecAbsoluteSpecKey() + " is not a module: " + e.getMessage());
-                }
-            }
+            case Result.Ok<TList<SourceExpr>, String> loaded -> roots = loaded.value();
         }
-        var path = new TList<SourceExpr>();
-        for (var root : roots) {
-            if (pathTo(root, location.expr(), path)) break;
-        }
+        var path = ToolModule.pathTo(roots, location.expr());
         if (path.isEmpty()) return Result.err("no expression " + location.expr() + " in the module");
         var target = path.get(path.size() - 1);
         var parent = path.size() >= 2 ? Opt.some(path.get(path.size() - 2)) : Opt.<SourceExpr>none();
@@ -479,7 +346,7 @@ public final class ToolComplete implements Tool {
             switch (record.variant()) {
                 case SourceExpr.Record variant -> {
                     for (var recordEntry : variant.entries()) {
-                        var key = literalKey(recordEntry.key());
+                        var key = ToolModule.literalKey(recordEntry.key());
                         if (key.optIsSome()) present.add(key.optUnwrap());
                     }
                 }
@@ -503,7 +370,7 @@ public final class ToolComplete implements Tool {
                 switch (argRecord.variant()) {
                     case SourceExpr.Record variant -> {
                         for (var entry : variant.entries()) {
-                            var key = literalKey(entry.key());
+                            var key = ToolModule.literalKey(entry.key());
                             if (key.optIsNone()) continue;
                             if (key.optUnwrap().equals(new ConstKey.Str("record"))
                                     && entry.value().id().equals(mapCall.id())) {
@@ -524,7 +391,7 @@ public final class ToolComplete implements Tool {
                 };
                 if (func.optIsNone()) break implRule;
                 var key = switch (func.optUnwrap().variant()) {
-                    case SourceExpr.Field variant -> literalKey(variant.key());
+                    case SourceExpr.Field variant -> ToolModule.literalKey(variant.key());
                     default -> Opt.<ConstKey>none();
                 };
                 if (key.optIsNone() || !key.optUnwrap().equals(new ConstKey.Str("impl_interface"))) break implRule;
@@ -573,7 +440,7 @@ public final class ToolComplete implements Tool {
                     case SourceExpr.Record variant -> {
                         for (var entry : variant.entries()) {
                             if (!entry.value().id().equals(current.id())) continue;
-                            var key = literalKey(entry.key());
+                            var key = ToolModule.literalKey(entry.key());
                             if (key.optIsNone()) {
                                 return report(
                                         location,
@@ -656,7 +523,7 @@ public final class ToolComplete implements Tool {
                 if (sibling.id().equals(child.id())) break;
                 switch (sibling.variant()) {
                     case SourceExpr.Bind variant -> {
-                        var key = literalKey(variant.name());
+                        var key = ToolModule.literalKey(variant.name());
                         var display = displays.getOpt(sibling.id().value());
                         if (key.optIsSome() && display.optIsSome()) names.put(key.optUnwrap(), display.optUnwrap());
                     }

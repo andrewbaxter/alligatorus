@@ -3,7 +3,6 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import compilerxyz.main.langhelp.cache.CacheReal;
-import compilerxyz.main.langhelp.tools.ToolEdit;
 import compilerxyz.main.langhelp.tools.ToolRename;
 import compilerxyz.main.langhelp.tools.ToolResult;
 import compilerxyz.main.safejson.JsonValue;
@@ -13,15 +12,12 @@ import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
-import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
-import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,43 +59,6 @@ public final class T0282RenameTest {
         }
     }
 
-    private static JsonValue applyEdit(JsonValue value, ToolEdit edit) {
-        return switch (value) {
-            case JsonValueObject json -> {
-                var idOpt = json.get("id");
-                var matches = idOpt.optIsSome()
-                        && switch (idOpt.optUnwrap()) {
-                            case JsonValueNumberInt jsonValue -> jsonValue.value() == edit.expr();
-                            default -> false;
-                        };
-                if (matches) {
-                    yield setPath(
-                            json, TList.from(List.of(edit.path().substring(1).split("\\."))), 0, edit.value());
-                }
-                var out = new TOrderedMap<String, JsonValue>();
-                for (var key : json.keys()) out.put(key, applyEdit(json.get(key).optUnwrap(), edit));
-                yield new JsonValueObject(out);
-            }
-            case JsonValueArray json -> {
-                var out = new TList<JsonValue>(json.len());
-                for (var element : json.elements()) out.add(applyEdit(element, edit));
-                yield new JsonValueArray(out);
-            }
-            default -> value;
-        };
-    }
-
-    private static JsonValue setPath(JsonValue at, TList<String> path, int index, JsonValue value) {
-        if (index == path.size()) return value;
-        var object = (JsonValueObject) at;
-        var out = new TOrderedMap<String, JsonValue>();
-        for (var key : object.keys()) {
-            var inner = object.get(key).optUnwrap();
-            out.put(key, key.equals(path.get(index)) ? setPath(inner, path, index + 1, value) : inner);
-        }
-        return new JsonValueObject(out);
-    }
-
     private static Result<ToolResult, String> rename(CacheReal cache, Path main, long expr, String name)
             throws IOException {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(main.toString()))
@@ -107,13 +66,8 @@ public final class T0282RenameTest {
                 + JsonValues.serialize(new JsonValueString(name)) + "}";
         var renamed = new ToolRename().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
         switch (renamed) {
-            case Result.Ok<ToolResult, String> result -> {
-                for (var edit : result.value().edits()) {
-                    var file = Path.of(((SourceSpecAbsolute.Local) edit.source()).path());
-                    Files.writeString(
-                            file, JsonValues.serialize(applyEdit(JsonValues.parse(Files.readString(file)), edit)));
-                }
-            }
+            case Result.Ok<ToolResult, String> result ->
+                Helpers.applyToolEdits(result.value().edits());
             case Result.Err<ToolResult, String> result -> {}
         }
         return renamed;
