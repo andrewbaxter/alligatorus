@@ -23,13 +23,18 @@ import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
 import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
+import compilerxyz.main.langserver.RequestTool;
+import compilerxyz.main.langserver.RequestTools;
 import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
+import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
 import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
+import compilerxyz.main.langserver.ResponseTool;
+import compilerxyz.main.langserver.ResponseTools;
 import compilerxyz.main.langserver.ResponseTrace;
 import compilerxyz.main.langserver.ServerMessage;
 import compilerxyz.main.langserver.ServerMessageCodec;
@@ -53,6 +58,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -389,6 +395,53 @@ public final class T0221ServeTest {
             h.requestAnnouncing(new RequestPause(false), reply);
             var again = traceOf(h.request(new RequestTrace(bind.id().value(), 0, new SourceLocal(a))));
             assertTrue(!again.stale());
+        }
+    }
+
+    @Test
+    public void test00160ToolsAreListedAndRenameReturnsEdits(@TempDir Path tmp) throws Exception {
+        var mb = new TestMb();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var a = src.resolve("a.at").toString();
+        var name = mb.str("v");
+        var bind = new SourceExpr(mb.id(), new SourceExpr.Bind(name, mb.str("value")));
+        var use = new SourceExpr(mb.id(), new SourceExpr.ScopeUse(mb.str("v")));
+        writeModule(Path.of(a), TList.of(bind, mb.call(mb.log(), use)));
+        try (var h = new Harness(src, tmp.resolve("cache"))) {
+            h.roots(a);
+            var tools = (ResponseTools) h.request(new RequestTools());
+            var names = new ArrayList<String>();
+            for (var tool : tools.tools()) {
+                names.add(tool.name());
+                assertTrue(tool.argsSchemaJson().contains("\"expr\""), tool.argsSchemaJson());
+            }
+            assertEquals(List.of("rename", "uses", "definition"), names);
+            var args = "{\"source\": {\"local\": {\"path\": \"" + a + "\"}}, \"import_state\": 0, \"expr\": "
+                    + use.id().value() + ", \"name\": \"w\"}";
+            var renamedRes = h.request(new RequestTool(args, "rename"));
+            var renamed = switch (renamedRes) {
+                case ResponseTool response -> response;
+                default -> throw new AssertionError(renamedRes.toString());
+            };
+            assertEquals(2, renamed.edits().size(), renamed.toString());
+            assertEquals("{\"uncovered\":[]}", renamed.reportJson());
+            for (var edit : renamed.edits()) {
+                assertEquals(".variant.literal.str", edit.path());
+                assertEquals("\"w\"", edit.valueJson());
+                assertEquals(new SourceLocal(a), edit.location().source());
+            }
+            assertEquals(
+                    Optional.of(name.id().value()),
+                    renamed.edits().get(0).location().expr());
+            var missing = h.request(new RequestTool("{}", "nope"));
+            assertEquals(new ResponseFailed("no tool named nope"), missing);
+            var uses = (ResponseTool) h.request(new RequestTool(args, "uses"));
+            assertTrue(uses.edits().isEmpty());
+            assertTrue(uses.reportJson().contains("\"scope_use\""), uses.reportJson());
+            assertTrue(uses.reportJson().contains("\"bind\""), uses.reportJson());
+            var definition = (ResponseTool) h.request(new RequestTool(args, "definition"));
+            assertTrue(definition.reportJson().contains("\"expr\":" + bind.id().value()), definition.reportJson());
         }
     }
 

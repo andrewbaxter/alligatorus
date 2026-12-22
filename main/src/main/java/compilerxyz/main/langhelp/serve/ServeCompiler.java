@@ -18,6 +18,8 @@ import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.cache.CacheSession;
+import compilerxyz.main.langhelp.tools.ToolResult;
+import compilerxyz.main.langhelp.tools.Tools;
 import compilerxyz.main.langserver.AnnounceCompiled;
 import compilerxyz.main.langserver.AnnounceDirty;
 import compilerxyz.main.langserver.AnnounceRemoved;
@@ -25,6 +27,7 @@ import compilerxyz.main.langserver.AnnounceSettled;
 import compilerxyz.main.langserver.ClientMessage;
 import compilerxyz.main.langserver.CompileError;
 import compilerxyz.main.langserver.Compiled;
+import compilerxyz.main.langserver.Edit;
 import compilerxyz.main.langserver.Export;
 import compilerxyz.main.langserver.FileState;
 import compilerxyz.main.langserver.Location;
@@ -37,6 +40,8 @@ import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
 import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
+import compilerxyz.main.langserver.RequestTool;
+import compilerxyz.main.langserver.RequestTools;
 import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseExportList;
@@ -47,14 +52,22 @@ import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
 import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
+import compilerxyz.main.langserver.ResponseTool;
+import compilerxyz.main.langserver.ResponseTools;
 import compilerxyz.main.langserver.ResponseTrace;
 import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
 import compilerxyz.main.langserver.Source;
 import compilerxyz.main.langserver.SourceLocal;
 import compilerxyz.main.langserver.SourceRemote;
+import compilerxyz.main.langserver.Tool;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
+import compilerxyz.main.safejson.JsonValueBoolean;
+import compilerxyz.main.safejson.JsonValueNull;
+import compilerxyz.main.safejson.JsonValueNumber;
+import compilerxyz.main.safejson.JsonValueObject;
+import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
@@ -62,6 +75,7 @@ import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TSet;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -244,6 +258,69 @@ public final class ServeCompiler {
                                 }
                             }
                             yield new ResponseTrace(JsonValues.serialize(new JsonValueArray(json)), stale);
+                        }
+                        case RequestTools request -> {
+                            var tools = new ArrayList<Tool>();
+                            for (var tool : Tools.ALL) {
+                                tools.add(new Tool(tool.toolArgsSchemaJson(), tool.toolDescription(), tool.toolName()));
+                            }
+                            yield new ResponseTools(tools);
+                        }
+                        case RequestTool request -> {
+                            Opt<compilerxyz.main.langhelp.tools.Tool> toolOpt = Opt.none();
+                            for (var tool : Tools.ALL) {
+                                if (tool.toolName().equals(request.name())) toolOpt = Opt.some(tool);
+                            }
+                            if (toolOpt.optIsNone()) yield new ResponseFailed("no tool named " + request.name());
+                            JsonValue parsed;
+                            try {
+                                parsed = JsonValues.parse(request.argsJson());
+                            } catch (IOException e) {
+                                yield new ResponseFailed("args_json is not JSON: " + e.getMessage());
+                            }
+                            JsonValueObject args;
+                            switch (parsed) {
+                                case JsonValueObject json -> args = json;
+                                case JsonValueArray json -> {
+                                    yield new ResponseFailed("args_json must be an object");
+                                }
+                                case JsonValueString json -> {
+                                    yield new ResponseFailed("args_json must be an object");
+                                }
+                                case JsonValueNumber json -> {
+                                    yield new ResponseFailed("args_json must be an object");
+                                }
+                                case JsonValueBoolean json -> {
+                                    yield new ResponseFailed("args_json must be an object");
+                                }
+                                case JsonValueNull json -> {
+                                    yield new ResponseFailed("args_json must be an object");
+                                }
+                            }
+                            yield switch (toolOpt.optUnwrap().toolRun(cache, args)) {
+                                case Result.Err<ToolResult, String> result -> new ResponseFailed(result.error());
+                                case Result.Ok<ToolResult, String> result -> {
+                                    var edits = new ArrayList<Edit>();
+                                    for (var edit : result.value().edits()) {
+                                        Source source = switch (edit.source()) {
+                                            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                                                new SourceLocal(sourceSpecAbsolute.path());
+                                            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
+                                                new SourceRemote(edit.source().sourceSpecAbsoluteSpecKey());
+                                            case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
+                                                throw new IllegalStateException(
+                                                        "a tool produced an edit in a virtual source");
+                                        };
+                                        edits.add(new Edit(
+                                                new Location(Optional.of(edit.expr()), source),
+                                                edit.path(),
+                                                JsonValues.serialize(edit.value())));
+                                    }
+                                    yield new ResponseTool(
+                                            edits,
+                                            JsonValues.serialize(result.value().report()));
+                                }
+                            };
                         }
                         case RequestSourceRead request -> {
                             var spec = spec(request.source());

@@ -1,0 +1,9 @@
+package compilerxyz.main.langhelp.tools;
+
+import compilerxyz.prelude.util.TList;
+
+public final class Tools {
+    private Tools() {}
+
+    public static final TList<Tool> ALL = TList.of(new ToolRename(), new ToolUses(), new ToolDefinition());
+}
