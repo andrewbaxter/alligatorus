@@ -200,6 +200,15 @@ public final class T0282RenameTest {
             }
             assertEquals("holder", literalIn(main, id(hName)));
             assertEquals("holder", literalIn(main, id(hUseName)));
+            switch (rename(cache, main, id(useKey), "again")) {
+                case Result.Ok<ToolResult, String> result -> {
+                    assertEquals(
+                            2, result.value().edits().size(), result.value().toString());
+                }
+                case Result.Err<ToolResult, String> result -> throw new AssertionError(result.error());
+            }
+            assertEquals("again", literalIn(lib, id(methodName)));
+            assertEquals("again", literalIn(main, id(useKey)));
         }
         assertEquals(
                 "start",

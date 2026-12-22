@@ -8,6 +8,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.gen.GenSourceObjectBuilder;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataFieldCodec;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataTypedCodec;
 import compilerxyz.main.gen.codec.ConstKeyCodec;
@@ -45,7 +46,8 @@ public final class ToolComplete implements Tool {
     public String toolDescription() {
         return "Offer names at an expression: the bindings in scope, the members of the receiver when the expression"
                 + " is a field access or its key, or the keys still missing from a record literal passed to a call"
-                + " (nested record literals included), each with the display text of its type.";
+                + " (nested record literals included; the method record of impl_interface completes through the"
+                + " interface named by iface_ref), each with the display text of its type.";
     }
 
     @Override
@@ -473,6 +475,93 @@ public final class ToolComplete implements Tool {
         }
         if (recordIndex >= 0) {
             var record = path.get(recordIndex);
+            var present = new TList<ConstKey>();
+            switch (record.variant()) {
+                case SourceExpr.Record variant -> {
+                    for (var recordEntry : variant.entries()) {
+                        var key = literalKey(recordEntry.key());
+                        if (key.optIsSome()) present.add(key.optUnwrap());
+                    }
+                }
+                default -> throw new IllegalStateException("record completion at a non-record expression");
+            }
+            Opt<SourceExpr> implementing = Opt.none();
+            implRule:
+            {
+                if (recordIndex < 3) break implRule;
+                var literal = path.get(recordIndex);
+                var mapCall = path.get(recordIndex - 1);
+                var argRecord = path.get(recordIndex - 2);
+                var implCall = path.get(recordIndex - 3);
+                var wrapsLiteral = switch (mapCall.variant()) {
+                    case SourceExpr.Call variant -> variant.arg().id().equals(literal.id());
+                    default -> false;
+                };
+                if (!wrapsLiteral) break implRule;
+                Opt<SourceExpr> ifaceRef = Opt.none();
+                var underRecordKey = false;
+                switch (argRecord.variant()) {
+                    case SourceExpr.Record variant -> {
+                        for (var entry : variant.entries()) {
+                            var key = literalKey(entry.key());
+                            if (key.optIsNone()) continue;
+                            if (key.optUnwrap().equals(new ConstKey.Str("record"))
+                                    && entry.value().id().equals(mapCall.id())) {
+                                underRecordKey = true;
+                            }
+                            if (key.optUnwrap().equals(new ConstKey.Str("iface_ref"))) {
+                                ifaceRef = Opt.some(entry.value());
+                            }
+                        }
+                    }
+                    default -> {}
+                }
+                if (!underRecordKey || ifaceRef.optIsNone()) break implRule;
+                Opt<SourceExpr> func = switch (implCall.variant()) {
+                    case SourceExpr.Call variant ->
+                        variant.arg().id().equals(argRecord.id()) ? Opt.some(variant.func()) : Opt.none();
+                    default -> Opt.none();
+                };
+                if (func.optIsNone()) break implRule;
+                var key = switch (func.optUnwrap().variant()) {
+                    case SourceExpr.Field variant -> literalKey(variant.key());
+                    default -> Opt.<ConstKey>none();
+                };
+                if (key.optIsNone() || !key.optUnwrap().equals(new ConstKey.Str("impl_interface"))) break implRule;
+                var builder = GenSourceObjectBuilder.dynamicType().identity();
+                for (var entry : run.trace) {
+                    switch (entry.variant()) {
+                        case TraceEntry.Variant.FieldUse variant -> {
+                            if (run.here(entry.loc(), func.optUnwrap())
+                                    && variant.identity().optIsSome()
+                                    && ToolTarget.sameDefinition(
+                                            variant.identity().optUnwrap(), builder)) {
+                                implementing = ifaceRef;
+                                break implRule;
+                            }
+                        }
+                        case TraceEntry.Variant.Bind variant -> {}
+                        case TraceEntry.Variant.ScopeUse variant -> {}
+                        case TraceEntry.Variant.Call variant -> {}
+                        case TraceEntry.Variant.FieldDef variant -> {}
+                        case TraceEntry.Variant.Flow variant -> {}
+                    }
+                }
+            }
+            if (implementing.optIsSome()) {
+                var iface = run.typeBody(implementing.optUnwrap());
+                var denotes = iface.optIsNone()
+                        ? Opt.<ArtifactTypeMetadataTyped>none()
+                        : run.typedAt(iface.optUnwrap(), TypeMetadata.KEY_DENOTES);
+                var ifaceBody = denotes.optIsNone() ? Opt.<JsonValueObject>none() : run.typedBody(denotes.optUnwrap());
+                if (ifaceBody.optIsNone()) {
+                    return report(
+                            location,
+                            new TList<>(),
+                            Opt.some("the interface implemented here is not known from the trace"));
+                }
+                return report(location, members(ifaceBody.optUnwrap(), present, KIND_RECORD_KEY), Opt.none());
+            }
             var descent = new TList<ConstKey>();
             var current = record;
             Opt<SourceExpr> call = Opt.none();
@@ -534,16 +623,6 @@ public final class ToolComplete implements Tool {
             if (body.optIsNone()) {
                 return report(
                         location, new TList<>(), Opt.some("the parameter's type has no metadata for this literal"));
-            }
-            var present = new TList<ConstKey>();
-            switch (record.variant()) {
-                case SourceExpr.Record variant -> {
-                    for (var recordEntry : variant.entries()) {
-                        var key = literalKey(recordEntry.key());
-                        if (key.optIsSome()) present.add(key.optUnwrap());
-                    }
-                }
-                default -> throw new IllegalStateException("record completion at a non-record expression");
             }
             if (pipe && descent.isEmpty()) present.add(new ConstKey.Str("self"));
             return report(location, members(body.optUnwrap(), present, KIND_RECORD_KEY), Opt.none());

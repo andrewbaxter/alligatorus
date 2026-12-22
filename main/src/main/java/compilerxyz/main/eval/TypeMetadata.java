@@ -45,6 +45,8 @@ public final class TypeMetadata {
         record TypeInterface(String display, TList<Field> methods) implements Content {}
 
         record TypeFunction(String display, Opt<Type> param, Opt<Type> ret) implements Content {}
+
+        record TypeOfType(String display, Type denoted) implements Content {}
     }
 
     public sealed interface Share {
@@ -162,6 +164,7 @@ public final class TypeMetadata {
     public static final String KEY_INTERFACES = KEY_PREFIX + "interfaces";
     public static final String KEY_PARAM = KEY_PREFIX + "param";
     public static final String KEY_RET = KEY_PREFIX + "ret";
+    public static final String KEY_DENOTES = KEY_PREFIX + "denotes";
 
     private static JsonValue fieldsJson(TList<ArtifactTypeMetadataField> fields) {
         var out = new TList<JsonValue>(fields.size());
@@ -220,6 +223,12 @@ public final class TypeMetadata {
                             ArtifactTypeMetadataTypedCodec.toValue(
                                     ret.optUnwrap().optUnwrap()));
                 }
+            }
+            case Content.TypeOfType contentVariant -> {
+                out.put(KEY_DISPLAY, new JsonValueString(contentVariant.display()));
+                var denoted = erb.mustEr(exportType(xx, loc, contentVariant.denoted()));
+                if (denoted.optIsNone()) return erb.failed();
+                out.put(KEY_DENOTES, ArtifactTypeMetadataTypedCodec.toValue(denoted.optUnwrap()));
             }
         }
         return EResult.ok(new JsonValueObject(out));

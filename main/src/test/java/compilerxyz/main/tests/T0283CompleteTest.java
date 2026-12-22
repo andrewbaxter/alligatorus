@@ -3,16 +3,21 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.gen.codec.SourceExprCodec;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolComplete;
 import compilerxyz.main.langhelp.tools.ToolResult;
+import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
+import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
+import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -144,6 +149,107 @@ public final class T0283CompleteTest {
             assertEquals(0, plain.labels().size(), plain.toString());
             assertEquals(1, plain.reasons().size(), plain.toString());
             assertTrue(plain.reasons().get(0).contains("not an argument of a call"), plain.toString());
+        }
+    }
+
+    private static JsonValue replaceById(JsonValue value, long id, JsonValue replacement) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var idOpt = json.get("id");
+                var matches = idOpt.optIsSome()
+                        && switch (idOpt.optUnwrap()) {
+                            case JsonValueNumberInt jsonValue -> jsonValue.value() == id;
+                            default -> false;
+                        };
+                if (matches) yield replacement;
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys())
+                    out.put(key, replaceById(json.get(key).optUnwrap(), id, replacement));
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(replaceById(element, id, replacement));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
+        };
+    }
+
+    private static SourceExpr interfaceMethod(TestMbShorthand e, String name) {
+        return e.callM(
+                e.v("iface"),
+                "func",
+                e.rec(
+                        e.p("name", e.s(name)),
+                        e.p("arg", e.mb.tupleOf()),
+                        e.p("ret", e.retSome(e.mb.typesString())),
+                        e.p("exception_type", e.mb.optNoneType())));
+    }
+
+    @Test
+    public void test00100ImplInterfaceKeysThroughAnImportedInterface(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var ifc = src.resolve("ifc.at");
+        var main = src.resolve("main.at");
+        Helpers.writeModule(
+                ifc,
+                TList.of(
+                        e.let("d", e.define()),
+                        e.let("iface", e.callM0(e.v("d"), "interface")),
+                        e.interfaceImpl(e.v("iface")),
+                        interfaceMethod(e, "first"),
+                        interfaceMethod(e, "second"),
+                        e.finish(e.v("d")),
+                        e.ret(e.fld(e.v("iface"), "type"))));
+        var full = e.rec(
+                e.p("first", e.stage(e.seq(e.ret(e.s("one"))))), e.p("second", e.stage(e.seq(e.ret(e.s("two"))))));
+        var methods = e.call(
+                e.fld(e.call(e.mb.typesMap(), e.mb.tupleOf(e.mb.typesConstkey(), e.mb.typesExpr())), "new"), full);
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.let("i", e.importLocal("ifc", "ifc.at")),
+                        e.let("d", e.define()),
+                        e.let("obj", e.defObject(e.v("d"), "holder")),
+                        e.objectImpl(e.v("obj"), e.mb.typesInt()),
+                        e.callM(
+                                e.v("obj"),
+                                "impl_interface",
+                                e.rec(e.p("iface_ref", e.v("i")), e.p("record", methods))),
+                        e.finish(e.v("d")),
+                        e.call(e.mb.log(), e.s("done"))));
+        var cacheDir = tmp.resolve("cache");
+        assertEquals("done", Helpers.compileOk(main, cacheDir).logs().get(0).message());
+        var partial = new SourceExpr(
+                full.id(),
+                new SourceExpr.Record(
+                        TList.of(new SourceExpr.RecordEntry(e.s("first"), e.stage(e.seq(e.ret(e.s("one"))))))));
+        Files.writeString(
+                main,
+                JsonValues.serialize(replaceById(
+                        JsonValues.parse(Files.readString(main)),
+                        full.id().value(),
+                        SourceExprCodec.toValue(partial))));
+        try (var cache = new CacheReal(cacheDir)) {
+            var keys = complete(cache, main, partial);
+            assertEquals(1, keys.labels().size(), keys.toString());
+            assertEquals("\"second\"", keys.labels().get(0), keys.toString());
+            assertTrue(keys.displays().get(0).startsWith("func("), keys.toString());
+        }
+        var failedDir = tmp.resolve("cache_failed");
+        try (var cache = new CacheReal(failedDir)) {
+            switch (Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()))) {
+                case Result.Ok<?, ?> res -> throw new AssertionError("the partial impl compiled: " + res);
+                case Result.Err<?, ?> res -> {}
+            }
+        }
+        try (var cache = new CacheReal(failedDir)) {
+            var keys = complete(cache, main, partial);
+            assertEquals(1, keys.labels().size(), keys.toString());
+            assertEquals("\"second\"", keys.labels().get(0), keys.toString());
         }
     }
 }

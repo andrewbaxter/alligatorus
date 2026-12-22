@@ -31,7 +31,9 @@ public final class ToolRename implements Tool {
     @Override
     public String toolDescription() {
         return "Rename the binding, field, method or union variant defined or used at an expression, across every"
-                + " compiled module; sites whose name is not a source string literal are reported, not edited.";
+                + " compiled module; sites whose name is not a source string literal are reported, not edited. The"
+                + " current text of every site is read from the modules, so renames can be applied one after"
+                + " another without recompiling in between.";
     }
 
     @Override
@@ -147,6 +149,7 @@ public final class ToolRename implements Tool {
         }
         var edits = new TList<ToolEdit>();
         var texts = new TOrderedMap<Long, JsonValue>();
+        Opt<String> reads = Opt.none();
         for (var literal : literals.keySet()) {
             var spec = ToolTarget.specOf(cache, literal.source());
             switch (spec) {
@@ -182,10 +185,11 @@ public final class ToolRename implements Tool {
                 return Result.err("expression " + literal.expr() + " in " + spec.sourceSpecAbsoluteSpecKey()
                         + " is not a string literal: the module changed since it was compiled");
             }
-            if (from.optIsSome() && !from.optUnwrap().equals(current.optUnwrap())) {
+            if (reads.optIsNone()) reads = current;
+            if (!reads.optUnwrap().equals(current.optUnwrap())) {
                 return Result.err("expression " + literal.expr() + " in " + spec.sourceSpecAbsoluteSpecKey()
-                        + " reads '" + current.optUnwrap() + "', not '" + from.optUnwrap()
-                        + "': the module changed since it was compiled");
+                        + " reads '" + current.optUnwrap() + "' while another site of the same name reads '"
+                        + reads.optUnwrap() + "': the sites changed since they were compiled");
             }
             edits.add(new ToolEdit(spec, literal.expr(), LITERAL_PATH, new JsonValueString(name)));
         }
