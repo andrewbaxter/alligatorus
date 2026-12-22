@@ -338,9 +338,10 @@ public final class T0100ImportTest {
                 "func(record()) -> dynamic string", "alligatorus/param": {"display": "record()", "identity": \
                 {"none": null}, "metadata": {"some": {"body": {"data": {"alligatorus/display": "record()", \
                 "alligatorus/fields": []}, "exporter": {"body": {"data": "type_metadata", "exporter": {"root": \
-                {}}}}}}}}, "alligatorus/ret": {"display": "dynamic string", "identity": {"none": null}, \
-                "metadata": {"none": null}}}, "exporter": {"body": {"data": "type_metadata", "exporter": \
-                {"root": {}}}}}}}}, "definition": {"some": "DEFINITION"}}], "alligatorus/interfaces": \
+                {}}}}}}}, "path": {"none": null}}, "alligatorus/ret": {"display": "dynamic string", "identity": \
+                {"none": null}, "metadata": {"none": null}, "path": {"some": "types.string"}}}, "exporter": \
+                {"body": {"data": "type_metadata", "exporter": {"root": {}}}}}}}, "path": {"none": null}}, \
+                "definition": {"some": "DEFINITION"}}], "alligatorus/interfaces": \
                 [{"builtin": 4024}, {"builtin": 4068}, {"builtin": 4022}, {"builtin": 4023}, {"builtin": 4015}]}
                 """.replace("\"DEFINITION\"", JsonValues.serialize(declarationJson(toStringName))));
         var upperMetadata = new TList<JsonValue>();

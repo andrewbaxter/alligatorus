@@ -80,7 +80,7 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable {
-    private static final int SCHEMA_VERSION = 154;
+    private static final int SCHEMA_VERSION = 155;
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
     private static final long BIND_READ = 2;

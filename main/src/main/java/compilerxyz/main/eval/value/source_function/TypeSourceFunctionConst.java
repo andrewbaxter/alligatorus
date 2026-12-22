@@ -26,7 +26,6 @@ import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsEmitter;
-import compilerxyz.main.eval.dynamic.DynRuntime;
 import compilerxyz.main.gen.Binding;
 import compilerxyz.main.gen.BindingSetter;
 import compilerxyz.main.gen.GenAspectArtifact;
@@ -138,6 +137,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         defSetArt.optUnwrap(),
                         set.defSetId,
                         data.name,
+                        data.identity,
                         argArt.optUnwrap(),
                         retArt,
                         excArt,
@@ -175,7 +175,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     (body) -> {
                         var funcData = new SourceFunctionData(
                                 body.name(),
-                                DynRuntime.freshUnique(xx.vx, loc),
+                                body.identity(),
                                 body.jvmMethodName(),
                                 body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);

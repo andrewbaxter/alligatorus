@@ -427,7 +427,9 @@ public final class T0221ServeTest {
                             "complete",
                             "inline_variable",
                             "extract_variable",
-                            "extract_function"),
+                            "extract_function",
+                            "inline_function",
+                            "change_signature"),
                     names);
             var args = "{\"source\": {\"local\": {\"path\": \"" + a + "\"}}, \"import_state\": 0, \"expr\": "
                     + use.id().value() + ", \"name\": \"w\"}";

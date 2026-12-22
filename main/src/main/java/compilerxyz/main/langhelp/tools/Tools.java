@@ -11,5 +11,8 @@ public final class Tools {
             new ToolDefinition(),
             new ToolComplete(),
             new ToolInlineVariable(),
-            new ToolExtractVariable());
+            new ToolExtractVariable(),
+            new ToolExtractFunction(),
+            new ToolInlineFunction(),
+            new ToolChangeSignature());
 }
