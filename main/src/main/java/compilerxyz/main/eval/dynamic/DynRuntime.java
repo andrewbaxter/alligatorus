@@ -194,6 +194,7 @@ public final class DynRuntime {
                 new Expr(
                         loc,
                         new Expr.RegisterMetadataSupplementer(
+                                cloneWithLowerSubstitutions(variant.key(), sd, ld, values, grafts),
                                 cloneWithLowerSubstitutions(variant.body(), sd + 1, ld, values, grafts)));
             case Expr.Graft variant -> {
                 Expr.Graft next = switch (variant) {

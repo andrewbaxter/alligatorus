@@ -332,16 +332,17 @@ public final class T0100ImportTest {
         assertEquals(4, metadataArts.size());
         var expectedMetadata =
                 JsonValues.parse("""
-                {"type_object": {"display": "object(upper)", "fields": [], "methods": [{"key": {"str": "to_string"},
-                "type": {"display": "func(record()) -> dynamic string", "type_id": {"none": null}, "metadata": {"some":
-                {"body": {"data": {"type_function": {"display": "func(record()) -> dynamic string", "param": {"some":
-                {"display": "record()", "type_id": {"none": null}, "metadata": {"some": {"body": {"data": {"type_record":
-                {"display": "record()", "fields": []}}, "exporter": {"body": {"data": "type_metadata", "exporter":
-                {"root": {}}}}}}}}}, "ret": {"some": {"display": "dynamic string", "type_id": {"none": null},
-                "metadata": {"none": null}}}}}, "exporter": {"body": {"data": "type_metadata", "exporter":
-                {"root": {}}}}}}}}, "definition": {"some": DEFINITION}}], "interfaces": [{"builtin": 4024},
-                {"builtin": 4068}, {"builtin": 4022}, {"builtin": 4023}, {"builtin": 4015}]}}
-                """.replace("DEFINITION", JsonValues.serialize(declarationJson(toStringName))));
+                {"alligatorus/display": "object(upper)", "alligatorus/fields": [], "alligatorus/methods": \
+                [{"key": {"str": "to_string"}, "type": {"display": "func(record()) -> dynamic string", \
+                "identity": {"none": null}, "metadata": {"some": {"body": {"data": {"alligatorus/display": \
+                "func(record()) -> dynamic string", "alligatorus/param": {"display": "record()", "identity": \
+                {"none": null}, "metadata": {"some": {"body": {"data": {"alligatorus/display": "record()", \
+                "alligatorus/fields": []}, "exporter": {"body": {"data": "type_metadata", "exporter": {"root": \
+                {}}}}}}}}, "alligatorus/ret": {"display": "dynamic string", "identity": {"none": null}, \
+                "metadata": {"none": null}}}, "exporter": {"body": {"data": "type_metadata", "exporter": \
+                {"root": {}}}}}}}}, "definition": {"some": "DEFINITION"}}], "alligatorus/interfaces": \
+                [{"builtin": 4024}, {"builtin": 4068}, {"builtin": 4022}, {"builtin": 4023}, {"builtin": 4015}]}
+                """.replace("\"DEFINITION\"", JsonValues.serialize(declarationJson(toStringName))));
         var upperMetadata = new TList<JsonValue>();
         for (var art : metadataArts) {
             if (JsonValues.serialize(art.data()).contains("object(upper)")) upperMetadata.add(art.data());

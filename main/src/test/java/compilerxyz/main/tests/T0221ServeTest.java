@@ -18,6 +18,7 @@ import compilerxyz.main.langserver.ClientMessage;
 import compilerxyz.main.langserver.ClientMessageCodec;
 import compilerxyz.main.langserver.Compiled;
 import compilerxyz.main.langserver.Request;
+import compilerxyz.main.langserver.RequestArtifactRead;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
@@ -27,6 +28,7 @@ import compilerxyz.main.langserver.RequestTool;
 import compilerxyz.main.langserver.RequestTools;
 import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
+import compilerxyz.main.langserver.ResponseArtifactRead;
 import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
@@ -42,6 +44,7 @@ import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
 import compilerxyz.main.langserver.SourceLocal;
 import compilerxyz.main.langserver.SourceRemote;
+import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.prelude.util.Opt;
@@ -405,9 +408,9 @@ public final class T0221ServeTest {
         Files.createDirectories(src);
         var a = src.resolve("a.at").toString();
         var name = mb.str("v");
-        var bind = new SourceExpr(mb.id(), new SourceExpr.Bind(name, mb.str("value")));
+        var bind = new SourceExpr(mb.id(), new SourceExpr.Bind(name, mb.builtin("types", "artifact")));
         var use = new SourceExpr(mb.id(), new SourceExpr.ScopeUse(mb.str("v")));
-        writeModule(Path.of(a), TList.of(bind, mb.call(mb.log(), use)));
+        writeModule(Path.of(a), TList.of(bind, mb.bind("w", use), mb.call(mb.log(), mb.str("x"))));
         try (var h = new Harness(src, tmp.resolve("cache"))) {
             h.roots(a);
             var tools = (ResponseTools) h.request(new RequestTools());
@@ -442,6 +445,20 @@ public final class T0221ServeTest {
             assertTrue(uses.reportJson().contains("\"bind\""), uses.reportJson());
             var definition = (ResponseTool) h.request(new RequestTool(args, "definition"));
             assertTrue(definition.reportJson().contains("\"expr\":" + bind.id().value()), definition.reportJson());
+            var trace = traceOf(h.request(new RequestTrace(bind.id().value(), 0, new SourceLocal(a))));
+            var ref = JsonValues.parse(trace.entriesJson()).toString();
+            assertTrue(ref.contains("\"index\""), ref);
+            var index = Long.parseLong(ref.replaceAll("(?s).*\"index\":\\s*(\\d+).*", "$1"));
+            var artifactRes = h.request(new RequestArtifactRead(0, index, new SourceLocal(a)));
+            var artifact = switch (artifactRes) {
+                case ResponseArtifactRead response -> response;
+                default -> throw new AssertionError(artifactRes.toString());
+            };
+            assertTrue(artifact.bodyJson().contains("\"alligatorus/display\""), artifact.bodyJson());
+            assertTrue(artifact.bodyJson().contains("type_metadata"), artifact.bodyJson());
+            assertEquals(
+                    new ResponseFailed("no artifact with that index in that compile"),
+                    h.request(new RequestArtifactRead(0, 100000, new SourceLocal(a))));
         }
     }
 

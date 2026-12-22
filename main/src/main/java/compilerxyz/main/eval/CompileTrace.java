@@ -19,17 +19,17 @@ public final class CompileTrace {
     synchronized void bind(
             QExprId loc,
             Opt<QExprId> keyLiteral,
-            Opt<Unique> typeId,
+            Opt<Unique> identity,
             Opt<Unique> stateId,
-            Opt<Unique> valueTypeId,
+            Opt<Unique> valueIdentity,
             String display,
             Opt<Artifact> metadata,
             TList<TraceEntry.Supplement> supplements) {
         var bind = new TraceEntry.Variant.Bind(
                 keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
-                typeId,
+                identity,
                 stateId,
-                valueTypeId,
+                valueIdentity,
                 display,
                 metadata,
                 supplements);
@@ -52,12 +52,12 @@ public final class CompileTrace {
         return calls.contains(loc);
     }
 
-    synchronized void call(QExprId loc, Opt<Unique> calleeTypeId, Artifact callee, Opt<QExprId> self, QExprId arg) {
+    synchronized void call(QExprId loc, Opt<Unique> calleeIdentity, Artifact callee, Opt<QExprId> self, QExprId arg) {
         calls.add(loc);
         once(new TraceEntry(
                 ArtifactExpr.ArtifactQExprId.fromQExprId(loc),
                 new TraceEntry.Variant.Call(
-                        calleeTypeId,
+                        calleeIdentity,
                         callee,
                         self.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
                         ArtifactExpr.ArtifactQExprId.fromQExprId(arg))));
@@ -71,19 +71,19 @@ public final class CompileTrace {
         return ArtifactExpr.ArtifactQExprId.fromQExprId(loc);
     }
 
-    public synchronized void fieldDef(QExprId loc, Unique typeId, ConstKey key, Opt<QExprId> keyLiteral) {
+    public synchronized void fieldDef(QExprId loc, Unique identity, ConstKey key, Opt<QExprId> keyLiteral) {
         once(new TraceEntry(
                 ArtifactExpr.ArtifactQExprId.fromQExprId(loc),
                 new TraceEntry.Variant.FieldDef(
-                        typeId, key, keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId))));
+                        identity, key, keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId))));
     }
 
     synchronized void fieldUse(
-            QExprId loc, Opt<Unique> typeId, ConstKey key, Opt<QExprId> definition, Opt<QExprId> keyLiteral) {
+            QExprId loc, Opt<Unique> identity, ConstKey key, Opt<QExprId> definition, Opt<QExprId> keyLiteral) {
         once(new TraceEntry(
                 ArtifactExpr.ArtifactQExprId.fromQExprId(loc),
                 new TraceEntry.Variant.FieldUse(
-                        typeId,
+                        identity,
                         key,
                         definition.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
                         keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId))));

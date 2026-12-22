@@ -25,7 +25,7 @@ public sealed interface ToolTarget {
         }
     }
 
-    record Field(Unique typeId, ConstKey key) implements ToolTarget {}
+    record Field(Unique identity, ConstKey key) implements ToolTarget {}
 
     record Local(Site bind) implements ToolTarget {}
 
@@ -39,13 +39,13 @@ public sealed interface ToolTarget {
             Opt<ToolTarget> found = switch (entry.variant()) {
                 case TraceEntry.Variant.FieldDef variant ->
                     Site.at(variant.keyLiteral(), site) || Site.at(Opt.some(entry.loc()), site)
-                            ? Opt.<ToolTarget>some(new Field(variant.typeId(), variant.key()))
+                            ? Opt.<ToolTarget>some(new Field(variant.identity(), variant.key()))
                             : Opt.<ToolTarget>none();
                 case TraceEntry.Variant.FieldUse variant ->
                     (Site.at(variant.keyLiteral(), site) || Site.at(Opt.some(entry.loc()), site))
-                                    && variant.typeId().optIsSome()
+                                    && variant.identity().optIsSome()
                                     && variant.definition().optIsSome()
-                            ? Opt.<ToolTarget>some(new Field(variant.typeId().optUnwrap(), variant.key()))
+                            ? Opt.<ToolTarget>some(new Field(variant.identity().optUnwrap(), variant.key()))
                             : Opt.<ToolTarget>none();
                 case TraceEntry.Variant.Bind variant ->
                     Site.at(variant.keyLiteral(), site) || Site.at(Opt.some(entry.loc()), site)
@@ -73,16 +73,17 @@ public sealed interface ToolTarget {
                     case Field targetVariant -> {
                         switch (entry.variant()) {
                             case TraceEntry.Variant.FieldDef variant -> {
-                                if (variant.typeId().equals(targetVariant.typeId())
+                                if (sameDefinition(variant.identity(), targetVariant.identity())
                                         && variant.key().equals(targetVariant.key())) {
                                     out.add(new Use(entry.loc(), "field_def", variant.keyLiteral()));
                                 }
                             }
                             case TraceEntry.Variant.FieldUse variant -> {
-                                if (variant.typeId().equals(Opt.some(targetVariant.typeId()))
+                                if (variant.identity().optIsSome()
+                                        && sameDefinition(variant.identity().optUnwrap(), targetVariant.identity())
                                         && variant.key().equals(targetVariant.key())) {
                                     out.add(new Use(entry.loc(), "field_use", variant.keyLiteral()));
-                                } else if (variant.typeId().optIsNone()
+                                } else if (variant.identity().optIsNone()
                                         && variant.key().equals(targetVariant.key())) {
                                     out.add(new Use(entry.loc(), "field_use_untyped", Opt.none()));
                                 }
@@ -115,6 +116,18 @@ public sealed interface ToolTarget {
             }
         }
         return out;
+    }
+
+    static boolean sameDefinition(Unique a, Unique b) {
+        return switch (a) {
+            case Unique.Builtin aVariant -> a.equals(b);
+            case Unique.Source aVariant ->
+                switch (b) {
+                    case Unique.Builtin bVariant -> false;
+                    case Unique.Source bVariant ->
+                        aVariant.creation().loc().equals(bVariant.creation().loc());
+                };
+        };
     }
 
     static SourceSpecAbsolute specOf(CacheReal cache, long source) {

@@ -24,13 +24,17 @@ public final class T0281MetadataSupplementerTest {
         var e = new TestMbShorthand();
         var before = e.let("before", e.s("a"));
         var after = e.let("after", e.s("b"));
-        var supplementer = e.mb.registerMetadataSupplementer(e.seq(e.ret(e.call(
-                e.evalBuiltin("artifact_inline"),
-                e.call(
-                        e.evalBuiltin("artifact_body"),
-                        e.rec(
-                                e.p("data", e.call(e.evalBuiltin("json_string"), e.s("supplied"))),
-                                e.p("exporter", e.call(e.evalBuiltin("artifact_body_exporter_root"), e.tup()))))))));
+        var supplementer = e.mb.registerMetadataSupplementer(
+                e.s("test/supplied"),
+                e.seq(e.ret(e.call(
+                        e.evalBuiltin("artifact_inline"),
+                        e.call(
+                                e.evalBuiltin("artifact_body"),
+                                e.rec(
+                                        e.p("data", e.call(e.evalBuiltin("json_string"), e.s("supplied"))),
+                                        e.p(
+                                                "exporter",
+                                                e.call(e.evalBuiltin("artifact_body_exporter_root"), e.tup()))))))));
         var main = TList.of(before, supplementer, after, e.call(e.mb.log(), e.v("after")));
         var modules = new TMap<String, SourceModule>();
         modules.put("main", new SourceModule.V1(main));
@@ -64,7 +68,7 @@ public final class T0281MetadataSupplementerTest {
         assertEquals(0, beforeSupplements.size());
         assertIterableEquals(
                 TList.of(new TraceEntry.Supplement(
-                        "virtual:main",
+                        "test/supplied",
                         new Artifact.Inline(
                                 new ArtifactBody(new JsonValueString("supplied"), new ArtifactBodyExporter.Root())))),
                 afterSupplements,

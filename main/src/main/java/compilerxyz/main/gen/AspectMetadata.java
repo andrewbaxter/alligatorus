@@ -14,7 +14,7 @@ import compilerxyz.prelude.util.Opt;
 @BuiltinFull(uniqueId = 6612L, identityId = 4129L)
 @BuiltinPath("eval.aspect_metadata")
 public interface AspectMetadata extends Aspect {
-    Opt<Unique> aspectMetadataTypeId();
+    Opt<Unique> aspectMetadataIdentity();
 
     Opt<QExprId> aspectMetadataDefinition(ConstKey key);
 

@@ -92,7 +92,7 @@ public final class T0280EditTraceTest {
                 case TraceEntry.Variant.Bind variant -> {
                     if (entry.loc().expr().equals(Opt.some(id(xBind)))) bindsAtX.add(variant.display());
                     if (entry.loc().expr().equals(Opt.some(id(hBind)))) {
-                        bindTypeIds.add(variant.typeId());
+                        bindTypeIds.add(variant.identity());
                         bindStateIds.add(variant.stateId());
                     }
                     if (entry.loc().expr().equals(Opt.some(id(xBind)))) {
@@ -106,7 +106,7 @@ public final class T0280EditTraceTest {
                 case TraceEntry.Variant.FieldDef variant -> {
                     if (variant.key().equals(new ConstKey.Str("used"))) {
                         defsOfUsed.add(variant.keyLiteral().optMap(l -> l.expr().optUnwrap()));
-                        defTypeIds.add(Opt.some(variant.typeId()));
+                        defTypeIds.add(Opt.some(variant.identity()));
                         defEntries.add(entry.toString());
                     }
                 }
@@ -150,7 +150,7 @@ public final class T0280EditTraceTest {
             case TraceFlow.Throws flow -> throw new AssertionError(flow.toString());
         }
         assertEquals(1, callsAtH.size(), callsAtH.toString());
-        assertTrue(callsAtH.get(0).calleeTypeId().optIsSome(), callsAtH.toString());
+        assertTrue(callsAtH.get(0).calleeIdentity().optIsSome(), callsAtH.toString());
         assertEquals(Opt.none(), callsAtH.get(0).self(), callsAtH.toString());
         assertEquals(Opt.some(id(hArg)), callsAtH.get(0).arg().expr(), callsAtH.toString());
         var hCallee = switch (callsAtH.get(0).callee()) {
@@ -158,9 +158,9 @@ public final class T0280EditTraceTest {
                 JsonValues.serialize(artifact.body().data());
             case Artifact.Ref artifact -> throw new AssertionError(artifact.toString());
         };
-        assertTrue(hCallee.startsWith("{\"type_function\":"), hCallee);
+        assertTrue(hCallee.contains("\"alligatorus/param\""), hCallee);
         assertEquals(1, callsAtLog.size(), callsAtLog.toString());
-        assertEquals(Opt.none(), callsAtLog.get(0).calleeTypeId(), callsAtLog.toString());
+        assertEquals(Opt.none(), callsAtLog.get(0).calleeIdentity(), callsAtLog.toString());
         assertTrue(trace.size() > 4);
     }
 
@@ -187,7 +187,7 @@ public final class T0280EditTraceTest {
             case Result.Err<Compile.CompileResult, ?> result -> throw new AssertionError("compile failed: " + res);
         }
         var trace = MustCast.mustCast(Helpers.TestCompiles.class, gx.compiles).compilesTracesMerged();
-        var valueTypeIds = new TList<Opt<Unique>>();
+        var valueIdentitys = new TList<Opt<Unique>>();
         var dynValueTypeIds = new TList<Opt<Unique>>();
         var entries = new TList<String>();
         for (var entry : trace) {
@@ -195,9 +195,9 @@ public final class T0280EditTraceTest {
                 case TraceEntry.Variant.Bind variant -> {
                     if (entry.loc().expr().equals(Opt.some(id(tBind)))) {
                         entries.add(entry.toString());
-                        valueTypeIds.add(variant.valueTypeId());
+                        valueIdentitys.add(variant.valueIdentity());
                     }
-                    if (entry.loc().expr().equals(Opt.some(id(dynBind)))) dynValueTypeIds.add(variant.valueTypeId());
+                    if (entry.loc().expr().equals(Opt.some(id(dynBind)))) dynValueTypeIds.add(variant.valueIdentity());
                 }
                 case TraceEntry.Variant.ScopeUse variant -> {}
                 case TraceEntry.Variant.FieldDef variant -> {}
@@ -206,7 +206,7 @@ public final class T0280EditTraceTest {
                 case TraceEntry.Variant.Call variant -> {}
             }
         }
-        assertIterableEquals(TList.of(Opt.some(new Unique.Builtin(6418L))), valueTypeIds, entries.toString());
+        assertIterableEquals(TList.of(Opt.some(new Unique.Builtin(6418L))), valueIdentitys, entries.toString());
         assertIterableEquals(TList.of(Opt.none()), dynValueTypeIds, dynValueTypeIds.toString());
     }
 }

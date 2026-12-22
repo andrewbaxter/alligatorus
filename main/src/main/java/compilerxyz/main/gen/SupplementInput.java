@@ -11,13 +11,13 @@ import compilerxyz.prelude.util.Opt;
 @BuiltinPath("eval.supplement_input")
 public final class SupplementInput {
     public final CodeValue value;
-    public final Opt<Unique> typeId;
+    public final Opt<Unique> identity;
     public final Opt<Unique> stateId;
     public final Opt<Artifact> metadata;
 
-    public SupplementInput(CodeValue value, Opt<Unique> typeId, Opt<Unique> stateId, Opt<Artifact> metadata) {
+    public SupplementInput(CodeValue value, Opt<Unique> identity, Opt<Unique> stateId, Opt<Artifact> metadata) {
         this.value = value;
-        this.typeId = typeId;
+        this.identity = identity;
         this.stateId = stateId;
         this.metadata = metadata;
     }

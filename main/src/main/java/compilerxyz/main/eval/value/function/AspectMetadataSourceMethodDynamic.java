@@ -12,7 +12,7 @@ import compilerxyz.prelude.util.Opt;
 
 public record AspectMetadataSourceMethodDynamic(TypeSourceMethodDynamic type) implements AspectMetadata {
     @Override
-    public Opt<Unique> aspectMetadataTypeId() {
+    public Opt<Unique> aspectMetadataIdentity() {
         return Opt.none();
     }
 

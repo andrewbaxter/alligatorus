@@ -11,9 +11,9 @@ public record TraceEntry(ArtifactExpr.ArtifactQExprId loc, Variant variant) impl
     public sealed interface Variant {
         record Bind(
                 Opt<ArtifactExpr.ArtifactQExprId> keyLiteral,
-                Opt<Unique> typeId,
+                Opt<Unique> identity,
                 Opt<Unique> stateId,
-                Opt<Unique> valueTypeId,
+                Opt<Unique> valueIdentity,
                 String display,
                 Opt<Artifact> metadata,
                 TList<Supplement> supplements)
@@ -25,16 +25,17 @@ public record TraceEntry(ArtifactExpr.ArtifactQExprId loc, Variant variant) impl
         record Flow(TraceFlow flow) implements Variant {}
 
         record Call(
-                Opt<Unique> calleeTypeId,
+                Opt<Unique> calleeIdentity,
                 Artifact callee,
                 Opt<ArtifactExpr.ArtifactQExprId> self,
                 ArtifactExpr.ArtifactQExprId arg)
                 implements Variant {}
 
-        record FieldDef(Unique typeId, ConstKey key, Opt<ArtifactExpr.ArtifactQExprId> keyLiteral) implements Variant {}
+        record FieldDef(Unique identity, ConstKey key, Opt<ArtifactExpr.ArtifactQExprId> keyLiteral)
+                implements Variant {}
 
         record FieldUse(
-                Opt<Unique> typeId,
+                Opt<Unique> identity,
                 ConstKey key,
                 Opt<ArtifactExpr.ArtifactQExprId> definition,
                 Opt<ArtifactExpr.ArtifactQExprId> keyLiteral)

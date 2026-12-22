@@ -90,8 +90,8 @@ public final class TestMb {
         return new SourceExpr(id(), new SourceExpr.ImportOverride(body));
     }
 
-    public SourceExpr registerMetadataSupplementer(SourceExpr body) {
-        return new SourceExpr(id(), new SourceExpr.RegisterMetadataSupplementer(body));
+    public SourceExpr registerMetadataSupplementer(SourceExpr key, SourceExpr body) {
+        return new SourceExpr(id(), new SourceExpr.RegisterMetadataSupplementer(key, body));
     }
 
     public SourceExpr loop(SourceExpr body) {

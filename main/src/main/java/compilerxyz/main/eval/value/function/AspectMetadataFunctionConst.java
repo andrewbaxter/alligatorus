@@ -12,7 +12,7 @@ import compilerxyz.prelude.util.Opt;
 
 public record AspectMetadataFunctionConst(TypeFunctionConst type) implements AspectMetadata {
     @Override
-    public Opt<Unique> aspectMetadataTypeId() {
+    public Opt<Unique> aspectMetadataIdentity() {
         return Opt.none();
     }
 

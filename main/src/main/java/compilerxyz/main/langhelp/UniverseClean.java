@@ -359,7 +359,10 @@ public final class UniverseClean {
             }
             case SourceExpr.Import variant -> out.add(new Child(variant.arg(), false));
             case SourceExpr.ImportOverride variant -> out.add(new Child(variant.body(), false));
-            case SourceExpr.RegisterMetadataSupplementer variant -> out.add(new Child(variant.body(), false));
+            case SourceExpr.RegisterMetadataSupplementer variant -> {
+                out.add(new Child(variant.key(), false));
+                out.add(new Child(variant.body(), false));
+            }
             case SourceExpr.Labeled variant -> out.add(new Child(variant.inner(), false));
             case SourceExpr.Loop variant -> out.add(new Child(variant.body(), true));
             case SourceExpr.Literal variant -> {}

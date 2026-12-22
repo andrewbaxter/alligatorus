@@ -11,7 +11,7 @@ import compilerxyz.prelude.util.Opt;
 
 public record AspectMetadataSourceUnionDynamic(TypeSourceUnionDynamic type) implements AspectMetadata {
     @Override
-    public Opt<Unique> aspectMetadataTypeId() {
+    public Opt<Unique> aspectMetadataIdentity() {
         return Opt.some(type.identity);
     }
 

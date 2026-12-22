@@ -13,7 +13,7 @@ import compilerxyz.prelude.util.TList;
 
 public record AspectMetadataRecord(Record type) implements AspectMetadata {
     @Override
-    public Opt<Unique> aspectMetadataTypeId() {
+    public Opt<Unique> aspectMetadataIdentity() {
         return Opt.none();
     }
 

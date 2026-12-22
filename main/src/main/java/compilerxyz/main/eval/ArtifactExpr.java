@@ -46,7 +46,7 @@ public record ArtifactExpr(ArtifactQExprId loc, Variant variant) implements Safe
 
         record ImportOverride(ArtifactExpr body) implements Variant {}
 
-        record RegisterMetadataSupplementer(ArtifactExpr body) implements Variant {}
+        record RegisterMetadataSupplementer(ArtifactExpr key, ArtifactExpr body) implements Variant {}
 
         record Labeled(String label, ArtifactExpr inner, boolean returnStop) implements Variant {}
 

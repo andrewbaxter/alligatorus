@@ -12,7 +12,7 @@ import compilerxyz.prelude.util.Opt;
 
 public record AspectMetadataSourceFunctionConst(TypeSourceFunctionConst type) implements AspectMetadata {
     @Override
-    public Opt<Unique> aspectMetadataTypeId() {
+    public Opt<Unique> aspectMetadataIdentity() {
         return Opt.some(type.data().identity);
     }
 

@@ -69,6 +69,21 @@ public final class CompileConfigRegistry {
         return EResult.ok(current);
     }
 
+    public boolean compileConfigRegistrySupplementerRegistered(CompileConfigId from, String key) {
+        var state = from;
+        while (state.value() != ROOT.value()) {
+            var entry = entryOf(state);
+            switch (entry) {
+                case CompileConfigEntry.ImportOverride compileConfigEntry -> {}
+                case CompileConfigEntry.MetadataSupplementer compileConfigEntry -> {
+                    if (compileConfigEntry.supplementer().equals(key)) return true;
+                }
+            }
+            state = entry.compileConfigEntryParent();
+        }
+        return false;
+    }
+
     public EResult<TList<TraceEntry.Supplement>> compileConfigRegistrySupplement(
             ExprContext xx, QExprId loc, SupplementInput input) {
         var out = new TList<TraceEntry.Supplement>();

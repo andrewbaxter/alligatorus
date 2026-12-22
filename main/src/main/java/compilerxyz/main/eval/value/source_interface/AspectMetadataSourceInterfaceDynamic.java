@@ -11,7 +11,7 @@ import compilerxyz.prelude.util.Opt;
 
 public record AspectMetadataSourceInterfaceDynamic(InterfaceCell cell) implements AspectMetadata {
     @Override
-    public Opt<Unique> aspectMetadataTypeId() {
+    public Opt<Unique> aspectMetadataIdentity() {
         return Opt.some(cell.identity);
     }
 

@@ -1,6 +1,8 @@
 package compilerxyz.main.langhelp.serve;
 
 import compilerxyz.main.artifact.Artifact;
+import compilerxyz.main.artifact.ArtifactIdSource;
+import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileModule;
@@ -33,6 +35,7 @@ import compilerxyz.main.langserver.FileState;
 import compilerxyz.main.langserver.Location;
 import compilerxyz.main.langserver.Log;
 import compilerxyz.main.langserver.Related;
+import compilerxyz.main.langserver.RequestArtifactRead;
 import compilerxyz.main.langserver.RequestExportList;
 import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
@@ -44,6 +47,7 @@ import compilerxyz.main.langserver.RequestTool;
 import compilerxyz.main.langserver.RequestTools;
 import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
+import compilerxyz.main.langserver.ResponseArtifactRead;
 import compilerxyz.main.langserver.ResponseExportList;
 import compilerxyz.main.langserver.ResponseExportRead;
 import compilerxyz.main.langserver.ResponseFailed;
@@ -321,6 +325,16 @@ public final class ServeCompiler {
                                             JsonValues.serialize(result.value().report()));
                                 }
                             };
+                        }
+                        case RequestArtifactRead request -> {
+                            var unit = new CompileId(
+                                    new CompileConfigId(request.importState()),
+                                    cache.sourcesIdFor(spec(request.source())));
+                            var body = cache.artifactsGet(new ArtifactIdSource(unit, request.index()));
+                            if (body.optIsNone())
+                                yield new ResponseFailed("no artifact with that index in that compile");
+                            yield new ResponseArtifactRead(
+                                    JsonValues.serialize(ArtifactJson.encodeArtifactBody(body.optUnwrap())));
                         }
                         case RequestSourceRead request -> {
                             var spec = spec(request.source());

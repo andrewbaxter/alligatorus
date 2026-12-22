@@ -77,7 +77,9 @@ public final class SourceModuleToModule {
             case SourceExpr.ImportOverride sourceExprVariant ->
                 new Expr.ImportOverride(sourceExprToExpr(sourceId, sourceExprVariant.body()));
             case SourceExpr.RegisterMetadataSupplementer sourceExprVariant ->
-                new Expr.RegisterMetadataSupplementer(sourceExprToExpr(sourceId, sourceExprVariant.body()));
+                new Expr.RegisterMetadataSupplementer(
+                        sourceExprToExpr(sourceId, sourceExprVariant.key()),
+                        sourceExprToExpr(sourceId, sourceExprVariant.body()));
             case SourceExpr.Lower sourceExprVariant ->
                 new Expr.Lower(sourceExprToExpr(sourceId, sourceExprVariant.expr()));
             case SourceExpr.Graft sourceExprVariant ->

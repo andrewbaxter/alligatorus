@@ -206,11 +206,12 @@ public final class ExprArtifacts {
                 };
             }
             case ArtifactExpr.Variant.RegisterMetadataSupplementer variant -> {
-                return switch (exprFromArtifact(xx, variant.body())) {
-                    case EResult.Ok<Expr> result ->
-                        EResult.ok(new Expr(loc, new Expr.RegisterMetadataSupplementer(result.value())));
-                    case EResult.Failed<Expr> result -> result.failedReerr();
-                };
+                var erb = new Erb(loc);
+                var key = erb.mustEr(exprFromArtifact(xx, variant.key()));
+                var body = erb.mustEr(exprFromArtifact(xx, variant.body()));
+                if (key.optIsNone() || body.optIsNone()) return erb.failed();
+                return EResult.ok(
+                        new Expr(loc, new Expr.RegisterMetadataSupplementer(key.optUnwrap(), body.optUnwrap())));
             }
             case ArtifactExpr.Variant.Try variant -> {
                 var erb = new Erb(loc);
@@ -467,12 +468,12 @@ public final class ExprArtifacts {
                 };
             }
             case Expr.RegisterMetadataSupplementer variant -> {
-                return switch (exprToArtifact(xx, variant.body())) {
-                    case EResult.Ok<ArtifactExpr> result ->
-                        EResult.ok(new ArtifactExpr(
-                                loc, new ArtifactExpr.Variant.RegisterMetadataSupplementer(result.value())));
-                    case EResult.Failed<ArtifactExpr> result -> result.failedReerr();
-                };
+                var erb = new Erb(expr.loc());
+                var key = erb.mustEr(exprToArtifact(xx, variant.key()));
+                var body = erb.mustEr(exprToArtifact(xx, variant.body()));
+                if (key.optIsNone() || body.optIsNone()) return erb.failed();
+                return EResult.ok(new ArtifactExpr(
+                        loc, new ArtifactExpr.Variant.RegisterMetadataSupplementer(key.optUnwrap(), body.optUnwrap())));
             }
             case Expr.Try variant -> {
                 var erb = new Erb(expr.loc());

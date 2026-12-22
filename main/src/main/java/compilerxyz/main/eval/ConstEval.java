@@ -1539,7 +1539,7 @@ public final class ConstEval {
                 if (calleeArtifact.optIsNone()) return Opt.none();
                 xx.vx.ix.trace.call(
                         loc,
-                        calleeMetadata.optUnwrap().aspectMetadataTypeId(),
+                        calleeMetadata.optUnwrap().aspectMetadataIdentity(),
                         calleeArtifact.optUnwrap(),
                         selfLoc,
                         argLoc);
@@ -1700,7 +1700,7 @@ public final class ConstEval {
             Opt<BlockDirective> directiveOpt = switch (sub.variant()) {
                 case Expr.ImportOverride variant -> Opt.some(new BlockDirective.ImportOverride(variant.body()));
                 case Expr.RegisterMetadataSupplementer variant ->
-                    Opt.some(new BlockDirective.MetadataSupplementer(variant.body()));
+                    Opt.some(new BlockDirective.MetadataSupplementer(variant.key(), variant.body()));
                 case Expr.Bind variant -> Opt.none();
                 case Expr.Import variant -> Opt.none();
                 case Expr.As variant -> Opt.none();
@@ -1740,7 +1740,42 @@ public final class ConstEval {
                     case BlockDirective.ImportOverride blockDirective -> "import_override";
                     case BlockDirective.MetadataSupplementer blockDirective -> "register_metadata_supplementer";
                 };
-                var keyText = declaringIx.currentSpec.sourceSpecAbsoluteSpecKey() + "\n" + kind + "\n" + serialized;
+                Opt<String> supplementerKey = Opt.none();
+                switch (directive) {
+                    case BlockDirective.ImportOverride blockDirective -> {}
+                    case BlockDirective.MetadataSupplementer blockDirective -> {
+                        var keyCv = erb.mustCv(sx, constEvalOperand(sx, blockDirective.key()));
+                        if (keyCv.optIsNone()) return EResult.errs(erb.errors());
+                        var keyValue = (Opt.Some<Value>) keyCv.optUnwrap().value();
+                        var keyConst = erb.mustEr(
+                                Eval.extractConstKey(sx, exprLoc(sx, blockDirective.key()), keyValue.value()));
+                        if (keyConst.optIsNone()) return EResult.errs(erb.errors());
+                        switch (keyConst.optUnwrap()) {
+                            case ConstKey.Str key -> supplementerKey = Opt.some(key.value());
+                            case ConstKey.Int key -> {}
+                            case ConstKey.Bool key -> {}
+                            case ConstKey.Uniq key -> {}
+                            case ConstKey.Record key -> {}
+                        }
+                        if (supplementerKey.optIsNone()) {
+                            erb.errPush("register_metadata_supplementer: the key must be a string");
+                            return EResult.errs(erb.errors());
+                        }
+                        if (supplementerKey.optUnwrap().startsWith(TypeMetadata.KEY_PREFIX)) {
+                            erb.errPush("register_metadata_supplementer: keys under '" + TypeMetadata.KEY_PREFIX
+                                    + "' are written by the compiler");
+                            return EResult.errs(erb.errors());
+                        }
+                        if (declaringIx.gx.compileConfigRegistry.compileConfigRegistrySupplementerRegistered(
+                                sx.compileConfig, supplementerKey.optUnwrap())) {
+                            erb.errPush("register_metadata_supplementer: a supplementer with key '"
+                                    + supplementerKey.optUnwrap() + "' is already registered in this compile config");
+                            return EResult.errs(erb.errors());
+                        }
+                    }
+                }
+                var keyText = declaringIx.currentSpec.sourceSpecAbsoluteSpecKey() + "\n" + kind + "\n"
+                        + supplementerKey.optUnwrapOr("") + "\n" + serialized;
                 String configKey;
                 try {
                     configKey = HexFormat.of()
@@ -1797,10 +1832,7 @@ public final class ConstEval {
                             new CompileConfigEntry.ImportOverride(parentState, set, directiveFunction);
                         case BlockDirective.MetadataSupplementer blockDirective ->
                             new CompileConfigEntry.MetadataSupplementer(
-                                    parentState,
-                                    set,
-                                    directiveFunction,
-                                    declaringIx.currentSpec.sourceSpecAbsoluteSpecKey());
+                                    parentState, set, directiveFunction, supplementerKey.optUnwrap());
                     };
                     registry.compileConfigRegistryRegister(nextState, configEntry);
                 }
@@ -1871,11 +1903,11 @@ public final class ConstEval {
                         break bound;
                     }
                     var valType = value.value().optUnwrap().valueType();
-                    Opt<Unique> bindTypeId = Opt.none();
+                    Opt<Unique> bindIdentity = Opt.none();
                     Opt<Artifact> bindMetadata = Opt.none();
                     var metadataAspect = GenAspectMetadata.getMaybe(sx, valType);
                     if (metadataAspect.optIsSome()) {
-                        bindTypeId = metadataAspect.optUnwrap().aspectMetadataTypeId();
+                        bindIdentity = metadataAspect.optUnwrap().aspectMetadataIdentity();
                         bindMetadata = erb.mustEr(metadataAspect.optUnwrap().aspectMetadataArtifact(sx, bindLoc));
                         if (bindMetadata.optIsNone()) break bound;
                     }
@@ -1888,16 +1920,16 @@ public final class ConstEval {
                                 .aspectTypeType(value.value().optUnwrap());
                         var denotedMetadata = GenAspectMetadata.getMaybe(sx, denoted);
                         if (denotedMetadata.optIsSome()) {
-                            bindValueTypeId = denotedMetadata.optUnwrap().aspectMetadataTypeId();
+                            bindValueTypeId = denotedMetadata.optUnwrap().aspectMetadataIdentity();
                         }
                     }
                     var supplements = erb.mustEr(sx.vx.ix.gx.compileConfigRegistry.compileConfigRegistrySupplement(
-                            sx, bindLoc, new SupplementInput(value, bindTypeId, bindStateId, bindMetadata)));
+                            sx, bindLoc, new SupplementInput(value, bindIdentity, bindStateId, bindMetadata)));
                     if (supplements.optIsNone()) break bound;
                     xx.vx.ix.trace.bind(
                             bindLoc,
                             DynUtil.literalOrigin(sx, base),
-                            bindTypeId,
+                            bindIdentity,
                             bindStateId,
                             bindValueTypeId,
                             valType.typeDesc(),
@@ -2124,7 +2156,7 @@ public final class ConstEval {
             }
         }
 
-        record MetadataSupplementer(Expr body) implements BlockDirective {
+        record MetadataSupplementer(Expr key, Expr body) implements BlockDirective {
             @Override
             public Expr blockDirectiveBody() {
                 return body;
@@ -2133,16 +2165,16 @@ public final class ConstEval {
     }
 
     private static void traceFieldUse(ExprContext xx, QExprId loc, Opt<Type> receiver, ConstKey key, CodeValue keyCv) {
-        Opt<Unique> typeId = Opt.none();
+        Opt<Unique> identity = Opt.none();
         Opt<QExprId> definition = Opt.none();
         if (receiver.optIsSome()) {
             var metadataAspect = GenAspectMetadata.getMaybe(xx, receiver.optUnwrap());
             if (metadataAspect.optIsSome()) {
-                typeId = metadataAspect.optUnwrap().aspectMetadataTypeId();
+                identity = metadataAspect.optUnwrap().aspectMetadataIdentity();
                 definition = metadataAspect.optUnwrap().aspectMetadataDefinition(key);
             }
         }
-        xx.vx.ix.trace.fieldUse(loc, typeId, key, definition, DynUtil.literalOrigin(xx, keyCv));
+        xx.vx.ix.trace.fieldUse(loc, identity, key, definition, DynUtil.literalOrigin(xx, keyCv));
     }
 
     private record ScopeUseFound(ScopeLevel.Entry entry, Code keyCode) {}
@@ -2650,7 +2682,10 @@ public final class ConstEval {
             case Expr.Stage variant -> findMatchedLowersInner(variant.expr(), sd + 1, ld, out);
             case Expr.Import variant -> findMatchedLowersInner(variant.arg(), sd, ld, out);
             case Expr.ImportOverride variant -> findMatchedLowersInner(variant.body(), sd + 1, ld, out);
-            case Expr.RegisterMetadataSupplementer variant -> findMatchedLowersInner(variant.body(), sd + 1, ld, out);
+            case Expr.RegisterMetadataSupplementer variant -> {
+                findMatchedLowersInner(variant.key(), sd, ld, out);
+                findMatchedLowersInner(variant.body(), sd + 1, ld, out);
+            }
             case Expr.Graft.Pending variant -> findMatchedLowersInner(variant.expr(), sd, ld, out);
             case Expr.Graft.Evaluated variant -> {}
             case Expr.Lowered variant -> {}
@@ -2749,7 +2784,10 @@ public final class ConstEval {
             case Expr.Stage variant -> findMatchedGraftsInner(variant.expr(), sd + 1, out);
             case Expr.Import variant -> findMatchedGraftsInner(variant.arg(), sd, out);
             case Expr.ImportOverride variant -> findMatchedGraftsInner(variant.body(), sd + 1, out);
-            case Expr.RegisterMetadataSupplementer variant -> findMatchedGraftsInner(variant.body(), sd + 1, out);
+            case Expr.RegisterMetadataSupplementer variant -> {
+                findMatchedGraftsInner(variant.key(), sd, out);
+                findMatchedGraftsInner(variant.body(), sd + 1, out);
+            }
             case Expr.Lower variant -> findMatchedGraftsInner(variant.expr(), sd, out);
             case Expr.Lowered variant -> {}
             case Expr.Spliced variant -> findMatchedGraftsInner(variant.expr(), sd, out);
