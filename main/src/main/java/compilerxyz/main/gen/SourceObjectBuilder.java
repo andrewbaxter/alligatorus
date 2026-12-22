@@ -61,7 +61,7 @@ public final class SourceObjectBuilder {
         dtData.methods.add(method);
         dtData.mutated(DynRuntime.freshUnique(vx, site));
         vx.ix.trace.fieldDef(site, dtData.identity, name, keyOrigin);
-        return new SourceObjectMethodResult(method, dtData.set);
+        return new SourceObjectMethodResult(method, dtData);
     }
 
     @BuiltinEvalContext

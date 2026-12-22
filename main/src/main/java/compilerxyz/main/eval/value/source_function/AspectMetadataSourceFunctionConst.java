@@ -29,6 +29,12 @@ public record AspectMetadataSourceFunctionConst(TypeSourceFunctionConst type) im
 
     @Override
     public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
-        return TypeMetadata.exportFunction(xx, loc, type.typeDesc(), type.data().argType, type.data().retType);
+        return TypeMetadata.exportFunction(
+                xx,
+                loc,
+                new TypeMetadata.Share.Cell(type.data().metadataIdCell),
+                type.typeDesc(),
+                type.data().argType,
+                type.data().retType);
     }
 }

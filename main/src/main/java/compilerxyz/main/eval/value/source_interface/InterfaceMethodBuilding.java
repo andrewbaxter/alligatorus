@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_interface;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.StatementSite;
@@ -20,6 +21,7 @@ public final class InterfaceMethodBuilding {
     public final JavaMethodDescriptor jvmDescriptor;
     public final StatementSite site;
     public final Opt<QExprId> keyLiteral;
+    public final ArtifactSupport.ArtifactIdHolder metadataIdCell = new ArtifactSupport.ArtifactIdHolder();
 
     public InterfaceMethodBuilding(
             ConstKey key,

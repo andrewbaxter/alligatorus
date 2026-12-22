@@ -29,6 +29,12 @@ public record AspectMetadataSourceMethodDynamic(TypeSourceMethodDynamic type) im
 
     @Override
     public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
-        return TypeMetadata.exportFunction(xx, loc, type.typeDesc(), Opt.some(type.arg()), type.ret());
+        return TypeMetadata.exportFunction(
+                xx,
+                loc,
+                new TypeMetadata.Share.Cell(type.method().metadataIdCell),
+                type.typeDesc(),
+                Opt.some(type.arg()),
+                type.ret());
     }
 }

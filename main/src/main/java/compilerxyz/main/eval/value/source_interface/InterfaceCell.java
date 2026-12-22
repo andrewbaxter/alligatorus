@@ -54,6 +54,7 @@ public final class InterfaceCell {
                     for (var method : stateVariant.building().methods) {
                         fields.add(TypeMetadata.function(
                                 method.key,
+                                method.metadataIdCell,
                                 methodDisplay(method.argType, method.retType),
                                 Opt.some(method.argType),
                                 method.retType,
@@ -64,6 +65,7 @@ public final class InterfaceCell {
                     for (var method : stateVariant.data().methods) {
                         fields.add(TypeMetadata.function(
                                 method.key,
+                                method.metadataIdCell,
                                 methodDisplay(method.argType, method.retType),
                                 Opt.some(method.argType),
                                 method.retType,

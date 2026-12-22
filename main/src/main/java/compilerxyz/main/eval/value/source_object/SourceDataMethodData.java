@@ -1,5 +1,6 @@
 package compilerxyz.main.eval.value.source_object;
 
+import compilerxyz.main.artifact.ArtifactSupport;
 import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.BodyDeclaration;
 import compilerxyz.main.eval.CallRecords;
@@ -50,6 +51,7 @@ public final class SourceDataMethodData implements CallTarget {
     public Opt<Value> implExpr = Opt.none();
     public final QExprId declaration;
     public final Opt<QExprId> keyLiteral;
+    public final ArtifactSupport.ArtifactIdHolder metadataIdCell = new ArtifactSupport.ArtifactIdHolder();
     public Opt<BindingId> innerBindingId = Opt.none();
     public Opt<BindingId> outerBindingId = Opt.none();
     public final TList<EvalContext.ExternalEntry> capturedExternals;

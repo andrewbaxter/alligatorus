@@ -100,7 +100,12 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             var methodFields = new TList<TypeMetadata.Field>(methods.size());
             for (var method : methods) {
                 methodFields.add(TypeMetadata.function(
-                        method.key, method.display(), method.argType, method.retType, method.keyLiteral));
+                        method.key,
+                        method.metadataIdCell,
+                        method.display(),
+                        method.argType,
+                        method.retType,
+                        method.keyLiteral));
             }
             var interfaces = new TList<Unique>(interfaceImpls.size());
             for (var impl : interfaceImpls) interfaces.add(impl.interface_.identity);
@@ -455,8 +460,11 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                         excArt = erb.mustEr(Exporters.exportType(xx, loc, excT.optUnwrap()));
                     }
                     var ext = erb.mustEr(ExternalCodec.exportExternals(xx, loc, m.capturedExternals));
+                    var methodMetadata = erb.mustEr(TypeMetadata.exportFunction(
+                            xx, loc, new TypeMetadata.Share.Cell(m.metadataIdCell), m.display(), argT, retT));
                     if (argArt.optIsNone()
                             || ext.optIsNone()
+                            || methodMetadata.optIsNone()
                             || retT.optIsSome() && retArt.optIsNone()
                             || excT.optIsSome() && excArt.optIsNone()) continue;
                     methods.add(new ArtifactDataDefSetMethod(
@@ -467,7 +475,8 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                             m.jvmMethodName,
                             ext.optUnwrap(),
                             ArtifactExpr.ArtifactQExprId.fromQExprId(m.declaration),
-                            m.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId)));
+                            m.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
+                            methodMetadata.optUnwrap()));
                 }
                 var ifaceImpls = new TList<ArtifactDataDefSetInterfaceImpl>();
                 for (var impl : dt.interfaceImpls) {
@@ -549,6 +558,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                                     m.jvmMethodName(),
                                     m.declaration().toQExprId(),
                                     m.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId));
+                            md.metadataIdCell.set(TypeMetadata.importedId(m.metadata()));
                             dt.methods.add(md);
                         }
 

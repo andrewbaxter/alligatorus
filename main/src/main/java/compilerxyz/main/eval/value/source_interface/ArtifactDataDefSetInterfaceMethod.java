@@ -19,6 +19,7 @@ public sealed interface ArtifactDataDefSetInterfaceMethod extends SafeJsonSerial
             Opt<Artifact> retType,
             Opt<Artifact> exceptionType,
             StatementSite site,
-            Opt<ArtifactExpr.ArtifactQExprId> keyLiteral)
+            Opt<ArtifactExpr.ArtifactQExprId> keyLiteral,
+            Artifact metadata)
             implements ArtifactDataDefSetInterfaceMethod {}
 }

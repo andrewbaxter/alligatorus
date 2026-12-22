@@ -12,6 +12,7 @@ import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
+import compilerxyz.main.eval.CompileTraceCodec;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.LogEntry;
@@ -19,7 +20,6 @@ import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
-import compilerxyz.main.gen.codec.TraceEntryCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
@@ -80,7 +80,8 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable {
-    private static final int SCHEMA_VERSION = 155;
+    private static final int SCHEMA_VERSION = 156;
+    private final CompileTraceCodec traceCodec = new CompileTraceCodec();
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
     private static final long BIND_EVALUATED = 1;
     private static final long BIND_READ = 2;
@@ -900,11 +901,7 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 ps.setLong(2, id.source().value());
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return Opt.none();
-                    var out = new TList<TraceEntry>();
-                    for (var element : ((JsonValueArray) parseJson(rs.getString(1))).elements()) {
-                        out.add(TraceEntryCodec.fromValue(element));
-                    }
-                    return Opt.some(out);
+                    return Opt.some(traceCodec.compileTraceCodecFromValue(parseJson(rs.getString(1))));
                 }
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.compilesTraceGet", e);
@@ -1975,11 +1972,9 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                         }
                         try (var ps = conn.prepareStatement(
                                 "INSERT INTO compile_traces (compile_config, source, body) VALUES (?, ?, ?)")) {
-                            var entries = new TList<JsonValue>();
-                            for (var entry : product.trace()) entries.add(TraceEntryCodec.toValue(entry));
                             ps.setLong(1, id.compileConfig().value());
                             ps.setLong(2, id.source().value());
-                            ps.setString(3, JsonValues.serialize(new JsonValueArray(entries)));
+                            ps.setString(3, JsonValues.serialize(traceCodec.compileTraceCodecToValue(product.trace())));
                             ps.executeUpdate();
                         }
                         try (var ps = conn.prepareStatement(

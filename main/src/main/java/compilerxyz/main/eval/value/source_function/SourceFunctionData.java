@@ -41,6 +41,7 @@ import compilerxyz.prelude.util.TOrderedMap;
 
 public final class SourceFunctionData implements CallTarget {
     public final ArtifactIdHolder artifactIdCell = new ArtifactIdHolder();
+    public final ArtifactIdHolder metadataIdCell = new ArtifactIdHolder();
     public final Unique identity;
 
     @SuppressWarnings("NullAway.Init")

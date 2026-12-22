@@ -20,5 +20,6 @@ public record ArtifactDataDefSetFunction(
         String jvmMethodName,
         Artifact compiledClass,
         TList<ArtifactExternal> capturedExternals,
-        ArtifactExpr.ArtifactQExprId declaration)
+        ArtifactExpr.ArtifactQExprId declaration,
+        Artifact metadata)
         implements SafeJsonSerializable {}

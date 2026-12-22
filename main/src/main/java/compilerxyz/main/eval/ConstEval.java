@@ -645,7 +645,6 @@ public final class ConstEval {
             case Expr.Loop variant -> {
                 int baseLevelCount = xx.scope.levelCount();
                 var level = xx.scope.pushMergeLabeled(loc);
-                xx.vx.ix.trace.flow(loc, new TraceFlow.Loop(CompileTrace.at(exprLoc(xx, variant.body()))));
                 EResult<EvalRes> res;
                 loopCompute:
                 {
@@ -700,20 +699,6 @@ public final class ConstEval {
             case Expr.Match variant -> {
                 int baseLevelCount = xx.scope.levelCount();
                 var level = xx.scope.pushMergeLabeled(loc);
-                {
-                    var branches = new TList<TraceFlow.Branch>(variant.cases().size());
-                    for (var branch : variant.cases()) {
-                        branches.add(new TraceFlow.Branch(
-                                CompileTrace.at(exprLoc(xx, branch.condition())),
-                                CompileTrace.at(exprLoc(xx, branch.body()))));
-                    }
-                    xx.vx.ix.trace.flow(
-                            loc,
-                            new TraceFlow.Branches(
-                                    Opt.some(CompileTrace.at(exprLoc(xx, variant.base()))),
-                                    branches,
-                                    variant.fallback().optMap(fallback -> CompileTrace.at(exprLoc(xx, fallback)))));
-                }
                 EResult<EvalRes> res;
                 matchCompute:
                 {
@@ -986,21 +971,6 @@ public final class ConstEval {
             case Expr.If variant -> {
                 int baseLevelCount = xx.scope.levelCount();
                 var level = xx.scope.pushMergeLabeled(loc);
-                {
-                    var branches =
-                            new TList<TraceFlow.Branch>(variant.conditions().size());
-                    for (var branch : variant.conditions()) {
-                        branches.add(new TraceFlow.Branch(
-                                CompileTrace.at(exprLoc(xx, branch.condition())),
-                                CompileTrace.at(exprLoc(xx, branch.body()))));
-                    }
-                    xx.vx.ix.trace.flow(
-                            loc,
-                            new TraceFlow.Branches(
-                                    Opt.none(),
-                                    branches,
-                                    variant.else_().optMap(else_ -> CompileTrace.at(exprLoc(xx, else_)))));
-                }
                 EResult<EvalRes> res;
                 ifCompute:
                 {
@@ -1212,12 +1182,6 @@ public final class ConstEval {
                     yield EResult.err(loc, "Try requires at least one of catch/finally");
                 }
                 var erb = new Erb(loc);
-                xx.vx.ix.trace.flow(
-                        loc,
-                        new TraceFlow.Try(
-                                CompileTrace.at(exprLoc(xx, variant.body())),
-                                variant.catchClause().optMap(clause -> CompileTrace.at(exprLoc(xx, clause.body()))),
-                                variant.finallyBlock().optMap(block -> CompileTrace.at(exprLoc(xx, block)))));
                 Opt<Type> bodyExcType;
                 if (variant.catchClause().optIsSome()) {
                     var catchObj = variant.catchClause().optUnwrap();
@@ -1414,10 +1378,6 @@ public final class ConstEval {
             case Expr.Labeled variant -> {
                 int baseLevelCount = xx.scope.levelCount();
                 var level = xx.scope.pushLabeled(Opt.some(variant.label()), variant.returnStop(), false, loc);
-                xx.vx.ix.trace.flow(
-                        loc,
-                        new TraceFlow.Labeled(
-                                Opt.some(variant.label()), CompileTrace.at(exprLoc(xx, variant.inner()))));
                 yield labeledConsume(xx, loc, level, baseLevelCount, constEval(xx, variant.inner()));
             }
             case Expr.Return variant -> {
@@ -1674,9 +1634,6 @@ public final class ConstEval {
         var erb = new Erb(loc);
         int baseLevelCount = xx.scope.levelCount();
         var consumer = xx.scope.pushLabeled(Opt.<String>none(), e.returnStop(), function, loc);
-        var steps = new TList<ArtifactExpr.ArtifactQExprId>(e.exprs().size());
-        for (var entry : e.exprs()) steps.add(CompileTrace.at(exprLoc(xx, entry)));
-        xx.vx.ix.trace.flow(loc, new TraceFlow.Seq(steps));
         var codes = new TList<Code>();
         var entries = new TList<ScopeLevel.Entry>();
         Opt<Value> lastVal = Opt.none();

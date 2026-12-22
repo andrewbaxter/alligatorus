@@ -1,7 +1,8 @@
 package compilerxyz.main.eval;
 
 import compilerxyz.main.artifact.Artifact;
-import compilerxyz.main.gen.codec.TraceEntryVariantBindCodec;
+import compilerxyz.main.artifact.ArtifactBody;
+import compilerxyz.main.artifact.ArtifactBodyExporter;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
@@ -13,7 +14,7 @@ import compilerxyz.prelude.util.TSet;
 public final class CompileTrace {
     private final TList<TraceEntry> entries = new TList<>();
     private final TSet<TraceEntry> seen = new TSet<>();
-    private final TMap<QExprId, String> bindLast = new TMap<>();
+    private final TMap<QExprId, TraceEntry.Variant.Bind> bindLast = new TMap<>();
     private final TSet<QExprId> calls = new TSet<>();
 
     synchronized void bind(
@@ -35,11 +36,52 @@ public final class CompileTrace {
                 path,
                 metadata,
                 supplements);
-        var serialized = JsonValues.serialize(TraceEntryVariantBindCodec.toValue(bind));
         var last = bindLast.getOpt(loc);
-        if (last.optIsSome() && last.optUnwrap().equals(serialized)) return;
-        bindLast.put(loc, serialized);
+        same:
+        if (last.optIsSome()) {
+            var a = last.optUnwrap();
+            if (!a.keyLiteral().equals(bind.keyLiteral())
+                    || !a.identity().equals(bind.identity())
+                    || !a.stateId().equals(bind.stateId())
+                    || !a.valueIdentity().equals(bind.valueIdentity())
+                    || !a.display().equals(bind.display())
+                    || !a.path().equals(bind.path())
+                    || a.supplements().size() != bind.supplements().size()
+                    || !artifactSame(a.metadata(), bind.metadata())) break same;
+            for (int i = 0; i < a.supplements().size(); i++) {
+                var sa = a.supplements().get(i);
+                var sb = bind.supplements().get(i);
+                if (!sa.supplementer().equals(sb.supplementer())) break same;
+                if (!artifactSame(Opt.some(sa.artifact()), Opt.some(sb.artifact()))) break same;
+            }
+            return;
+        }
+        bindLast.put(loc, bind);
         entries.add(new TraceEntry(ArtifactExpr.ArtifactQExprId.fromQExprId(loc), bind));
+    }
+
+    private static boolean artifactSame(Opt<Artifact> a, Opt<Artifact> b) {
+        return switch (a) {
+            case Opt.None<Artifact> optA -> b.optIsNone();
+            case Opt.Some<Artifact> optA ->
+                switch (b) {
+                    case Opt.None<Artifact> optB -> false;
+                    case Opt.Some<Artifact> optB ->
+                        switch (optA.value()) {
+                            case Artifact.Ref artifactA ->
+                                switch (optB.value()) {
+                                    case Artifact.Ref artifactB ->
+                                        artifactA.id().equals(artifactB.id());
+                                    case Artifact.Inline artifactB -> false;
+                                };
+                            case Artifact.Inline artifactA ->
+                                switch (optB.value()) {
+                                    case Artifact.Ref artifactB -> false;
+                                    case Artifact.Inline artifactB -> bodySame(artifactA.body(), artifactB.body());
+                                };
+                        };
+                };
+        };
     }
 
     synchronized void scopeUse(QExprId loc, QExprId bind, Opt<QExprId> keyLiteral) {
@@ -97,5 +139,30 @@ public final class CompileTrace {
 
     synchronized TList<TraceEntry> entries() {
         return TList.from(entries);
+    }
+
+    private static boolean bodySame(ArtifactBody a, ArtifactBody b) {
+        if (!JsonValues.equal(a.data(), b.data())) return false;
+        return switch (a.exporter()) {
+            case ArtifactBodyExporter.Root exporterA ->
+                switch (b.exporter()) {
+                    case ArtifactBodyExporter.Root exporterB -> true;
+                    case ArtifactBodyExporter.Body exporterB -> false;
+                    case ArtifactBodyExporter.SourceRef exporterB -> false;
+                };
+            case ArtifactBodyExporter.SourceRef exporterA ->
+                switch (b.exporter()) {
+                    case ArtifactBodyExporter.Root exporterB -> false;
+                    case ArtifactBodyExporter.Body exporterB -> false;
+                    case ArtifactBodyExporter.SourceRef exporterB ->
+                        exporterA.id().equals(exporterB.id());
+                };
+            case ArtifactBodyExporter.Body exporterA ->
+                switch (b.exporter()) {
+                    case ArtifactBodyExporter.Root exporterB -> false;
+                    case ArtifactBodyExporter.Body exporterB -> bodySame(exporterA.inner(), exporterB.inner());
+                    case ArtifactBodyExporter.SourceRef exporterB -> false;
+                };
+        };
     }
 }

@@ -47,6 +47,7 @@ public final class SourceFuncResult {
             throw new DynPanic("Function already has a ret type");
         }
         data.retType = ret;
+        data.metadataIdCell.clear();
         if (data.implExpr.optIsSome()) {
             throw new DynPanic("Function already has an implementation");
         }

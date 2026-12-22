@@ -75,29 +75,39 @@ public final class TypeMetadata {
         return new TypeMetadata(new Share.Inline(), Opt.some(content));
     }
 
-    public static TypeMetadata imported(Artifact artifact) {
-        ArtifactIdSource id = switch (artifact) {
+    public static ArtifactIdSource importedId(Artifact artifact) {
+        return switch (artifact) {
             case Artifact.Ref artifactVariant -> artifactVariant.id();
             case Artifact.Inline artifactVariant ->
                 throw new CacheDamaged("type metadata must be an artifact reference");
         };
+    }
+
+    public static TypeMetadata imported(Artifact artifact) {
         var cell = new ArtifactSupport.ArtifactIdHolder();
-        cell.set(id);
+        cell.set(importedId(artifact));
         return new TypeMetadata(new Share.Cell(cell), Opt.none());
     }
 
     public static Field function(
-            ConstKey key, String display, Opt<Type> param, Opt<Type> ret, Opt<QExprId> definition) {
+            ConstKey key,
+            ArtifactSupport.ArtifactIdHolder cell,
+            String display,
+            Opt<Type> param,
+            Opt<Type> ret,
+            Opt<QExprId> definition) {
         return new Field(
                 key,
                 display,
-                Opt.some(new Nested.Ready(inline(new Content.TypeFunction(display, param, ret)))),
+                Opt.some(new Nested.Ready(new TypeMetadata(
+                        new Share.Cell(cell), Opt.some(new Content.TypeFunction(display, param, ret))))),
                 definition);
     }
 
     public static EResult<Artifact> exportFunction(
-            ExprContext xx, QExprId loc, String display, Opt<Type> param, Opt<Type> ret) {
-        return inline(new Content.TypeFunction(display, param, ret)).typeMetadataExport(xx, loc);
+            ExprContext xx, QExprId loc, Share share, String display, Opt<Type> param, Opt<Type> ret) {
+        return new TypeMetadata(share, Opt.some(new Content.TypeFunction(display, param, ret)))
+                .typeMetadataExport(xx, loc);
     }
 
     public EResult<Artifact> typeMetadataExport(ExprContext xx, QExprId loc) {

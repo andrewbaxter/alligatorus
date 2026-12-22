@@ -29,6 +29,7 @@ public record AspectMetadataFunctionConst(TypeFunctionConst type) implements Asp
 
     @Override
     public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
-        return TypeMetadata.exportFunction(xx, loc, type.typeDesc(), Opt.some(type.arg()), type.ret());
+        return TypeMetadata.exportFunction(
+                xx, loc, new TypeMetadata.Share.Host(type), type.typeDesc(), Opt.some(type.arg()), type.ret());
     }
 }

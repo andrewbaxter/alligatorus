@@ -32,18 +32,20 @@ public final class T0280EditTraceTest {
         var methodName = e.mb.str("used");
         var useKey = e.mb.str("used");
         var funcCall = e.call(e.fld(e.v("obj"), "func"), methodName);
+        var holderRet = e.ret(e.fld(e.v("mk"), "func"));
+        var implCall = e.callM(
+                funcCall,
+                "impl",
+                e.rec(
+                        e.p("arg", e.mb.tupleOf()),
+                        e.p("ret", e.retSome(e.mb.typesString())),
+                        e.p("impl_body", e.stage(e.seq(e.ret(e.join(e.fld(e.v("inner"), "out"), ","))))),
+                        e.p("exception_type", e.mb.optNoneType())));
         var holderSeq = e.seq(
                 e.let("d", e.define()),
                 e.let("obj", e.defObject(e.v("d"), "holder")),
                 e.objectImpl(e.v("obj"), e.rec(e.p("out", e.strListType()))),
-                e.callM(
-                        funcCall,
-                        "impl",
-                        e.rec(
-                                e.p("arg", e.mb.tupleOf()),
-                                e.p("ret", e.retSome(e.mb.typesString())),
-                                e.p("impl_body", e.stage(e.seq(e.ret(e.join(e.fld(e.v("inner"), "out"), ","))))),
-                                e.p("exception_type", e.mb.optNoneType()))),
+                implCall,
                 e.let("mk", e.defFunc(e.v("d"), "mk")),
                 e.funcImpl(
                         e.v("mk"),
@@ -54,7 +56,7 @@ public final class T0280EditTraceTest {
                                 e.lower(e.fld(e.v("obj"), "new")),
                                 e.rec(e.p("out", e.listNew(e.mb.typesString(), e.s("start"))))))),
                 e.finish(e.v("d")),
-                e.ret(e.fld(e.v("mk"), "func")));
+                holderRet);
         var holder = e.lower(holderSeq);
         var mkBind = e.let("mk", holder);
         var hUse = e.v("mk");
@@ -116,7 +118,7 @@ public final class T0280EditTraceTest {
                     }
                 }
                 case TraceEntry.Variant.Flow variant -> {
-                    if (entry.loc().expr().equals(Opt.some(id(holderSeq)))) {
+                    if (entry.loc().expr().equals(Opt.some(id(holderRet)))) {
                         flowsAtHolder.add(variant.flow());
                     }
                 }
@@ -135,18 +137,14 @@ public final class T0280EditTraceTest {
             case Unique.Source unique -> unique.creation().loc().expr();
             case Unique.Builtin unique -> throw new AssertionError(unique.toString());
         };
-        assertEquals(Opt.some(id(funcCall)), stateLoc, bindStateIds.toString());
+        assertEquals(Opt.some(id(implCall)), stateLoc, bindStateIds.toString());
         assertTrue(!bindStateIds.get(0).equals(bindTypeIds.get(0)), bindStateIds.toString());
         assertIterableEquals(TList.of(Opt.some(id(useKey))), usesOfUsed, usesOfUsed.toString());
         assertIterableEquals(TList.of(true), bindKeyLiterals, bindKeyLiterals.toString());
         assertEquals(1, flowsAtHolder.size(), flowsAtHolder.toString());
         switch (flowsAtHolder.get(0)) {
-            case TraceFlow.Seq flow -> assertEquals(8, flow.steps().size(), flow.toString());
-            case TraceFlow.Branches flow -> throw new AssertionError(flow.toString());
-            case TraceFlow.Loop flow -> throw new AssertionError(flow.toString());
-            case TraceFlow.Labeled flow -> throw new AssertionError(flow.toString());
-            case TraceFlow.Exit flow -> throw new AssertionError(flow.toString());
-            case TraceFlow.Try flow -> throw new AssertionError(flow.toString());
+            case TraceFlow.Exit flow ->
+                assertEquals(Opt.some(id(holderSeq)), flow.target().expr(), flow.toString());
             case TraceFlow.Throws flow -> throw new AssertionError(flow.toString());
         }
         assertEquals(1, callsAtH.size(), callsAtH.toString());
@@ -154,9 +152,10 @@ public final class T0280EditTraceTest {
         assertEquals(Opt.none(), callsAtH.get(0).self(), callsAtH.toString());
         assertEquals(Opt.some(id(hArg)), callsAtH.get(0).arg().expr(), callsAtH.toString());
         var hCallee = switch (callsAtH.get(0).callee()) {
-            case Artifact.Inline artifact ->
-                JsonValues.serialize(artifact.body().data());
-            case Artifact.Ref artifact -> throw new AssertionError(artifact.toString());
+            case Artifact.Inline artifact -> throw new AssertionError(artifact.toString());
+            case Artifact.Ref artifact ->
+                JsonValues.serialize(
+                        gx.artifacts.artifactsGet(artifact.id()).optUnwrap().data());
         };
         assertTrue(hCallee.contains("\"alligatorus/param\""), hCallee);
         assertEquals(1, callsAtLog.size(), callsAtLog.toString());

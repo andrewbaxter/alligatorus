@@ -20,6 +20,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
@@ -132,6 +133,13 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                     excArt = erb.mustEr(Exporters.exportType(xx, loc, exceptionType.optUnwrap()));
                 }
                 var externals = erb.mustEr(ExternalCodec.exportExternals(xx, loc, data.capturedExternals));
+                var metadataArt = erb.mustEr(TypeMetadata.exportFunction(
+                        xx,
+                        loc,
+                        new TypeMetadata.Share.Cell(data.metadataIdCell),
+                        fc.typeDesc(),
+                        data.argType,
+                        data.retType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetFunction(
                         defSetArt.optUnwrap(),
@@ -144,7 +152,8 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                         data.jvmMethodName,
                         classArt.optUnwrap(),
                         externals.optUnwrap(),
-                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration));
+                        ArtifactExpr.ArtifactQExprId.fromQExprId(data.declaration),
+                        metadataArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetFunctionCodec.toValue(body)));
             });
         }
@@ -179,6 +188,7 @@ public record TypeSourceFunctionConst(SourceFunctionData data) implements Aspect
                                 body.jvmMethodName(),
                                 body.declaration().toQExprId());
                         funcData.artifactIdCell.set(idValue);
+                        funcData.metadataIdCell.set(TypeMetadata.importedId(body.metadata()));
                         var fc = new TypeSourceFunctionConst(funcData);
                         var deps = new TList<Artifact>();
                         deps.add(body.defSet());

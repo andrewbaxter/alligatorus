@@ -6,8 +6,8 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
-import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
+import compilerxyz.main.eval.value.function.AspectMetadataMethodDynamic;
 import compilerxyz.main.gen.AspectMetadata;
 import compilerxyz.prelude.util.Opt;
 
@@ -29,11 +29,6 @@ public record AspectMetadataInterfaceMethodBuiltin(TypeInterfaceMethodBuiltin ty
 
     @Override
     public EResult<Artifact> aspectMetadataArtifact(ExprContext xx, QExprId loc) {
-        return TypeMetadata.exportFunction(
-                xx,
-                loc,
-                type.typeDesc(),
-                Opt.some(type.method().arg()),
-                type.method().ret());
+        return new AspectMetadataMethodDynamic(type.method()).aspectMetadataArtifact(xx, loc);
     }
 }

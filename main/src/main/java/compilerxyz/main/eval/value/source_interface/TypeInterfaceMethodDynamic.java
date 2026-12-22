@@ -15,6 +15,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectBindConstValue;
@@ -134,6 +135,13 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                 if (method.exceptionType.optIsSome()) {
                     excArt = erb.mustEr(Exporters.exportType(xx, loc, method.exceptionType.optUnwrap()));
                 }
+                var metadataArt = erb.mustEr(TypeMetadata.exportFunction(
+                        xx,
+                        loc,
+                        new TypeMetadata.Share.Cell(method.metadataIdCell),
+                        ref.typeDesc(),
+                        Opt.some(method.argType),
+                        method.retType));
                 if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
                 var body = new ArtifactDataDefSetInterfaceMethod.User(
                         ifaceArt.optUnwrap(),
@@ -143,7 +151,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                         retArt,
                         excArt,
                         method.site.optUnwrap(),
-                        method.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId));
+                        method.keyLiteral.optMap(ArtifactExpr.ArtifactQExprId::fromQExprId),
+                        metadataArt.optUnwrap());
                 return EResult.ok(makeBody.apply(ArtifactDataDefSetInterfaceMethodCodec.toValue(body)));
             });
         }
@@ -249,6 +258,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                                                         + result.failedErrors());
                                                 });
                                     }
+                                    var metadataCell = new ArtifactSupport.ArtifactIdHolder();
+                                    metadataCell.set(TypeMetadata.importedId(user.metadata()));
                                     var method = new InterfaceMethodData(
                                             user.key(),
                                             argVal,
@@ -257,7 +268,8 @@ public record TypeInterfaceMethodDynamic(InterfaceCell iface, InterfaceMethodDat
                                             user.jvmName(),
                                             InterfaceMethodData.deriveDescriptor(xx2, argVal, retVal),
                                             Opt.some(user.site()),
-                                            user.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId));
+                                            user.keyLiteral().optMap(ArtifactExpr.ArtifactQExprId::toQExprId),
+                                            metadataCell);
                                     method.artifactIdCell.set(idValue);
                                     return new TypeInterfaceMethodDynamic(cell, method);
                                 };

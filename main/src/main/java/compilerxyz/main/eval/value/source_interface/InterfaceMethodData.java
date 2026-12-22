@@ -29,6 +29,7 @@ public final class InterfaceMethodData implements CallTarget {
     public final Opt<StatementSite> site;
     public final Opt<QExprId> keyLiteral;
     public final ArtifactSupport.ArtifactIdHolder artifactIdCell = new ArtifactSupport.ArtifactIdHolder();
+    public final ArtifactSupport.ArtifactIdHolder metadataIdCell;
 
     public InterfaceMethodData(
             ConstKey key,
@@ -38,8 +39,10 @@ public final class InterfaceMethodData implements CallTarget {
             String jvmName,
             JavaMethodDescriptor jvmDescriptor,
             Opt<StatementSite> site,
-            Opt<QExprId> keyLiteral) {
+            Opt<QExprId> keyLiteral,
+            ArtifactSupport.ArtifactIdHolder metadataIdCell) {
         this.key = key;
+        this.metadataIdCell = metadataIdCell;
         this.argType = argType;
         this.retType = retType;
         this.exceptionType = exceptionType;

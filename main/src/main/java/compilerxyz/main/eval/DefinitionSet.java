@@ -350,7 +350,8 @@ public final class DefinitionSet {
                         iface.binaryName.replace('.', '_').replace('$', '_') + "_m" + sieMethods.size(),
                         sieMethod.jvmDescriptor,
                         Opt.some(sieMethod.site),
-                        sieMethod.keyLiteral));
+                        sieMethod.keyLiteral,
+                        sieMethod.metadataIdCell));
                 xx.vx.ix.interfaceMethodNote(sieMethod.site);
             }
             var internalName = iface.binaryName.replace('.', '/');
