@@ -46,6 +46,7 @@ public final class T0297ExecNixpkgsTest {
                                         e.mb.typesString(),
                                         e.call(e.mb.typesArray(), e.mb.typesByte()),
                                         new TestMbShorthand.P[] {})),
+                        e.p("executables", e.strList()),
                         e.p("success_codes", e.optNone(e.listType(e.mb.typesInt()))),
                         e.p("nixpkgs", nixpkgs)));
     }

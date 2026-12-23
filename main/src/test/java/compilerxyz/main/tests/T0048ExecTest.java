@@ -45,13 +45,25 @@ public final class T0048ExecTest {
             TestMbShorthand.P[] env,
             TestMbShorthand.P[] files,
             SourceExpr successCodes) {
+        return execCommand(e, "sh", e.strList(e.s("-c"), e.s(script)), env, files, e.strList(), successCodes);
+    }
+
+    static SourceExpr execCommand(
+            TestMbShorthand e,
+            String command,
+            SourceExpr args,
+            TestMbShorthand.P[] env,
+            TestMbShorthand.P[] files,
+            SourceExpr executables,
+            SourceExpr successCodes) {
         return e.call(
                 e.mb.builtin("exec"),
                 e.rec(
-                        e.p("command", e.s("sh")),
-                        e.p("args", e.strList(e.s("-c"), e.s(script))),
+                        e.p("command", e.s(command)),
+                        e.p("args", args),
                         e.p("env", e.mapNew(e.mb.typesString(), e.mb.typesString(), env)),
                         e.p("files", e.mapNew(e.mb.typesString(), e.call(e.mb.typesArray(), e.mb.typesByte()), files)),
+                        e.p("executables", executables),
                         e.p("success_codes", successCodes),
                         e.p("nixpkgs", e.optNone(e.mb.builtin("types", "exec_nixpkgs")))));
     }
@@ -97,6 +109,48 @@ public final class T0048ExecTest {
         assertEquals("6", logs.get(2).message());
         assertEquals("no", logs.get(3).message());
         assertEquals("in,out", logs.get(4).message());
+    }
+
+    @Test
+    public void test00025RunsAnExecutableAmongTheFiles(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        var call = execCommand(
+                e,
+                "./bin/run.sh",
+                e.strList(e.s("arg")),
+                new TestMbShorthand.P[] {},
+                new TestMbShorthand.P[] {e.p("bin/run.sh", bytesOf(e, "#!/bin/sh\nprintf 'built %s' \"$1\"\n"))},
+                e.strList(e.s("bin/run.sh")),
+                e.optNone(e.listType(e.mb.typesInt())));
+        T0047FileTest.writeModule(main, TList.of(log(e, e.callM0(call, "stdout"))));
+        var compiled = switch (compile(tmp.resolve("cache"), main)) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
+        };
+        assertEquals(1, compiled.logs().size());
+        assertEquals("built arg", compiled.logs().get(0).message());
+    }
+
+    @Test
+    public void test00030ExecutableMustBeAmongTheFiles(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        var call = execCommand(
+                e,
+                "true",
+                e.strList(),
+                new TestMbShorthand.P[] {},
+                new TestMbShorthand.P[] {},
+                e.strList(e.s("missing")),
+                e.optNone(e.listType(e.mb.typesInt())));
+        T0047FileTest.writeModule(main, TList.of(log(e, e.callM0(call, "stdout"))));
+        var errs = expectErr(compile(tmp.resolve("cache"), main));
+        assertEquals(1, errs.size(), () -> "expected one error; got: " + errs);
+        assertTrue(
+                errs.get(0).message().contains("exec: executable is not among the files: missing"),
+                () -> "unexpected message: " + errs.get(0).message());
     }
 
     @Test

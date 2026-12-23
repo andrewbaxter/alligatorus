@@ -192,6 +192,7 @@ public final class T0294ClusterBuildTest {
                                                                         mb.typesString(),
                                                                         e.call(mb.typesArray(), mb.typesByte()),
                                                                         new TestMbShorthand.P[] {})),
+                                                        e.p("executables", e.strList()),
                                                         e.p("success_codes", e.optNone(e.listType(mb.typesInt()))),
                                                         e.p(
                                                                 "nixpkgs",

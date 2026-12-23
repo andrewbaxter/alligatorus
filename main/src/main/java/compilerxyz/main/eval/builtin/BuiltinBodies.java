@@ -88,7 +88,9 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
+import java.util.EnumSet;
 
 public final class BuiltinBodies {
     private BuiltinBodies() {}
@@ -306,6 +308,7 @@ public final class BuiltinBodies {
             TList<String> args,
             TOrderedMap<String, String> env,
             TOrderedMap<String, byte[]> files,
+            TList<String> executables,
             Opt<ListStoreInt> successCodes,
             Opt<ExecNixpkgs> nixpkgs) {
         int[] success;
@@ -338,6 +341,15 @@ public final class BuiltinBodies {
                 var parent = target.getParent();
                 if (parent != null) Files.createDirectories(parent);
                 Files.write(target, entry.getValue());
+            }
+            for (var key : executables) {
+                if (!files.containsKey(key)) throw new DynPanic("exec: executable is not among the files: " + key);
+                Files.setPosixFilePermissions(
+                        fs.resolve(Path.of(key)).normalize(),
+                        EnumSet.of(
+                                PosixFilePermission.OWNER_READ,
+                                PosixFilePermission.OWNER_WRITE,
+                                PosixFilePermission.OWNER_EXECUTE));
             }
         } catch (IOException e) {
             throw new DynPanic("exec: cannot populate sandbox directory: " + e.getMessage());
