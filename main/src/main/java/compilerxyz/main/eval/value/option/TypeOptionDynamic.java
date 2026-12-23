@@ -249,7 +249,7 @@ public final class TypeOptionDynamic<T extends Type> implements Aspect, OptionDy
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeOptionDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

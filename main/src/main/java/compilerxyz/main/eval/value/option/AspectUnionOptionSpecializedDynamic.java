@@ -8,6 +8,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -64,7 +65,8 @@ public record AspectUnionOptionSpecializedDynamic<T extends Type>(TypeOptionSpec
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseDyn);
         if (variantIndex == 1) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
+            return EResult.ok(
+                    new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.ofValue(Record.empty())));
         }
         var value = b.invokeVirtual(
                 type.storeName,

@@ -258,7 +258,7 @@ public final class TypeMapConst<K extends Type, V extends Type> implements Type,
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeMapConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

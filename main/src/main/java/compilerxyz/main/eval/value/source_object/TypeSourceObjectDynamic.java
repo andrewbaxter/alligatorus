@@ -10,6 +10,7 @@ import compilerxyz.main.artifact.ExporterRootDelegate;
 import compilerxyz.main.artifact.Exporters;
 import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.ArtifactExternal;
+import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.DefSetId;
 import compilerxyz.main.eval.DefinitionSet;
@@ -18,6 +19,8 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.EvalContext;
 import compilerxyz.main.eval.ExprContext;
+import compilerxyz.main.eval.External;
+import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.TypeMetadata;
@@ -344,7 +347,15 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
                     return switch (DynUtil.valueReg(xx, loc, cv)) {
                         case EResult.Ok<CodeDynamicReg> result -> {
                             var b = new JavaBytecodeBuilder(loc);
-                            var out = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET, b.reg(result.value()));
+                            var tagEntry = EvalContext.ExternalEntry.of(
+                                    xx,
+                                    new BindingId(),
+                                    Unique.dynamicType(),
+                                    new External(new ExternalHost.Id(identity)));
+                            var out = b.invokeStatic(
+                                    GenCodegenDescriptors.CODE_TARGET_TAGGED,
+                                    b.reg(result.value()),
+                                    b.external(tagEntry));
                             yield EResult.ok(DynUtil.regToValue(xx, b.code(), out, new TypeCodeDynamic()));
                         }
                         case EResult.Failed<CodeDynamicReg> result -> result.failedReerr();

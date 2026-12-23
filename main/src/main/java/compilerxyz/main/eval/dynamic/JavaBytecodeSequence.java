@@ -691,9 +691,7 @@ public final class JavaBytecodeSequence implements JavaBytecode {
             case LookupSwitchInsnNode abstractInsnNode ->
                 LOOKUPSWITCH_FIXED_MAX + 2 * SWITCH_OPERAND * abstractInsnNode.keys.size();
             case MultiANewArrayInsnNode abstractInsnNode -> 4;
-            default ->
-                throw new IllegalStateException(
-                        "unsized instruction node " + insn.getClass().getName());
+            default -> throw new IllegalStateException("unsized instruction node with opcode " + insn.getOpcode());
         };
     }
 
@@ -1854,10 +1852,10 @@ public final class JavaBytecodeSequence implements JavaBytecode {
                                                 case JavaBytecodeInsnBody.Op javaBytecodeInsnBody ->
                                                     "op " + javaBytecodeInsnBody.opcode();
                                                 case JavaBytecodeInsnBody.Node javaBytecodeInsnBody ->
-                                                    javaBytecodeInsnBody
+                                                    "insn "
+                                                            + javaBytecodeInsnBody
                                                                     .node()
-                                                                    .getClass()
-                                                                    .getSimpleName()
+                                                                    .getOpcode()
                                                             + switch (javaBytecodeInsnBody.node()) {
                                                                 case MethodInsnNode abstractInsnNode ->
                                                                     " " + abstractInsnNode.owner + "."

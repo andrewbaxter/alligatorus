@@ -49,7 +49,6 @@ public final class IList<T> implements Iterable<T> {
 
     @Override
     public boolean equals(Object other) {
-        if (!IList.class.isInstance(other)) return false;
         var o = MustCast.mustCast(IList.class, other);
         if (o.backing.size() != backing.size()) return false;
         for (int i = 0; i < backing.size(); i++) {

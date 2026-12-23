@@ -91,9 +91,7 @@ public final class JsonValues {
     public static long numberInt(JsonValue value, Json.FieldPath path) {
         return switch (value) {
             case JsonValueNumberInt n -> n.value();
-            default ->
-                throw new Json.DeserializationException(
-                        "Expected integer, got " + value.getClass().getSimpleName(), path);
+            default -> throw new Json.DeserializationException("Expected integer, got " + kind(value), path);
         };
     }
 
@@ -109,36 +107,40 @@ public final class JsonValues {
     public static String string(JsonValue value, Json.FieldPath path) {
         return switch (value) {
             case JsonValueString s -> s.value();
-            default ->
-                throw new Json.DeserializationException(
-                        "Expected string, got " + value.getClass().getSimpleName(), path);
+            default -> throw new Json.DeserializationException("Expected string, got " + kind(value), path);
         };
     }
 
     public static boolean bool(JsonValue value, Json.FieldPath path) {
         return switch (value) {
             case JsonValueBoolean b -> b.value();
-            default ->
-                throw new Json.DeserializationException(
-                        "Expected boolean, got " + value.getClass().getSimpleName(), path);
+            default -> throw new Json.DeserializationException("Expected boolean, got " + kind(value), path);
         };
     }
 
     public static IList<JsonValue> array(JsonValue value, Json.FieldPath path) {
         return switch (value) {
             case JsonValueArray a -> a.view();
-            default ->
-                throw new Json.DeserializationException(
-                        "Expected array, got " + value.getClass().getSimpleName(), path);
+            default -> throw new Json.DeserializationException("Expected array, got " + kind(value), path);
         };
     }
 
     public static IOrderedMap<String, JsonValue> object(JsonValue value, Json.FieldPath path) {
         return switch (value) {
             case JsonValueObject o -> o.view();
-            default ->
-                throw new Json.DeserializationException(
-                        "Expected object, got " + value.getClass().getSimpleName(), path);
+            default -> throw new Json.DeserializationException("Expected object, got " + kind(value), path);
+        };
+    }
+
+    private static String kind(JsonValue value) {
+        return switch (value) {
+            case JsonValueNull jsonValue -> "null";
+            case JsonValueBoolean jsonValue -> "boolean";
+            case JsonValueNumberInt jsonValue -> "integer";
+            case JsonValueNumberFloat jsonValue -> "float";
+            case JsonValueString jsonValue -> "string";
+            case JsonValueArray jsonValue -> "array";
+            case JsonValueObject jsonValue -> "object";
         };
     }
 

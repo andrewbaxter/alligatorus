@@ -10,6 +10,7 @@ import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.serve.ServeExport;
 import compilerxyz.main.langserver.SourceLocal;
+import compilerxyz.main.langserver.SourceLocalData;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
@@ -128,7 +129,7 @@ public final class T0222ServeExportTest {
             assertTrue(export.optIsSome(), "export not described");
             assertEquals("editor", export.optUnwrap().typeName().orElseThrow());
             assertEquals(
-                    new SourceLocal(lib.toString()),
+                    new SourceLocal(new SourceLocalData(lib.toString())),
                     export.optUnwrap().typeSource().orElseThrow());
             var read = ServeExport.exportRead(cache, artifact, TList.of("files", "main.wasm"));
             switch (read) {

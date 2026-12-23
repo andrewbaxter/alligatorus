@@ -9,6 +9,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.TypeForms;
@@ -33,7 +34,7 @@ public record AspectFunctionListPushDynamic(TypeListPushDynamic type) implements
         var selfReg = b.reg(selfOpt.optUnwrap());
         var argReg = b.reg(argOpt.optUnwrap());
         b.invokeVirtualVoid(type.listType().storeName, "add", type.listType().addDescriptor(xx), selfReg, argReg);
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 
     @Override

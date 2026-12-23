@@ -222,7 +222,7 @@ public record TypeByteConst() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeByteConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

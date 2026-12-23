@@ -135,7 +135,7 @@ public record TypeTypeEResult<T extends Type>(TypeEResultDynamic<T> type) implem
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeTypeEResult::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

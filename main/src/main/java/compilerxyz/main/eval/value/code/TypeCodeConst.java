@@ -79,7 +79,7 @@ public record TypeCodeConst() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeCodeConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -89,8 +89,7 @@ public record TypeCodeConst() implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+        throw new UnsupportedOperationException("TypeCodeConst::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

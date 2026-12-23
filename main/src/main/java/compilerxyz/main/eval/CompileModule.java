@@ -33,7 +33,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
-import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import org.objectweb.asm.Opcodes;
 
 public final class CompileModule {
@@ -239,20 +239,21 @@ public final class CompileModule {
                         } catch (ClassNotFoundException e) {
                             throw new AssertionError("Generated root class " + evalBinaryName + " failed to load", e);
                         }
-                        Object result;
+                        Method runMethod;
                         try {
-                            result = rootClass.getDeclaredMethod("run").invoke(null);
-                        } catch (InvocationTargetException e) {
-                            switch (EvalRoot.<Object>thrownErrors(
-                                    loader, evalRootLoc, e, "Generated root class " + evalBinaryName)) {
-                                case EResult.Ok<Object> resultVariant ->
-                                    throw new IllegalStateException("EvalRoot.thrownErrors returned a value");
-                                case EResult.Failed<Object> resultVariant ->
-                                    evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                            runMethod = rootClass.getDeclaredMethod("run");
+                        } catch (NoSuchMethodException e) {
+                            throw new AssertionError(
+                                    "Generated root class " + evalBinaryName + " has no run method", e);
+                        }
+                        Object result;
+                        switch (EvalRoot.invokeStatic(
+                                loader, evalRootLoc, runMethod, "Generated root class " + evalBinaryName)) {
+                            case EResult.Ok<Object> resultVariant -> result = resultVariant.value();
+                            case EResult.Failed<Object> resultVariant -> {
+                                evalResult = new EvalOutcome.Err(resultVariant.failedErrors());
+                                break evalBlock;
                             }
-                            break evalBlock;
-                        } catch (ReflectiveOperationException e) {
-                            throw new AssertionError("Generated root class " + evalBinaryName + " invoke failed", e);
                         }
                         rawResult = result;
                     }

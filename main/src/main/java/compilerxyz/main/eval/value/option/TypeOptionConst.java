@@ -207,7 +207,7 @@ public final class TypeOptionConst<T extends Type> implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeOptionConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

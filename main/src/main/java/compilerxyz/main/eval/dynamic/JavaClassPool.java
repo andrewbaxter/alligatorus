@@ -251,9 +251,7 @@ public final class JavaClassPool {
                 dynamic(TAG_DYNAMIC, object.getName(), object.getDescriptor(), object.getBootstrapMethod(), args);
                 valueType(Type.getType(object.getDescriptor()));
             }
-            default ->
-                throw new IllegalStateException(
-                        "unpooled constant " + value.getClass().getName());
+            default -> throw new IllegalStateException("unpooled constant " + value);
         }
     }
 

@@ -9,6 +9,7 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -106,10 +107,10 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
                 JavaMethodDescriptor.fromParts(JvmConstants.DESC_OBJECT, TList.of()),
                 b.load(iteratorSlot, iteratorDesc));
         b.store(entrySlot, type.entryDecode().elementDecode(b, raw));
-        var bodyErrs = b.addCode(loc, Code.target(body.code()));
+        var bodyErrs = b.addCode(loc, Code.target(CodeDynamic.MEMBER, body.code()));
         if (bodyErrs.optIsSome()) return EResult.errs(bodyErrs.optUnwrap());
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(Code.target(b.code()));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
     }
 }

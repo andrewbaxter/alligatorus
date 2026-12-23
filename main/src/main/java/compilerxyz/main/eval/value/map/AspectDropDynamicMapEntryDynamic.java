@@ -6,6 +6,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.value.ValueDynamic;
@@ -46,6 +47,6 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
         }
         if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
         if (!any) return EResult.ok(Code.none(loc));
-        return EResult.ok(Code.target(b.code()));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
     }
 }

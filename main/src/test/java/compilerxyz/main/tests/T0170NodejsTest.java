@@ -573,7 +573,7 @@ public final class T0170NodejsTest {
     }
 
     @Test
-    public void test00006NodejsCodeCastToInterfaceIsCapturedError() {
+    public void test00006NodejsCodeCastToInterfaceIsCompileError() {
         var mb = new TestMb();
         var modules = new TMap<String, SourceModule>();
         var dynStr = (java.util.function.Function<String, SourceExpr>) v -> mb.as(mb.str(v), mb.typesString());
@@ -616,20 +616,11 @@ public final class T0170NodejsTest {
                                         Opt.none())))));
         var gx = Helpers.newGx(modules);
         var res = Helpers.compile(gx, new SourceSpecAbsolute.Virtual("main"));
-        Result.Ok<Compile.CompileResult, TList<ExprErr>> resOk;
         switch (res) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> resOk = result;
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
-                assertTrue(false, () -> "compile failed: " + res);
-                return;
-            }
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result ->
+                assertTrue(false, () -> "a code cast to an interface type must be a compile error: " + res);
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {}
         }
-        var ok = resOk.value();
-        assertEquals(1, ok.logs().size());
-        assertEquals(
-                "errs",
-                ok.logs().get(0).message(),
-                "casting nodejs code to an interface it does not implement is an error value");
     }
 
     @Test

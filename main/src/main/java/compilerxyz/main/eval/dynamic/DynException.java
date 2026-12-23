@@ -4,7 +4,7 @@ import compilerxyz.main.eval.ExprErr;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
 
-public final class DynException extends RuntimeException {
+public final class DynException extends RuntimeException implements DynThrow {
     public final Object payload;
     public final Opt<TList<ExprErr>> errors;
 

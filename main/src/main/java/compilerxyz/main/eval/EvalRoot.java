@@ -2,34 +2,46 @@ package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.dynamic.DynException;
 import compilerxyz.main.eval.dynamic.DynPanic;
-import java.lang.reflect.InvocationTargetException;
+import compilerxyz.main.eval.dynamic.DynThrow;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Method;
 
 public final class EvalRoot {
     private EvalRoot() {}
 
-    public static <T> EResult<T> thrownErrors(
-            DefinitionSetClassLoader loader, QExprId loc, InvocationTargetException e, String what) {
-        var cause = e.getCause();
-        if (cause == null) {
-            throw new AssertionError(what + " threw without a cause", e);
+    public static EResult<Object> invokeStatic(
+            DefinitionSetClassLoader loader, QExprId loc, Method method, String what, Object... args) {
+        MethodHandle handle;
+        try {
+            handle = MethodHandles.lookup().unreflect(method);
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(what + ": emitted method " + method.getName() + " is not accessible", e);
         }
-        var at = loc;
-        for (var frame : cause.getStackTrace()) {
+        try {
+            return EResult.ok(handle.invokeWithArguments(args));
+        } catch (DynPanic | DynException e) {
+            DynThrow thrown = e;
+            return switch (thrown) {
+                case DynPanic dyn ->
+                    EResult.err(locate(loader, loc, dyn.getStackTrace()), "panic: " + dyn.getMessage());
+                case DynException dyn -> {
+                    if (dyn.errors.optIsSome()) yield EResult.errs(dyn.errors.optUnwrap());
+                    yield EResult.err(locate(loader, loc, dyn.getStackTrace()), "uncaught throw: " + dyn.getMessage());
+                }
+            };
+        } catch (Throwable e) {
+            var trace = new StringBuilder("uncaught ").append(e);
+            for (var frame : e.getStackTrace()) trace.append("\n    at ").append(frame);
+            return EResult.err(locate(loader, loc, e.getStackTrace()), trace.toString());
+        }
+    }
+
+    private static QExprId locate(DefinitionSetClassLoader loader, QExprId fallback, StackTraceElement[] frames) {
+        for (var frame : frames) {
             var found = loader.locate(frame);
-            if (found.optIsSome()) {
-                at = found.optUnwrap();
-                break;
-            }
+            if (found.optIsSome()) return found.optUnwrap();
         }
-        if (cause instanceof DynPanic panic) {
-            return EResult.err(at, "panic: " + panic.getMessage());
-        }
-        if (cause instanceof DynException dynEx) {
-            if (dynEx.errors.optIsSome()) return EResult.errs(dynEx.errors.optUnwrap());
-            return EResult.err(at, "uncaught throw: " + dynEx.getMessage());
-        }
-        var trace = new StringBuilder("uncaught ").append(cause);
-        for (var frame : cause.getStackTrace()) trace.append("\n    at ").append(frame);
-        return EResult.err(at, trace.toString());
+        return fallback;
     }
 }

@@ -78,7 +78,7 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeTypeSourceUnionConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -104,7 +104,7 @@ public record TypeTypeSourceUnionConst(TypeSourceUnionDynamic type) implements A
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeTypeSourceUnionConst::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

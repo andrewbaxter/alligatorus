@@ -535,9 +535,10 @@ public final class GenMain {
                             .addParameter(BuiltinInterfacesGen.QEXPR_ID, "loc")
                             .addParameter(BuiltinInterfacesGen.TYPE, "t")
                             .addStatement(
-                                    "return $T.get(xx, loc, t, AspectId, $T.class)",
+                                    "return $T.get(xx, loc, t, AspectId, $T.class, $S)",
                                     BuiltinInterfacesGen.ASPECT_LOOKUP,
-                                    interfaceRef)
+                                    interfaceRef,
+                                    interfaceRef.simpleName())
                             .build());
                 }
 
@@ -636,7 +637,8 @@ public final class GenMain {
                                     BuiltinInterfacesGen.UNIQUE_BUILTIN,
                                     spec.uniqueId());
                         }
-                        BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
+                        BuiltinInterfacesGen.emitTypeHostRestamp(
+                                b, interfaceRef, BuiltinInterfacesGen.hostKind(spec, specsByFq));
                         b.addStatement(
                                 "var meta = new $T(new $T($LL), $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
                                         + "$T.<$T>of(), $T.<$T>none(), false, $T.$L, $L)",
@@ -674,7 +676,8 @@ public final class GenMain {
                                     BuiltinInterfacesGen.UNIQUE_BUILTIN,
                                     spec.uniqueId());
                         }
-                        BuiltinInterfacesGen.emitTypeHostRestamp(b, interfaceRef);
+                        BuiltinInterfacesGen.emitTypeHostRestamp(
+                                b, interfaceRef, BuiltinInterfacesGen.hostKind(spec, specsByFq));
                         b.addStatement(
                                 "var meta = new $T(new $T($LL), $S, $T.from(trivialIdentityAspects), $T.from(castRules), "
                                         + "$T.<$T>of(), $T.<$T>some(new $T(new $T($LL), new $T($LL))), $L, $T.$L, $L)",

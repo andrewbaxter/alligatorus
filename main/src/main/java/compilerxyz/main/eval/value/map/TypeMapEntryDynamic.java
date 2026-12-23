@@ -137,7 +137,7 @@ public record TypeMapEntryDynamic(Type keyType, Type valueType) implements Aspec
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeMapEntryDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -162,7 +162,7 @@ public record TypeMapEntryDynamic(Type keyType, Type valueType) implements Aspec
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeMapEntryDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

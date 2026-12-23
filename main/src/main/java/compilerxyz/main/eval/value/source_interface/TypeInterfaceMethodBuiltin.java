@@ -76,7 +76,7 @@ public record TypeInterfaceMethodBuiltin(TypeObjectDynamic receiverType, String 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeInterfaceMethodBuiltin::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -87,7 +87,7 @@ public record TypeInterfaceMethodBuiltin(TypeObjectDynamic receiverType, String 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeInterfaceMethodBuiltin::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

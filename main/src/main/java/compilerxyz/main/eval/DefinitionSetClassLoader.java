@@ -147,12 +147,16 @@ public final class DefinitionSetClassLoader extends ClassLoader {
             return findClass(name);
         }
         for (var dep : dependencyLoaders) {
-            try {
-                return dep.loadClass(name);
-            } catch (ClassNotFoundException ignored) {
-
-            }
+            if (dep.owns(name)) return dep.loadClass(name);
         }
         throw new ClassNotFoundException(name);
+    }
+
+    private boolean owns(String name) {
+        if (pendingBytecode.getOpt(name).optIsSome()) return true;
+        for (var dep : dependencyLoaders) {
+            if (dep.owns(name)) return true;
+        }
+        return false;
     }
 }

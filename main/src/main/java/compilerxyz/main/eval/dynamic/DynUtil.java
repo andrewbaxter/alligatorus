@@ -148,7 +148,7 @@ public final class DynUtil {
             return EResult.err(loc, "Type (" + vtype.typeDesc() + ") returned None from AspectBindDynamic");
         }
         var bound = bindSlot(loc, subOpt.optUnwrap());
-        Code wrappingCode = Code.target(bound.code);
+        Code wrappingCode = Code.target(CodeDynamic.MEMBER, bound.code);
         return EResult.ok(new AspectBind.BindResult(wrappingCode, slotBinding.apply(bound.id)));
     }
 
@@ -401,7 +401,7 @@ public final class DynUtil {
     private static CodeValue regToValue(
             ExprContext xx, CodeDynamic code, JavaBytecodeReg reg, Type type, ValueDynamicSourceOrigin origin) {
         return new CodeValue(
-                Code.target(code),
+                Code.target(CodeDynamic.MEMBER, code),
                 EvalOutcome.ofValue(valueFromSource(xx, type, new ValueDynamicSource.Reg(reg, origin))));
     }
 
@@ -418,7 +418,7 @@ public final class DynUtil {
                                 xx,
                                 loc,
                                 new ValueDynamicSource.Reg(element, new ValueDynamicSourceOrigin.Temporary()),
-                                Code.target(b.code()));
+                                Code.target(CodeDynamic.MEMBER, b.code()));
             case EResult.Failed<AspectElementUseDynamic> result -> result.failedReerr();
         };
     }
@@ -464,7 +464,7 @@ public final class DynUtil {
                         newValue);
             }
         }
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 
     public static boolean referenceIsPlace(ExprContext xx, CodeValue cv) {

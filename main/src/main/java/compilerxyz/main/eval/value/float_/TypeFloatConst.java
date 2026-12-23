@@ -222,7 +222,7 @@ public record TypeFloatConst() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeFloatConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

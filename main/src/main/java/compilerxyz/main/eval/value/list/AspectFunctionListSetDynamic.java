@@ -9,6 +9,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -50,7 +51,7 @@ public record AspectFunctionListSetDynamic(TypeListSetDynamic type) implements A
         var setDesc = JavaMethodDescriptor.fromParts(
                 JavaDataDescriptor.DESC_VOID, TList.of(JavaDataDescriptor.DESC_INT, listType.slotDescriptor(xx)));
         b.invokeVirtualVoid(listType.storeName, "set", setDesc, list, index, value);
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 
     @Override

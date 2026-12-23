@@ -60,7 +60,7 @@ public record TypeEResultVariantConstructorDynamic(Type elementType, Kind kind) 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeEResultVariantConstructorDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -88,7 +88,7 @@ public record TypeEResultVariantConstructorDynamic(Type elementType, Kind kind) 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeEResultVariantConstructorDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

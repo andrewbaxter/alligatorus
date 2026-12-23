@@ -340,7 +340,7 @@ public final class TypeListConst<T extends Type> implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeListConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

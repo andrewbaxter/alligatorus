@@ -111,7 +111,7 @@ public record TypeBoolConst() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeBoolConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -132,8 +132,7 @@ public record TypeBoolConst() implements Aspect, Type {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+        throw new UnsupportedOperationException("TypeBoolConst::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

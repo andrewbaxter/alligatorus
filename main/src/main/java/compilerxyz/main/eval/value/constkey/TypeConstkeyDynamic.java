@@ -271,7 +271,7 @@ public record TypeConstkeyDynamic() implements Aspect, Type {
             return EResult.ok(cv);
         }
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeConstkeyDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

@@ -7,6 +7,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -66,7 +67,8 @@ public final class AspectUnionCodeDynamic implements AspectUnion {
         var b = new JavaBytecodeBuilder(loc);
         var baseReg = b.reg(baseDyn);
         if (variantIndex == 0) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.ofValue(Record.empty())));
+            return EResult.ok(
+                    new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.ofValue(Record.empty())));
         }
         var target = b.invokeStatic(GenCodegenDescriptors.CODE_TARGET_IMPL, baseReg);
         return EResult.ok(DynUtil.regToValue(xx, b.code(), target, new TypeCodeTargetDynamic()));

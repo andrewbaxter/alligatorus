@@ -1,6 +1,5 @@
 package compilerxyz.main.tests;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -89,8 +88,7 @@ public final class T0275SplitJumpIntoHandlerTest {
         assertTrue(Arrays.stream(lookup.lookupClass().getDeclaredMethods())
                 .anyMatch(m -> m.getName().equals("run$1")));
         var run = lookup.findStatic(lookup.lookupClass(), "run", MethodType.methodType(void.class));
-        var thrown = assertThrows(Throwable.class, run::invoke);
-        assertEquals(ArithmeticException.class, thrown.getClass());
+        assertThrows(ArithmeticException.class, run::invoke);
     }
 
     @Test

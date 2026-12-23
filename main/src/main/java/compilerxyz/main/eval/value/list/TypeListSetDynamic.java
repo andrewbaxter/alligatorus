@@ -73,7 +73,7 @@ public record TypeListSetDynamic(TypeListDynamic<?> listType) implements Aspect,
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeListSetDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -96,7 +96,7 @@ public record TypeListSetDynamic(TypeListDynamic<?> listType) implements Aspect,
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeListSetDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

@@ -11,7 +11,6 @@ import compilerxyz.main.eval.Type;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implements AspectFunction {
@@ -46,12 +45,11 @@ public record AspectFunctionSourceMacroConst(TypeSourceMacroConst type) implemen
             throw new AssertionError("Const function '" + name + "' not found in " + binaryName, e);
         }
         Object result;
-        try {
-            result = method.invoke(null, xx, loc, argument);
-        } catch (InvocationTargetException e) {
-            return EvalRoot.thrownErrors(loader, loc, e, "Const function '" + name + "'");
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError("Const function '" + name + "' invoke failed", e);
+        switch (EvalRoot.invokeStatic(loader, loc, method, "Const function '" + name + "'", xx, loc, argument)) {
+            case EResult.Ok<Object> resultVariant -> result = resultVariant.value();
+            case EResult.Failed<Object> resultVariant -> {
+                return resultVariant.failedReerr();
+            }
         }
         EResult<?> host = MustCast.mustCast(EResult.class, result);
         return switch (host) {

@@ -7,7 +7,6 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TMap;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 public final class CompileConfigRegistry {
@@ -139,12 +138,6 @@ public final class CompileConfigRegistry {
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(what + " function " + binaryName + " failed to load", e);
         }
-        try {
-            return EResult.ok(method.invoke(null, argument));
-        } catch (InvocationTargetException e) {
-            return EvalRoot.thrownErrors(loader, loc, e, what);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(what + " invoke failed", e);
-        }
+        return EvalRoot.invokeStatic(loader, loc, method, what, argument);
     }
 }

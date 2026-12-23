@@ -7,6 +7,7 @@ import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.prelude.util.Opt;
@@ -42,7 +43,7 @@ public record AspectFunctionSourceMethodDynamic(TypeSourceMethodDynamic type) im
         b.defSet(type.set().optUnwrap());
         var carryRes = b.addCode(loc, call.code());
         if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
-        return EResult.ok(new CodeValue(Code.target(b.code()), call.outcome()));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), call.outcome()));
     }
 
     @Override

@@ -53,9 +53,10 @@ public record AspectFunctionThrowConst(TypeThrowConst type) implements AspectFun
         var dest = destOpt.optUnwrap();
         Code outCode;
         if (dest.optIsSome()) {
-            outCode = Code.target(new CodeDynamic(loc, new JavaBytecodeGuarded(dest.optUnwrap(), throwCode)));
+            outCode = Code.target(
+                    CodeDynamic.MEMBER, new CodeDynamic(loc, new JavaBytecodeGuarded(dest.optUnwrap(), throwCode)));
         } else {
-            outCode = Code.target(throwCode);
+            outCode = Code.target(CodeDynamic.MEMBER, throwCode);
         }
         return EResult.ok(new CodeValue(outCode, EvalOutcome.CONTROL_ENDED));
     }

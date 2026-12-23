@@ -1,12 +1,12 @@
 package compilerxyz.main.eval.value.code;
 
 import compilerxyz.main.artifact.ArtifactExporter;
+import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
-import compilerxyz.main.eval.TargetCode;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
@@ -62,7 +62,7 @@ public record TypeCodeTargetDynamic() implements Aspect, Type {
             return Opt.some(AspectConsumeDynamicCodeTargetDynamic.INSTANCE);
         }
         if (key.equals(GenAspectDynamic.AspectId)) {
-            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromClass(TargetCode.class)));
+            return Opt.some(new AspectDynamicFixed(JavaDataDescriptor.fromClass(Code.Target.class)));
         }
         if (key.equals(GenAspectFieldUseDynamic.AspectId)) {
             return Opt.some(new AspectFieldUseDynamicDefault(this));
@@ -107,13 +107,13 @@ public record TypeCodeTargetDynamic() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeCodeTargetDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeCodeTargetDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

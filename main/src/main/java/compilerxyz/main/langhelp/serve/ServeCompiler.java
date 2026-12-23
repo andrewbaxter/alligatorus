@@ -24,8 +24,11 @@ import compilerxyz.main.langhelp.tools.ToolResult;
 import compilerxyz.main.langhelp.tools.Tools;
 import compilerxyz.main.langserver.AnnounceCompiled;
 import compilerxyz.main.langserver.AnnounceDirty;
+import compilerxyz.main.langserver.AnnounceDirtyData;
 import compilerxyz.main.langserver.AnnounceRemoved;
+import compilerxyz.main.langserver.AnnounceRemovedData;
 import compilerxyz.main.langserver.AnnounceSettled;
+import compilerxyz.main.langserver.AnnounceSettledData;
 import compilerxyz.main.langserver.ClientMessage;
 import compilerxyz.main.langserver.CompileError;
 import compilerxyz.main.langserver.Compiled;
@@ -48,22 +51,35 @@ import compilerxyz.main.langserver.RequestTools;
 import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseArtifactRead;
+import compilerxyz.main.langserver.ResponseArtifactReadData;
 import compilerxyz.main.langserver.ResponseExportList;
+import compilerxyz.main.langserver.ResponseExportListData;
 import compilerxyz.main.langserver.ResponseExportRead;
+import compilerxyz.main.langserver.ResponseExportReadData;
 import compilerxyz.main.langserver.ResponseFailed;
+import compilerxyz.main.langserver.ResponseFailedData;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
+import compilerxyz.main.langserver.ResponseFlushData;
 import compilerxyz.main.langserver.ResponsePause;
 import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
+import compilerxyz.main.langserver.ResponseSourceReadData;
 import compilerxyz.main.langserver.ResponseTool;
+import compilerxyz.main.langserver.ResponseToolData;
 import compilerxyz.main.langserver.ResponseTools;
+import compilerxyz.main.langserver.ResponseToolsData;
 import compilerxyz.main.langserver.ResponseTrace;
+import compilerxyz.main.langserver.ResponseTraceData;
 import compilerxyz.main.langserver.ServerMessageEv;
+import compilerxyz.main.langserver.ServerMessageEvData;
 import compilerxyz.main.langserver.ServerMessageRes;
+import compilerxyz.main.langserver.ServerMessageResData;
 import compilerxyz.main.langserver.Source;
 import compilerxyz.main.langserver.SourceLocal;
+import compilerxyz.main.langserver.SourceLocalData;
 import compilerxyz.main.langserver.SourceRemote;
+import compilerxyz.main.langserver.SourceRemoteData;
 import compilerxyz.main.langserver.Tool;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
@@ -151,34 +167,36 @@ public final class ServeCompiler {
                 case Job.Message jobVariant -> {
                     Response res = switch (jobVariant.message().req()) {
                         case RequestPause request -> {
-                            paused = request.paused();
+                            paused = request.value().paused();
                             if (!paused) runWave();
                             yield new ResponsePause();
                         }
                         case RequestFlush request -> {
                             applyChanges(watcher.watcherFlush());
-                            yield new ResponseFlush(runWave());
+                            yield new ResponseFlush(new ResponseFlushData(runWave()));
                         }
                         case RequestFileState request -> {
                             var compiles = new ArrayList<Compiled>();
-                            for (var unit : cache.compilesUnitsOf(
-                                    cache.sourcesIdFor(new SourceSpecAbsolute.Local(request.path())))) {
+                            for (var unit : cache.compilesUnitsOf(cache.sourcesIdFor(
+                                    new SourceSpecAbsolute.Local(request.value().path())))) {
                                 var stored = cache.compilesGet(unit);
                                 if (stored.optIsSome()) compiles.add(compiled(unit, stored.optUnwrap()));
                             }
-                            yield new ResponseFileState(
-                                    new FileState(compiles, dirty.contains(Path.of(request.path()))));
+                            yield new ResponseFileState(new FileState(
+                                    compiles,
+                                    dirty.contains(Path.of(request.value().path()))));
                         }
                         case RequestRoots request -> {
                             var next = new TreeSet<Path>();
-                            for (var root : request.roots())
+                            for (var root : request.value().roots())
                                 next.add(dir.resolve(root).normalize());
                             for (var root : roots) {
                                 if (next.contains(root)) continue;
                                 rootSessionClose(root);
                                 dirty.remove(root);
                                 queued.remove(root);
-                                protocol.protocolWrite(new ServerMessageEv(new AnnounceRemoved(root.toString())));
+                                protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(
+                                        new AnnounceRemoved(new AnnounceRemovedData(root.toString())))));
                             }
                             for (var root : next) {
                                 if (!roots.contains(root)) markDirty(root);
@@ -188,41 +206,52 @@ public final class ServeCompiler {
                             yield new ResponseRoots();
                         }
                         case RequestExportRead request -> {
-                            yield switch (exportArtifact(request.source(), request.importState())) {
+                            yield switch (exportArtifact(
+                                    request.value().source(), request.value().importState())) {
                                 case Result.Ok<Artifact, String> artifact ->
                                     switch (ServeExport.exportRead(
-                                            cache, artifact.value(), TList.from(request.path()))) {
+                                            cache,
+                                            artifact.value(),
+                                            TList.from(request.value().path()))) {
                                         case Result.Ok<byte[], String> result ->
-                                            new ResponseExportRead(
-                                                    Base64.getEncoder().encodeToString(result.value()));
-                                        case Result.Err<byte[], String> result -> new ResponseFailed(result.error());
+                                            new ResponseExportRead(new ResponseExportReadData(
+                                                    Base64.getEncoder().encodeToString(result.value())));
+                                        case Result.Err<byte[], String> result ->
+                                            new ResponseFailed(new ResponseFailedData(result.error()));
                                     };
-                                case Result.Err<Artifact, String> artifact -> new ResponseFailed(artifact.error());
+                                case Result.Err<Artifact, String> artifact ->
+                                    new ResponseFailed(new ResponseFailedData(artifact.error()));
                             };
                         }
                         case RequestExportList request -> {
-                            yield switch (exportArtifact(request.source(), request.importState())) {
+                            yield switch (exportArtifact(
+                                    request.value().source(), request.value().importState())) {
                                 case Result.Ok<Artifact, String> artifact ->
                                     switch (ServeExport.exportList(
-                                            cache, artifact.value(), TList.from(request.path()))) {
+                                            cache,
+                                            artifact.value(),
+                                            TList.from(request.value().path()))) {
                                         case Result.Ok<TList<String>, String> result -> {
                                             var entries = new ArrayList<String>();
                                             for (var entry : result.value()) entries.add(entry);
-                                            yield new ResponseExportList(entries);
+                                            yield new ResponseExportList(new ResponseExportListData(entries));
                                         }
                                         case Result.Err<TList<String>, String> result ->
-                                            new ResponseFailed(result.error());
+                                            new ResponseFailed(new ResponseFailedData(result.error()));
                                     };
-                                case Result.Err<Artifact, String> artifact -> new ResponseFailed(artifact.error());
+                                case Result.Err<Artifact, String> artifact ->
+                                    new ResponseFailed(new ResponseFailedData(artifact.error()));
                             };
                         }
                         case RequestTrace request -> {
-                            var spec = spec(request.source());
+                            var spec = spec(request.value().source());
                             var sourceId = cache.sourcesIdFor(spec);
-                            var unit = new CompileId(new CompileConfigId(request.importState()), sourceId);
+                            var unit = new CompileId(
+                                    new CompileConfigId(request.value().importState()), sourceId);
                             var entries = cache.compilesTraceGet(unit);
                             if (entries.optIsNone()) {
-                                yield new ResponseFailed("the source has no trace under that compile config");
+                                yield new ResponseFailed(
+                                        new ResponseFailedData("the source has no trace under that compile config"));
                             }
                             var stale = cache.compilesGet(unit).optIsNone();
                             if (!stale) {
@@ -254,63 +283,71 @@ public final class ServeCompiler {
                                 while (at.optIsSome()) {
                                     var here = at.optUnwrap();
                                     if (here.source() == sourceId.value()
-                                            && here.expr().equals(Opt.some(request.expr()))) {
+                                            && here.expr()
+                                                    .equals(Opt.some(
+                                                            request.value().expr()))) {
                                         json.add(TraceEntryCodec.toValue(entry));
                                         break;
                                     }
                                     at = here.site();
                                 }
                             }
-                            yield new ResponseTrace(JsonValues.serialize(new JsonValueArray(json)), stale);
+                            yield new ResponseTrace(
+                                    new ResponseTraceData(JsonValues.serialize(new JsonValueArray(json)), stale));
                         }
                         case RequestTools request -> {
                             var tools = new ArrayList<Tool>();
                             for (var tool : Tools.ALL) {
                                 tools.add(new Tool(tool.toolArgsSchemaJson(), tool.toolDescription(), tool.toolName()));
                             }
-                            yield new ResponseTools(tools);
+                            yield new ResponseTools(new ResponseToolsData(tools));
                         }
                         case RequestTool request -> {
                             Opt<compilerxyz.main.langhelp.tools.Tool> toolOpt = Opt.none();
                             for (var tool : Tools.ALL) {
-                                if (tool.toolName().equals(request.name())) toolOpt = Opt.some(tool);
+                                if (tool.toolName().equals(request.value().name())) toolOpt = Opt.some(tool);
                             }
-                            if (toolOpt.optIsNone()) yield new ResponseFailed("no tool named " + request.name());
+                            if (toolOpt.optIsNone())
+                                yield new ResponseFailed(new ResponseFailedData(
+                                        "no tool named " + request.value().name()));
                             JsonValue parsed;
                             try {
-                                parsed = JsonValues.parse(request.argsJson());
+                                parsed = JsonValues.parse(request.value().argsJson());
                             } catch (IOException e) {
-                                yield new ResponseFailed("args_json is not JSON: " + e.getMessage());
+                                yield new ResponseFailed(
+                                        new ResponseFailedData("args_json is not JSON: " + e.getMessage()));
                             }
                             JsonValueObject args;
                             switch (parsed) {
                                 case JsonValueObject json -> args = json;
                                 case JsonValueArray json -> {
-                                    yield new ResponseFailed("args_json must be an object");
+                                    yield new ResponseFailed(new ResponseFailedData("args_json must be an object"));
                                 }
                                 case JsonValueString json -> {
-                                    yield new ResponseFailed("args_json must be an object");
+                                    yield new ResponseFailed(new ResponseFailedData("args_json must be an object"));
                                 }
                                 case JsonValueNumber json -> {
-                                    yield new ResponseFailed("args_json must be an object");
+                                    yield new ResponseFailed(new ResponseFailedData("args_json must be an object"));
                                 }
                                 case JsonValueBoolean json -> {
-                                    yield new ResponseFailed("args_json must be an object");
+                                    yield new ResponseFailed(new ResponseFailedData("args_json must be an object"));
                                 }
                                 case JsonValueNull json -> {
-                                    yield new ResponseFailed("args_json must be an object");
+                                    yield new ResponseFailed(new ResponseFailedData("args_json must be an object"));
                                 }
                             }
                             yield switch (toolOpt.optUnwrap().toolRun(cache, args)) {
-                                case Result.Err<ToolResult, String> result -> new ResponseFailed(result.error());
+                                case Result.Err<ToolResult, String> result ->
+                                    new ResponseFailed(new ResponseFailedData(result.error()));
                                 case Result.Ok<ToolResult, String> result -> {
                                     var edits = new ArrayList<Edit>();
                                     for (var edit : result.value().edits()) {
                                         Source source = switch (edit.source()) {
                                             case SourceSpecAbsolute.Local sourceSpecAbsolute ->
-                                                new SourceLocal(sourceSpecAbsolute.path());
+                                                new SourceLocal(new SourceLocalData(sourceSpecAbsolute.path()));
                                             case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
-                                                new SourceRemote(edit.source().sourceSpecAbsoluteSpecKey());
+                                                new SourceRemote(new SourceRemoteData(
+                                                        edit.source().sourceSpecAbsoluteSpecKey()));
                                             case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
                                                 throw new IllegalStateException(
                                                         "a tool produced an edit in a virtual source");
@@ -325,33 +362,35 @@ public final class ServeCompiler {
                                                 edit.path(),
                                                 JsonValues.serialize(edit.value())));
                                     }
-                                    yield new ResponseTool(
+                                    yield new ResponseTool(new ResponseToolData(
                                             edits,
-                                            JsonValues.serialize(result.value().report()));
+                                            JsonValues.serialize(result.value().report())));
                                 }
                             };
                         }
                         case RequestArtifactRead request -> {
                             var unit = new CompileId(
-                                    new CompileConfigId(request.importState()),
-                                    cache.sourcesIdFor(spec(request.source())));
-                            var body = cache.artifactsGet(new ArtifactIdSource(unit, request.index()));
+                                    new CompileConfigId(request.value().importState()),
+                                    cache.sourcesIdFor(spec(request.value().source())));
+                            var body = cache.artifactsGet(
+                                    new ArtifactIdSource(unit, request.value().index()));
                             if (body.optIsNone())
-                                yield new ResponseFailed("no artifact with that index in that compile");
-                            yield new ResponseArtifactRead(
-                                    JsonValues.serialize(ArtifactJson.encodeArtifactBody(body.optUnwrap())));
+                                yield new ResponseFailed(
+                                        new ResponseFailedData("no artifact with that index in that compile"));
+                            yield new ResponseArtifactRead(new ResponseArtifactReadData(
+                                    JsonValues.serialize(ArtifactJson.encodeArtifactBody(body.optUnwrap()))));
                         }
                         case RequestSourceRead request -> {
-                            var spec = spec(request.source());
-                            yield new ResponseSourceRead(
+                            var spec = spec(request.value().source());
+                            yield new ResponseSourceRead(new ResponseSourceReadData(
                                     switch (cache.sourcesGetText(spec)) {
                                         case Result.Ok<String, String> result -> Optional.of(result.value());
                                         case Result.Err<String, String> result -> Optional.empty();
-                                    });
+                                    }));
                         }
                     };
-                    protocol.protocolWrite(
-                            new ServerMessageRes(jobVariant.message().id(), res));
+                    protocol.protocolWrite(new ServerMessageRes(
+                            new ServerMessageResData(jobVariant.message().id(), res)));
                 }
             }
         }
@@ -359,8 +398,11 @@ public final class ServeCompiler {
 
     private static SourceSpecAbsolute spec(Source source) {
         return switch (source) {
-            case SourceLocal sourceVariant -> new SourceSpecAbsolute.Local(sourceVariant.path());
-            case SourceRemote sourceVariant -> SourceSpecAbsolute.sourceSpecAbsoluteParseKey(sourceVariant.spec());
+            case SourceLocal sourceVariant ->
+                new SourceSpecAbsolute.Local(sourceVariant.value().path());
+            case SourceRemote sourceVariant ->
+                SourceSpecAbsolute.sourceSpecAbsoluteParseKey(
+                        sourceVariant.value().spec());
         };
     }
 
@@ -407,7 +449,8 @@ public final class ServeCompiler {
                 rootSessionClose(p);
                 dirty.remove(p);
                 queued.remove(p);
-                protocol.protocolWrite(new ServerMessageEv(new AnnounceRemoved(p.toString())));
+                protocol.protocolWrite(new ServerMessageEv(
+                        new ServerMessageEvData(new AnnounceRemoved(new AnnounceRemovedData(p.toString())))));
             } else {
                 markDirty(p);
             }
@@ -416,7 +459,9 @@ public final class ServeCompiler {
 
     private void markDirty(Path path) {
         queued.add(path);
-        if (dirty.add(path)) protocol.protocolWrite(new ServerMessageEv(new AnnounceDirty(path.toString())));
+        if (dirty.add(path))
+            protocol.protocolWrite(new ServerMessageEv(
+                    new ServerMessageEvData(new AnnounceDirty(new AnnounceDirtyData(path.toString())))));
     }
 
     private List<Compiled> runWave() {
@@ -439,12 +484,19 @@ public final class ServeCompiler {
                     rootSessionClose(root);
                     var now = System.currentTimeMillis();
                     var error = new CompileError(
-                            new Location(Optional.empty(), new SourceLocal(root.toString())),
+                            new Location(Optional.empty(), new SourceLocal(new SourceLocalData(root.toString()))),
                             result.error(),
                             List.of());
                     var compiled = new Compiled(
-                            now, List.of(error), Optional.empty(), 0, List.of(), new SourceLocal(root.toString()), now);
-                    protocol.protocolWrite(new ServerMessageEv(new AnnounceCompiled(compiled)));
+                            now,
+                            List.of(error),
+                            Optional.empty(),
+                            0,
+                            List.of(),
+                            new SourceLocal(new SourceLocalData(root.toString())),
+                            now);
+                    protocol.protocolWrite(
+                            new ServerMessageEv(new ServerMessageEvData(new AnnounceCompiled(compiled))));
                     out.add(compiled);
                     continue;
                 }
@@ -490,13 +542,15 @@ public final class ServeCompiler {
                 var stored = cache.compilesGet(unit);
                 if (stored.optIsNone()) continue;
                 var compiled = compiled(unit, stored.optUnwrap());
-                protocol.protocolWrite(new ServerMessageEv(new AnnounceCompiled(compiled)));
+                protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(new AnnounceCompiled(compiled))));
                 out.add(compiled);
             }
             rootSessionClose(root);
             sessions.put(root, session);
         }
-        for (var p : dirty) protocol.protocolWrite(new ServerMessageEv(new AnnounceSettled(p.toString())));
+        for (var p : dirty)
+            protocol.protocolWrite(new ServerMessageEv(
+                    new ServerMessageEvData(new AnnounceSettled(new AnnounceSettledData(p.toString())))));
         dirty.clear();
         return out;
     }
@@ -556,11 +610,12 @@ public final class ServeCompiler {
 
     static Source source(SourceSpecAbsolute spec) {
         return switch (spec) {
-            case SourceSpecAbsolute.Local sourceSpecAbsolute -> new SourceLocal(sourceSpecAbsolute.path());
+            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                new SourceLocal(new SourceLocalData(sourceSpecAbsolute.path()));
             case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
-                new SourceRemote(sourceSpecAbsolute.sourceSpecAbsoluteSpecKey());
+                new SourceRemote(new SourceRemoteData(sourceSpecAbsolute.sourceSpecAbsoluteSpecKey()));
             case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
-                new SourceRemote(sourceSpecAbsolute.sourceSpecAbsoluteSpecKey());
+                new SourceRemote(new SourceRemoteData(sourceSpecAbsolute.sourceSpecAbsoluteSpecKey()));
         };
     }
 }

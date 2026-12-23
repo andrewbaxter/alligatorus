@@ -196,7 +196,7 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
         b.store(slots.indexSlot(), next);
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 
     JavaBytecodeReg loopElement(ExprContext xx, JavaBytecodeBuilder b, BindingIteratorIndexed slots) {
@@ -232,7 +232,7 @@ public final class TypeArrayDynamic<T extends Type> implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeArrayDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

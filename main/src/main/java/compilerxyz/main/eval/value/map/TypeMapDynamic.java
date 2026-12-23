@@ -246,7 +246,7 @@ public final class TypeMapDynamic<K extends Type, V extends Type> implements Asp
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeMapDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

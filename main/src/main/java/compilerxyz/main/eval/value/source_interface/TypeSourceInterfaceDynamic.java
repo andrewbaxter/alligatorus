@@ -309,7 +309,7 @@ public record TypeSourceInterfaceDynamic(InterfaceCell cell) implements Aspect, 
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeSourceInterfaceDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

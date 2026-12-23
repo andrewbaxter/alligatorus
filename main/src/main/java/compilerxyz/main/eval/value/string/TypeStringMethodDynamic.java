@@ -77,7 +77,7 @@ public record TypeStringMethodDynamic(String methodName) implements Aspect, Type
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeStringMethodDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -106,7 +106,7 @@ public record TypeStringMethodDynamic(String methodName) implements Aspect, Type
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeStringMethodDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

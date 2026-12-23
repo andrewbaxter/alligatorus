@@ -262,7 +262,7 @@ public final class TypeArrayConst<T extends Type> implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeArrayConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

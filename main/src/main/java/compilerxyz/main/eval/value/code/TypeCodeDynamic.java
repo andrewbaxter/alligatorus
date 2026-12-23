@@ -151,7 +151,7 @@ public record TypeCodeDynamic() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeCodeDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

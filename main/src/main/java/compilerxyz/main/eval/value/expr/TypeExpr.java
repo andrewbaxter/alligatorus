@@ -197,8 +197,7 @@ public record TypeExpr() implements Aspect, Type, Value {
                 .optIsSome()) {
             return new ConvertExprConst(new TypeExprConst()).convertToDynamic(xx, loc, cv);
         }
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+        throw new UnsupportedOperationException("TypeExpr::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -208,8 +207,7 @@ public record TypeExpr() implements Aspect, Type, Value {
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
-        throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+        throw new UnsupportedOperationException("TypeExpr::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

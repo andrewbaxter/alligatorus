@@ -336,10 +336,7 @@ public final class ConstEval {
                                 Thread.currentThread().interrupt();
                                 throw new RuntimeException("import: interrupted", e);
                             } catch (ExecutionException e) {
-                                var cause = e.getCause();
-                                throw cause instanceof RuntimeException re
-                                        ? re
-                                        : new RuntimeException("import task failed", cause);
+                                throw new RuntimeException("import task failed", e.getCause());
                             }
                         }
                     } finally {

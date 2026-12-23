@@ -138,7 +138,7 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeCursorDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -149,7 +149,7 @@ public record TypeCursorDynamic(Kind kind) implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeCursorDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

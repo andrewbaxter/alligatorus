@@ -84,7 +84,7 @@ public record TypeIterDynamic(TypeCursorDynamic cursorType) implements Aspect, T
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeIterDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -95,7 +95,7 @@ public record TypeIterDynamic(TypeCursorDynamic cursorType) implements Aspect, T
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeIterDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

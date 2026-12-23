@@ -138,7 +138,7 @@ public record TypeTypeMap<K extends Type, V extends Type>(TypeMapDynamic<K, V> t
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeTypeMap::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override

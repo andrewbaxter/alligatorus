@@ -107,6 +107,7 @@ public final class AnalysisMain {
         conventionFindings.addAll(new ImmutabilityChecks(generatedFiles).run(index));
         conventionFindings.addAll(new StateChecks(generatedFiles).run(index));
         conventionFindings.addAll(new InheritanceChecks(generatedFiles).run(index));
+        conventionFindings.addAll(new ReflectionChecks(generatedFiles).run(index));
         conventionFindings.addAll(new VariableChecks(generatedFiles).run(index));
         conventionFindings.addAll(new NamingChecks(generatedFiles).run(index));
         conventionFindings.addAll(new AspectChecks(generatedFiles).run(index));

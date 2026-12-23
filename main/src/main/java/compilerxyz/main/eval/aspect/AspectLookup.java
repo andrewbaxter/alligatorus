@@ -18,9 +18,9 @@ public final class AspectLookup {
     }
 
     public static <A extends Aspect> EResult<A> get(
-            ExprContext xx, QExprId loc, Type type, Unique id, Class<A> aspectClass) {
+            ExprContext xx, QExprId loc, Type type, Unique id, Class<A> aspectClass, String aspectName) {
         var maybe = getMaybe(xx, type, id, aspectClass);
         if (maybe.optIsSome()) return EResult.ok(maybe.optUnwrap());
-        return EResult.err(loc, "Type " + type.typeDesc() + " does not implement " + aspectClass.getSimpleName());
+        return EResult.err(loc, "Type " + type.typeDesc() + " does not implement " + aspectName);
     }
 }

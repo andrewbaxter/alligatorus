@@ -8,6 +8,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -65,7 +66,7 @@ public record AspectFunctionFunctionConst(TypeFunctionConst type) implements Asp
                 type.needsCallSite(),
                 argList);
         if (type.ret().optIsNone() || invocation.optIsNone()) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+            return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
         }
         return DynUtil.registerValue(
                 xx, loc, b.code(), invocation.optUnwrap(), type.ret().optUnwrap());

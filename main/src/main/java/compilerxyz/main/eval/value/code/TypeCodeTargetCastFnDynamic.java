@@ -89,13 +89,13 @@ public record TypeCodeTargetCastFnDynamic() implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeCodeTargetCastFnDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeCodeTargetCastFnDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

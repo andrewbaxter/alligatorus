@@ -10,22 +10,21 @@ import compilerxyz.main.eval.External;
 import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
-import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
-import compilerxyz.main.eval.dynamic.JvmConstants;
 import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.eresult.TypeEResultDynamic;
-import compilerxyz.main.gen.AspectDynamic;
+import compilerxyz.main.eval.value.source_object.TypeSourceObjectDynamic;
 import compilerxyz.main.gen.AspectFunction;
 import compilerxyz.main.gen.AspectType;
-import compilerxyz.main.gen.GenAspectDynamic;
 import compilerxyz.main.gen.GenAspectDynamicDependency;
 import compilerxyz.main.gen.GenAspectType;
 import compilerxyz.main.gen.GenCodegenDescriptors;
 import compilerxyz.main.gen.GenQExprId;
+import compilerxyz.main.gen.GenTrivialIdentityAspects;
+import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Opt;
-import org.objectweb.asm.tree.LdcInsnNode;
 
 public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic type) implements AspectFunction {
 
@@ -43,24 +42,20 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
             }
         }
         var destType = aspectType.aspectTypeType(argValue);
-        AspectDynamic consume;
-        switch (GenAspectDynamic.get(xx, loc, TypeForms.registerForm(xx, destType))) {
-            case EResult.Ok<AspectDynamic> result -> consume = result.value();
-            case EResult.Failed<AspectDynamic> result -> {
-                return result.failedReerr();
-            }
-        }
-        var destDesc = consume.aspectDynamicJvmClass(xx);
         var erb = new Erb(loc);
-        if (!destDesc.isReference() || destDesc.value().equals(JvmConstants.DESC_OBJECT.value())) {
+        var objectType = TypeForms.registerForm(xx, destType)
+                .typeAspect(xx, GenTrivialIdentityAspects.TYPE_SOURCE_OBJECT_DYNAMIC_IDENTITY);
+        if (objectType.optIsNone()) {
             erb.errPush("code.target.cast: destination type " + destType.typeDesc()
-                    + " has no distinguishing host class; cast to a concrete object type");
+                    + " is not an object type; a code cast names the object type of the target's code");
         }
-        erb.mustEr(DynUtil.requireBoxedTypeArgument(xx, loc, "code cast target type", destType));
         var selfDynOpt = erb.mustEr(DynUtil.valueReg(xx, loc, self));
         if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        var tag = MustCast.mustCast(TypeSourceObjectDynamic.class, objectType.optUnwrap()).identity;
         var locEntry = EvalContext.ExternalEntry.of(
                 xx, new BindingId(), GenQExprId.dynamicType(), new External(new ExternalHost.Loc(loc)));
+        var tagEntry = EvalContext.ExternalEntry.of(
+                xx, new BindingId(), Unique.dynamicType(), new External(new ExternalHost.Id(tag)));
         var b = new JavaBytecodeBuilder(loc);
         var dependency = GenAspectDynamicDependency.getMaybe(xx, destType);
         if (dependency.optIsSome()) {
@@ -71,10 +66,9 @@ public record AspectFunctionCodeTargetCastFnDynamic(TypeCodeTargetCastFnDynamic 
         var argRes = b.addCode(loc, argument.code());
         if (argRes.optIsSome()) return EResult.errs(argRes.optUnwrap());
         var locReg = b.external(locEntry);
-        var classReg = b.ldc(
-                new LdcInsnNode(org.objectweb.asm.Type.getType(destDesc.value())),
-                JavaDataDescriptor.fromClass(Class.class));
-        var out = b.invokeStatic(GenCodegenDescriptors.CODE_CAST_TARGET_CODE, selfReg, locReg, classReg);
+        var tagReg = b.external(tagEntry);
+        var descReg = b.constString(destType.typeDesc());
+        var out = b.invokeStatic(GenCodegenDescriptors.CODE_CAST_TARGET_CODE, selfReg, locReg, tagReg, descReg);
         Type resultType = new TypeEResultDynamic<>(destType);
         return EResult.ok(DynUtil.regToValue(xx, b.code(), out, resultType));
     }

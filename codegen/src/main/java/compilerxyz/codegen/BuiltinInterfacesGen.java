@@ -162,16 +162,14 @@ public final class BuiltinInterfacesGen {
     public static final ClassName JAVA_DATA_DESCRIPTOR =
             ClassName.get("compilerxyz.main.eval.dynamic", "JavaDataDescriptor");
 
-    public static void emitTypeHostRestamp(MethodSpec.Builder b, ClassName interfaceRef) {
+    public static void emitTypeHostRestamp(MethodSpec.Builder b, ClassName interfaceRef, Opt<HostKind> hostKind) {
         var genTrivial = ClassName.get(GEN_PACKAGE, "GenTrivialIdentityAspects");
-        b.beginControlFlow("if ($T.class.isAssignableFrom($T.class))", TYPE, interfaceRef);
-        b.addStatement("trivialIdentityAspects.add($T.TYPE_IDENTITY)", genTrivial);
-        b.addStatement("castRules.add(new $T.RestampToIdentity($T.TYPE_IDENTITY))", TYPE_OBJECT_CAST_RULE, genTrivial);
-        b.endControlFlow();
-        b.beginControlFlow("if ($T.class.isAssignableFrom($T.class))", VALUE, interfaceRef);
-        b.addStatement("trivialIdentityAspects.add($T.VALUE_IDENTITY)", genTrivial);
-        b.addStatement("castRules.add(new $T.RestampToIdentity($T.VALUE_IDENTITY))", TYPE_OBJECT_CAST_RULE, genTrivial);
-        b.endControlFlow();
+        if (hostKind.optIsSome()) {
+            var identity = hostKind.optUnwrap() == HostKind.TYPE ? "TYPE_IDENTITY" : "VALUE_IDENTITY";
+            b.addStatement("trivialIdentityAspects.add($T.$L)", genTrivial, identity);
+            b.addStatement(
+                    "castRules.add(new $T.RestampToIdentity($T.$L))", TYPE_OBJECT_CAST_RULE, genTrivial, identity);
+        }
         if (interfaceRef.equals(TYPE)) {
             b.addStatement(
                     "castRules.add(new $T.InvokeStaticWithContextByDestIdentity($T.INTERFACE_CELL_IDENTITY,"

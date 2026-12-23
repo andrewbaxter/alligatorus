@@ -14,6 +14,7 @@ import compilerxyz.main.eval.ExternalHost;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.aspect.AspectLookup;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.EvalRootEmitter;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -139,7 +140,7 @@ public final class TypeMethodShared {
                 isInterface,
                 regs);
         if (ret.optIsNone() || out.optIsNone()) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+            return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
         }
         return DynUtil.registerValue(xx, loc, b.code(), out.optUnwrap(), ret.optUnwrap());
     }

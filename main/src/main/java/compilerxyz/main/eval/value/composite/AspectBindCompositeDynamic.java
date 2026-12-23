@@ -8,6 +8,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.dynamic.BindSubDynamic;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.gen.AspectBind;
 import compilerxyz.main.gen.GenAspectBind;
@@ -52,7 +53,7 @@ public record AspectBindCompositeDynamic(TypeCompositeDynamic type) implements A
         var regOpt = erb.mustEr(DynUtil.valueReg(xx, loc, sourced));
         if (regOpt.optIsNone()) return erb.failed();
         var slot = DynUtil.bindSlot(loc, new BindSubDynamic(regOpt.optUnwrap(), bound));
-        codes.add(Code.target(slot.code));
+        codes.add(Code.target(CodeDynamic.MEMBER, slot.code));
         var codeOpt = erb.mustEr(xx.target.targetSeq(loc, codes));
         if (codeOpt.optIsNone()) return erb.failed();
         return EResult.ok(new BindResult(codeOpt.optUnwrap(), new BindingCompositeDynamic(scope, slot.id)));

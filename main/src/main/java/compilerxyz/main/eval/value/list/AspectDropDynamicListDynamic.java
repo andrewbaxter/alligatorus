@@ -10,6 +10,7 @@ import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
 import compilerxyz.main.eval.binding.BindingIteratorIndexed;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
@@ -39,8 +40,8 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
                 type.elementType);
         var elemDropCodeOpt = erb.mustEr(elemDrop.aspectDropDynamicDrop(xx, loc, elementCv));
         if (elemDropCodeOpt.optIsNone()) return erb.failed();
-        var bodyOpt = erb.mustEr(
-                xx.target.targetSeq(loc, TList.of(Code.target(elementLoad.code()), elemDropCodeOpt.optUnwrap())));
+        var bodyOpt = erb.mustEr(xx.target.targetSeq(
+                loc, TList.of(Code.target(CodeDynamic.MEMBER, elementLoad.code()), elemDropCodeOpt.optUnwrap())));
         if (bodyOpt.optIsNone()) return erb.failed();
         var bind = new JavaBytecodeBuilder(loc);
         var list = bind.load(slots.baseSlot(), type.storeDescriptor());
@@ -68,6 +69,6 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         b.store(slots.indexSlot(), next);
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(Code.target(b.code()));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
     }
 }

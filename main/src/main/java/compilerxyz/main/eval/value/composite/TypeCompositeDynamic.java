@@ -25,6 +25,7 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectElementUseDynamicDefault;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.AspectReferenceDynamicObject;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CompositeClassEmitter;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -337,8 +338,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                 if (outcome.optIsNone()) {
                     yield EResult.err(loc, "Field '" + accessKey.optUnwrap().constKeyToCanonical() + "' not found");
                 }
-                yield EResult.ok(
-                        new CodeValue(b.isEmpty() ? Code.none(loc) : Code.target(b.code()), outcome.optUnwrap()));
+                yield EResult.ok(new CodeValue(
+                        b.isEmpty() ? Code.none(loc) : Code.target(CodeDynamic.MEMBER, b.code()), outcome.optUnwrap()));
             }
             case CompositeSource.Whole value -> {
                 var sort = slotSort(xx);
@@ -406,7 +407,8 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     }
                     if (!dropErrors.isEmpty()) yield EResult.errs(dropErrors);
                     yield EResult.ok(new CodeValue(
-                            out.isEmpty() ? Code.none(loc) : Code.target(out.code()), EvalOutcome.NO_VALUE));
+                            out.isEmpty() ? Code.none(loc) : Code.target(CodeDynamic.MEMBER, out.code()),
+                            EvalOutcome.NO_VALUE));
                 }
                 var key = accessKey.optUnwrap();
                 var fieldOpt = fields.getOpt(key);
@@ -509,7 +511,7 @@ public record TypeCompositeDynamic(IOrderedMap<ConstKey, CompositeField> fields)
                     regs[i]);
         }
         return EResult.ok(new CodeValue(
-                Code.target(b.code()),
+                Code.target(CodeDynamic.MEMBER, b.code()),
                 EvalOutcome.ofValue(new ValueCompositeDynamic(
                         self.type(),
                         new CompositeSource.Whole(

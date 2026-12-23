@@ -140,7 +140,7 @@ public final class TargetDynamic implements Target {
             if (codeRes.optIsSome()) return EResult.errs(codeRes.optUnwrap());
             b.jump(dest);
         }
-        return EResult.ok(Code.target(b.code()));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
     }
 
     @Override
@@ -148,7 +148,7 @@ public final class TargetDynamic implements Target {
         var b = new JavaBytecodeBuilder(loc);
         if (argument.optIsNone()) {
             b.land(dest);
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+            return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
         }
         var type = argument.optUnwrap();
         var param = new JavaBytecodeReg(JvmSort.descriptor(xx, type));
@@ -222,7 +222,7 @@ public final class TargetDynamic implements Target {
         if (resultParam.optIsSome()) {
             out = DynUtil.regToValue(xx, b.code(), resultParam.optUnwrap(), resultType.optUnwrap());
         } else {
-            out = new CodeValue(Code.target(b.code()), outcome);
+            out = new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), outcome);
         }
         return EResult.ok(out);
     }
@@ -279,12 +279,12 @@ public final class TargetDynamic implements Target {
         if (!any) {
             return EResult.ok(Code.none(loc));
         }
-        return EResult.ok(Code.target(new CodeDynamic(loc, seq)));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, new CodeDynamic(loc, seq)));
     }
 
     @Override
     public EResult<Code> targetJump(QExprId loc, JumpKey dest) {
-        return EResult.ok(Code.target(new CodeDynamic(loc, new JavaBytecodeJump(dest))));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, new CodeDynamic(loc, new JavaBytecodeJump(dest))));
     }
 
     @Override
@@ -292,8 +292,11 @@ public final class TargetDynamic implements Target {
         return switch (CodeDynamic.castOpt(loc, inner)) {
             case EResult.Ok<Opt<CodeDynamic>> result -> {
                 if (result.value().optIsNone()) yield EResult.ok(inner);
-                yield EResult.ok(Code.target(new CodeDynamic(
-                        loc, new JavaBytecodeGuarded(dest, result.value().optUnwrap()))));
+                yield EResult.ok(Code.target(
+                        CodeDynamic.MEMBER,
+                        new CodeDynamic(
+                                loc,
+                                new JavaBytecodeGuarded(dest, result.value().optUnwrap()))));
             }
             case EResult.Failed<Opt<CodeDynamic>> result -> result.failedReerr();
         };
@@ -316,7 +319,7 @@ public final class TargetDynamic implements Target {
         } else {
             b.athrow(exc);
         }
-        return EResult.ok(Code.target(b.code()));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
     }
 
     @Override
@@ -342,7 +345,7 @@ public final class TargetDynamic implements Target {
         } else {
             b.jump(next);
         }
-        return EResult.ok(Code.target(b.code()));
+        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
     }
 
     private record ArmsShape(
@@ -427,16 +430,16 @@ public final class TargetDynamic implements Target {
 
     private static CodeValue finishArms(ExprContext xx, JavaBytecodeBuilder b, ArmsShape shape, JumpKey endKey) {
         if (shape.allControlEnded()) {
-            return new CodeValue(Code.target(b.code()), EvalOutcome.CONTROL_ENDED);
+            return new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.CONTROL_ENDED);
         }
         if (!shape.anyValue()) {
             b.land(endKey);
-            return new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE);
+            return new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE);
         }
         if (!shape.carries()) {
             b.land(endKey);
             return new CodeValue(
-                    Code.target(b.code()),
+                    Code.target(CodeDynamic.MEMBER, b.code()),
                     EvalOutcome.ofValue(shape.structural().optUnwrap()));
         }
         var type = shape.resultType().optUnwrap();
@@ -464,7 +467,7 @@ public final class TargetDynamic implements Target {
             case EvalOutcome.HasValue evalOutcome -> false;
         };
         if (!ended) b.jump(loopKey);
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.CONTROL_ENDED));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.CONTROL_ENDED));
     }
 
     @Override
@@ -682,6 +685,6 @@ public final class TargetDynamic implements Target {
         } else {
             b.athrow(casted);
         }
-        return EResult.ok(Opt.some(Code.target(b.code())));
+        return EResult.ok(Opt.some(Code.target(CodeDynamic.MEMBER, b.code())));
     }
 }

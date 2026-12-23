@@ -10,6 +10,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
@@ -71,7 +72,7 @@ public record AspectFunctionInterfaceMethodDynamic(TypeInterfaceMethodDynamic ty
         var out =
                 b.invoke(Opcodes.INVOKEINTERFACE, ifaceInternalName, method.jvmName, method.jvmDescriptor, true, regs);
         if (retType.optIsNone() || out.optIsNone()) {
-            return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+            return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
         }
         return DynUtil.registerValue(xx, loc, b.code(), out.optUnwrap(), retType.optUnwrap());
     }

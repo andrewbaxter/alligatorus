@@ -79,10 +79,13 @@ public final class ConventionChecks {
                                     op,
                                     "'" + operandType.getSimpleName()
                                             + "' is sealed; discriminate it with an exhaustive switch instead of instanceof.");
-                        } else if (!operandType.isSubtypeOf(
-                                        op.getFactory().Type().createReference(Throwable.class))
-                                && (operandType.getQualifiedName().equals("java.lang.Object")
-                                        || operandType.getQualifiedName().startsWith("compilerxyz."))) {
+                        } else if (ReflectionChecks.inCompilerPackage(op)
+                                || (!operandType.isSubtypeOf(
+                                                op.getFactory().Type().createReference(Throwable.class))
+                                        && (operandType.getQualifiedName().equals("java.lang.Object")
+                                                || operandType
+                                                        .getQualifiedName()
+                                                        .startsWith("compilerxyz.")))) {
                             report(
                                     "NoInstanceofUnsealed",
                                     op,

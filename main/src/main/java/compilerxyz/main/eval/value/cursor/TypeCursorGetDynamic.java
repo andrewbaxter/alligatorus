@@ -83,7 +83,7 @@ public record TypeCursorGetDynamic(TypeCursorDynamic cursorType) implements Aspe
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeCursorGetDynamic::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
@@ -94,7 +94,7 @@ public record TypeCursorGetDynamic(TypeCursorDynamic cursorType) implements Aspe
     @Override
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastTo unreachable (typeCanCastTo returned false)");
+                "TypeCursorGetDynamic::typeCastTo unreachable (typeCanCastTo returned false)");
     }
 
     @Override

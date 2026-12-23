@@ -9,6 +9,7 @@ import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.CodeDynamicReg;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynUtil;
@@ -49,7 +50,7 @@ public final class AspectFunctionPanicConst implements AspectFunction {
         var panic = b.newInstance(panicInternal, ctorDesc, b.reg(msg));
         b.athrow(panic);
         var throwCode = b.code();
-        return EResult.ok(new CodeValue(Code.target(throwCode), EvalOutcome.CONTROL_ENDED));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, throwCode), EvalOutcome.CONTROL_ENDED));
     }
 
     @Override

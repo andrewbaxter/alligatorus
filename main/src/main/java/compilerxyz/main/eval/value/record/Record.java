@@ -23,6 +23,7 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
+import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -164,10 +165,10 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                         loc, "Field '" + accessKey.optUnwrap().constKeyToCanonical() + "' not found on record value");
             }
             if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), accessedOutcome));
-            return EResult.ok(new CodeValue(Code.target(b.code()), accessedOutcome));
+            return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), accessedOutcome));
         }
         if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
-        return EResult.ok(new CodeValue(Code.target(b.code()), EvalOutcome.NO_VALUE));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 
     @Override

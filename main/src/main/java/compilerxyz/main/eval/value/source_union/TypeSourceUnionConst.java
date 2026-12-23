@@ -198,7 +198,7 @@ public final class TypeSourceUnionConst implements Aspect, Type {
     @Override
     public EResult<CodeValue> typeCastFrom(ExprContext xx, QExprId loc, CodeValue cv) {
         throw new UnsupportedOperationException(
-                getClass().getSimpleName() + "::typeCastFrom unreachable (typeCanCastFrom returned false)");
+                "TypeSourceUnionConst::typeCastFrom unreachable (typeCanCastFrom returned false)");
     }
 
     @Override
