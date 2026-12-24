@@ -439,7 +439,7 @@ public final class ConstEval {
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!erb.errors().isEmpty()) yield EResult.errs(erb.errors());
-                var spliceOpt = blocksSplice(xx, loc, pendingBlocks, erb);
+                var spliceOpt = blocksSplice(xx, loc, pendingBlocks, erb, true);
                 if (spliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                 codes.add(spliceOpt.optUnwrap());
                 yield switch (xx.target.targetSeq(loc, codes)) {
@@ -494,7 +494,7 @@ public final class ConstEval {
                 }
                 var pendingBlocks = operandPendingClose(xx, operandBase);
                 if (!errors.isEmpty()) yield EResult.errs(errors);
-                var spliceOpt = blocksSplice(xx, loc, pendingBlocks, erb);
+                var spliceOpt = blocksSplice(xx, loc, pendingBlocks, erb, true);
                 if (spliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                 codes.add(spliceOpt.optUnwrap());
                 yield switch (xx.target.targetSeq(loc, codes)) {
@@ -1275,7 +1275,7 @@ public final class ConstEval {
                     var catchCv = catchEval.ev().cv();
                     var catchXx = armContext(xx, catchRanScope);
                     var payloadSpliceOpt = blocksSplice(
-                            catchXx, loc, payloadEntry.scopeLevelEmission().blocks(), erb);
+                            catchXx, loc, payloadEntry.scopeLevelEmission().blocks(), erb, !catchCv.controlEnded());
                     if (payloadSpliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var payloadDropOpt = entryDrop(xx, loc, erb, catchRanScope, payloadEntry, catchCv);
                     if (payloadDropOpt.optIsNone()) yield EResult.errs(erb.errors());
@@ -1371,7 +1371,7 @@ public final class ConstEval {
                 Code tryCode = tryCv.code();
                 if (finallyLevel != null) {
                     var finSpliceOpt = blocksSplice(
-                            xx, loc, finallyLevel.scopeLevelEmission().blocks(), erb);
+                            xx, loc, finallyLevel.scopeLevelEmission().blocks(), erb, !tryCv.controlEnded());
                     if (finSpliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var finSplice = finSpliceOpt.optUnwrap();
                     var finSeq = seqCode(xx, loc, erb, TList.of(tryCode, finSplice));
@@ -1380,7 +1380,7 @@ public final class ConstEval {
                 }
                 if (catchLevel != null) {
                     var catchSpliceOpt = blocksSplice(
-                            xx, loc, catchLevel.scopeLevelEmission().blocks(), erb);
+                            xx, loc, catchLevel.scopeLevelEmission().blocks(), erb, !tryCv.controlEnded());
                     if (catchSpliceOpt.optIsNone()) yield EResult.errs(erb.errors());
                     var catchSplice = catchSpliceOpt.optUnwrap();
                     var catchSeq = seqCode(xx, loc, erb, TList.of(tryCode, catchSplice));
@@ -1973,7 +1973,7 @@ public final class ConstEval {
             var dropOpt = controlEnded
                     ? Opt.some(Opt.<Code>none())
                     : erb.mustEr(Eval.dropBinding(xx, loc, current.binding, xx.scope.levelCount() - 1));
-            var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks(), erb);
+            var spliceOpt = blocksSplice(xx, loc, current.scopeLevelEmission().blocks(), erb, !controlEnded);
             xx.scope.pop();
             if (dropOpt.optIsNone() || spliceOpt.optIsNone()) {
                 failed = true;
@@ -2024,7 +2024,7 @@ public final class ConstEval {
         parts.add(cv.code());
         for (int i = pushed.size() - 1; i >= 0; i--) {
             var entry = pushed.get(i);
-            var spliceOpt = blocksSplice(xx, loc, entry.scopeLevelEmission().blocks(), erb);
+            var spliceOpt = blocksSplice(xx, loc, entry.scopeLevelEmission().blocks(), erb, !cv.controlEnded());
             var dropOpt = entryDrop(xx, loc, erb, ran, entry, cv);
             if (spliceOpt.optIsNone() || dropOpt.optIsNone()) return erb.failed();
             parts.add(dropOpt.optUnwrap());
@@ -2111,7 +2111,12 @@ public final class ConstEval {
             var level = sited.scope.levelAt(i);
             if (level.scopeLevelEmission().blocksEmpty()) continue;
             landings = true;
-            var spliceOpt = blocksSplice(sited, loc, level.scopeLevelEmission().blocks(), erb);
+            var spliceOpt = blocksSplice(
+                    sited,
+                    loc,
+                    level.scopeLevelEmission().blocks(),
+                    erb,
+                    !ev.cv().controlEnded());
             if (spliceOpt.optIsNone()) return EResult.errs(erb.errors());
             codes.add(spliceOpt.optUnwrap());
         }
@@ -2249,7 +2254,7 @@ public final class ConstEval {
     private static Opt<CodeValue> withPendingBlocks(
             ExprContext xx, QExprId loc, Erb erb, CodeValue cv, TList<Code> blocks) {
         if (blocks.isEmpty()) return Opt.some(cv);
-        var spliceOpt = blocksSplice(xx, loc, blocks, erb);
+        var spliceOpt = blocksSplice(xx, loc, blocks, erb, !cv.controlEnded());
         if (spliceOpt.optIsNone()) return Opt.none();
         var splice = spliceOpt.optUnwrap();
         var code = seqCode(xx, loc, erb, TList.of(cv.code(), splice));
@@ -2344,8 +2349,14 @@ public final class ConstEval {
         return erb.mustEr(xx.target.targetSeq(loc, parts));
     }
 
-    private static Opt<Code> blocksSplice(ExprContext xx, QExprId loc, TList<Code> blocks, Erb erb) {
+    private static Opt<Code> blocksSplice(ExprContext xx, QExprId loc, TList<Code> blocks, Erb erb, boolean reachable) {
         if (blocks.isEmpty()) return Opt.some(Code.none(loc));
+        if (!reachable) {
+            var parts = new TList<Code>();
+            parts.addAll(blocks);
+            blocks.clear();
+            return seqCode(xx, loc, erb, parts);
+        }
         var skip = new JumpKey();
         var jumpOpt = erb.mustEr(xx.target.targetJump(loc, skip));
         var landOpt = erb.mustEr(xx.target.targetLand(xx, loc, skip, Opt.none()));
@@ -2398,7 +2409,7 @@ public final class ConstEval {
             if (exitOpt.optIsNone()) return Opt.none();
             bodyCv = exitOpt.optUnwrap().cv();
         }
-        var spliceOpt = blocksSplice(armXx, loc, entry.scopeLevelEmission().blocks(), erb);
+        var spliceOpt = blocksSplice(armXx, loc, entry.scopeLevelEmission().blocks(), erb, !bodyCv.controlEnded());
         if (spliceOpt.optIsNone()) return Opt.none();
         var dropOpt = entryDrop(xx, loc, erb, ranScope, entry, bodyCv);
         if (dropOpt.optIsNone()) return Opt.none();
