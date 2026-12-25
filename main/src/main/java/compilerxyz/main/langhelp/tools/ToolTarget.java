@@ -6,7 +6,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.eval.Unique;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
@@ -31,8 +31,8 @@ public sealed interface ToolTarget {
 
     record Use(ArtifactExpr.ArtifactQExprId loc, String kind, Opt<ArtifactExpr.ArtifactQExprId> literal) {}
 
-    static Result<ToolTarget, String> at(CacheReal cache, CompileId unit, long expr) {
-        var traceOpt = cache.compilesTraceGet(unit);
+    static Result<ToolTarget, String> at(CacheView cache, CompileId unit, long expr) {
+        var traceOpt = cache.cacheViewTrace(unit);
         if (traceOpt.optIsNone()) return Result.err("the source has no trace under that compile config");
         var site = new Site(unit.source().value(), expr);
         for (var entry : traceOpt.optUnwrap()) {
@@ -63,10 +63,10 @@ public sealed interface ToolTarget {
         return Result.err("no definition or use at this expression");
     }
 
-    static TList<Use> uses(CacheReal cache, ToolTarget target) {
+    static TList<Use> uses(CacheView cache, ToolTarget target) {
         var out = new TList<Use>();
-        for (var other : cache.compilesTraceUnits()) {
-            var trace = cache.compilesTraceGet(other);
+        for (var other : cache.cacheViewTraceUnits()) {
+            var trace = cache.cacheViewTrace(other);
             if (trace.optIsNone()) continue;
             for (var entry : trace.optUnwrap()) {
                 switch (target) {
@@ -130,8 +130,8 @@ public sealed interface ToolTarget {
         };
     }
 
-    static SourceSpecAbsolute specOf(CacheReal cache, long source) {
-        var spec = cache.sourcesSpecOf(new SourceId(source));
+    static SourceSpecAbsolute specOf(CacheView cache, long source) {
+        var spec = cache.cacheViewSourceSpec(new SourceId(source));
         if (spec.optIsNone()) throw new IllegalStateException("trace names an unknown source id: " + source);
         return spec.optUnwrap();
     }

@@ -4,7 +4,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.gen.GenDefinitionSetBuilder;
 import compilerxyz.main.gen.GenSourceObjectBuilder;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueObject;
@@ -79,7 +79,7 @@ public final class ToolIntroduceInterface implements Tool {
     }
 
     @Override
-    public Result<ToolResult, String> toolRun(CacheReal cache, JsonValueObject args) {
+    public Result<ToolResult, String> toolRun(CacheView cache, JsonValueObject args) {
         var nameOpt = ToolArgs.string(args, "name");
         if (nameOpt.optIsNone()) return Result.err("missing string argument: name");
         var name = nameOpt.optUnwrap();
@@ -90,7 +90,7 @@ public final class ToolIntroduceInterface implements Tool {
             }
             case Result.Ok<ToolArgs.Location, String> result -> location = result.value();
         }
-        var traceOpt = cache.compilesTraceGet(location.unit());
+        var traceOpt = cache.cacheViewTrace(location.unit());
         if (traceOpt.optIsNone()) return Result.err("the source has no trace under that compile config");
         var trace = traceOpt.optUnwrap();
         var source = location.unit().source().value();

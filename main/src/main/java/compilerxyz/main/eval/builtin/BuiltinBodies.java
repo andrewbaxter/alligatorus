@@ -306,7 +306,8 @@ public final class BuiltinBodies {
             TList<String> args,
             TOrderedMap<String, String> env,
             TOrderedMap<String, byte[]> files,
-            Opt<ListStoreInt> successCodes) {
+            Opt<ListStoreInt> successCodes,
+            Opt<ExecNixpkgs> nixpkgs) {
         int[] success;
         if (successCodes.optIsSome()) {
             var store = successCodes.optUnwrap();
@@ -342,13 +343,31 @@ public final class BuiltinBodies {
             throw new DynPanic("exec: cannot populate sandbox directory: " + e.getMessage());
         }
         var argv = new ArrayList<String>(args.size() + 1);
-        argv.add(command);
+        if (nixpkgs.optIsSome() && !command.contains("/")) {
+            var pinnedPath = vx.ix.execNix.execNixPath(nixpkgs.optUnwrap());
+            Opt<String> found = Opt.none();
+            for (var dir : pinnedPath.split(":")) {
+                var candidate = Path.of(dir, command);
+                if (Files.isExecutable(candidate) && !Files.isDirectory(candidate)) {
+                    found = Opt.some(candidate.toString());
+                    break;
+                }
+            }
+            if (found.optIsNone()) {
+                throw new DynPanic("exec: " + command + " is not provided by the pinned packages "
+                        + nixpkgs.optUnwrap().packages());
+            }
+            argv.add(found.optUnwrap());
+        } else {
+            argv.add(command);
+        }
         for (var arg : args) argv.add(arg);
         var pb = new ProcessBuilder(argv)
                 .directory(fs.toFile())
                 .redirectInput(ProcessBuilder.Redirect.from(Path.of("/dev/null").toFile()))
                 .redirectOutput(stdoutFile.toFile())
                 .redirectError(stderrFile.toFile());
+        if (nixpkgs.optIsSome()) pb.environment().put("PATH", vx.ix.execNix.execNixPath(nixpkgs.optUnwrap()));
         for (var entry : env.entrySet()) pb.environment().put(entry.getKey(), entry.getValue());
         Process process;
         try {
@@ -357,6 +376,11 @@ public final class BuiltinBodies {
             throw new DynPanic("exec: cannot start " + command + ": " + e.getMessage());
         }
         return new ExecRun(fs, stdoutFile, stderrFile, process, command, success);
+    }
+
+    @BuiltinPath(value = "exec_nixpkgs", scopeId = 5142L)
+    public static ExecNixpkgs execNixpkgs(String url, String sha256, TList<String> packages) {
+        return new ExecNixpkgs(url, sha256, packages);
     }
 
     @BuiltinPath(value = "app", scopeId = 5048L)

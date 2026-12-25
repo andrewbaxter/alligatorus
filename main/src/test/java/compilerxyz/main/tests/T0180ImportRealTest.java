@@ -13,6 +13,7 @@ import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.GlobalContext;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -304,7 +305,8 @@ public final class T0180ImportRealTest {
             var ok = expectOk(Helpers.compile(gxFor(first), new SourceSpecAbsolute.Local(mainFile.toString())));
             assertEquals("shared", ok.logs().get(0).message());
             var id = new CompileId(
-                    new CompileConfigId(0), second.sourcesIdFor(new SourceSpecAbsolute.Local(mainFile.toString())));
+                    new CompileConfigId(0),
+                    second.sourcesIdFor(CacheClient.local(), new SourceSpecAbsolute.Local(mainFile.toString())));
             assertTrue(second.compilesGetStored(id).optIsSome(), "the second instance sees the first's result");
         }
     }
@@ -326,7 +328,8 @@ public final class T0180ImportRealTest {
                     },
                     () -> "expected failure, got " + res);
             var id = new CompileId(
-                    new CompileConfigId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(mainFile.toString())));
+                    new CompileConfigId(0),
+                    cache.sourcesIdFor(CacheClient.local(), new SourceSpecAbsolute.Local(mainFile.toString())));
             assertTrue(cache.compilesGet(id).optIsSome(), "the session keeps the failed result");
             assertTrue(cache.compilesGetStored(id).optIsNone(), "a failed compile is not stored");
         }
@@ -392,19 +395,18 @@ public final class T0180ImportRealTest {
         try (var cache = new CacheReal(cacheDir)) {
             cache.compilesGet(new CompileId(new CompileConfigId(0), new SourceId(1)));
         }
-        var first = new SourceSpecAbsolute.Local("/t/first.at").sourceSpecAbsoluteSpecKey();
-        var second = new SourceSpecAbsolute.Local("/t/second.at").sourceSpecAbsoluteSpecKey();
+        var first = CacheReal.sourceKeyLocal(CacheClient.ID_LOCAL, "/t/first.at");
+        var second = CacheReal.sourceKeyLocal(CacheClient.ID_LOCAL, "/t/second.at");
         try (var conn = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
                 var st = conn.createStatement()) {
             st.executeUpdate(
                     "INSERT INTO source_ids (id, spec_key) VALUES (1, '" + first + "'), (2, '" + second + "')");
-            st.executeUpdate("INSERT INTO compiles (compile_config, source, result, local)"
-                    + " VALUES (0, 1, '{}', 1), (0, 2, '{}', 1)");
+            st.executeUpdate("INSERT INTO compiles (compile_config, source, result) VALUES (0, 1, '{}'), (0, 2, '{}')");
             st.executeUpdate("INSERT INTO compile_deps (compile_config, source, dep_compile_config, dep_source)"
                     + " VALUES (0, 1, 0, 2), (0, 2, 0, 1)");
         }
         try (var cache = new CacheReal(cacheDir)) {
-            cache.compilesInvalidatePaths(TList.of("/t/first.at"));
+            cache.compilesInvalidatePaths(CacheClient.local(), TList.of("/t/first.at"));
         }
         try (var conn = DriverManager.getConnection("jdbc:sqlite:" + cacheDir.resolve("cache.sqlite"));
                 var st = conn.createStatement();

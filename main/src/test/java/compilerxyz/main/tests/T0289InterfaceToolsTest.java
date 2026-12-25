@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.eval.ConstKey;
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.Tool;
 import compilerxyz.main.langhelp.tools.ToolInlineInterface;
@@ -32,7 +34,9 @@ public final class T0289InterfaceToolsTest {
                 + "}}, \"import_state\": 0, \"expr\": " + expr
                 + (name.optIsSome() ? ", \"name\": " + JsonValues.serialize(new JsonValueString(name.optUnwrap())) : "")
                 + "}";
-        var result = tool.toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var result = tool.toolRun(
+                new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                (JsonValueObject) JsonValues.parse(args));
         return switch (result) {
             case Result.Ok<ToolResult, String> outcome -> {
                 Helpers.applyToolEdits(outcome.value().edits());

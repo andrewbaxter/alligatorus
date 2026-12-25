@@ -3,6 +3,7 @@ package compilerxyz.main.eval;
 import compilerxyz.main.eval.dynamic.DynException;
 import compilerxyz.main.eval.dynamic.DynPanic;
 import compilerxyz.main.eval.dynamic.DynThrow;
+import compilerxyz.main.langhelp.ParkRequested;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
@@ -30,6 +31,8 @@ public final class EvalRoot {
                     yield EResult.err(locate(loader, loc, dyn.getStackTrace()), "uncaught throw: " + dyn.getMessage());
                 }
             };
+        } catch (ParkRequested e) {
+            throw e;
         } catch (Throwable e) {
             var trace = new StringBuilder("uncaught ").append(e);
             for (var frame : e.getStackTrace()) trace.append("\n    at ").append(frame);

@@ -7,3 +7,6 @@ __pycache__/
 .work-tmp/
 .work-toolchain
 .work-toolchain.nix
+.work-worker-image
+.work-control-image
+/schemask

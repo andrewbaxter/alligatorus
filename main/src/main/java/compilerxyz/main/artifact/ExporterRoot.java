@@ -12,6 +12,7 @@ import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.eval.builtin.DirHandle;
+import compilerxyz.main.eval.builtin.ExecNixpkgs;
 import compilerxyz.main.eval.builtin.FileHandle;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
 import compilerxyz.main.eval.value.array.TypeArrayConst;
@@ -357,6 +358,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return ExprErr.DELEGATE;
+        }
+    },
+    EXEC_NIXPKGS("exec_nixpkgs") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return ExecNixpkgs.DELEGATE;
         }
     },
     OPTION_VARIANT_CONSTRUCTOR_DYNAMIC("option_variant_constructor_dynamic") {

@@ -10,6 +10,7 @@ import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.Sources;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.cache.CacheSession;
 import compilerxyz.main.syntax.SourceExpr;
@@ -67,10 +68,11 @@ public final class T0277CacheSessionLifetimeTest {
 
     private static TList<WeakReference<Object>> rootsCompiled(CacheReal cache, Path src) {
         var released = new TList<WeakReference<Object>>();
-        var libId = new CompileId(new CompileConfigId(0), cache.sourcesIdFor(spec(src.resolve("lib.at"))));
+        var libId = new CompileId(
+                new CompileConfigId(0), cache.sourcesIdFor(CacheClient.local(), spec(src.resolve("lib.at"))));
         for (int i = 0; i < ROOTS; i++) {
             var root = src.resolve("root" + i + ".at");
-            try (var session = cache.cacheSession()) {
+            try (var session = cache.cacheSession(CacheClient.local())) {
                 var result = compiled(cache, session, root);
                 assertEquals("lib", result.logs().get(0).message());
                 var lib = cache.compilesGet(libId).optUnwrap();
@@ -102,10 +104,11 @@ public final class T0277CacheSessionLifetimeTest {
     public void test00200ResultHeldWhileAnySessionNeedsIt(@TempDir Path tmp) throws IOException {
         var src = writeRoots(tmp);
         try (var cache = new CacheReal(tmp.resolve("cache"))) {
-            var libId = new CompileId(new CompileConfigId(0), cache.sourcesIdFor(spec(src.resolve("lib.at"))));
-            var first = cache.cacheSession();
+            var libId = new CompileId(
+                    new CompileConfigId(0), cache.sourcesIdFor(CacheClient.local(), spec(src.resolve("lib.at"))));
+            var first = cache.cacheSession(CacheClient.local());
             compiled(cache, first, src.resolve("root0.at"));
-            var second = cache.cacheSession();
+            var second = cache.cacheSession(CacheClient.local());
             compiled(cache, second, src.resolve("root1.at"));
             var lib = new WeakReference<Object>(cache.compilesGet(libId).optUnwrap());
             first.close();

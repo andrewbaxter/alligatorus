@@ -17,6 +17,7 @@ import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
@@ -91,8 +92,8 @@ public final class T0261CacheConcurrentCompileTest {
         String defsUsedByFirst;
         try (var first = new CacheReal(cacheDir);
                 var second = new CacheReal(cacheDir);
-                var firstSession = first.cacheSession()) {
-            defsId = new CompileId(new CompileConfigId(0), first.sourcesIdFor(defsSpec));
+                var firstSession = first.cacheSession(CacheClient.local())) {
+            defsId = new CompileId(new CompileConfigId(0), first.sourcesIdFor(CacheClient.local(), defsSpec));
             var storedBySecond = new TList<String>();
             var usedByFirst = firstSession.compilesGetOrCompute(defsId, defsSpec, () -> {
                 expectOk(Helpers.compile(Helpers.newGxReal(second), midSpec));
@@ -239,8 +240,12 @@ public final class T0261CacheConcurrentCompileTest {
             throws IOException, SQLException, InterruptedException {
         var cacheDir = tmp.resolve("cache");
         try (var cache = new CacheReal(cacheDir)) {
-            cache.sourcesIdFor(new SourceSpecAbsolute.Local(tmp.resolve("a.at").toString()));
-            cache.sourcesIdFor(new SourceSpecAbsolute.Local(tmp.resolve("b.at").toString()));
+            cache.sourcesIdFor(
+                    CacheClient.local(),
+                    new SourceSpecAbsolute.Local(tmp.resolve("a.at").toString()));
+            cache.sourcesIdFor(
+                    CacheClient.local(),
+                    new SourceSpecAbsolute.Local(tmp.resolve("b.at").toString()));
         }
         var otherSpec = new SourceSpecAbsolute.Local(tmp.resolve("other.at").toString());
         long otherId;
@@ -253,7 +258,7 @@ public final class T0261CacheConcurrentCompileTest {
             st.executeUpdate("UPDATE schema_version SET version = version + 1");
             try (var ps = other.prepareStatement(
                     "INSERT INTO source_ids (spec_key) VALUES (?)", Statement.RETURN_GENERATED_KEYS)) {
-                ps.setString(1, otherSpec.sourceSpecAbsoluteSpecKey());
+                ps.setString(1, CacheReal.sourceKey(CacheClient.ID_LOCAL, otherSpec));
                 ps.executeUpdate();
                 try (var rs = ps.getGeneratedKeys()) {
                     rs.next();
@@ -262,7 +267,8 @@ public final class T0261CacheConcurrentCompileTest {
             }
             var opener = new Thread(() -> {
                 try (var cache = new CacheReal(cacheDir)) {
-                    opened.add(cache.sourcesIdFor(otherSpec).value());
+                    opened.add(
+                            cache.sourcesIdFor(CacheClient.local(), otherSpec).value());
                 } catch (Throwable t) {
                     failures.add(t);
                 }
@@ -297,14 +303,14 @@ public final class T0261CacheConcurrentCompileTest {
                 var other = cacheConnection(cacheDir);
                 var st = other.createStatement()) {
             st.execute("BEGIN IMMEDIATE");
-            try (var ps = other.prepareStatement("UPDATE local_sources SET mtime = ? WHERE path = ?")) {
+            try (var ps = other.prepareStatement("UPDATE local_sources SET mtime = ? WHERE key = ?")) {
                 ps.setLong(1, Files.getLastModifiedTime(main).toMillis());
-                ps.setString(2, main.toString());
+                ps.setString(2, CacheReal.sourceKeyLocal(CacheClient.ID_LOCAL, main.toString()));
                 assertEquals(1, ps.executeUpdate());
             }
             var preparer = new Thread(() -> {
                 try {
-                    cache.compilesPrepare();
+                    cache.compilesPrepare(CacheClient.local());
                 } catch (Throwable t) {
                     failures.add(t);
                 }
@@ -316,7 +322,7 @@ public final class T0261CacheConcurrentCompileTest {
             preparer.join();
             assertIterableEquals(TList.of(), failures);
             try (var ps = other.prepareStatement(compilesOfMain)) {
-                ps.setString(1, mainSpec.sourceSpecAbsoluteSpecKey());
+                ps.setString(1, CacheReal.sourceKey(CacheClient.ID_LOCAL, mainSpec));
                 try (var rs = ps.executeQuery()) {
                     rs.next();
                     assertEquals(1, rs.getLong(1));

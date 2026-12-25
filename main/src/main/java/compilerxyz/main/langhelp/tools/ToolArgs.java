@@ -2,7 +2,7 @@ package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -31,7 +31,7 @@ public final class ToolArgs {
 
     public record Location(SourceSpecAbsolute spec, CompileId unit, long expr) {}
 
-    public static Result<Location, String> location(CacheReal cache, JsonValueObject args) {
+    public static Result<Location, String> location(CacheView cache, JsonValueObject args) {
         var sourceOpt = args.get("source");
         if (sourceOpt.optIsNone()) return Result.err("missing argument: source");
         SourceSpecAbsolute spec;
@@ -71,7 +71,7 @@ public final class ToolArgs {
         if (importState.optIsNone()) return Result.err("missing integer argument: import_state");
         var expr = integer(args, "expr");
         if (expr.optIsNone()) return Result.err("missing integer argument: expr");
-        var unit = new CompileId(new CompileConfigId(importState.optUnwrap()), cache.sourcesIdFor(spec));
+        var unit = new CompileId(new CompileConfigId(importState.optUnwrap()), cache.cacheViewSourceId(spec));
         return Result.ok(new Location(spec, unit, expr.optUnwrap()));
     }
 

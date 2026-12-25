@@ -22,7 +22,7 @@ import spoon.reflect.CtModel;
 public final class AnalysisMain {
     private AnalysisMain() {}
 
-    public static final IList<String> GENERATED_ROOTS = IList.of("codegen", "langserver");
+    public static final IList<String> GENERATED_ROOTS = IList.of("codegen", "langserver", "cluster");
 
     public static void main(String[] args) throws IOException {
         Path base = Path.of(args.length > 0 ? args[0] : ".");

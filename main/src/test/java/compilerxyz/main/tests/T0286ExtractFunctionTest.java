@@ -3,6 +3,8 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolExtractFunction;
 import compilerxyz.main.langhelp.tools.ToolModule;
@@ -26,7 +28,10 @@ public final class T0286ExtractFunctionTest {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(file.toString()))
                 + "}}, \"import_state\": 0, \"expr\": " + at.id().value() + ", \"count\": " + count + ", \"name\": "
                 + JsonValues.serialize(new JsonValueString(name)) + "}";
-        var result = new ToolExtractFunction().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var result = new ToolExtractFunction()
+                .toolRun(
+                        new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                        (JsonValueObject) JsonValues.parse(args));
         switch (result) {
             case Result.Ok<ToolResult, String> outcome ->
                 Helpers.applyToolEdits(outcome.value().edits());

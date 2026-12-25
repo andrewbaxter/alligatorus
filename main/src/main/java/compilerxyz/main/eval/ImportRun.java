@@ -6,16 +6,11 @@ import compilerxyz.main.eval.value.empty.ValueEmpty;
 import compilerxyz.main.eval.value.source.TypeBundle;
 import compilerxyz.main.gen.GenAspectPostDeserialize;
 import compilerxyz.main.gen.Value;
-import compilerxyz.main.langhelp.Compiles;
-import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.MustCast;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 public final class ImportRun {
     private ImportRun() {}
@@ -55,18 +50,7 @@ public final class ImportRun {
                 var newPath = new TList<CompileId>(ix.compilePath.size());
                 newPath.addAll(ix.compilePath);
                 var compileRes = gx.compiles.compilesGetOrCompute(compileId, abs, () -> {
-                    var module =
-                            SourceModuleToModule.sourceModuleToModule(sourceResolved.id(), sourceResolved.module());
-                    var cir = CompileModule.compileModuleId(gx, compileConfig, module, newPath, abs);
-                    return new Compiles.CompileProduct(
-                            cir.res(),
-                            sourceResolved.local(),
-                            cir.deps(),
-                            cir.fetches(),
-                            cir.localData(),
-                            cir.binds(),
-                            cir.sites(),
-                            cir.trace());
+                    return CompileModule.compileModuleProduct(gx, compileConfig, sourceResolved, newPath, abs);
                 });
                 yield EResult.ok(new SpecOutcome.ModuleOut(compileId, abs, compileRes));
             }
@@ -75,16 +59,8 @@ public final class ImportRun {
 
     public static void localUnresolvedNote(CompileImportContext ix, SourceSpecAbsolute abs) {
         switch (abs) {
-            case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
-                var file = Path.of(sourceSpecAbsolute.path());
-                long mtime;
-                try {
-                    mtime = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : Compiles.LocalMeta.ABSENT;
-                } catch (IOException e) {
-                    mtime = 0;
-                }
-                ix.localDataAdd(new Compiles.LocalMeta(sourceSpecAbsolute.path(), mtime));
-            }
+            case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                ix.localDataAdd(ix.gx.sources.sourcesLocalMeta(sourceSpecAbsolute.path()));
             case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
             case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
         }

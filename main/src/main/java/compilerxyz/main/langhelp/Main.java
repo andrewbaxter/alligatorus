@@ -3,15 +3,12 @@ package compilerxyz.main.langhelp;
 import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactJson;
-import compilerxyz.main.eval.CompileConfigId;
-import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.ExprErr;
-import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.langhelp.cache.CacheReal;
-import compilerxyz.main.langhelp.cache.CacheSession;
+import compilerxyz.main.langhelp.cluster.ClusterCli;
+import compilerxyz.main.langhelp.cluster.ClusterWorkerJob;
 import compilerxyz.main.langhelp.serve.ServeCompiler;
 import compilerxyz.main.langhelp.serve.ServeExport;
 import compilerxyz.main.langhelp.serve.ServeProtocol;
@@ -61,6 +58,14 @@ public final class Main {
                    alligatorus [--import-credentials <file.json>] test [--jobs <n>] [--universe <name>]
                                    [<file.att or dir>...]
                    alligatorus clean --universe <name> <dir>...
+                   alligatorus keygen <dir>
+                   alligatorus control <config.json>
+                   alligatorus worker <config.json>
+                   alligatorus worker-diskkey <config.json> <out-file>
+                   alligatorus flash <device> --image <image.raw> [--init --role worker|control [--name <name>]
+                                   [--control <host:port> --control-key <fingerprint>]
+                                   [--member <fingerprint>=<role>=<name>]... [--force]]
+                   alligatorus meta-read <partition> <dir>
                    alligatorus [--import-credentials <file.json>] serve
 
             --universe <name> records the roots the run compiles as the newest generation of the universe <name>.
@@ -79,8 +84,6 @@ public final class Main {
     private record SuiteOutcome(String name, Opt<String> failure, long ms) {}
 
     private record SuiteProcessOut(int status, byte[] stdout, byte[] stderr) {}
-
-    record MainError(Opt<QExprId> loc, TList<String> messages) {}
 
     public static void main(String[] args) {
         var parsedCredentials = ImportCredentials.none();
@@ -172,12 +175,14 @@ public final class Main {
             args = Arrays.copyOfRange(args, 2, args.length);
         }
         var importCredentials = parsedCredentials;
+        var clusterEnv = System.getenv("ALLIG_CLUSTER");
+        Opt<Path> cluster = clusterEnv == null ? Opt.none() : Opt.some(Path.of(clusterEnv));
         if (args.length == 1 && args[0].equals("serve")) {
             var dir = Path.of("").toAbsolutePath().normalize();
             var protocol = new ServeProtocol(System.in, System.out);
-            try (var cache = new CacheReal(CacheReal.cacheDirDefault());
+            try (var compiler0 = ClusterCli.cliRootCompiler(cluster, importCredentials);
                     var watcher = new ServeWatcher(dir)) {
-                var compiler = new ServeCompiler(dir, cache, watcher, protocol, importCredentials);
+                var compiler = new ServeCompiler(dir, compiler0.rootCompilerView(), watcher, protocol);
                 var pump = new Thread(
                         () -> {
                             while (true) {
@@ -207,6 +212,10 @@ public final class Main {
             }
             return;
         }
+        if (args.length == 1 && args[0].equals("worker-job")) {
+            new ClusterWorkerJob().workerJobMain();
+            return;
+        }
         if (args.length >= 1 && args[0].equals("test")) {
             var jobs = Runtime.getRuntime().availableProcessors();
             var roots = new TList<Path>();
@@ -233,7 +242,7 @@ public final class Main {
             }
             if (roots.isEmpty()) roots.add(Path.of("."));
             int status;
-            try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
+            try (var compiler = ClusterCli.cliRootCompiler(cluster, importCredentials)) {
                 suite:
                 {
                     var cwd = Path.of("").toAbsolutePath().normalize();
@@ -423,7 +432,7 @@ public final class Main {
                         for (var name : spec.exclusive()) locks.computeIfAbsentT(name, k -> new Semaphore(1));
                     }
                     var started = System.nanoTime();
-                    var universeRun = universe.optMap(cache::universeBegin);
+                    if (universe.optIsSome()) compiler.rootCompilerUniverseBegin(universe.optUnwrap());
                     var pool = Executors.newFixedThreadPool(jobs);
                     try {
                         var completion = new ExecutorCompletionService<SuiteOutcome>(pool);
@@ -436,9 +445,9 @@ public final class Main {
                                 } catch (IOException e) {
                                     throw new RuntimeException("test: cannot create a work directory", e);
                                 }
-                                try (var session = cache.cacheSession()) {
-                                    var compiled = compileRoot(
-                                            cache, session, spec.module().toString(), importCredentials, universeRun);
+                                {
+                                    var compiled = compiler.rootCompilerCompile(
+                                            spec.module().toString());
                                     Opt<String> failure = switch (spec.mode()) {
                                         case SuiteSpec.SuiteMode.BuildFail suiteMode ->
                                             switch (compiled) {
@@ -486,7 +495,7 @@ public final class Main {
                                                                 .files()
                                                                 .entrySet()) {
                                                             switch (ServeExport.exportRead(
-                                                                    cache,
+                                                                    compiler.rootCompilerArtifacts(),
                                                                     result.value()
                                                                             .artifact()
                                                                             .optUnwrap(),
@@ -557,7 +566,7 @@ public final class Main {
                                                                 "the module exports nothing; run expects an app");
                                                     }
                                                     yield switch (ArtifactResolve.artifactResolveApp(
-                                                            cache,
+                                                            compiler.rootCompilerArtifacts(),
                                                             result.value()
                                                                     .artifact()
                                                                     .optUnwrap())) {
@@ -666,7 +675,7 @@ public final class Main {
                             System.out.flush();
                             outcomes.add(outcome);
                         }
-                        if (universeRun.optIsSome()) cache.universeComplete(universeRun.optUnwrap());
+                        compiler.rootCompilerUniverseComplete();
                     } finally {
                         pool.shutdown();
                     }
@@ -702,8 +711,8 @@ public final class Main {
             var dirs = new TList<Path>();
             for (int i = 3; i < args.length; i++) dirs.add(Path.of(args[i]));
             int status;
-            try (var cache = new CacheReal(CacheReal.cacheDirDefault())) {
-                switch (UniverseClean.universeClean(cache, args[2], dirs)) {
+            try (var compiler = ClusterCli.cliRootCompiler(cluster, importCredentials)) {
+                switch (UniverseClean.universeClean(compiler.rootCompilerView(), args[2], dirs)) {
                     case Result.Err<UniverseClean.Cleaned, String> result -> {
                         System.err.println("clean: " + result.error());
                         status = 2;
@@ -727,6 +736,8 @@ public final class Main {
         var path = Path.of(args[1]).toAbsolutePath().normalize().toString();
         var rest = Arrays.copyOfRange(args, 2, args.length);
         switch (command) {
+            case "control", "worker", "worker-diskkey", "flash", "meta-read", "keygen" ->
+                System.exit(new ClusterCli().cliRun(command, path, rest));
             case "build" -> {
                 Opt<Path> dirOut = Opt.none();
                 Opt<String> universe = Opt.none();
@@ -746,11 +757,10 @@ public final class Main {
                 }
                 Result<Opt<Artifact>, TList<MainError>> built;
                 var out = new StringWriter();
-                try (var cache = new CacheReal(CacheReal.cacheDirDefault());
-                        var session = cache.cacheSession()) {
-                    var universeRun = universe.optMap(cache::universeBegin);
-                    var compiled = compileRoot(cache, session, path, importCredentials, universeRun);
-                    if (universeRun.optIsSome()) cache.universeComplete(universeRun.optUnwrap());
+                try (var compiler = ClusterCli.cliRootCompiler(cluster, importCredentials)) {
+                    if (universe.optIsSome()) compiler.rootCompilerUniverseBegin(universe.optUnwrap());
+                    var compiled = compiler.rootCompilerCompile(path);
+                    compiler.rootCompilerUniverseComplete();
                     built = switch (compiled) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
@@ -760,7 +770,8 @@ public final class Main {
                                 yield mainError("root module exports nothing; --dir expects a dir");
                             }
                             yield switch (ArtifactResolve.artifactResolveDir(
-                                    cache, result.value().artifact().optUnwrap())) {
+                                    compiler.rootCompilerArtifacts(),
+                                    result.value().artifact().optUnwrap())) {
                                 case Result.Ok<Dir, String> resultVariant -> {
                                     try {
                                         writeDir(resultVariant.value(), dirOut.optUnwrap());
@@ -790,7 +801,7 @@ public final class Main {
                                 for (var e : result.error()) {
                                     w.beginObject();
                                     if (e.loc().optIsSome())
-                                        writeLoc(w, cache, e.loc().optUnwrap());
+                                        writeLoc(w, compiler, e.loc().optUnwrap());
                                     w.name("messages").beginArray();
                                     for (var m : e.messages()) w.value(m);
                                     w.endArray();
@@ -812,16 +823,16 @@ public final class Main {
             }
             case "run" -> {
                 Result<App, TList<MainError>> app;
-                try (var cache = new CacheReal(CacheReal.cacheDirDefault());
-                        var session = cache.cacheSession()) {
-                    app = switch (compileRoot(cache, session, path, importCredentials, Opt.none())) {
+                try (var compiler = ClusterCli.cliRootCompiler(cluster, importCredentials)) {
+                    app = switch (compiler.rootCompilerCompile(path)) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
                             if (result.value().artifact().optIsNone()) {
                                 yield mainError("root module exports nothing; run expects an app");
                             }
                             yield switch (ArtifactResolve.artifactResolveApp(
-                                    cache, result.value().artifact().optUnwrap())) {
+                                    compiler.rootCompilerArtifacts(),
+                                    result.value().artifact().optUnwrap())) {
                                 case Result.Ok<App, String> resultVariant -> Result.ok(resultVariant.value());
                                 case Result.Err<App, String> resultVariant -> mainError(resultVariant.error());
                             };
@@ -843,8 +854,8 @@ public final class Main {
         }
     }
 
-    private static void writeLoc(JsonWriter w, CacheReal cache, QExprId loc) throws IOException {
-        var spec = cache.sourcesSpecOf(loc.source());
+    private static void writeLoc(JsonWriter w, RootCompiler compiler, QExprId loc) throws IOException {
+        var spec = compiler.rootCompilerSourceName(loc.source());
         if (spec.optIsNone()) throw new IllegalStateException("error names an unknown source id: " + loc.source());
         w.name("source")
                 .value(
@@ -858,7 +869,7 @@ public final class Main {
         if (loc.expr().optIsSome()) w.name("expr").value(loc.expr().optUnwrap());
         if (loc.site().optIsSome()) {
             w.name("site").beginObject();
-            writeLoc(w, cache, loc.site().optUnwrap());
+            writeLoc(w, compiler, loc.site().optUnwrap());
             w.endObject();
         }
     }
@@ -889,60 +900,6 @@ public final class Main {
             }
         }
         return out;
-    }
-
-    static Result<Compile.CompileResult, TList<MainError>> compileRoot(
-            CacheReal cache,
-            CacheSession session,
-            String path,
-            ImportCredentials importCredentials,
-            Opt<CacheReal.UniverseRun> universeRun) {
-        try {
-            return compileRootOnce(cache, session, path, importCredentials, universeRun);
-        } catch (CacheDamaged e) {
-            System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
-            cache.cacheClear();
-            return compileRootOnce(cache, session, path, importCredentials, universeRun);
-        }
-    }
-
-    private static Result<Compile.CompileResult, TList<MainError>> compileRootOnce(
-            CacheReal cache,
-            CacheSession session,
-            String path,
-            ImportCredentials importCredentials,
-            Opt<CacheReal.UniverseRun> universeRun) {
-        var gx = GlobalContext.newContext(session, cache, session, cache, importCredentials);
-        var entry = new SourceSpecAbsolute.Local(path);
-        Sources.SourceResolved.Module module;
-        switch (gx.sources.sourcesGet(ImportRequest.plain(entry))) {
-            case Result.Err<Sources.SourceResolved, String> result -> {
-                return mainError(result.error());
-            }
-            case Result.Ok<Sources.SourceResolved, String> result -> {
-                switch (result.value()) {
-                    case Sources.SourceResolved.Module sourceResolved -> module = sourceResolved;
-                    case Sources.SourceResolved.Bundle sourceResolved -> {
-                        return mainError("entry point must be a source file, not a bundle: " + path);
-                    }
-                }
-            }
-        }
-        if (universeRun.optIsSome()) {
-            cache.universeRoot(universeRun.optUnwrap(), new CompileId(new CompileConfigId(0), module.id()));
-        }
-        return switch (Compile.compile(gx, entry, module)) {
-            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> Result.ok(result.value());
-            case Result.Err<Compile.CompileResult, TList<ExprErr>> result -> {
-                var out = new TList<MainError>();
-                for (var e : result.error()) {
-                    var msgs = new TList<String>();
-                    for (var sub : e.errors()) msgs.add(sub.exprSubErrMessage());
-                    out.add(new MainError(Opt.some(e.loc()), msgs));
-                }
-                yield Result.err(out);
-            }
-        };
     }
 
     static List<String> appInstall(App app, Path exe) throws IOException {

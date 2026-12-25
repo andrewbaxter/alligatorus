@@ -14,11 +14,13 @@ import java.util.function.Supplier;
 
 public final class CacheSession implements Sources, Compiles, AutoCloseable {
     private final CacheReal cache;
+    final CacheClient client;
     final TMap<CompileId, CacheReal.CompileSlot> compiles = new TMap<>();
     final TMap<String, CacheReal.SourceSlot> sources = new TMap<>();
 
-    CacheSession(CacheReal cache) {
+    CacheSession(CacheReal cache, CacheClient client) {
         this.cache = cache;
+        this.client = client;
     }
 
     @Override
@@ -32,8 +34,13 @@ public final class CacheSession implements Sources, Compiles, AutoCloseable {
     }
 
     @Override
+    public Compiles.LocalMeta sourcesLocalMeta(String path) {
+        return cache.sourcesLocalMeta(this, path);
+    }
+
+    @Override
     public void compilesPrepare() {
-        cache.compilesPrepare();
+        cache.compilesPrepare(client);
     }
 
     @Override

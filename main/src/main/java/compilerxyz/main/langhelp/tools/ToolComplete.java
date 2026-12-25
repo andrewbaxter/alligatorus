@@ -13,7 +13,7 @@ import compilerxyz.main.gen.codec.ArtifactTypeMetadataFieldCodec;
 import compilerxyz.main.gen.codec.ArtifactTypeMetadataTypedCodec;
 import compilerxyz.main.gen.codec.ConstKeyCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -52,12 +52,12 @@ public final class ToolComplete implements Tool {
     }
 
     private static final class Run {
-        private final CacheReal cache;
+        private final CacheView cache;
         private final ToolArgs.Location location;
         private final TList<TraceEntry> trace;
         private Opt<TList<TraceEntry>> everyTrace = Opt.none();
 
-        private Run(CacheReal cache, ToolArgs.Location location, TList<TraceEntry> trace) {
+        private Run(CacheView cache, ToolArgs.Location location, TList<TraceEntry> trace) {
             this.cache = cache;
             this.location = location;
             this.trace = trace;
@@ -93,8 +93,8 @@ public final class ToolComplete implements Tool {
             if (typed.identity().optIsNone()) return Opt.none();
             if (everyTrace.optIsNone()) {
                 var all = new TList<TraceEntry>();
-                for (var unit : cache.compilesTraceUnits()) {
-                    var other = cache.compilesTraceGet(unit);
+                for (var unit : cache.cacheViewTraceUnits()) {
+                    var other = cache.cacheViewTrace(unit);
                     if (other.optIsSome()) all.addAll(other.optUnwrap());
                 }
                 everyTrace = Opt.some(all);
@@ -289,7 +289,7 @@ public final class ToolComplete implements Tool {
     }
 
     @Override
-    public Result<ToolResult, String> toolRun(CacheReal cache, JsonValueObject args) {
+    public Result<ToolResult, String> toolRun(CacheView cache, JsonValueObject args) {
         ToolArgs.Location location;
         switch (ToolArgs.location(cache, args)) {
             case Result.Err<ToolArgs.Location, String> result -> {
@@ -297,7 +297,7 @@ public final class ToolComplete implements Tool {
             }
             case Result.Ok<ToolArgs.Location, String> result -> location = result.value();
         }
-        var traceOpt = cache.compilesTraceGet(location.unit());
+        var traceOpt = cache.cacheViewTrace(location.unit());
         if (traceOpt.optIsNone()) return Result.err("the source has no trace under that compile config");
         var run = new Run(cache, location, traceOpt.optUnwrap());
         TList<SourceExpr> roots;

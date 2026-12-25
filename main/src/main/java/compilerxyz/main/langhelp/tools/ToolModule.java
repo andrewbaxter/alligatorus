@@ -6,7 +6,7 @@ import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.gen.codec.SourceExprCodec;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -36,8 +36,8 @@ public final class ToolModule {
     public static final String ROOT_EXPRS_PATH = ".v1";
     public static final String SEQ_EXPRS_PATH = ".variant.seq";
 
-    public static Result<TList<SourceExpr>, String> roots(CacheReal cache, SourceSpecAbsolute spec) {
-        return switch (cache.sourcesGetText(spec)) {
+    public static Result<TList<SourceExpr>, String> roots(CacheView cache, SourceSpecAbsolute spec) {
+        return switch (cache.cacheViewSourceText(spec)) {
             case Result.Err<String, String> text ->
                 Result.err("cannot read " + spec.sourceSpecAbsoluteSpecKey() + ": " + text.error());
             case Result.Ok<String, String> text -> {

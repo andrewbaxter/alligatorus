@@ -22,19 +22,10 @@ public final class Compile {
         var rootCompileConfig = new CompileConfigId(0);
         var rootCompileId = new CompileId(rootCompileConfig, lookup.id());
         gx.compiles.compilesPrepare();
-        var res = gx.compiles.compilesGetOrCompute(rootCompileId, entry, () -> {
-            var module = SourceModuleToModule.sourceModuleToModule(lookup.id(), lookup.module());
-            var cir = CompileModule.compileModuleId(gx, rootCompileConfig, module, new TList<>(), entry);
-            return new Compiles.CompileProduct(
-                    cir.res(),
-                    lookup.local(),
-                    cir.deps(),
-                    cir.fetches(),
-                    cir.localData(),
-                    cir.binds(),
-                    cir.sites(),
-                    cir.trace());
-        });
+        var res = gx.compiles.compilesGetOrCompute(
+                rootCompileId,
+                entry,
+                () -> CompileModule.compileModuleProduct(gx, rootCompileConfig, lookup, new TList<>(), entry));
 
         var allErrors = gx.compiles.compilesErrors(rootCompileId);
         if (!allErrors.isEmpty()) {

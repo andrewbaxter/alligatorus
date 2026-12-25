@@ -27,6 +27,8 @@ import compilerxyz.main.gen.GenExprErr;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
+import compilerxyz.main.langhelp.SourceModuleToModule;
+import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.syntax.RemoteOrigin;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
@@ -47,6 +49,25 @@ public final class CompileModule {
             TMap<BindSite, BindUse> binds,
             SiteRecords sites,
             TList<TraceEntry> trace) {}
+
+    public static Compiles.CompileProduct compileModuleProduct(
+            GlobalContext gx,
+            CompileConfigId compileConfig,
+            Sources.SourceResolved.Module resolved,
+            TList<CompileId> compilePath,
+            SourceSpecAbsolute currentSpec) {
+        var module = SourceModuleToModule.sourceModuleToModule(resolved.id(), resolved.module());
+        var cir = compileModuleId(gx, compileConfig, module, compilePath, currentSpec);
+        return new Compiles.CompileProduct(
+                cir.res(),
+                resolved.local(),
+                cir.deps(),
+                cir.fetches(),
+                cir.localData(),
+                cir.binds(),
+                cir.sites(),
+                cir.trace());
+    }
 
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,

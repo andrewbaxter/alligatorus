@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.langhelp.CacheView;
+import compilerxyz.main.langhelp.CacheViewLocal;
 import compilerxyz.main.langhelp.Compile;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.serve.ServeExport;
 import compilerxyz.main.langserver.SourceLocal;
@@ -25,7 +28,11 @@ import org.junit.jupiter.api.io.TempDir;
 public final class T0222ServeExportTest {
     private static final String WASM = "\0asm\1\0\0\0";
 
-    private static List<String> listOf(CacheReal cache, Artifact artifact, TList<String> path) {
+    private static CacheView view(CacheReal cache) {
+        return new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials());
+    }
+
+    private static List<String> listOf(CacheView cache, Artifact artifact, TList<String> path) {
         return switch (ServeExport.exportList(cache, artifact, path)) {
             case Result.Ok<TList<String>, String> result -> {
                 var out = new ArrayList<String>();
@@ -36,7 +43,7 @@ public final class T0222ServeExportTest {
         };
     }
 
-    private static String textOf(CacheReal cache, Artifact artifact, TList<String> path) {
+    private static String textOf(CacheView cache, Artifact artifact, TList<String> path) {
         return switch (ServeExport.exportRead(cache, artifact, path)) {
             case Result.Ok<byte[], String> result -> new String(result.value(), StandardCharsets.UTF_8);
             case Result.Err<byte[], String> result -> throw new AssertionError("read failed: " + result.error());
@@ -125,43 +132,43 @@ public final class T0222ServeExportTest {
             };
             assertTrue(out.artifact().optIsSome(), "root module exported nothing");
             Artifact artifact = out.artifact().optUnwrap();
-            var export = ServeExport.exportDescribe(cache, artifact);
+            var export = ServeExport.exportDescribe(view(cache), artifact);
             assertTrue(export.optIsSome(), "export not described");
             assertEquals("editor", export.optUnwrap().typeName().orElseThrow());
             assertEquals(
                     new SourceLocal(new SourceLocalData(lib.toString())),
                     export.optUnwrap().typeSource().orElseThrow());
-            var read = ServeExport.exportRead(cache, artifact, TList.of("files", "main.wasm"));
+            var read = ServeExport.exportRead(view(cache), artifact, TList.of("files", "main.wasm"));
             switch (read) {
                 case Result.Ok<byte[], String> result ->
                     assertArrayEquals(WASM.getBytes(StandardCharsets.UTF_8), result.value());
                 case Result.Err<byte[], String> result -> throw new AssertionError("read failed: " + result.error());
             }
-            var missing = ServeExport.exportRead(cache, artifact, TList.of("files", "nope"));
+            var missing = ServeExport.exportRead(view(cache), artifact, TList.of("files", "nope"));
             switch (missing) {
                 case Result.Ok<byte[], String> result -> throw new AssertionError("read a missing entry");
                 case Result.Err<byte[], String> result ->
                     assertEquals("the dir at /files has no entry nope", result.error());
             }
-            assertEquals(List.of("files", "name", "input", "output"), listOf(cache, artifact, TList.of()));
-            assertEquals("Hello", textOf(cache, artifact, TList.of("name")));
-            assertEquals(List.of("0", "1"), listOf(cache, artifact, TList.of("input")));
-            assertEquals("txt", textOf(cache, artifact, TList.of("input", "0")));
-            assertEquals("md", textOf(cache, artifact, TList.of("input", "1")));
-            assertEquals(List.of("0", "1"), listOf(cache, artifact, TList.of("output")));
-            assertEquals(List.of("name", "source"), listOf(cache, artifact, TList.of("output", "0")));
-            assertEquals("image", textOf(cache, artifact, TList.of("output", "0", "name")));
-            assertEquals(List.of("some"), listOf(cache, artifact, TList.of("output", "0", "source")));
-            assertEquals("lib/image.at", textOf(cache, artifact, TList.of("output", "0", "source", "some")));
-            assertEquals("editor", textOf(cache, artifact, TList.of("output", "1", "name")));
-            assertEquals(List.of(), listOf(cache, artifact, TList.of("output", "1", "source")));
-            assertEquals(List.of("main.wasm", "notes.txt"), listOf(cache, artifact, TList.of("files")));
-            switch (ServeExport.exportList(cache, artifact, TList.of("files", "notes.txt"))) {
+            assertEquals(List.of("files", "name", "input", "output"), listOf(view(cache), artifact, TList.of()));
+            assertEquals("Hello", textOf(view(cache), artifact, TList.of("name")));
+            assertEquals(List.of("0", "1"), listOf(view(cache), artifact, TList.of("input")));
+            assertEquals("txt", textOf(view(cache), artifact, TList.of("input", "0")));
+            assertEquals("md", textOf(view(cache), artifact, TList.of("input", "1")));
+            assertEquals(List.of("0", "1"), listOf(view(cache), artifact, TList.of("output")));
+            assertEquals(List.of("name", "source"), listOf(view(cache), artifact, TList.of("output", "0")));
+            assertEquals("image", textOf(view(cache), artifact, TList.of("output", "0", "name")));
+            assertEquals(List.of("some"), listOf(view(cache), artifact, TList.of("output", "0", "source")));
+            assertEquals("lib/image.at", textOf(view(cache), artifact, TList.of("output", "0", "source", "some")));
+            assertEquals("editor", textOf(view(cache), artifact, TList.of("output", "1", "name")));
+            assertEquals(List.of(), listOf(view(cache), artifact, TList.of("output", "1", "source")));
+            assertEquals(List.of("main.wasm", "notes.txt"), listOf(view(cache), artifact, TList.of("files")));
+            switch (ServeExport.exportList(view(cache), artifact, TList.of("files", "notes.txt"))) {
                 case Result.Ok<TList<String>, String> result -> throw new AssertionError("listed a file's parts");
                 case Result.Err<TList<String>, String> result ->
                     assertEquals("the file at /files/notes.txt has no parts", result.error());
             }
-            switch (ServeExport.exportRead(cache, artifact, TList.of("input", "2"))) {
+            switch (ServeExport.exportRead(view(cache), artifact, TList.of("input", "2"))) {
                 case Result.Ok<byte[], String> result -> throw new AssertionError("read past the list's end");
                 case Result.Err<byte[], String> result ->
                     assertEquals("the list at /input has 2 elements, not 2", result.error());

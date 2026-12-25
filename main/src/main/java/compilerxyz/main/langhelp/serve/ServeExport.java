@@ -3,6 +3,7 @@ package compilerxyz.main.langhelp.serve;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactBodyExporter;
+import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.artifact.ExporterRoot;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Unique;
@@ -27,7 +28,7 @@ import compilerxyz.main.gen.codec.ArtifactRecordTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactValueObjectConstCodec;
 import compilerxyz.main.gen.codec.ValueSourceObjectConstArtifactValueSourceObjectCodec;
 import compilerxyz.main.langhelp.ArtifactResolve;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.langserver.Export;
 import compilerxyz.main.langserver.Source;
 import compilerxyz.main.safejson.JsonValueNumberFloat;
@@ -47,9 +48,9 @@ public final class ServeExport {
 
     private record Resolved(ArtifactBody body, String exporter) {}
 
-    private static Result<Resolved, String> resolve(CacheReal cache, Artifact artifact) {
+    private static Result<Resolved, String> resolve(Artifacts artifacts, Artifact artifact) {
         ArtifactBody body;
-        switch (ArtifactResolve.artifactResolveBody(cache, artifact)) {
+        switch (ArtifactResolve.artifactResolveBody(artifacts, artifact)) {
             case Result.Ok<ArtifactBody, String> result -> body = result.value();
             case Result.Err<ArtifactBody, String> result -> {
                 return Result.err(result.error());
@@ -101,7 +102,7 @@ public final class ServeExport {
         return Opt.none();
     }
 
-    public static Opt<Export> exportDescribe(CacheReal cache, Artifact artifact) {
+    public static Opt<Export> exportDescribe(CacheView cache, Artifact artifact) {
         var current = artifact;
         while (true) {
             Resolved resolved;
@@ -148,7 +149,8 @@ public final class ServeExport {
             Opt<Source> typeSource = switch (type.identity()) {
                 case Unique.Builtin unique -> Opt.none();
                 case Unique.Source unique ->
-                    cache.sourcesSpecOf(unique.creation().compileId().source()).optMap(ServeCompiler::source);
+                    cache.cacheViewSourceSpec(unique.creation().compileId().source())
+                            .optMap(ServeCompiler::source);
             };
             return Opt.some(new Export(
                     tag,
@@ -173,12 +175,12 @@ public final class ServeExport {
         record Bytes(byte[] bytes) implements Walked {}
     }
 
-    private static Result<Walked, String> walk(CacheReal cache, Artifact artifact, TList<String> path) {
+    private static Result<Walked, String> walk(Artifacts artifacts, Artifact artifact, TList<String> path) {
         var current = artifact;
         var remaining = 0;
         while (true) {
             Resolved resolved;
-            switch (resolve(cache, current)) {
+            switch (resolve(artifacts, current)) {
                 case Result.Ok<Resolved, String> result -> resolved = result.value();
                 case Result.Err<Resolved, String> result -> {
                     return Result.err(result.error());
@@ -308,7 +310,7 @@ public final class ServeExport {
         }
     }
 
-    public static Result<TList<String>, String> exportList(CacheReal cache, Artifact artifact, TList<String> path) {
+    public static Result<TList<String>, String> exportList(CacheView cache, Artifact artifact, TList<String> path) {
         Resolved resolved;
         String at;
         switch (walk(cache, artifact, path)) {
@@ -393,10 +395,10 @@ public final class ServeExport {
         return Result.err("the export at " + at + " is " + tag + ", which has no parts");
     }
 
-    public static Result<byte[], String> exportRead(CacheReal cache, Artifact artifact, TList<String> path) {
+    public static Result<byte[], String> exportRead(Artifacts artifacts, Artifact artifact, TList<String> path) {
         Resolved resolved;
         String at;
-        switch (walk(cache, artifact, path)) {
+        switch (walk(artifacts, artifact, path)) {
             case Result.Ok<Walked, String> result -> {
                 switch (result.value()) {
                     case Walked.Bytes walked -> {
@@ -440,7 +442,7 @@ public final class ServeExport {
             var out = new byte[array.elements().size()];
             for (int i = 0; i < out.length; i++) {
                 Resolved element;
-                switch (resolve(cache, array.elements().get(i))) {
+                switch (resolve(artifacts, array.elements().get(i))) {
                     case Result.Ok<Resolved, String> result -> element = result.value();
                     case Result.Err<Resolved, String> result -> {
                         return Result.err(result.error());

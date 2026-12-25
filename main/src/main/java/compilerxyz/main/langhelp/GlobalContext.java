@@ -3,8 +3,10 @@ package compilerxyz.main.langhelp;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.CompileConfigRegistry;
 import compilerxyz.main.eval.EvalContext;
+import compilerxyz.main.eval.builtin.ExecNix;
 import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.main.eval.dynamic.JavaClassCompiled;
+import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TOrderedMap;
 
@@ -19,6 +21,7 @@ public final class GlobalContext {
     public final TOrderedMap<String, byte[]> capturedBytecode = new TOrderedMap<>();
     public final TOrderedMap<String, JavaClassCompiled> capturedCompiled = new TOrderedMap<>();
     public final ExecSandboxes execSandboxes = new ExecSandboxes();
+    public final ExecNix execNix = new ExecNix(CacheReal.cacheDirDefault().resolve("nix-roots"));
     private final ThreadLocal<Opt<EvalContext>> evalRunning = ThreadLocal.withInitial(Opt::none);
 
     private GlobalContext(

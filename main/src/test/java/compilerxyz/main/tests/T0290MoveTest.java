@@ -3,6 +3,8 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolMove;
 import compilerxyz.main.langhelp.tools.ToolResult;
@@ -26,7 +28,10 @@ public final class T0290MoveTest {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(file.toString()))
                 + "}}, \"import_state\": 0, \"expr\": " + at.id().value() + ", \"destination\": "
                 + JsonValues.serialize(new JsonValueString(destination)) + "}";
-        var result = new ToolMove().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var result = new ToolMove()
+                .toolRun(
+                        new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                        (JsonValueObject) JsonValues.parse(args));
         switch (result) {
             case Result.Ok<ToolResult, String> outcome ->
                 Helpers.applyToolEdits(outcome.value().edits());

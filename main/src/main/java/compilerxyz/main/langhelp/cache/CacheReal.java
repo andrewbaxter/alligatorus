@@ -1,7 +1,6 @@
 package compilerxyz.main.langhelp.cache;
 
 import com.github.luben.zstd.ZstdInputStream;
-import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactJson;
@@ -15,7 +14,6 @@ import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.CompileTraceCodec;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.ImportRequest;
-import compilerxyz.main.eval.LogEntry;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.eval.TraceEntry;
@@ -23,14 +21,11 @@ import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.CacheDamaged;
 import compilerxyz.main.langhelp.CompileConfigs;
 import compilerxyz.main.langhelp.Compiles;
+import compilerxyz.main.langhelp.LocalFiles;
 import compilerxyz.main.langhelp.Sources.SourceData;
 import compilerxyz.main.langhelp.Sources.SourceResolved;
 import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
-import compilerxyz.main.safejson.JsonValueArray;
-import compilerxyz.main.safejson.JsonValueNumberInt;
-import compilerxyz.main.safejson.JsonValueObject;
-import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.HashValue;
 import compilerxyz.main.syntax.RemoteOrigin;
@@ -61,6 +56,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
@@ -80,14 +76,13 @@ import java.util.zip.ZipFile;
 import org.sqlite.SQLiteConfig;
 
 public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable {
-    private static final int SCHEMA_VERSION = 157;
+    public static final int SCHEMA_VERSION = 162;
     private final CompileTraceCodec traceCodec = new CompileTraceCodec();
+    private final CompileProductCodec productCodec = new CompileProductCodec();
     private static final int BUSY_TIMEOUT_MS = Integer.MAX_VALUE;
-    private static final long BIND_EVALUATED = 1;
-    private static final long BIND_READ = 2;
-    private static final long BIND_DROPPED = 4;
 
     private static final Pattern UNIVERSE_NAME = Pattern.compile("[A-Za-z0-9._-]+");
+    private static final String LOCAL_KEY_PREFIX = "local:";
 
     private final Connection conn;
     private final Path remoteDir;
@@ -144,6 +139,10 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             TSet<StatementSite> interrupted) {}
 
     public record CacheCollected(long compiles, long fetches) {}
+
+    public record ResourceSample(long peakMb, long cpuMs, long wallMs, String outcome) {}
+
+    private static final int RESOURCE_SAMPLES_KEPT = 32;
 
     private sealed interface StoreOutcome {
         record Meanwhile(StoredCompile stored) implements StoreOutcome {}
@@ -289,6 +288,7 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             st.executeUpdate("DROP TABLE IF EXISTS compile_deps");
             st.executeUpdate("DROP TABLE IF EXISTS compile_data");
             st.executeUpdate("DROP TABLE IF EXISTS local_sources");
+            st.executeUpdate("DROP TABLE IF EXISTS compile_resources");
             st.executeUpdate("DROP TABLE IF EXISTS compile_config_sources");
             st.executeUpdate("DROP TABLE IF EXISTS compile_binds");
             st.executeUpdate("DROP TABLE IF EXISTS compile_traces");
@@ -336,18 +336,18 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compiles ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                         + " compile_config INTEGER NOT NULL, source INTEGER NOT NULL, result TEXT NOT NULL,"
-                        + " local INTEGER NOT NULL, UNIQUE (compile_config, source))");
+                        + " UNIQUE (compile_config, source))");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_data ("
-                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, path TEXT NOT NULL,"
-                        + " PRIMARY KEY (compile_config, source, path))");
+                        + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, key TEXT NOT NULL,"
+                        + " PRIMARY KEY (compile_config, source, key))");
                 st.executeUpdate(
-                        "CREATE TABLE IF NOT EXISTS local_sources (path TEXT PRIMARY KEY, mtime INTEGER NOT NULL)");
+                        "CREATE TABLE IF NOT EXISTS local_sources (key TEXT PRIMARY KEY, mtime INTEGER NOT NULL)");
                 st.executeUpdate(
                         "CREATE TABLE IF NOT EXISTS compile_config_sources ("
                                 + "source INTEGER NOT NULL, compile_config INTEGER NOT NULL, PRIMARY KEY (source, compile_config))");
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_config_sources_by_config"
                         + " ON compile_config_sources (compile_config)");
-                st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_data_by_path ON compile_data (path)");
+                st.executeUpdate("CREATE INDEX IF NOT EXISTS compile_data_by_key ON compile_data (key)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_traces ("
                         + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, body TEXT NOT NULL,"
                         + " PRIMARY KEY (compile_config, source))");
@@ -365,6 +365,11 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_fetches ("
                         + "compile_config INTEGER NOT NULL, source INTEGER NOT NULL, origin_key TEXT NOT NULL,"
                         + " PRIMARY KEY (compile_config, source, origin_key))");
+                st.executeUpdate("CREATE TABLE IF NOT EXISTS compile_resources ("
+                        + "id INTEGER PRIMARY KEY AUTOINCREMENT, spec_key TEXT NOT NULL, peak_mb INTEGER NOT NULL,"
+                        + " cpu_ms INTEGER NOT NULL, wall_ms INTEGER NOT NULL, outcome TEXT NOT NULL)");
+                st.executeUpdate(
+                        "CREATE INDEX IF NOT EXISTS compile_resources_by_key ON compile_resources (spec_key, id)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS runs ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER NOT NULL, lock TEXT NOT NULL)");
                 st.executeUpdate("CREATE TABLE IF NOT EXISTS run_compiles ("
@@ -462,6 +467,70 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         }
     }
 
+    public void resourcesRecord(String specKey, ResourceSample sample) {
+        synchronized (dbLock) {
+            try {
+                transactionLocked(() -> {
+                    try (var ps = conn.prepareStatement("INSERT INTO compile_resources"
+                            + " (spec_key, peak_mb, cpu_ms, wall_ms, outcome) VALUES (?, ?, ?, ?, ?)")) {
+                        ps.setString(1, specKey);
+                        ps.setLong(2, sample.peakMb());
+                        ps.setLong(3, sample.cpuMs());
+                        ps.setLong(4, sample.wallMs());
+                        ps.setString(5, sample.outcome());
+                        ps.executeUpdate();
+                    }
+                    try (var ps = conn.prepareStatement("DELETE FROM compile_resources WHERE spec_key = ? AND id NOT IN"
+                            + " (SELECT id FROM compile_resources WHERE spec_key = ? ORDER BY id DESC LIMIT ?)")) {
+                        ps.setString(1, specKey);
+                        ps.setString(2, specKey);
+                        ps.setInt(3, RESOURCE_SAMPLES_KEPT);
+                        ps.executeUpdate();
+                    }
+                    return 0;
+                });
+            } catch (SQLException | IOException e) {
+                throw new RuntimeException("CacheReal.resourcesRecord", e);
+            }
+        }
+    }
+
+    public TList<ResourceSample> resourcesSamples(String specKey) {
+        synchronized (dbLock) {
+            try (var ps = conn.prepareStatement("SELECT peak_mb, cpu_ms, wall_ms, outcome"
+                    + " FROM compile_resources WHERE spec_key = ? ORDER BY id")) {
+                ps.setString(1, specKey);
+                try (var rs = ps.executeQuery()) {
+                    return resourceRows(rs);
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.resourcesSamples", e);
+            }
+        }
+    }
+
+    private static TList<ResourceSample> resourceRows(ResultSet rs) throws SQLException {
+        var out = new TList<ResourceSample>();
+        while (rs.next()) {
+            out.add(new ResourceSample(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4)));
+        }
+        return out;
+    }
+
+    public TList<ResourceSample> resourcesFleet(int limit) {
+        synchronized (dbLock) {
+            try (var ps = conn.prepareStatement("SELECT peak_mb, cpu_ms, wall_ms, outcome FROM"
+                    + " (SELECT * FROM compile_resources WHERE outcome = 'ok' ORDER BY id DESC LIMIT ?) ORDER BY id")) {
+                ps.setInt(1, limit);
+                try (var rs = ps.executeQuery()) {
+                    return resourceRows(rs);
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException("CacheReal.resourcesFleet", e);
+            }
+        }
+    }
+
     public UniverseRun universeBegin(String universe) {
         var channel = universeLockAcquire(universe);
         synchronized (dbLock) {
@@ -520,6 +589,12 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.universeComplete", e);
             }
+            universeLockRelease(run.universe());
+        }
+    }
+
+    public void universeAbandon(UniverseRun run) {
+        synchronized (dbLock) {
             universeLockRelease(run.universe());
         }
     }
@@ -612,43 +687,35 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                                         + id.compileConfig().value()
                                         + ") has no stored compile since its sources changed; rerun the universe");
                             }
-                            for (var element : ((JsonValueArray) parseJson(rs.getString(1))).elements()) {
-                                var fields = ((JsonValueArray) element).elements();
-                                var site = new BindSite(
-                                        new SourceId(((JsonValueNumberInt) fields.get(0)).value()),
-                                        ((JsonValueNumberInt) fields.get(1)).value());
-                                var flags = ((JsonValueNumberInt) fields.get(2)).value();
-                                if (failedCompiles.contains(id)) {
-                                    if ((flags & BIND_EVALUATED) != 0) failedSites.add(site);
+                            var compileFailed = failedCompiles.contains(id);
+                            for (var bind : productCodec
+                                    .compileProductCodecBindsFromValue(parseJson(rs.getString(1)))
+                                    .entrySet()) {
+                                if (compileFailed) {
+                                    if (bind.getValue().evaluated()) failedSites.add(bind.getKey());
                                     continue;
                                 }
-                                var use = new BindUse(
-                                        (flags & BIND_EVALUATED) != 0,
-                                        (flags & BIND_READ) != 0,
-                                        (flags & BIND_DROPPED) != 0);
                                 binds.put(
-                                        site,
-                                        binds.getOpt(site)
+                                        bind.getKey(),
+                                        binds.getOpt(bind.getKey())
                                                 .optUnwrapOr(BindUse.NONE)
-                                                .bindUseMerge(use));
+                                                .bindUseMerge(bind.getValue()));
                             }
-                            var compileFailed = failedCompiles.contains(id);
-                            sitesRead(rs.getString(2), compileFailed ? failedStatements : statements);
-                            sitesRead(rs.getString(3), functions);
-                            sitesRead(rs.getString(4), bodies);
-                            sitesRead(rs.getString(5), interfaceMethods);
-                            sitesRead(rs.getString(6), rootCalls);
-                            sitesRead(rs.getString(8), interrupted);
-                            for (var element : ((JsonValueArray) parseJson(rs.getString(7))).elements()) {
-                                var fields = ((JsonValueArray) element).elements();
-                                calls.computeIfAbsentT(
-                                                new StatementSite(
-                                                        new SourceId(((JsonValueNumberInt) fields.get(0)).value()),
-                                                        ((JsonValueNumberInt) fields.get(1)).value()),
-                                                k -> new TSet<>())
-                                        .add(new StatementSite(
-                                                new SourceId(((JsonValueNumberInt) fields.get(2)).value()),
-                                                ((JsonValueNumberInt) fields.get(3)).value()));
+                            (compileFailed ? failedStatements : statements)
+                                    .addAll(productCodec.compileProductCodecSitesFromValue(parseJson(rs.getString(2))));
+                            functions.addAll(
+                                    productCodec.compileProductCodecSitesFromValue(parseJson(rs.getString(3))));
+                            bodies.addAll(productCodec.compileProductCodecSitesFromValue(parseJson(rs.getString(4))));
+                            interfaceMethods.addAll(
+                                    productCodec.compileProductCodecSitesFromValue(parseJson(rs.getString(5))));
+                            rootCalls.addAll(
+                                    productCodec.compileProductCodecSitesFromValue(parseJson(rs.getString(6))));
+                            interrupted.addAll(
+                                    productCodec.compileProductCodecSitesFromValue(parseJson(rs.getString(8))));
+                            for (var call :
+                                    productCodec.compileProductCodecCallsFromValue(parseJson(rs.getString(7)))) {
+                                calls.computeIfAbsentT(call.from(), k -> new TSet<>())
+                                        .add(call.to());
                             }
                         }
                     }
@@ -670,39 +737,6 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 throw new RuntimeException("CacheReal.universeFacts", e);
             }
         }
-    }
-
-    private static void sitesRead(String text, TSet<StatementSite> into) {
-        for (var element : ((JsonValueArray) parseJson(text)).elements()) {
-            var fields = ((JsonValueArray) element).elements();
-            var source = new SourceId(((JsonValueNumberInt) fields.get(0)).value());
-            long expr = 0;
-            for (int i = 1; i < fields.size(); i++) {
-                expr += ((JsonValueNumberInt) fields.get(i)).value();
-                into.add(new StatementSite(source, expr));
-            }
-        }
-    }
-
-    private static String sitesJson(TSet<StatementSite> sites) {
-        var bySource = new TMap<SourceId, TList<Long>>();
-        for (var site : sites) {
-            bySource.computeIfAbsentT(site.source(), k -> new TList<>()).add(site.expr());
-        }
-        var out = new TList<JsonValue>();
-        for (var group : bySource.entrySet()) {
-            var exprs = group.getValue();
-            exprs.sort(Long::compare);
-            var fields = new TList<JsonValue>(exprs.size() + 1);
-            fields.add(new JsonValueNumberInt(group.getKey().value()));
-            long previous = 0;
-            for (var expr : exprs) {
-                fields.add(new JsonValueNumberInt(expr - previous));
-                previous = expr;
-            }
-            out.add(new JsonValueArray(fields));
-        }
-        return JsonValues.serialize(new JsonValueArray(out));
     }
 
     private TSet<CompileId> closureLocked(TList<CompileId> starts) throws SQLException {
@@ -825,6 +859,18 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         }
     }
 
+    public static String sourceKeyLocal(String client, String path) {
+        return LOCAL_KEY_PREFIX + client + ":" + path;
+    }
+
+    public static String sourceKey(String client, SourceSpecAbsolute spec) {
+        return switch (spec) {
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> sourceKeyLocal(client, sourceSpecAbsolute.path());
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
+        };
+    }
+
     private SourceId sourceIdFor(String specKey) {
         synchronized (dbLock) {
             try {
@@ -906,8 +952,8 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         }
     }
 
-    public CacheSession cacheSession() {
-        return new CacheSession(this);
+    public CacheSession cacheSession(CacheClient client) {
+        return new CacheSession(this, client);
     }
 
     void cacheSessionClose(CacheSession session) {
@@ -1004,42 +1050,47 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 return Result.err("virtual sources are not supported by the real cache: " + sourceSpecAbsolute.name());
             }
             case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
-                var file = Path.of(sourceSpecAbsolute.path());
-                if (Files.isDirectory(file)) {
-                    return Result.ok(new SourceResolved.Bundle(sourceSpecAbsolute));
-                }
-                if (!Files.isRegularFile(file)) {
-                    return Result.err("local source not found: " + sourceSpecAbsolute.path());
-                }
-                if (!isModulePath(sourceSpecAbsolute.path())) {
-                    return Result.err(neitherModuleNorBundle(sourceSpecAbsolute.path()));
+                var path = sourceSpecAbsolute.path();
+                LocalFiles.LocalFileStat stat;
+                switch (session.client.files().localFilesStat(path)) {
+                    case Result.Ok<LocalFiles.LocalFileStat, String> result -> stat = result.value();
+                    case Result.Err<LocalFiles.LocalFileStat, String> result -> {
+                        return Result.err("failed to read local source " + path + ": " + result.error());
+                    }
                 }
                 long mtime;
-                try {
-                    mtime = Files.getLastModifiedTime(file).toMillis();
-                } catch (IOException e) {
-                    return Result.err(
-                            "failed to read local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
+                switch (stat) {
+                    case LocalFiles.LocalFileStat.Directory localFileStat -> {
+                        return Result.ok(new SourceResolved.Bundle(sourceSpecAbsolute));
+                    }
+                    case LocalFiles.LocalFileStat.Absent localFileStat -> {
+                        return Result.err("local source not found: " + path);
+                    }
+                    case LocalFiles.LocalFileStat.File localFileStat -> mtime = localFileStat.mtimeMs();
                 }
-                var specKey = sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
-                return widen(sourceShared(session, specKey, mtime, () -> {
+                if (!isModulePath(path)) {
+                    return Result.err(neitherModuleNorBundle(path));
+                }
+                var specKey = sourceKeyLocal(session.client.id(), path);
+                var version = mtime;
+                return widen(sourceShared(session, specKey, version, () -> {
                     byte[] raw;
-                    try {
-                        raw = Files.readAllBytes(file);
-                    } catch (IOException e) {
-                        return Result.err(
-                                "failed to read local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
+                    switch (session.client.files().localFilesRead(path)) {
+                        case Result.Ok<LocalFiles.LocalFileRead, String> result ->
+                            raw = result.value().bytes();
+                        case Result.Err<LocalFiles.LocalFileRead, String> result -> {
+                            return Result.err("failed to read local source " + path + ": " + result.error());
+                        }
                     }
                     SourceModule module;
                     try {
                         module = SourceModuleCodec.deserialize(moduleText(raw));
                     } catch (IOException | RuntimeException e) {
-                        return Result.err(
-                                "failed to parse local source " + sourceSpecAbsolute.path() + ": " + e.getMessage());
+                        return Result.err("failed to parse local source " + path + ": " + e.getMessage());
                     }
                     var id = sourceIdFor(specKey);
-                    return Result.ok(new SourceResolved.Module(
-                            id, module, Opt.some(new Compiles.LocalMeta(sourceSpecAbsolute.path(), mtime))));
+                    return Result.ok(
+                            new SourceResolved.Module(id, module, Opt.some(new Compiles.LocalMeta(path, version))));
                 }));
             }
             case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
@@ -1342,21 +1393,32 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 return Result.err("virtual sources are not supported by the real cache: " + sourceSpecAbsolute.name());
             }
             case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
-                var file = Path.of(sourceSpecAbsolute.path());
-                if (Files.isDirectory(file)) {
-                    return Result.err("local file is a directory: " + sourceSpecAbsolute.path());
+                var path = sourceSpecAbsolute.path();
+                LocalFiles.LocalFileStat stat;
+                switch (session.client.files().localFilesStat(path)) {
+                    case Result.Ok<LocalFiles.LocalFileStat, String> result -> stat = result.value();
+                    case Result.Err<LocalFiles.LocalFileStat, String> result -> {
+                        return Result.err("failed to read local file " + path + ": " + result.error());
+                    }
                 }
-                if (!Files.isRegularFile(file)) {
-                    return Result.err("local file not found: " + sourceSpecAbsolute.path());
+                switch (stat) {
+                    case LocalFiles.LocalFileStat.Directory localFileStat -> {
+                        return Result.err("local file is a directory: " + path);
+                    }
+                    case LocalFiles.LocalFileStat.Absent localFileStat -> {
+                        return Result.err("local file not found: " + path);
+                    }
+                    case LocalFiles.LocalFileStat.File localFileStat -> {}
                 }
-                try {
-                    var bytes = Files.readAllBytes(file);
-                    var mtime = Files.getLastModifiedTime(file).toMillis();
-                    return Result.ok(
-                            new SourceData(bytes, Opt.some(new Compiles.LocalMeta(sourceSpecAbsolute.path(), mtime))));
-                } catch (IOException e) {
-                    return Result.err("failed to read local file " + sourceSpecAbsolute.path() + ": " + e.getMessage());
-                }
+                return switch (session.client.files().localFilesRead(path)) {
+                    case Result.Ok<LocalFiles.LocalFileRead, String> result ->
+                        Result.ok(new SourceData(
+                                result.value().bytes(),
+                                Opt.some(new Compiles.LocalMeta(
+                                        path, result.value().mtimeMs()))));
+                    case Result.Err<LocalFiles.LocalFileRead, String> result ->
+                        Result.err("failed to read local file " + path + ": " + result.error());
+                };
             }
             case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
                 RemoteContent content;
@@ -1387,6 +1449,22 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 };
             }
         }
+    }
+
+    Compiles.LocalMeta sourcesLocalMeta(CacheSession session, String path) {
+        return switch (session.client.files().localFilesStat(path)) {
+            case Result.Err<LocalFiles.LocalFileStat, String> result ->
+                new Compiles.LocalMeta(path, Compiles.LocalMeta.ABSENT);
+            case Result.Ok<LocalFiles.LocalFileStat, String> result ->
+                switch (result.value()) {
+                    case LocalFiles.LocalFileStat.Absent localFileStat ->
+                        new Compiles.LocalMeta(path, Compiles.LocalMeta.ABSENT);
+                    case LocalFiles.LocalFileStat.Directory localFileStat ->
+                        new Compiles.LocalMeta(path, localFileStat.mtimeMs());
+                    case LocalFiles.LocalFileStat.File localFileStat ->
+                        new Compiles.LocalMeta(path, localFileStat.mtimeMs());
+                };
+        };
     }
 
     private static byte[] sha256(byte[] bytes) {
@@ -1459,36 +1537,44 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         return ArtifactJson.decodeArtifactBody(parseJson(text));
     }
 
-    public void compilesPrepare() {
+    public void compilesPrepare(CacheClient client) {
         prepareLock.lock();
         try {
             synchronized (dbLock) {
                 try {
                     transactionLocked(() -> {
                         var dirty = new TList<String>();
-                        try (var ps = conn.prepareStatement("SELECT path, mtime FROM local_sources");
-                                var rs = ps.executeQuery()) {
-                            while (rs.next()) {
-                                var path = rs.getString(1);
-                                var recorded = rs.getLong(2);
-                                var file = Path.of(path);
-                                boolean changed;
-                                if (recorded == Compiles.LocalMeta.ABSENT) {
-                                    changed = Files.exists(file);
-                                } else if (!Files.isRegularFile(file)) {
-                                    changed = true;
-                                } else {
-                                    try {
-                                        changed =
-                                                Files.getLastModifiedTime(file).toMillis() != recorded;
-                                    } catch (IOException e) {
-                                        changed = true;
-                                    }
+                        var prefix = sourceKeyLocal(client.id(), "");
+                        var paths = new TList<String>();
+                        var recorded = new TList<Long>();
+                        try (var ps = conn.prepareStatement(
+                                "SELECT key, mtime FROM local_sources WHERE substr(key, 1, ?) = ?")) {
+                            ps.setInt(1, prefix.length());
+                            ps.setString(2, prefix);
+                            try (var rs = ps.executeQuery()) {
+                                while (rs.next()) {
+                                    paths.add(rs.getString(1).substring(prefix.length()));
+                                    recorded.add(rs.getLong(2));
                                 }
-                                if (changed) dirty.add(path);
                             }
                         }
-                        return invalidateLocked(dirty);
+                        var stats = client.files().localFilesStatAll(paths);
+                        for (int i = 0; i < paths.size(); i++) {
+                            var was = recorded.get(i);
+                            boolean changed = switch (stats.get(i)) {
+                                case Result.Err<LocalFiles.LocalFileStat, String> result -> true;
+                                case Result.Ok<LocalFiles.LocalFileStat, String> result ->
+                                    switch (result.value()) {
+                                        case LocalFiles.LocalFileStat.Absent localFileStat ->
+                                            was != Compiles.LocalMeta.ABSENT;
+                                        case LocalFiles.LocalFileStat.Directory localFileStat -> true;
+                                        case LocalFiles.LocalFileStat.File localFileStat ->
+                                            localFileStat.mtimeMs() != was;
+                                    };
+                            };
+                            if (changed) dirty.add(paths.get(i));
+                        }
+                        return invalidateLocked(client.id(), dirty);
                     });
                 } catch (SQLException | IOException e) {
                     throw new RuntimeException("CacheReal.compilesPrepare", e);
@@ -1535,31 +1621,31 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         }
     }
 
-    public TList<SourceId> compilesInvalidatePaths(TList<String> paths) {
+    public TList<SourceId> compilesInvalidatePaths(CacheClient client, TList<String> paths) {
         synchronized (dbLock) {
             try {
-                return transactionLocked(() -> invalidateLocked(paths));
+                return transactionLocked(() -> invalidateLocked(client.id(), paths));
             } catch (SQLException | IOException e) {
                 throw new RuntimeException("CacheReal.compilesInvalidatePaths", e);
             }
         }
     }
 
-    private TList<SourceId> invalidateLocked(TList<String> paths) throws SQLException {
+    private TList<SourceId> invalidateLocked(String client, TList<String> paths) throws SQLException {
         var affected = new TSet<Long>();
         var affectedOrder = new TList<Long>();
         var pending = new ArrayDeque<Long>();
         for (var path : paths) {
             System.err.println("dirty: " + path);
-            var specKey = new SourceSpecAbsolute.Local(path).sourceSpecAbsoluteSpecKey();
+            var key = sourceKeyLocal(client, path);
             try (var ps = conn.prepareStatement("SELECT id FROM source_ids WHERE spec_key = ?")) {
-                ps.setString(1, specKey);
+                ps.setString(1, key);
                 try (var rs = ps.executeQuery()) {
                     while (rs.next()) pending.add(rs.getLong(1));
                 }
             }
-            try (var ps = conn.prepareStatement("SELECT source FROM compile_data WHERE path = ?")) {
-                ps.setString(1, path);
+            try (var ps = conn.prepareStatement("SELECT source FROM compile_data WHERE key = ?")) {
+                ps.setString(1, key);
                 try (var rs = ps.executeQuery()) {
                     while (rs.next()) pending.add(rs.getLong(1));
                 }
@@ -1590,8 +1676,8 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
             }
         }
         for (var path : paths) {
-            try (var ps = conn.prepareStatement("DELETE FROM local_sources WHERE path = ?")) {
-                ps.setString(1, path);
+            try (var ps = conn.prepareStatement("DELETE FROM local_sources WHERE key = ?")) {
+                ps.setString(1, sourceKeyLocal(client, path));
                 ps.executeUpdate();
             }
         }
@@ -1673,39 +1759,22 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
     }
 
     private Opt<StoredCompile> storedRowLocked(CompileId id) {
-        try (var ps = conn.prepareStatement(
-                "SELECT result, local, id FROM compiles WHERE compile_config = ? AND source = ?")) {
+        try (var ps =
+                conn.prepareStatement("SELECT result, id FROM compiles WHERE compile_config = ? AND source = ?")) {
             ps.setLong(1, id.compileConfig().value());
             ps.setLong(2, id.source().value());
             try (var rs = ps.executeQuery()) {
                 if (!rs.next()) return Opt.none();
-                var obj = (JsonValueObject) parseJson(rs.getString(1));
-                var startMs = ((JsonValueNumberInt) obj.get("start").optUnwrap()).value();
-                var endMs = ((JsonValueNumberInt) obj.get("end").optUnwrap()).value();
-                var logsArr = (JsonValueArray) obj.get("logs").optUnwrap();
-                var logs = new TList<LogEntry>();
-                for (var e : logsArr.elements()) {
-                    var lo = (JsonValueObject) e;
-                    var t = ((JsonValueNumberInt) lo.get("t").optUnwrap()).value();
-                    var m = ((JsonValueString) lo.get("m").optUnwrap()).value();
-                    logs.add(new LogEntry(t, m));
-                }
-                var artifactJson = obj.get("artifact");
-                Opt<Artifact> art = Opt.none();
-                if (artifactJson.optIsSome()) {
-                    art = Opt.some(ArtifactJson.decodeArtifact(artifactJson.optUnwrap()));
-                }
                 return Opt.some(new StoredCompile(
-                        rs.getLong(3),
-                        new CompileRes(startMs, endMs, logs, rs.getLong(2) != 0, new CompileResResult.Ok(art))));
+                        rs.getLong(2), productCodec.compileProductCodecResFromValue(parseJson(rs.getString(1)))));
             }
         } catch (SQLException e) {
             throw new RuntimeException("CacheReal.storedRowLocked", e);
         }
     }
 
-    public SourceId sourcesIdFor(SourceSpecAbsolute spec) {
-        return sourceIdFor(spec.sourceSpecAbsoluteSpecKey());
+    public SourceId sourcesIdFor(CacheClient client, SourceSpecAbsolute spec) {
+        return sourceIdFor(sourceKey(client.id(), spec));
     }
 
     public Opt<SourceSpecAbsolute> sourcesSpecOf(SourceId id) {
@@ -1714,7 +1783,13 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 ps.setLong(1, id.value());
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return Opt.none();
-                    return Opt.some(SourceSpecAbsolute.sourceSpecAbsoluteParseKey(rs.getString(1)));
+                    var key = rs.getString(1);
+                    if (!key.startsWith(LOCAL_KEY_PREFIX)) {
+                        return Opt.some(SourceSpecAbsolute.sourceSpecAbsoluteParseKey(key));
+                    }
+                    var colon = key.indexOf(':', LOCAL_KEY_PREFIX.length());
+                    if (colon < 0) throw new IllegalArgumentException("local source key without a client: " + key);
+                    return Opt.some(new SourceSpecAbsolute.Local(key.substring(colon + 1)));
                 }
             } catch (SQLException e) {
                 throw new RuntimeException("CacheReal.sourcesSpecOf", e);
@@ -1722,8 +1797,8 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
         }
     }
 
-    public Result<String, String> sourcesGetText(SourceSpecAbsolute spec) {
-        try (var session = cacheSession()) {
+    public Result<String, String> sourcesGetText(CacheClient client, SourceSpecAbsolute spec) {
+        try (var session = cacheSession(client)) {
             return switch (sourcesGetData(session, ImportRequest.plain(spec))) {
                 case Result.Err<SourceData, String> result -> Result.err(result.error());
                 case Result.Ok<SourceData, String> result -> {
@@ -1744,6 +1819,44 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 .format(Instant.ofEpochMilli(ms));
     }
 
+    private CompileSlot compileSlot(CacheSession session, CompileId id) {
+        compileMapLock.lock();
+        try {
+            var held = session.compiles.getOpt(id);
+            if (held.optIsSome() && !held.optUnwrap().detached) return held.optUnwrap();
+            var slot = compileMem.computeIfAbsentT(id, k -> new CompileSlot());
+            slot.holders++;
+            session.compiles.put(id, slot);
+            if (held.optIsSome()) compileSlotRelease(id, held.optUnwrap());
+            return slot;
+        } finally {
+            compileMapLock.unlock();
+        }
+    }
+
+    private Opt<CompileRes> slotValueLocked(CompileSlot slot, CompileId id) {
+        if (slot.value.optIsSome()) return slot.value;
+        Opt<StoredCompile> fromDb;
+        synchronized (dbLock) {
+            fromDb = storedRowLocked(id);
+        }
+        if (fromDb.optIsSome()) {
+            slot.value = Opt.some(fromDb.optUnwrap().res());
+            slot.generation = Opt.some(fromDb.optUnwrap().generation());
+        }
+        return slot.value;
+    }
+
+    public Opt<CompileRes> compilesLookup(CacheSession session, CompileId id) {
+        var slot = compileSlot(session, id);
+        slot.lock.lock();
+        try {
+            return slotValueLocked(slot, id);
+        } finally {
+            slot.lock.unlock();
+        }
+    }
+
     CompileRes compilesGetOrCompute(
             CacheSession session, CompileId id, SourceSpecAbsolute spec, Supplier<Compiles.CompileProduct> compute) {
         synchronized (dbLock) {
@@ -1759,33 +1872,11 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                 }
             }
         }
-        CompileSlot slot;
-        compileMapLock.lock();
-        try {
-            var held = session.compiles.getOpt(id);
-            if (held.optIsSome() && !held.optUnwrap().detached) {
-                slot = held.optUnwrap();
-            } else {
-                slot = compileMem.computeIfAbsentT(id, k -> new CompileSlot());
-                slot.holders++;
-                session.compiles.put(id, slot);
-                if (held.optIsSome()) compileSlotRelease(id, held.optUnwrap());
-            }
-        } finally {
-            compileMapLock.unlock();
-        }
+        var slot = compileSlot(session, id);
         slot.lock.lock();
         try {
-            if (slot.value.optIsSome()) return slot.value.optUnwrap();
-            Opt<StoredCompile> fromDb;
-            synchronized (dbLock) {
-                fromDb = storedRowLocked(id);
-            }
-            if (fromDb.optIsSome()) {
-                slot.value = Opt.some(fromDb.optUnwrap().res());
-                slot.generation = Opt.some(fromDb.optUnwrap().generation());
-                return fromDb.optUnwrap().res();
-            }
+            var present = slotValueLocked(slot, id);
+            if (present.optIsSome()) return present.optUnwrap();
             var module = spec.sourceSpecAbsoluteSpecKey() + " (compile config "
                     + id.compileConfig().value() + ")";
             System.err.println("compile start " + module);
@@ -1854,33 +1945,14 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                             case CompileResResult.Ok compileResResult -> {
                                 try (var ps = conn.prepareStatement(
                                         "INSERT OR REPLACE INTO compiles"
-                                                + " (compile_config, source, result, local) VALUES (?, ?, ?, ?)",
+                                                + " (compile_config, source, result) VALUES (?, ?, ?)",
                                         Statement.RETURN_GENERATED_KEYS)) {
-                                    ps.setLong(4, product.res().local() ? 1 : 0);
                                     ps.setLong(1, id.compileConfig().value());
                                     ps.setLong(2, id.source().value());
-                                    {
-                                        var res = product.res();
-                                        var obj = new TOrderedMap<String, JsonValue>();
-                                        obj.put("start", new JsonValueNumberInt(res.startMs()));
-                                        obj.put("end", new JsonValueNumberInt(res.endMs()));
-                                        var logsArr = new TList<JsonValue>();
-                                        for (var log : res.logs()) {
-                                            var lm = new TOrderedMap<String, JsonValue>();
-                                            lm.put("t", new JsonValueNumberInt(log.timestampMs()));
-                                            lm.put("m", new JsonValueString(log.message()));
-                                            logsArr.add(new JsonValueObject(lm));
-                                        }
-                                        obj.put("logs", new JsonValueArray(logsArr));
-                                        if (compileResResult.artifact().optIsSome()) {
-                                            obj.put(
-                                                    "artifact",
-                                                    ArtifactJson.encodeArtifact(compileResResult
-                                                            .artifact()
-                                                            .optUnwrap()));
-                                        }
-                                        ps.setString(3, JsonValues.serialize(new JsonValueObject(obj)));
-                                    }
+                                    ps.setString(
+                                            3,
+                                            JsonValues.serialize(
+                                                    productCodec.compileProductCodecResToValue(product.res())));
                                     ps.executeUpdate();
                                     try (var rs = ps.getGeneratedKeys()) {
                                         if (!rs.next())
@@ -1901,23 +1973,23 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                             }
                         }
                         try (var ps = conn.prepareStatement("INSERT OR REPLACE INTO compile_data"
-                                + " (compile_config, source, path) VALUES (?, ?, ?)")) {
+                                + " (compile_config, source, key) VALUES (?, ?, ?)")) {
                             for (var data : product.localData()) {
                                 ps.setLong(1, id.compileConfig().value());
                                 ps.setLong(2, id.source().value());
-                                ps.setString(3, data.path());
+                                ps.setString(3, sourceKeyLocal(session.client.id(), data.path()));
                                 ps.addBatch();
                             }
                             ps.executeBatch();
                         }
                         try (var ps = conn.prepareStatement(
-                                "INSERT OR REPLACE INTO local_sources (path, mtime) VALUES (?, ?)")) {
+                                "INSERT OR REPLACE INTO local_sources (key, mtime) VALUES (?, ?)")) {
                             var locals = new TList<Compiles.LocalMeta>();
                             if (product.local().optIsSome())
                                 locals.add(product.local().optUnwrap());
                             locals.addAll(product.localData());
                             for (var local : locals) {
-                                ps.setString(1, local.path());
+                                ps.setString(1, sourceKeyLocal(session.client.id(), local.path()));
                                 ps.setLong(2, local.timestampMs());
                                 ps.addBatch();
                             }
@@ -1955,37 +2027,39 @@ public final class CacheReal implements Artifacts, CompileConfigs, AutoCloseable
                                 "INSERT INTO compile_binds (compile_config, source, binds, statements, functions, bodies,"
                                         + " interface_methods, root_calls, calls, interrupted)"
                                         + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                            var binds = new TList<JsonValue>();
-                            for (var bind : product.binds().entrySet()) {
-                                var use = bind.getValue();
-                                binds.add(new JsonValueArray(TList.of(
-                                        new JsonValueNumberInt(
-                                                bind.getKey().source().value()),
-                                        new JsonValueNumberInt(bind.getKey().expr()),
-                                        new JsonValueNumberInt((use.evaluated() ? BIND_EVALUATED : 0)
-                                                | (use.read() ? BIND_READ : 0)
-                                                | (use.dropped() ? BIND_DROPPED : 0)))));
-                            }
+                            var sites = product.sites();
                             ps.setLong(1, id.compileConfig().value());
                             ps.setLong(2, id.source().value());
-                            ps.setString(3, JsonValues.serialize(new JsonValueArray(binds)));
-                            ps.setString(4, sitesJson(product.sites().statements()));
-                            ps.setString(5, sitesJson(product.sites().functions()));
-                            ps.setString(6, sitesJson(product.sites().bodies()));
-                            ps.setString(7, sitesJson(product.sites().interfaceMethods()));
-                            ps.setString(8, sitesJson(product.sites().rootCalls()));
-                            var calls = new TList<JsonValue>();
-                            for (var call : product.sites().calls()) {
-                                calls.add(new JsonValueArray(TList.of(
-                                        new JsonValueNumberInt(
-                                                call.from().source().value()),
-                                        new JsonValueNumberInt(call.from().expr()),
-                                        new JsonValueNumberInt(
-                                                call.to().source().value()),
-                                        new JsonValueNumberInt(call.to().expr()))));
-                            }
-                            ps.setString(9, JsonValues.serialize(new JsonValueArray(calls)));
-                            ps.setString(10, sitesJson(product.sites().interrupted()));
+                            ps.setString(
+                                    3,
+                                    JsonValues.serialize(
+                                            productCodec.compileProductCodecBindsToValue(product.binds())));
+                            ps.setString(
+                                    4,
+                                    JsonValues.serialize(
+                                            productCodec.compileProductCodecSitesToValue(sites.statements())));
+                            ps.setString(
+                                    5,
+                                    JsonValues.serialize(
+                                            productCodec.compileProductCodecSitesToValue(sites.functions())));
+                            ps.setString(
+                                    6,
+                                    JsonValues.serialize(productCodec.compileProductCodecSitesToValue(sites.bodies())));
+                            ps.setString(
+                                    7,
+                                    JsonValues.serialize(
+                                            productCodec.compileProductCodecSitesToValue(sites.interfaceMethods())));
+                            ps.setString(
+                                    8,
+                                    JsonValues.serialize(
+                                            productCodec.compileProductCodecSitesToValue(sites.rootCalls())));
+                            ps.setString(
+                                    9,
+                                    JsonValues.serialize(productCodec.compileProductCodecCallsToValue(sites.calls())));
+                            ps.setString(
+                                    10,
+                                    JsonValues.serialize(
+                                            productCodec.compileProductCodecSitesToValue(sites.interrupted())));
                             ps.executeUpdate();
                         }
                         return new StoreOutcome.Written(generation);

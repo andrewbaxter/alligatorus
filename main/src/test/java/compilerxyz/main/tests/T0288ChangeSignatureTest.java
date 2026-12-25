@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.gen.codec.SourceExprCodec;
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolChangeSignature;
 import compilerxyz.main.langhelp.tools.ToolResult;
@@ -51,7 +53,10 @@ public final class T0288ChangeSignatureTest {
             throws IOException {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(file.toString()))
                 + "}}, \"import_state\": 0, \"expr\": " + at.id().value() + ", \"parameters\": " + parameters + "}";
-        var result = new ToolChangeSignature().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var result = new ToolChangeSignature()
+                .toolRun(
+                        new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                        (JsonValueObject) JsonValues.parse(args));
         switch (result) {
             case Result.Ok<ToolResult, String> outcome ->
                 Helpers.applyToolEdits(outcome.value().edits());

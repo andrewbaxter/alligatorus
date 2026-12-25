@@ -51,6 +51,7 @@ maven.buildMavenPackage rec {
       ./main/src
       ./lint/pom.xml
       ./merman/langserver/schema.json
+      ./cluster/schema.json
     ];
   };
 
@@ -68,7 +69,7 @@ maven.buildMavenPackage rec {
     "dependency:copy-dependencies"
     "-DincludeScope=runtime"
   ];
-  mvnHash = "sha256-lRHj+vwRzKLoCl8JIvqvhz68buxV46hLOzGt7YneT2M=";
+  mvnHash = "sha256-Uk4hynQcieA7iM2MTrnVPkp/VxEecq7qCizsINJl1F4=";
   doCheck = false;
 
   installPhase = ''

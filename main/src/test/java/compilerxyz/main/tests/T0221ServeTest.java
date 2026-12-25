@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.serve.ServeCompiler;
 import compilerxyz.main.langhelp.serve.ServeProtocol;
@@ -106,7 +108,11 @@ public final class T0221ServeTest {
             var protocol = new ServeProtocol(stdin, stdout);
             cache = new CacheReal(cacheDir);
             watcher = new ServeWatcher(dir);
-            compiler = new ServeCompiler(dir, cache, watcher, protocol, Helpers.emptyImportCredentials());
+            compiler = new ServeCompiler(
+                    dir,
+                    new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                    watcher,
+                    protocol);
             var pump = new Thread(() -> {
                 while (true) {
                     var changes = watcher.watcherDrain();

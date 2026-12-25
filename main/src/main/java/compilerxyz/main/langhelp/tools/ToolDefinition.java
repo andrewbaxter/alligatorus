@@ -2,7 +2,7 @@ package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.ArtifactExpr;
 import compilerxyz.main.eval.TraceEntry;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueObject;
@@ -30,11 +30,11 @@ public final class ToolDefinition implements Tool {
     }
 
     @Override
-    public Result<ToolResult, String> toolRun(CacheReal cache, JsonValueObject args) {
+    public Result<ToolResult, String> toolRun(CacheView cache, JsonValueObject args) {
         return switch (ToolArgs.location(cache, args)) {
             case Result.Err<ToolArgs.Location, String> result -> Result.err(result.error());
             case Result.Ok<ToolArgs.Location, String> result -> {
-                var traceOpt = cache.compilesTraceGet(result.value().unit());
+                var traceOpt = cache.cacheViewTrace(result.value().unit());
                 if (traceOpt.optIsNone()) yield Result.err("the source has no trace under that compile config");
                 var site = new ToolTarget.Site(
                         result.value().unit().source().value(), result.value().expr());

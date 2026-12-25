@@ -5,21 +5,12 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
-import compilerxyz.main.eval.CompileModule;
 import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprSubErr;
-import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.TraceEntryCodec;
-import compilerxyz.main.langhelp.CacheDamaged;
-import compilerxyz.main.langhelp.Compiles;
-import compilerxyz.main.langhelp.GlobalContext;
-import compilerxyz.main.langhelp.ImportCredentials;
-import compilerxyz.main.langhelp.SourceModuleToModule;
-import compilerxyz.main.langhelp.Sources;
-import compilerxyz.main.langhelp.cache.CacheReal;
-import compilerxyz.main.langhelp.cache.CacheSession;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.langhelp.tools.ToolResult;
 import compilerxyz.main.langhelp.tools.Tools;
 import compilerxyz.main.langserver.AnnounceCompiled;
@@ -93,7 +84,6 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
-import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TSet;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -117,9 +107,7 @@ public final class ServeCompiler {
     }
 
     private final Path dir;
-    private final CacheReal cache;
-    private final ImportCredentials importCredentials;
-    private final TMap<Path, CacheSession> sessions = new TMap<>();
+    private final CacheView cache;
     private final ServeWatcher watcher;
     private final ServeProtocol protocol;
     private final LinkedBlockingQueue<Job> jobs = new LinkedBlockingQueue<>();
@@ -128,15 +116,9 @@ public final class ServeCompiler {
     private final TreeSet<Path> queued = new TreeSet<>();
     private final TreeSet<Path> dirty = new TreeSet<>();
 
-    public ServeCompiler(
-            Path dir,
-            CacheReal cache,
-            ServeWatcher watcher,
-            ServeProtocol protocol,
-            ImportCredentials importCredentials) {
+    public ServeCompiler(Path dir, CacheView cache, ServeWatcher watcher, ServeProtocol protocol) {
         this.dir = dir;
         this.cache = cache;
-        this.importCredentials = importCredentials;
         this.watcher = watcher;
         this.protocol = protocol;
     }
@@ -156,8 +138,7 @@ public final class ServeCompiler {
             }
             switch (job) {
                 case Job.Stop jobVariant -> {
-                    for (var entry : sessions.entrySet()) entry.getValue().close();
-                    sessions.clear();
+                    for (var root : roots) cache.cacheViewRootForget(root.toString());
                     return;
                 }
                 case Job.Changes jobVariant -> {
@@ -177,9 +158,9 @@ public final class ServeCompiler {
                         }
                         case RequestFileState request -> {
                             var compiles = new ArrayList<Compiled>();
-                            for (var unit : cache.compilesUnitsOf(cache.sourcesIdFor(
+                            for (var unit : cache.cacheViewUnitsOf(cache.cacheViewSourceId(
                                     new SourceSpecAbsolute.Local(request.value().path())))) {
-                                var stored = cache.compilesGet(unit);
+                                var stored = cache.cacheViewCompile(unit);
                                 if (stored.optIsSome()) compiles.add(compiled(unit, stored.optUnwrap()));
                             }
                             yield new ResponseFileState(new FileState(
@@ -192,7 +173,7 @@ public final class ServeCompiler {
                                 next.add(dir.resolve(root).normalize());
                             for (var root : roots) {
                                 if (next.contains(root)) continue;
-                                rootSessionClose(root);
+                                cache.cacheViewRootForget(root.toString());
                                 dirty.remove(root);
                                 queued.remove(root);
                                 protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(
@@ -245,15 +226,15 @@ public final class ServeCompiler {
                         }
                         case RequestTrace request -> {
                             var spec = spec(request.value().source());
-                            var sourceId = cache.sourcesIdFor(spec);
+                            var sourceId = cache.cacheViewSourceId(spec);
                             var unit = new CompileId(
                                     new CompileConfigId(request.value().importState()), sourceId);
-                            var entries = cache.compilesTraceGet(unit);
+                            var entries = cache.cacheViewTrace(unit);
                             if (entries.optIsNone()) {
                                 yield new ResponseFailed(
                                         new ResponseFailedData("the source has no trace under that compile config"));
                             }
-                            var stale = cache.compilesGet(unit).optIsNone();
+                            var stale = cache.cacheViewCompile(unit).optIsNone();
                             if (!stale) {
                                 var seen = new TSet<CompileId>();
                                 var pending = new ArrayDeque<CompileId>();
@@ -262,7 +243,7 @@ public final class ServeCompiler {
                                 while (!pending.isEmpty()) {
                                     var at = pending.poll();
                                     if (!seen.add(at)) continue;
-                                    var atSpec = cache.sourcesSpecOf(at.source());
+                                    var atSpec = cache.cacheViewSourceSpec(at.source());
                                     if (atSpec.optIsNone()) continue;
                                     switch (atSpec.optUnwrap()) {
                                         case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
@@ -274,7 +255,7 @@ public final class ServeCompiler {
                                         case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
                                         case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
                                     }
-                                    for (var dep : cache.compilesDependencies(at)) pending.add(dep);
+                                    for (var dep : cache.cacheViewDependencies(at)) pending.add(dep);
                                 }
                             }
                             var json = new TList<JsonValue>();
@@ -371,7 +352,7 @@ public final class ServeCompiler {
                         case RequestArtifactRead request -> {
                             var unit = new CompileId(
                                     new CompileConfigId(request.value().importState()),
-                                    cache.sourcesIdFor(spec(request.value().source())));
+                                    cache.cacheViewSourceId(spec(request.value().source())));
                             var body = cache.artifactsGet(
                                     new ArtifactIdSource(unit, request.value().index()));
                             if (body.optIsNone())
@@ -383,7 +364,7 @@ public final class ServeCompiler {
                         case RequestSourceRead request -> {
                             var spec = spec(request.value().source());
                             yield new ResponseSourceRead(new ResponseSourceReadData(
-                                    switch (cache.sourcesGetText(spec)) {
+                                    switch (cache.cacheViewSourceText(spec)) {
                                         case Result.Ok<String, String> result -> Optional.of(result.value());
                                         case Result.Err<String, String> result -> Optional.empty();
                                     }));
@@ -408,8 +389,8 @@ public final class ServeCompiler {
 
     private Result<Artifact, String> exportArtifact(Source source, long compileConfig) {
         var spec = spec(source);
-        var unit = new CompileId(new CompileConfigId(compileConfig), cache.sourcesIdFor(spec));
-        var stored = cache.compilesGet(unit);
+        var unit = new CompileId(new CompileConfigId(compileConfig), cache.cacheViewSourceId(spec));
+        var stored = cache.cacheViewCompile(unit);
         if (stored.optIsNone()) return Result.err("the source has no compile under that compile config");
         Opt<Artifact> artifact = switch (stored.optUnwrap().result()) {
             case CompileResResult.Ok compileResResult -> compileResResult.artifact();
@@ -434,8 +415,8 @@ public final class ServeCompiler {
     private void invalidate(Path path, boolean deleted) {
         var paths = new TreeSet<Path>();
         paths.add(path);
-        for (var source : cache.compilesInvalidatePaths(TList.of(path.toString()))) {
-            var spec = cache.sourcesSpecOf(source);
+        for (var source : cache.cacheViewInvalidatePaths(TList.of(path.toString()))) {
+            var spec = cache.cacheViewSourceSpec(source);
             if (spec.optIsNone()) continue;
             switch (spec.optUnwrap()) {
                 case SourceSpecAbsolute.Local sourceSpecAbsolute -> paths.add(Path.of(sourceSpecAbsolute.path()));
@@ -446,7 +427,7 @@ public final class ServeCompiler {
         for (var p : paths) {
             if (!roots.contains(p)) continue;
             if (p.equals(path) && deleted) {
-                rootSessionClose(p);
+                cache.cacheViewRootForget(p.toString());
                 dirty.remove(p);
                 queued.remove(p);
                 protocol.protocolWrite(new ServerMessageEv(
@@ -468,20 +449,15 @@ public final class ServeCompiler {
         var wave = new TList<Path>();
         wave.addAll(queued);
         queued.clear();
-        cache.compilesPrepare();
+        cache.cacheViewPrepare();
         var reported = new HashSet<CompileId>();
-        var repaired = new HashSet<Path>();
         var out = new ArrayList<Compiled>();
         for (int rootIndex = 0; rootIndex < wave.size(); rootIndex++) {
             var root = wave.get(rootIndex);
             if (!Files.isRegularFile(root)) continue;
-            var spec = new SourceSpecAbsolute.Local(root.toString());
-            var session = cache.cacheSession();
-            Sources.SourceResolved.Module module;
-            switch (session.sourcesGet(ImportRequest.plain(spec))) {
-                case Result.Err<Sources.SourceResolved, String> result -> {
-                    session.close();
-                    rootSessionClose(root);
+            CompileId rootId;
+            switch (cache.cacheViewCompileRoot(root.toString())) {
+                case Result.Err<CompileId, String> result -> {
                     var now = System.currentTimeMillis();
                     var error = new CompileError(
                             new Location(Optional.empty(), new SourceLocal(new SourceLocalData(root.toString()))),
@@ -500,66 +476,26 @@ public final class ServeCompiler {
                     out.add(compiled);
                     continue;
                 }
-                case Result.Ok<Sources.SourceResolved, String> result -> {
-                    switch (result.value()) {
-                        case Sources.SourceResolved.Module sourceResolved -> module = sourceResolved;
-                        case Sources.SourceResolved.Bundle sourceResolved ->
-                            throw new IllegalStateException("module path resolved to a bundle: " + root);
-                    }
-                }
-            }
-            var rootId = new CompileId(new CompileConfigId(0), module.id());
-            var gx = GlobalContext.newContext(session, cache, session, cache, importCredentials);
-            try {
-                session.compilesGetOrCompute(rootId, spec, () -> {
-                    var m = SourceModuleToModule.sourceModuleToModule(module.id(), module.module());
-                    var cir = CompileModule.compileModuleId(gx, new CompileConfigId(0), m, new TList<>(), spec);
-                    return new Compiles.CompileProduct(
-                            cir.res(),
-                            module.local(),
-                            cir.deps(),
-                            cir.fetches(),
-                            cir.localData(),
-                            cir.binds(),
-                            cir.sites(),
-                            cir.trace());
-                });
-            } catch (CacheDamaged e) {
-                session.close();
-                if (!repaired.add(root)) throw e;
-                System.err.println("cache damaged (" + e.getMessage() + "): cleared, rebuilding");
-                cache.cacheClear();
-                reported.clear();
-                wave.add(root);
-                continue;
+                case Result.Ok<CompileId, String> result -> rootId = result.value();
             }
             var pending = new ArrayDeque<CompileId>();
             pending.add(rootId);
             while (!pending.isEmpty()) {
                 var unit = pending.poll();
                 if (!reported.add(unit)) continue;
-                for (var dep : cache.compilesDependencies(unit)) pending.add(dep);
-                var stored = cache.compilesGet(unit);
+                for (var dep : cache.cacheViewDependencies(unit)) pending.add(dep);
+                var stored = cache.cacheViewCompile(unit);
                 if (stored.optIsNone()) continue;
                 var compiled = compiled(unit, stored.optUnwrap());
                 protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(new AnnounceCompiled(compiled))));
                 out.add(compiled);
             }
-            rootSessionClose(root);
-            sessions.put(root, session);
         }
         for (var p : dirty)
             protocol.protocolWrite(new ServerMessageEv(
                     new ServerMessageEvData(new AnnounceSettled(new AnnounceSettledData(p.toString())))));
         dirty.clear();
         return out;
-    }
-
-    private void rootSessionClose(Path root) {
-        var prior = sessions.getOpt(root);
-        if (prior.optIsNone()) return;
-        sessions.remove(root);
-        prior.optUnwrap().close();
     }
 
     private Compiled compiled(CompileId unit, CompileRes res) {
@@ -603,7 +539,7 @@ public final class ServeCompiler {
     }
 
     private Source source(SourceId id) {
-        var spec = cache.sourcesSpecOf(id);
+        var spec = cache.cacheViewSourceSpec(id);
         if (spec.optIsNone()) throw new IllegalStateException("compile result names an unknown source id: " + id);
         return source(spec.optUnwrap());
     }

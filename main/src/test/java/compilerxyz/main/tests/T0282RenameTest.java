@@ -2,6 +2,8 @@ package compilerxyz.main.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolRename;
 import compilerxyz.main.langhelp.tools.ToolResult;
@@ -64,7 +66,10 @@ public final class T0282RenameTest {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(main.toString()))
                 + "}}, \"import_state\": 0, \"expr\": " + expr + ", \"name\": "
                 + JsonValues.serialize(new JsonValueString(name)) + "}";
-        var renamed = new ToolRename().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var renamed = new ToolRename()
+                .toolRun(
+                        new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                        (JsonValueObject) JsonValues.parse(args));
         switch (renamed) {
             case Result.Ok<ToolResult, String> result ->
                 Helpers.applyToolEdits(result.value().edits());

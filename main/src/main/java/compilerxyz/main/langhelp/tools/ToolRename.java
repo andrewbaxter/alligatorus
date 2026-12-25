@@ -1,7 +1,7 @@
 package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.ConstKey;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -92,7 +92,7 @@ public final class ToolRename implements Tool {
     }
 
     @Override
-    public Result<ToolResult, String> toolRun(CacheReal cache, JsonValueObject args) {
+    public Result<ToolResult, String> toolRun(CacheView cache, JsonValueObject args) {
         var nameOpt = ToolArgs.string(args, "name");
         if (nameOpt.optIsNone()) return Result.err("missing string argument: name");
         var name = nameOpt.optUnwrap();
@@ -166,7 +166,7 @@ public final class ToolRename implements Tool {
                 }
             }
             if (texts.getOpt(literal.source()).optIsNone()) {
-                var text = cache.sourcesGetText(spec);
+                var text = cache.cacheViewSourceText(spec);
                 switch (text) {
                     case Result.Ok<String, String> result -> {
                         try {

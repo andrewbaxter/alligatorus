@@ -19,6 +19,14 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
 
     private AspectFunctionSourceLocal() {}
 
+    public static SourceSpecAbsolute.Local localRelative(SourceSpecAbsolute.Local base, Path path) {
+        if (path.isAbsolute())
+            return new SourceSpecAbsolute.Local(path.normalize().toString());
+        var dir = Path.of(base.path()).getParent();
+        var baseDir = dir == null ? Path.of("") : dir;
+        return new SourceSpecAbsolute.Local(baseDir.resolve(path).normalize().toString());
+    }
+
     @Override
     public EResult<CodeValue> aspectFunctionCall(ExprContext xx, QExprId loc, CodeValue self, CodeValue argument) {
         var erb = new Erb(loc);
@@ -36,12 +44,7 @@ public final class AspectFunctionSourceLocal implements AspectFunction {
                 case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {
                     return EResult.err(loc, "source.local: relative path is not allowed from a virtual module");
                 }
-                case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
-                    var dir = Path.of(sourceSpecAbsolute.path()).getParent();
-                    var baseDir = dir == null ? Path.of("") : dir;
-                    abs = new SourceSpecAbsolute.Local(
-                            baseDir.resolve(path).normalize().toString());
-                }
+                case SourceSpecAbsolute.Local sourceSpecAbsolute -> abs = localRelative(sourceSpecAbsolute, path);
                 case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {
                     if (sourceSpecAbsolute.subpath().isEmpty()) {
                         return EResult.err(

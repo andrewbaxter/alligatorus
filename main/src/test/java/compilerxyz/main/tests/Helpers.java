@@ -23,6 +23,7 @@ import compilerxyz.main.langhelp.Compiles;
 import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.ImportCredentials;
 import compilerxyz.main.langhelp.Sources;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolEdit;
 import compilerxyz.main.safejson.JsonValue;
@@ -352,7 +353,7 @@ public final class Helpers {
     }
 
     public static GlobalContext newGxReal(CacheReal cache) {
-        var session = cache.cacheSession();
+        var session = cache.cacheSession(CacheClient.local());
         return GlobalContext.newContext(session, cache, session, cache, emptyImportCredentials());
     }
 
@@ -545,6 +546,11 @@ public final class Helpers {
                     Result.err("test sources do not support remote imports: "
                             + sourceSpecAbsolute.origin().remoteOriginDesc());
             };
+        }
+
+        @Override
+        public Compiles.LocalMeta sourcesLocalMeta(String path) {
+            return new Compiles.LocalMeta(path, Compiles.LocalMeta.ABSENT);
         }
 
         @Override

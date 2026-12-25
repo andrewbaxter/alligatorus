@@ -1,6 +1,6 @@
 package compilerxyz.main.langhelp.tools;
 
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueObject;
@@ -28,7 +28,7 @@ public final class ToolUses implements Tool {
     }
 
     @Override
-    public Result<ToolResult, String> toolRun(CacheReal cache, JsonValueObject args) {
+    public Result<ToolResult, String> toolRun(CacheView cache, JsonValueObject args) {
         return switch (ToolArgs.location(cache, args)) {
             case Result.Err<ToolArgs.Location, String> result -> Result.err(result.error());
             case Result.Ok<ToolArgs.Location, String> result ->

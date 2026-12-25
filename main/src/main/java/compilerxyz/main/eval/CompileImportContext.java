@@ -4,6 +4,7 @@ import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactImportScope;
 import compilerxyz.main.artifact.Artifacts;
 import compilerxyz.main.eval.aspect.AspectLiftScope;
+import compilerxyz.main.eval.builtin.ExecNix;
 import compilerxyz.main.eval.builtin.ExecSandboxes;
 import compilerxyz.main.eval.dynamic.CompileImportContextDynamic;
 import compilerxyz.main.gen.Binding;
@@ -30,6 +31,7 @@ public final class CompileImportContext {
     public final ArtifactImportScope artifactImportScope = new ArtifactImportScope();
     public final AspectLiftScope aspectLiftScope = new AspectLiftScope();
     public final ExecSandboxes execSandboxes;
+    public final ExecNix execNix;
     final GlobalContext gx;
     public final CompileConfigId compileConfig;
     public final CompileTrace trace = new CompileTrace();
@@ -62,6 +64,7 @@ public final class CompileImportContext {
         this.gx = gx;
         this.artifacts = gx.artifacts;
         this.execSandboxes = gx.execSandboxes;
+        this.execNix = gx.execNix;
         this.compileConfig = compileConfig;
         this.sourceId = sourceId;
         this.compilePath = compilePath;

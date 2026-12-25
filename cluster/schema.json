@@ -1,0 +1,1844 @@
+{
+  "v1": {
+    "bindings": {
+      "CompileGot": {
+        "tagged_union": {
+          "variants": {
+            "cached": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileGotCachedData"
+                }
+              }
+            },
+            "compute": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "wait": {
+              "maskoid": {
+                "null": {}
+              }
+            }
+          }
+        }
+      },
+      "CompileGotCachedData": {
+        "record": {
+          "fields": {
+            "res": {
+              "maskoid": {
+                "any": {}
+              }
+            }
+          }
+        }
+      },
+      "CompileIdData": {
+        "record": {
+          "fields": {
+            "compile_config": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "source": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "CredentialsData": {
+        "record": {
+          "fields": {
+            "scope": {
+              "maskoid": {
+                "ref": {
+                  "name": "CredentialsScope"
+                }
+              }
+            },
+            "values": {
+              "maskoid": {
+                "string_map": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "CredentialsScope": {
+        "tagged_union": {
+          "variants": {
+            "local": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "paths": {
+              "maskoid": {
+                "ref": {
+                  "name": "CredentialsScopePathsData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CredentialsScopePathsData": {
+        "record": {
+          "fields": {
+            "paths": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Envelope": {
+        "tagged_union": {
+          "variants": {
+            "ev": {
+              "maskoid": {
+                "ref": {
+                  "name": "Event"
+                }
+              }
+            },
+            "req": {
+              "maskoid": {
+                "ref": {
+                  "name": "EnvelopeReqData"
+                }
+              }
+            },
+            "res": {
+              "maskoid": {
+                "ref": {
+                  "name": "EnvelopeResData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EnvelopeReqData": {
+        "record": {
+          "fields": {
+            "body": {
+              "maskoid": {
+                "ref": {
+                  "name": "Request"
+                }
+              }
+            },
+            "id": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "EnvelopeResData": {
+        "record": {
+          "fields": {
+            "body": {
+              "maskoid": {
+                "ref": {
+                  "name": "Response"
+                }
+              }
+            },
+            "id": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "Event": {
+        "tagged_union": {
+          "variants": {
+            "job_log": {
+              "maskoid": {
+                "ref": {
+                  "name": "EventJobLogData"
+                }
+              }
+            },
+            "log": {
+              "maskoid": {
+                "ref": {
+                  "name": "EventLogData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EventJobLogData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "line": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "EventLogData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "FileRead": {
+        "tagged_union": {
+          "variants": {
+            "failed": {
+              "maskoid": {
+                "ref": {
+                  "name": "FileReadFailedData"
+                }
+              }
+            },
+            "ok": {
+              "maskoid": {
+                "ref": {
+                  "name": "FileReadOkData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "FileReadFailedData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "FileReadOkData": {
+        "record": {
+          "fields": {
+            "bytes": {
+              "maskoid": {
+                "string": {}
+              }
+            },
+            "mtime_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "FileStat": {
+        "tagged_union": {
+          "variants": {
+            "absent": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "directory": {
+              "maskoid": {
+                "ref": {
+                  "name": "FileStatDirectoryData"
+                }
+              }
+            },
+            "failed": {
+              "maskoid": {
+                "ref": {
+                  "name": "FileStatFailedData"
+                }
+              }
+            },
+            "file": {
+              "maskoid": {
+                "ref": {
+                  "name": "FileStatFileData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "FileStatDirectoryData": {
+        "record": {
+          "fields": {
+            "mtime_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "FileStatFailedData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "FileStatFileData": {
+        "record": {
+          "fields": {
+            "mtime_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "JobOutcome": {
+        "tagged_union": {
+          "variants": {
+            "failed": {
+              "maskoid": {
+                "ref": {
+                  "name": "JobOutcomeFailedData"
+                }
+              }
+            },
+            "ok": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "oom": {
+              "maskoid": {
+                "ref": {
+                  "name": "JobOutcomeOomData"
+                }
+              }
+            },
+            "parked": {
+              "maskoid": {
+                "ref": {
+                  "name": "JobOutcomeParkedData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "JobOutcomeFailedData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "JobOutcomeOomData": {
+        "record": {
+          "fields": {
+            "limit_mb": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "JobOutcomeParkedData": {
+        "record": {
+          "fields": {
+            "waiting": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "LocalMetaData": {
+        "record": {
+          "fields": {
+            "path": {
+              "maskoid": {
+                "string": {}
+              }
+            },
+            "timestamp_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "Request": {
+        "tagged_union": {
+          "variants": {
+            "artifact_get": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestArtifactGetData"
+                }
+              }
+            },
+            "artifact_set": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestArtifactSetData"
+                }
+              }
+            },
+            "build": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestBuildData"
+                }
+              }
+            },
+            "capacity": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestCapacityData"
+                }
+              }
+            },
+            "compile_errors": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestCompileErrorsData"
+                }
+              }
+            },
+            "compile_get": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestCompileGetData"
+                }
+              }
+            },
+            "compile_put": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestCompilePutData"
+                }
+              }
+            },
+            "config_intern": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestConfigInternData"
+                }
+              }
+            },
+            "disk_key": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "file_read": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestFileReadData"
+                }
+              }
+            },
+            "file_stat": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestFileStatData"
+                }
+              }
+            },
+            "hello": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestHelloData"
+                }
+              }
+            },
+            "import_hints": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestImportHintsData"
+                }
+              }
+            },
+            "job_cancel": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestJobCancelData"
+                }
+              }
+            },
+            "job_done": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestJobDoneData"
+                }
+              }
+            },
+            "job_result": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestJobResultData"
+                }
+              }
+            },
+            "job_run": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestJobRunData"
+                }
+              }
+            },
+            "source_data": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestSourceDataData"
+                }
+              }
+            },
+            "source_get": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestSourceGetData"
+                }
+              }
+            },
+            "source_local_meta": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestSourceLocalMetaData"
+                }
+              }
+            },
+            "universe_begin": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestUniverseBeginData"
+                }
+              }
+            },
+            "universe_complete": {
+              "maskoid": {
+                "ref": {
+                  "name": "UniverseRunData"
+                }
+              }
+            },
+            "view_collect": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "view_compile": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "view_dependencies": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "view_invalidate": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewInvalidateData"
+                }
+              }
+            },
+            "view_prepare": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "view_root_forget": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewRootForgetData"
+                }
+              }
+            },
+            "view_source_id": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewSourceIdData"
+                }
+              }
+            },
+            "view_source_spec": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewSourceSpecData"
+                }
+              }
+            },
+            "view_source_text": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewSourceTextData"
+                }
+              }
+            },
+            "view_trace": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "view_trace_units": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "view_units_of": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewUnitsOfData"
+                }
+              }
+            },
+            "view_universe_facts": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestViewUniverseFactsData"
+                }
+              }
+            },
+            "worker_status": {
+              "maskoid": {
+                "ref": {
+                  "name": "RequestWorkerStatusData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestArtifactGetData": {
+        "record": {
+          "fields": {
+            "compile": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "index": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestArtifactSetData": {
+        "record": {
+          "fields": {
+            "body": {
+              "maskoid": {
+                "any": {}
+              }
+            },
+            "compile": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "index": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestBuildData": {
+        "record": {
+          "fields": {
+            "credentials": {
+              "maskoid": {
+                "ref": {
+                  "name": "CredentialsData"
+                }
+              }
+            },
+            "keep": {
+              "maskoid": {
+                "bool": {}
+              }
+            },
+            "path": {
+              "maskoid": {
+                "string": {}
+              }
+            },
+            "universe": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "ref": {
+                      "name": "UniverseRunData"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestCapacityData": {
+        "record": {
+          "fields": {
+            "cores": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "memory_mb": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestCompileErrorsData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "root": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestCompileGetData": {
+        "record": {
+          "fields": {
+            "compile": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestCompilePutData": {
+        "record": {
+          "fields": {
+            "compile": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "product": {
+              "maskoid": {
+                "any": {}
+              }
+            },
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestConfigInternData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "key": {
+              "maskoid": {
+                "string": {}
+              }
+            },
+            "minting": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "parent": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestFileReadData": {
+        "record": {
+          "fields": {
+            "path": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestFileStatData": {
+        "record": {
+          "fields": {
+            "paths": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestHelloData": {
+        "record": {
+          "fields": {
+            "format": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "name": {
+              "maskoid": {
+                "string": {}
+              }
+            },
+            "protocol": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "role": {
+              "maskoid": {
+                "ref": {
+                  "name": "Role"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestImportHintsData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "spec_keys": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestJobCancelData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestJobDoneData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "outcome": {
+              "maskoid": {
+                "ref": {
+                  "name": "JobOutcome"
+                }
+              }
+            },
+            "usage": {
+              "maskoid": {
+                "ref": {
+                  "name": "UsageData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestJobResultData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "outcome": {
+              "maskoid": {
+                "ref": {
+                  "name": "JobOutcome"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestJobRunData": {
+        "record": {
+          "fields": {
+            "compile": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "cores": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "credentials": {
+              "maskoid": {
+                "ref": {
+                  "name": "CredentialsData"
+                }
+              }
+            },
+            "deadline_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "memory_mb": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestSourceDataData": {
+        "record": {
+          "fields": {
+            "headers": {
+              "maskoid": {
+                "string_map": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            },
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestSourceGetData": {
+        "record": {
+          "fields": {
+            "headers": {
+              "maskoid": {
+                "string_map": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            },
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestSourceLocalMetaData": {
+        "record": {
+          "fields": {
+            "job": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "path": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestUniverseBeginData": {
+        "record": {
+          "fields": {
+            "universe": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestViewInvalidateData": {
+        "record": {
+          "fields": {
+            "paths": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RequestViewRootForgetData": {
+        "record": {
+          "fields": {
+            "path": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestViewSourceIdData": {
+        "record": {
+          "fields": {
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestViewSourceSpecData": {
+        "record": {
+          "fields": {
+            "source": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestViewSourceTextData": {
+        "record": {
+          "fields": {
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestViewUnitsOfData": {
+        "record": {
+          "fields": {
+            "source": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestViewUniverseFactsData": {
+        "record": {
+          "fields": {
+            "universe": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "RequestWorkerStatusData": {
+        "record": {
+          "fields": {
+            "cpu_pressure_permille": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "memory_available_mb": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "memory_pressure_permille": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "Response": {
+        "tagged_union": {
+          "variants": {
+            "artifact_get": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseArtifactGetData"
+                }
+              }
+            },
+            "built": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseBuiltData"
+                }
+              }
+            },
+            "collected": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseCollectedData"
+                }
+              }
+            },
+            "compile_errors": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseCompileErrorsData"
+                }
+              }
+            },
+            "compile_get": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileGot"
+                }
+              }
+            },
+            "compile_ids": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseCompileIdsData"
+                }
+              }
+            },
+            "compile_put": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseCompilePutData"
+                }
+              }
+            },
+            "compile_res": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseCompileResData"
+                }
+              }
+            },
+            "config_intern": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseConfigInternData"
+                }
+              }
+            },
+            "disk_key": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseDiskKeyData"
+                }
+              }
+            },
+            "failed": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseFailedData"
+                }
+              }
+            },
+            "file_read": {
+              "maskoid": {
+                "ref": {
+                  "name": "FileRead"
+                }
+              }
+            },
+            "file_stats": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseFileStatsData"
+                }
+              }
+            },
+            "ok": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "refused": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseRefusedData"
+                }
+              }
+            },
+            "source_data": {
+              "maskoid": {
+                "ref": {
+                  "name": "SourceDataGot"
+                }
+              }
+            },
+            "source_get": {
+              "maskoid": {
+                "ref": {
+                  "name": "SourceGot"
+                }
+              }
+            },
+            "source_id": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseSourceIdData"
+                }
+              }
+            },
+            "source_ids": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseSourceIdsData"
+                }
+              }
+            },
+            "source_local_meta": {
+              "maskoid": {
+                "ref": {
+                  "name": "LocalMetaData"
+                }
+              }
+            },
+            "source_spec": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseSourceSpecData"
+                }
+              }
+            },
+            "source_text": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseSourceTextData"
+                }
+              }
+            },
+            "trace": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseTraceData"
+                }
+              }
+            },
+            "universe_begun": {
+              "maskoid": {
+                "ref": {
+                  "name": "UniverseRunData"
+                }
+              }
+            },
+            "universe_facts": {
+              "maskoid": {
+                "ref": {
+                  "name": "ResponseUniverseFactsData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseArtifactGetData": {
+        "record": {
+          "fields": {
+            "body": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "any": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseBuiltData": {
+        "record": {
+          "fields": {
+            "errors": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "any": {}
+                  }
+                }
+              }
+            },
+            "res": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "any": {}
+                  }
+                }
+              }
+            },
+            "root": {
+              "maskoid": {
+                "ref": {
+                  "name": "CompileIdData"
+                }
+              }
+            },
+            "sources": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "ref": {
+                      "name": "SourceNameData"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseCollectedData": {
+        "record": {
+          "fields": {
+            "compiles": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "fetches": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseCompileErrorsData": {
+        "record": {
+          "fields": {
+            "errors": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "any": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseCompileIdsData": {
+        "record": {
+          "fields": {
+            "compiles": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "ref": {
+                      "name": "CompileIdData"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseCompilePutData": {
+        "record": {
+          "fields": {
+            "res": {
+              "maskoid": {
+                "any": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseCompileResData": {
+        "record": {
+          "fields": {
+            "res": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "any": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseConfigInternData": {
+        "record": {
+          "fields": {
+            "id": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseDiskKeyData": {
+        "record": {
+          "fields": {
+            "key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseFailedData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseFileStatsData": {
+        "record": {
+          "fields": {
+            "stats": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "ref": {
+                      "name": "FileStat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseRefusedData": {
+        "record": {
+          "fields": {
+            "reason": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseSourceIdData": {
+        "record": {
+          "fields": {
+            "id": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseSourceIdsData": {
+        "record": {
+          "fields": {
+            "sources": {
+              "maskoid": {
+                "list": {
+                  "element": {
+                    "int": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseSourceSpecData": {
+        "record": {
+          "fields": {
+            "spec_key": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "string": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseSourceTextData": {
+        "record": {
+          "fields": {
+            "text": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "ResponseTraceData": {
+        "record": {
+          "fields": {
+            "entries": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "any": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ResponseUniverseFactsData": {
+        "record": {
+          "fields": {
+            "facts": {
+              "maskoid": {
+                "any": {}
+              }
+            }
+          }
+        }
+      },
+      "Role": {
+        "tagged_union": {
+          "variants": {
+            "client": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "worker": {
+              "maskoid": {
+                "null": {}
+              }
+            }
+          }
+        }
+      },
+      "SourceDataGot": {
+        "tagged_union": {
+          "variants": {
+            "failed": {
+              "maskoid": {
+                "ref": {
+                  "name": "SourceDataGotFailedData"
+                }
+              }
+            },
+            "ok": {
+              "maskoid": {
+                "ref": {
+                  "name": "SourceDataGotOkData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SourceDataGotFailedData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "SourceDataGotOkData": {
+        "record": {
+          "fields": {
+            "bytes": {
+              "maskoid": {
+                "string": {}
+              }
+            },
+            "local": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "ref": {
+                      "name": "LocalMetaData"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "SourceGot": {
+        "tagged_union": {
+          "variants": {
+            "bundle": {
+              "maskoid": {
+                "null": {}
+              }
+            },
+            "failed": {
+              "maskoid": {
+                "ref": {
+                  "name": "SourceGotFailedData"
+                }
+              }
+            },
+            "module": {
+              "maskoid": {
+                "ref": {
+                  "name": "SourceGotModuleData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SourceGotFailedData": {
+        "record": {
+          "fields": {
+            "message": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "SourceGotModuleData": {
+        "record": {
+          "fields": {
+            "id": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "local": {
+              "maskoid": {
+                "option": {
+                  "element": {
+                    "ref": {
+                      "name": "LocalMetaData"
+                    }
+                  }
+                }
+              }
+            },
+            "module": {
+              "maskoid": {
+                "any": {}
+              }
+            }
+          }
+        }
+      },
+      "SourceNameData": {
+        "record": {
+          "fields": {
+            "id": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "spec_key": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "UniverseRunData": {
+        "record": {
+          "fields": {
+            "generation": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "universe": {
+              "maskoid": {
+                "string": {}
+              }
+            }
+          }
+        }
+      },
+      "UsageData": {
+        "record": {
+          "fields": {
+            "cpu_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "peak_mb": {
+              "maskoid": {
+                "int": {}
+              }
+            },
+            "wall_ms": {
+              "maskoid": {
+                "int": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "default": "Envelope"
+  }
+}

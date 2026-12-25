@@ -3,6 +3,8 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolInlineFunction;
 import compilerxyz.main.langhelp.tools.ToolModule;
@@ -24,7 +26,10 @@ public final class T0287InlineFunctionTest {
     private static Result<ToolResult, String> inline(CacheReal cache, Path file, SourceExpr at) throws IOException {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(file.toString()))
                 + "}}, \"import_state\": 0, \"expr\": " + at.id().value() + "}";
-        var result = new ToolInlineFunction().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var result = new ToolInlineFunction()
+                .toolRun(
+                        new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                        (JsonValueObject) JsonValues.parse(args));
         switch (result) {
             case Result.Ok<ToolResult, String> outcome ->
                 Helpers.applyToolEdits(outcome.value().edits());

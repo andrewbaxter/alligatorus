@@ -11,6 +11,8 @@ module compilerxyz.main {
     requires transitive org.pcollections;
     requires java.sql;
     requires java.net.http;
+    requires java.management;
+    requires jdk.management;
     requires org.xerial.sqlitejdbc;
     requires com.github.luben.zstd_jni;
 

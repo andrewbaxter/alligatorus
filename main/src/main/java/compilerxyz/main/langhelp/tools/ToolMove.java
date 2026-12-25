@@ -2,7 +2,7 @@ package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Eval;
-import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -141,7 +141,7 @@ public final class ToolMove implements Tool {
     }
 
     @Override
-    public Result<ToolResult, String> toolRun(CacheReal cache, JsonValueObject args) {
+    public Result<ToolResult, String> toolRun(CacheView cache, JsonValueObject args) {
         var destinationOpt = ToolArgs.string(args, "destination");
         if (destinationOpt.optIsNone()) return Result.err("missing string argument: destination");
         ToolArgs.Location location;

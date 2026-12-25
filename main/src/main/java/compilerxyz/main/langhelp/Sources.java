@@ -12,6 +12,8 @@ public interface Sources {
 
     Result<SourceData, String> sourcesGetData(ImportRequest request);
 
+    Compiles.LocalMeta sourcesLocalMeta(String path);
+
     record SourceData(byte[] bytes, Opt<Compiles.LocalMeta> local) {}
 
     sealed interface SourceResolved {

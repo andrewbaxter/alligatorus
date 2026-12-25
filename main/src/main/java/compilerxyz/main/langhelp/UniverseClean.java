@@ -2,9 +2,9 @@ package compilerxyz.main.langhelp;
 
 import compilerxyz.main.eval.BindSite;
 import compilerxyz.main.eval.BindUse;
-import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.StatementSite;
+import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -79,84 +79,80 @@ public final class UniverseClean {
             TSet<Long> interrupted,
             TList<Finding> findings) {}
 
-    private record Child(SourceExpr expr, boolean position) {}
+    public record Child(SourceExpr expr, boolean position) {}
 
-    public static Result<Cleaned, String> universeClean(CacheReal cache, String universe, TList<Path> dirs) {
-        return cache.universeLocked(universe, () -> {
-            cache.compilesPrepare();
-            CacheReal.UniverseFacts facts;
-            switch (cache.universeFacts(universe)) {
-                case Result.Ok<CacheReal.UniverseFacts, String> result -> facts = result.value();
-                case Result.Err<CacheReal.UniverseFacts, String> result -> {
+    public static Result<Cleaned, String> universeClean(CacheView cache, String universe, TList<Path> dirs) {
+        cache.cacheViewPrepare();
+        CacheReal.UniverseFacts facts;
+        switch (cache.cacheViewUniverseFacts(universe)) {
+            case Result.Ok<CacheReal.UniverseFacts, String> result -> facts = result.value();
+            case Result.Err<CacheReal.UniverseFacts, String> result -> {
+                return Result.err(result.error());
+            }
+        }
+        var called = new TSet<StatementSite>();
+        var pending = new ArrayDeque<StatementSite>();
+        for (var root : facts.rootCalls()) pending.add(root);
+        while (!pending.isEmpty()) {
+            var site = pending.poll();
+            if (!called.add(site)) continue;
+            for (var next : facts.calls().getOpt(site).optUnwrapOr(new TSet<>())) pending.add(next);
+        }
+        var reachable = new TMap<String, SourceId>();
+        for (var id : facts.compiles()) {
+            switch (cache.cacheViewSourceSpec(id.source()).optUnwrap()) {
+                case SourceSpecAbsolute.Local sourceSpecAbsolute ->
+                    reachable.put(sourceSpecAbsolute.path(), id.source());
+                case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
+                case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
+            }
+        }
+        var files = new TreeSet<String>();
+        for (var dir : dirs) {
+            var abs = dir.toAbsolutePath().normalize();
+            if (!Files.exists(abs)) return Result.err("no such file or directory: " + dir);
+            try (var walk = Files.walk(abs)) {
+                walk.filter(p -> Files.isRegularFile(p) && CacheReal.isModulePath(p.toString()))
+                        .forEach(p -> files.add(p.toString()));
+            } catch (IOException e) {
+                return Result.err("cannot list " + dir + ": " + e.getMessage());
+            }
+        }
+        var findings = new TList<Finding>();
+        for (var path : files) {
+            var source = reachable.getOpt(path);
+            if (source.optIsNone()) {
+                findings.add(new Finding.Unreachable(path));
+                continue;
+            }
+            if (facts.failed().contains(source.optUnwrap())) continue;
+            SourceModule module;
+            switch (cache.cacheViewSourceText(new SourceSpecAbsolute.Local(path))) {
+                case Result.Ok<String, String> result -> {
+                    try {
+                        module = SourceModuleCodec.deserialize(result.value());
+                    } catch (IOException e) {
+                        return Result.err("cannot parse " + path + ": " + e.getMessage());
+                    }
+                }
+                case Result.Err<String, String> result -> {
                     return Result.err(result.error());
                 }
             }
-            var called = new TSet<StatementSite>();
-            var pending = new ArrayDeque<StatementSite>();
-            for (var root : facts.rootCalls()) pending.add(root);
-            while (!pending.isEmpty()) {
-                var site = pending.poll();
-                if (!called.add(site)) continue;
-                for (var next : facts.calls().getOpt(site).optUnwrapOr(new TSet<>())) pending.add(next);
+            var errorSites = new TSet<Long>();
+            for (var site : facts.interrupted()) {
+                if (site.source().equals(source.optUnwrap())) errorSites.add(site.expr());
             }
-            var reachable = new TMap<String, SourceId>();
-            for (var id : facts.compiles()) {
-                switch (cache.sourcesSpecOf(id.source()).optUnwrap()) {
-                    case SourceSpecAbsolute.Local sourceSpecAbsolute ->
-                        reachable.put(sourceSpecAbsolute.path(), id.source());
-                    case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
-                    case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
+            var interrupted = new TSet<Long>();
+            var walk = new SitesWalk(path, source.optUnwrap(), facts, called, interrupted, findings);
+            switch (module) {
+                case SourceModule.V1 sourceModule -> {
+                    for (var expr : sourceModule.exprs()) interruptedMark(expr, errorSites, interrupted);
+                    for (var expr : sourceModule.exprs()) siteVisit(expr, true, false, walk);
                 }
             }
-            var files = new TreeSet<String>();
-            for (var dir : dirs) {
-                var abs = dir.toAbsolutePath().normalize();
-                if (!Files.exists(abs)) return Result.err("no such file or directory: " + dir);
-                try (var walk = Files.walk(abs)) {
-                    walk.filter(p -> Files.isRegularFile(p) && CacheReal.isModulePath(p.toString()))
-                            .forEach(p -> files.add(p.toString()));
-                } catch (IOException e) {
-                    return Result.err("cannot list " + dir + ": " + e.getMessage());
-                }
-            }
-            var findings = new TList<Finding>();
-            for (var path : files) {
-                var source = reachable.getOpt(path);
-                if (source.optIsNone()) {
-                    findings.add(new Finding.Unreachable(path));
-                    continue;
-                }
-                if (facts.failed().contains(source.optUnwrap())) continue;
-                SourceModule module;
-                try (var session = cache.cacheSession()) {
-                    switch (session.sourcesGet(ImportRequest.plain(new SourceSpecAbsolute.Local(path)))) {
-                        case Result.Ok<Sources.SourceResolved, String> result -> {
-                            switch (result.value()) {
-                                case Sources.SourceResolved.Module sourceResolved -> module = sourceResolved.module();
-                                case Sources.SourceResolved.Bundle sourceResolved ->
-                                    throw new IllegalStateException("module file resolved to a bundle: " + path);
-                            }
-                        }
-                        case Result.Err<Sources.SourceResolved, String> result -> {
-                            return Result.err(result.error());
-                        }
-                    }
-                }
-                var errorSites = new TSet<Long>();
-                for (var site : facts.interrupted()) {
-                    if (site.source().equals(source.optUnwrap())) errorSites.add(site.expr());
-                }
-                var interrupted = new TSet<Long>();
-                var walk = new SitesWalk(path, source.optUnwrap(), facts, called, interrupted, findings);
-                switch (module) {
-                    case SourceModule.V1 sourceModule -> {
-                        for (var expr : sourceModule.exprs()) interruptedMark(expr, errorSites, interrupted);
-                        for (var expr : sourceModule.exprs()) siteVisit(expr, true, false, walk);
-                    }
-                }
-            }
-            return Result.ok(new Cleaned(findings, cache.cacheCollect()));
-        });
+        }
+        return Result.ok(new Cleaned(findings, cache.cacheViewCollect()));
     }
 
     private static boolean interruptedMark(SourceExpr expr, TSet<Long> errorSites, TSet<Long> interrupted) {
@@ -324,7 +320,7 @@ public final class UniverseClean {
         for (var child : childrenOf(expr)) siteVisit(child.expr(), child.position(), inInterrupted, out);
     }
 
-    private static TList<Child> childrenOf(SourceExpr expr) {
+    public static TList<Child> childrenOf(SourceExpr expr) {
         var out = new TList<Child>();
         switch (expr.variant()) {
             case SourceExpr.As variant -> {

@@ -9,8 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import compilerxyz.main.eval.CompileConfigId;
 import compilerxyz.main.eval.CompileId;
 import compilerxyz.main.eval.ExprErr;
+import compilerxyz.main.langhelp.CacheViewLocal;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.UniverseClean;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
@@ -37,7 +39,9 @@ public final class T0276UniverseCleanTest {
     }
 
     private static CompileId rootId(CacheReal cache, Path root) {
-        return new CompileId(new CompileConfigId(0), cache.sourcesIdFor(new SourceSpecAbsolute.Local(pathOf(root))));
+        return new CompileId(
+                new CompileConfigId(0),
+                cache.sourcesIdFor(CacheClient.local(), new SourceSpecAbsolute.Local(pathOf(root))));
     }
 
     private static void universeRun(Path cacheDir, String universe, Path... roots) {
@@ -54,7 +58,10 @@ public final class T0276UniverseCleanTest {
 
     private static Result<UniverseClean.Cleaned, String> clean(Path cacheDir, String universe, Path dir) {
         try (var cache = new CacheReal(cacheDir)) {
-            return UniverseClean.universeClean(cache, universe, TList.of(dir));
+            return UniverseClean.universeClean(
+                    new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                    universe,
+                    TList.of(dir));
         }
     }
 

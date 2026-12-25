@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import compilerxyz.main.gen.codec.SourceExprCodec;
+import compilerxyz.main.langhelp.CacheViewLocal;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolComplete;
 import compilerxyz.main.langhelp.tools.ToolResult;
@@ -30,7 +32,10 @@ public final class T0283CompleteTest {
     private static Report complete(CacheReal cache, Path main, SourceExpr at) throws IOException {
         var args = "{\"source\": {\"local\": {\"path\": " + JsonValues.serialize(new JsonValueString(main.toString()))
                 + "}}, \"import_state\": 0, \"expr\": " + at.id().value() + "}";
-        var result = new ToolComplete().toolRun(cache, (JsonValueObject) JsonValues.parse(args));
+        var result = new ToolComplete()
+                .toolRun(
+                        new CacheViewLocal(cache, CacheClient.local(), Helpers.emptyImportCredentials()),
+                        (JsonValueObject) JsonValues.parse(args));
         var report = switch (result) {
             case Result.Ok<ToolResult, String> outcome ->
                 (JsonValueObject) outcome.value().report();

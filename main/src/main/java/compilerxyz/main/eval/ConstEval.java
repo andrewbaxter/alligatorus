@@ -60,6 +60,7 @@ import compilerxyz.main.gen.TargetCase;
 import compilerxyz.main.gen.TryCatchClause;
 import compilerxyz.main.gen.Value;
 import compilerxyz.main.gen.codec.ArtifactExprCodec;
+import compilerxyz.main.langhelp.ParkRequested;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.BinaryOperator;
 import compilerxyz.prelude.annotations.BuiltinPath;
@@ -78,6 +79,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class ConstEval {
+    private sealed interface ImportTaskOutcome {
+        record Done(EResult<ImportRun.SpecOutcome> result) implements ImportTaskOutcome {}
+
+        record Parked(ParkRequested park) implements ImportTaskOutcome {}
+    }
+
     private ConstEval() {}
 
     public static final ConstKey PIPE_SELF_KEY = new ConstKey.Str("self");
@@ -322,21 +329,33 @@ public final class ConstEval {
                                 xx, loc, requests.getOpt(key).optUnwrap()));
                     }
                 } else {
-                    var pool = Executors.newFixedThreadPool(Math.min(keys.size(), 16));
+                    var pool = Executors.newFixedThreadPool(
+                            Math.min(keys.size(), Runtime.getRuntime().availableProcessors()));
                     try {
-                        var futures = new ArrayList<Future<EResult<ImportRun.SpecOutcome>>>(keys.size());
+                        var futures = new ArrayList<Future<ImportTaskOutcome>>(keys.size());
                         for (var key : keys) {
                             var request = requests.getOpt(key).optUnwrap();
-                            futures.add(pool.submit(() -> ImportRun.compileRequest(xx, loc, request)));
+                            futures.add(pool.submit(() -> {
+                                try {
+                                    return new ImportTaskOutcome.Done(ImportRun.compileRequest(xx, loc, request));
+                                } catch (ParkRequested e) {
+                                    return new ImportTaskOutcome.Parked(e);
+                                }
+                            }));
                         }
                         for (var future : futures) {
+                            ImportTaskOutcome outcome;
                             try {
-                                outcomes.add(future.get());
+                                outcome = future.get();
                             } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt();
                                 throw new RuntimeException("import: interrupted", e);
                             } catch (ExecutionException e) {
                                 throw new RuntimeException("import task failed", e.getCause());
+                            }
+                            switch (outcome) {
+                                case ImportTaskOutcome.Done outcomeVariant -> outcomes.add(outcomeVariant.result());
+                                case ImportTaskOutcome.Parked outcomeVariant -> throw outcomeVariant.park();
                             }
                         }
                     } finally {

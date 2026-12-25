@@ -3,6 +3,7 @@ package compilerxyz.main.tests;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 import compilerxyz.main.langhelp.Compile;
+import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -97,6 +98,7 @@ public final class T0071TryInForeachTest {
             var messages = new TList<String>();
             for (var entry : ok.value().logs()) messages.add(entry.message());
             var sourceId = cache.sourcesIdFor(
+                            CacheClient.local(),
                             new SourceSpecAbsolute.Local(src.resolve("main.at").toString()))
                     .value();
             assertIterableEquals(

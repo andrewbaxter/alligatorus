@@ -52,7 +52,8 @@ public final class T0048ExecTest {
                         e.p("args", e.strList(e.s("-c"), e.s(script))),
                         e.p("env", e.mapNew(e.mb.typesString(), e.mb.typesString(), env)),
                         e.p("files", e.mapNew(e.mb.typesString(), e.call(e.mb.typesArray(), e.mb.typesByte()), files)),
-                        e.p("success_codes", successCodes)));
+                        e.p("success_codes", successCodes),
+                        e.p("nixpkgs", e.optNone(e.mb.builtin("types", "exec_nixpkgs")))));
     }
 
     private static SourceExpr log(TestMbShorthand e, SourceExpr value) {
