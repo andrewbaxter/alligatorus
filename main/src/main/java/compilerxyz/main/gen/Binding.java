@@ -5,6 +5,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.binding.BindingSetterConsumed;
@@ -18,9 +19,9 @@ import compilerxyz.prelude.util.TList;
 public interface Binding {
     EResult<CodeValue> bindingUse(ExprContext xx, QExprId loc, BindingSetter setter, Code code);
 
-    EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc);
+    EResult<Opt<CodeValue>> bindingDrop(ExprContext xx, QExprId loc);
 
-    static EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc, Binding self) {
+    static EResult<Opt<CodeValue>> bindingDrop(ExprContext xx, QExprId loc, Binding self) {
         var erb = new Erb(loc);
         var useCvOpt = erb.mustEr(self.bindingUse(xx, loc, new BindingSetterConsumed(), Code.none(loc)));
         if (useCvOpt.optIsNone()) return erb.failed();
@@ -29,10 +30,10 @@ public interface Binding {
         if (dropOpt.optIsNone()) return erb.failed();
         var drop = dropOpt.optUnwrap();
         if (drop.optIsNone()) return EResult.ok(Opt.none());
-        if (drop.optUnwrap().codeIsNone()) return EResult.ok(Opt.some(Code.none(loc)));
-        return switch (Eval.codeConcat(xx, loc, useCv.code(), drop.optUnwrap())) {
-            case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
-            case EResult.Failed<Code> result -> result.failedReerr();
+        return switch (Eval.dropSeq(
+                xx, loc, TList.of(new CodeValue(useCv.code(), EvalOutcome.NO_VALUE), drop.optUnwrap()))) {
+            case EResult.Ok<CodeValue> result -> EResult.ok(Opt.some(result.value()));
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 

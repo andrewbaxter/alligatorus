@@ -5,6 +5,7 @@ import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
+import compilerxyz.main.eval.Eval;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
@@ -94,8 +95,29 @@ public record BindingRecord(TOrderedMap<ConstKey, RecordScopeField> fields) impl
     }
 
     @Override
-    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
-        return Binding.bindingDrop(xx, loc, this);
+    public EResult<Opt<CodeValue>> bindingDrop(ExprContext xx, QExprId loc) {
+        var erb = new Erb(loc);
+        var keys = new TList<ConstKey>(fields.size());
+        keys.addAll(fields.keySet());
+        var parts = new TList<CodeValue>();
+        boolean ended = false;
+        for (int i = keys.size() - 1; i >= 0 && !ended; i--) {
+            switch (fields.getOpt(keys.get(i)).optUnwrap()) {
+                case RecordScopeField.Scope s -> {
+                    var dropOpt = erb.mustEr(s.binding().bindingDrop(xx, loc));
+                    if (dropOpt.optIsNone() || dropOpt.optUnwrap().optIsNone()) continue;
+                    var part = dropOpt.optUnwrap().optUnwrap();
+                    parts.add(part);
+                    ended = part.controlEnded();
+                }
+            }
+        }
+        if (!erb.errors().isEmpty()) return erb.failed();
+        if (parts.isEmpty()) return EResult.ok(Opt.none());
+        return switch (Eval.dropSeq(xx, loc, parts)) {
+            case EResult.Ok<CodeValue> result -> EResult.ok(Opt.some(result.value()));
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
+        };
     }
 
     private record BindingSetterRecordField(ConstKey key, BindingSetter parent) implements BindingSetter {

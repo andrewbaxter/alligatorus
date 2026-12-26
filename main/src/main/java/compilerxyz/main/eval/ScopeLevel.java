@@ -65,6 +65,24 @@ public sealed interface ScopeLevel {
         }
     }
 
+    @BuiltinFull(uniqueId = 6617L)
+    final class Place implements ScopeLevel {
+        public final Value value;
+        public final long dropState;
+        final Emission emission;
+
+        public Place(Value value, long dropState, Emission emission) {
+            this.value = value;
+            this.dropState = dropState;
+            this.emission = emission;
+        }
+
+        @Override
+        public Emission scopeLevelEmission() {
+            return emission;
+        }
+    }
+
     @BuiltinFull(uniqueId = 6403L)
     final class Labeled implements ScopeLevel {
         public final Opt<String> label;
@@ -143,12 +161,14 @@ public sealed interface ScopeLevel {
     final class FinallyPending {
         public final JumpKey self;
         public final Opt<LabeledExit> exit;
+        public final boolean unwind;
         final TList<Long> dropStates;
         final TList<Scope> arrivals = new TList<>();
 
-        public FinallyPending(JumpKey self, Opt<LabeledExit> exit, TList<Long> dropStates) {
+        public FinallyPending(JumpKey self, Opt<LabeledExit> exit, boolean unwind, TList<Long> dropStates) {
             this.self = self;
             this.exit = exit;
+            this.unwind = unwind;
             this.dropStates = dropStates;
         }
     }

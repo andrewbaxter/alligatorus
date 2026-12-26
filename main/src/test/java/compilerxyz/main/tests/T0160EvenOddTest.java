@@ -92,12 +92,12 @@ public final class T0160EvenOddTest {
     }
 
     private static SourceExpr evenOddDropBody(TestMb mb) {
-        return mb.seqOf(mb.return_(mb.constEvalCode(mb.call(
+        return mb.seqOf(mb.return_(mb.call(
                 mb.evalConstEval(),
                 mb.recordOf(TList.of(
                         new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
                         new TestMb.RecordPair("loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
-                        new TestMb.RecordPair("staged", mb.stage(mb.seqOf()))))))));
+                        new TestMb.RecordPair("staged", mb.stage(mb.seqOf())))))));
     }
 
     private static TList<SourceExpr> bindEvenOddType(TestMb mb, String name, SourceExpr dropBody) {
@@ -3487,14 +3487,14 @@ public final class T0160EvenOddTest {
                         bindEvenOddType(
                                 mb,
                                 "EvenOdd",
-                                mb.seqOf(mb.return_(mb.constEvalCode(mb.call(
+                                mb.seqOf(mb.return_(mb.call(
                                         mb.evalConstEval(),
                                         mb.recordOf(TList.of(
                                                 new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
                                                 new TestMb.RecordPair(
                                                         "loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
                                                 new TestMb.RecordPair(
-                                                        "staged", mb.stage(mb.throw_(mb.str("drop boom"))))))))))),
+                                                        "staged", mb.stage(mb.throw_(mb.str("drop boom")))))))))),
                         mb.bind("a", mb.as(mb.num(2.0), mb.scopeUse("even_type"))),
                         mb.call(mb.log(), mb.str("bound")))));
         var gx = Helpers.newGx(modules);

@@ -79,6 +79,7 @@ import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.ProcessSpawn;
 import compilerxyz.prelude.util.TList;
 import compilerxyz.prelude.util.TOrderedMap;
+import compilerxyz.prelude.util.TSet;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.math.BigInteger;
@@ -224,6 +225,7 @@ public final class BuiltinBodies {
             switch (xx.scope.levelAt(i)) {
                 case ScopeLevel.Entry scopeLevel -> out.add(scopeLevel.binding);
                 case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Place scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
                 case ScopeLevel.Finally scopeLevel -> {}
@@ -238,6 +240,7 @@ public final class BuiltinBodies {
         for (int i = 0; i < xx.scope.levelCount(); i++) {
             switch (xx.scope.levelAt(i)) {
                 case ScopeLevel.Temp scopeLevel -> out.add(scopeLevel.value.valueType());
+                case ScopeLevel.Place scopeLevel -> out.add(scopeLevel.value.valueType());
                 case ScopeLevel.Entry scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
@@ -331,6 +334,7 @@ public final class BuiltinBodies {
         var stderrFile = root.resolve("stderr");
         try {
             Files.createDirectory(fs);
+            var written = new TSet<Path>();
             for (var entry : files.entrySet()) {
                 var rel = Path.of(entry.getKey());
                 if (rel.isAbsolute()) throw new DynPanic("exec: path must be relative: " + entry.getKey());
@@ -341,11 +345,15 @@ public final class BuiltinBodies {
                 var parent = target.getParent();
                 if (parent != null) Files.createDirectories(parent);
                 Files.write(target, entry.getValue());
+                written.add(target);
             }
             for (var key : executables) {
-                if (!files.containsKey(key)) throw new DynPanic("exec: executable is not among the files: " + key);
+                var target = fs.resolve(Path.of(key)).normalize();
+                if (!written.contains(target)) {
+                    throw new DynPanic("exec: executable is not among the files: " + key);
+                }
                 Files.setPosixFilePermissions(
-                        fs.resolve(Path.of(key)).normalize(),
+                        target,
                         EnumSet.of(
                                 PosixFilePermission.OWNER_READ,
                                 PosixFilePermission.OWNER_WRITE,
@@ -692,7 +700,7 @@ public final class BuiltinBodies {
     }
 
     @BuiltinPath(value = "eval.drop_value", scopeId = 5020L)
-    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<CodeValue>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return Eval.dropValue(xx, loc, cv);
     }
 

@@ -16,13 +16,13 @@ import org.junit.jupiter.api.Test;
 
 public final class T0165MutableDropForkTest {
     private static SourceExpr dropCodeLogging(TestMb mb, String msg) {
-        return mb.constEvalCode(mb.call(
+        return mb.call(
                 mb.evalConstEval(),
                 mb.recordOf(TList.of(
                         new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
                         new TestMb.RecordPair("loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
                         new TestMb.RecordPair(
-                                "staged", mb.stage(mb.seqOf(mb.call(mb.log(), mb.str(msg)), mb.returnEmpty())))))));
+                                "staged", mb.stage(mb.seqOf(mb.call(mb.log(), mb.str(msg)), mb.returnEmpty()))))));
     }
 
     private static SourceExpr ifaceMethods(TestMb mb, TList<TestMb.RecordPair> methods) {
@@ -89,6 +89,76 @@ public final class T0165MutableDropForkTest {
     }
 
     static TList<SourceExpr> bindEvenOddType(TestMb mb, String name) {
+        return bindEvenOddType(mb, name, false);
+    }
+
+    static TList<SourceExpr> bindEvenOddType(TestMb mb, String name, boolean placeRelease) {
+        return bindEvenOddType(mb, name, placeRelease, DropMode.LOG, DropMode.LOG);
+    }
+
+    enum DropMode {
+        LOG,
+        PANIC
+    }
+
+    private static SourceExpr dropCode(TestMb mb, DropMode mode, String msg) {
+        return switch (mode) {
+            case LOG -> dropCodeLogging(mb, msg);
+            case PANIC ->
+                mb.call(
+                        mb.evalConstEval(),
+                        mb.recordOf(TList.of(
+                                new TestMb.RecordPair("xx", mb.field(mb.scopeUse("arg"), mb.str("xx"))),
+                                new TestMb.RecordPair("loc", mb.field(mb.scopeUse("arg"), mb.str("loc"))),
+                                new TestMb.RecordPair("staged", mb.stage(mb.panic(mb.str(msg + " panic")))))));
+        };
+    }
+
+    static TList<SourceExpr> bindEvenOddType(
+            TestMb mb, String name, boolean placeRelease, DropMode evenDrop, DropMode oddDrop) {
+        var aspectBranches = TList.of(
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalAspectBindId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))),
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalAspectBindDynamicId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))),
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalAspectConsumeDynamicId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))),
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalAspectDynamicId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))),
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalAspectDropDynamicId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))),
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalAspectSetId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))),
+                new TestMb.Branch(
+                        mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.evalOperatorAddId()),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                                mb.scopeUse("outer"))));
+        if (placeRelease) {
+            aspectBranches.add(new TestMb.Branch(
+                    mb.operatorEq(mb.field(mb.scopeUse("arg"), mb.str("key")), mb.builtin("eval", "aspect_place_id")),
+                    mb.call(
+                            mb.field(mb.call(mb.typesOption(), mb.typesAspect()), mb.str("some")),
+                            mb.scopeUse("outer"))));
+        }
         return TList.of(mb.bind(
                 "even_type",
                 mb.lower(mb.seqOf(
@@ -1573,217 +1643,7 @@ public final class T0165MutableDropForkTest {
                                                                                         new TestMb.RecordPair(
                                                                                                 "aspect",
                                                                                                 mb.ifOf(
-                                                                                                        TList.of(
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalAspectBindId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer"))),
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalAspectBindDynamicId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer"))),
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalAspectConsumeDynamicId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer"))),
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalAspectDynamicId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer"))),
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalAspectDropDynamicId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer"))),
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalAspectSetId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer"))),
-                                                                                                                new TestMb
-                                                                                                                        .Branch(
-                                                                                                                        mb
-                                                                                                                                .operatorEq(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .scopeUse(
-                                                                                                                                                                        "arg"),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "key")),
-                                                                                                                                        mb
-                                                                                                                                                .evalOperatorAddId()),
-                                                                                                                        mb
-                                                                                                                                .call(
-                                                                                                                                        mb
-                                                                                                                                                .field(
-                                                                                                                                                        mb
-                                                                                                                                                                .call(
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesOption(),
-                                                                                                                                                                        mb
-                                                                                                                                                                                .typesAspect()),
-                                                                                                                                                        mb
-                                                                                                                                                                .str(
-                                                                                                                                                                        "some")),
-                                                                                                                                        mb
-                                                                                                                                                .scopeUse(
-                                                                                                                                                        "outer")))),
+                                                                                                        aspectBranches,
                                                                                                         Opt.some(
                                                                                                                 mb.call(
                                                                                                                         mb
@@ -2108,11 +1968,13 @@ public final class T0165MutableDropForkTest {
                                                                                                                         0.0),
                                                                                                                 mb
                                                                                                                         .typesLong())),
-                                                                                                dropCodeLogging(
+                                                                                                dropCode(
                                                                                                         mb,
+                                                                                                        evenDrop,
                                                                                                         "drop_even"))),
-                                                                                        Opt.some(dropCodeLogging(
+                                                                                        Opt.some(dropCode(
                                                                                                 mb,
+                                                                                                oddDrop,
                                                                                                 "drop_odd")))))))))))),
                                         mb.call(
                                                 mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
@@ -3550,6 +3412,42 @@ public final class T0165MutableDropForkTest {
                                                                                                                         "ok")),
                                                                                                         mb.scopeUse(
                                                                                                                 "outer"))))))))),
+                                        mb.call(
+                                                mb.field(mb.scopeUse("u"), mb.str("impl_interface")),
+                                                mb.recordOf(TList.of(
+                                                        new TestMb.RecordPair(
+                                                                "iface_ref", mb.builtin("eval", "aspect_place")),
+                                                        new TestMb.RecordPair(
+                                                                "record",
+                                                                ifaceMethods(
+                                                                        mb,
+                                                                        TList.of(new TestMb.RecordPair(
+                                                                                "release",
+                                                                                mb.seqOf(mb.return_(mb.matchEr(
+                                                                                        dropCodeLogging(mb, "release"),
+                                                                                        "__release_p",
+                                                                                        mb.call(
+                                                                                                mb.field(
+                                                                                                        mb.call(
+                                                                                                                mb
+                                                                                                                        .typesEresult(),
+                                                                                                                mb
+                                                                                                                        .typesCode()),
+                                                                                                        mb.str("ok")),
+                                                                                                mb.field(
+                                                                                                        mb.scopeUse(
+                                                                                                                "__release_p"),
+                                                                                                        mb.str(
+                                                                                                                "code"))),
+                                                                                        errs -> mb.call(
+                                                                                                mb.field(
+                                                                                                        mb.call(
+                                                                                                                mb
+                                                                                                                        .typesEresult(),
+                                                                                                                mb
+                                                                                                                        .typesCode()),
+                                                                                                        mb.str("errs")),
+                                                                                                errs))))))))))),
                                         mb.call(mb.field(mb.scopeUse("d"), mb.str("finish")), mb.tupleOf()),
                                         mb.return_(mb.scopeUse("even_type_new"))))),
                         mb.return_(mb.call(

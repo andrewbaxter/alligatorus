@@ -134,6 +134,28 @@ public final class T0048ExecTest {
     }
 
     @Test
+    public void test00026ExecutableKeyMatchesTheNormalizedFilePath(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        var call = execCommand(
+                e,
+                "./bin/run.sh",
+                e.strList(e.s("arg")),
+                new TestMbShorthand.P[] {},
+                new TestMbShorthand.P[] {e.p("bin/run.sh", bytesOf(e, "#!/bin/sh\nprintf 'built %s' \"$1\"\n"))},
+                e.strList(e.s("./bin/../bin/run.sh")),
+                e.optNone(e.listType(e.mb.typesInt())));
+        T0047FileTest.writeModule(main, TList.of(log(e, e.callM0(call, "stdout"))));
+        var compiled = switch (compile(tmp.resolve("cache"), main)) {
+            case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+            case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                throw new AssertionError("compile failed: " + result.error());
+        };
+        assertEquals(1, compiled.logs().size());
+        assertEquals("built arg", compiled.logs().get(0).message());
+    }
+
+    @Test
     public void test00030ExecutableMustBeAmongTheFiles(@TempDir Path tmp) throws IOException {
         var e = new TestMbShorthand();
         var main = tmp.resolve("main.at");

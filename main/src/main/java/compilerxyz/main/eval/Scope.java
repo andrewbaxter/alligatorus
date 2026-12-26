@@ -45,6 +45,7 @@ public final class Scope {
             switch (levels.get(i)) {
                 case ScopeLevel.Entry scopeLevel -> out.levels.add(scopeLevel);
                 case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Place scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
                 case ScopeLevel.Finally scopeLevel -> {}
@@ -106,6 +107,10 @@ public final class Scope {
         return level;
     }
 
+    public void pushPlace(Value value) {
+        levels.add(new ScopeLevel.Place(value, vx.nextDropState(), new ScopeLevel.Emission(vx.nextEmission())));
+    }
+
     public ScopeLevel.Labeled pushLabeled(Opt<String> label, boolean returnStop, boolean function, QExprId at) {
         var level = new ScopeLevel.Labeled(
                 label,
@@ -159,6 +164,7 @@ public final class Scope {
                     if (scopeLevel.emission.id == emission.id) return Opt.some(scopeLevel);
                 }
                 case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Place scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
                 case ScopeLevel.Finally scopeLevel -> {}
@@ -184,6 +190,7 @@ public final class Scope {
                         case ScopeLevel.Temp scopeLevel ->
                             new ScopeLevel.Temp(
                                     scopeLevel.value, scopeLevel.state, scopeLevel.dropState, scopeLevel.emission);
+                        case ScopeLevel.Place scopeLevel -> scopeLevel;
                         case ScopeLevel.Labeled scopeLevel ->
                             new ScopeLevel.Labeled(
                                     scopeLevel.label,
@@ -212,6 +219,7 @@ public final class Scope {
                             && scopeLevel.name.optUnwrap().equals(name)) return Opt.some(scopeLevel);
                 }
                 case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Place scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
                 case ScopeLevel.Finally scopeLevel -> {}
@@ -226,6 +234,7 @@ public final class Scope {
             switch (levels.get(i)) {
                 case ScopeLevel.Entry scopeLevel -> entryAt.add(i);
                 case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Place scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
                 case ScopeLevel.Finally scopeLevel -> {}
@@ -250,6 +259,9 @@ public final class Scope {
                 case ScopeLevel.Temp scopeLevel -> {
                     merged.add(Opt.none());
                 }
+                case ScopeLevel.Place scopeLevel -> {
+                    merged.add(Opt.none());
+                }
                 case ScopeLevel.Labeled scopeLevel -> {
                     merged.add(Opt.none());
                 }
@@ -271,6 +283,10 @@ public final class Scope {
                                 if (scopeLevelVariant.dropState != scopeLevel.dropState) anyDropStateDiffers = true;
                             }
                             case ScopeLevel.Temp scopeLevelVariant -> {
+                                return Opt.some(TList.of(
+                                        ExprErr.opaque(loc, "Scope.merge: branch level kind mismatch at " + i)));
+                            }
+                            case ScopeLevel.Place scopeLevelVariant -> {
                                 return Opt.some(TList.of(
                                         ExprErr.opaque(loc, "Scope.merge: branch level kind mismatch at " + i)));
                             }
@@ -317,6 +333,7 @@ public final class Scope {
                     }
                 }
                 case ScopeLevel.Temp scopeLevel -> {}
+                case ScopeLevel.Place scopeLevel -> {}
                 case ScopeLevel.Labeled scopeLevel -> {}
                 case ScopeLevel.Catch scopeLevel -> {}
                 case ScopeLevel.Finally scopeLevel -> {}

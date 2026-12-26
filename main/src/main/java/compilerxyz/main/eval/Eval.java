@@ -13,6 +13,7 @@ import compilerxyz.main.gen.GenAspectConstKey;
 import compilerxyz.main.gen.GenAspectDiscard;
 import compilerxyz.main.gen.GenAspectRecord;
 import compilerxyz.main.gen.Value;
+import compilerxyz.prelude.annotations.BuiltinPath;
 import compilerxyz.prelude.util.IOrderedMap;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -120,20 +121,21 @@ public final class Eval {
         return xx.target.targetSeq(loc, TList.of(first, second));
     }
 
-    public static EResult<Opt<Code>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<CodeValue>> dropValue(ExprContext xx, QExprId loc, CodeValue cv) {
         return dropValueAt(xx, loc, cv, xx.scope.levelCount());
     }
 
-    public static EResult<Opt<Code>> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
+    public static EResult<Opt<CodeValue>> dropValueAt(ExprContext xx, QExprId loc, CodeValue cv, int dropLevel) {
         return xx.target.targetDrop(dropContext(xx, dropLevel), loc, cv);
     }
 
-    public static EResult<Opt<Code>> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
+    public static EResult<Opt<CodeValue>> discardValue(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsSome()) {
             switch (GenAspectDiscard.getMaybe(xx, cv.value().optUnwrap().valueType())) {
                 case Opt.Some<AspectDiscard> aspect -> {
                     return switch (aspect.value().aspectDiscardDiscard(xx, loc, cv)) {
-                        case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
+                        case EResult.Ok<Code> result ->
+                            EResult.ok(Opt.some(new CodeValue(result.value(), EvalOutcome.NO_VALUE)));
                         case EResult.Failed<Code> result -> result.failedReerr();
                     };
                 }
@@ -143,8 +145,30 @@ public final class Eval {
         return dropValue(xx, loc, cv);
     }
 
-    public static EResult<Opt<Code>> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
+    public static EResult<Opt<CodeValue>> dropBinding(ExprContext xx, QExprId loc, Binding binding, int dropLevel) {
         return binding.bindingDrop(dropContext(xx, dropLevel), loc);
+    }
+
+    @BuiltinPath(value = "eval.drop_seq", scopeId = 5142L)
+    public static EResult<CodeValue> dropSeq(ExprContext xx, QExprId loc, TList<CodeValue> parts) {
+        var codes = new TList<Code>(parts.size());
+        EvalOutcome outcome = EvalOutcome.NO_VALUE;
+        for (var part : parts) {
+            if (part.value().optIsSome()) {
+                return EResult.err(loc, "drop_seq: a drop part yields a value");
+            }
+            if (!part.code().codeIsNone()) codes.add(part.code());
+            if (part.controlEnded()) {
+                outcome = EvalOutcome.CONTROL_ENDED;
+                break;
+            }
+        }
+        if (codes.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), outcome));
+        var finalOutcome = outcome;
+        return switch (xx.target.targetSeq(loc, codes)) {
+            case EResult.Ok<Code> result -> EResult.ok(new CodeValue(result.value(), finalOutcome));
+            case EResult.Failed<Code> result -> result.failedReerr();
+        };
     }
 
     private static ExprContext dropContext(ExprContext xx, int dropLevel) {

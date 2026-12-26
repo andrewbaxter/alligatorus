@@ -1082,15 +1082,17 @@ public final class T0170NodejsTest {
                                                         rp("carries", mb.bool(false)),
                                                         rp("cv", mb.field(mb.scopeUse("arg"), mb.str("cv")))))))),
                         rp("guarded", targetPanic(mb, "guarded")),
+                        rp("calls_unwind", mb.bool(false)),
                         rp("exc_cleanup", targetPanic(mb, "exc_cleanup")),
                         rp("exit_trampoline", targetPanic(mb, "exit_trampoline")),
                         rp(
                                 "drop",
                                 eresultOk(
                                         mb,
-                                        mb.call(mb.typesOption(), mb.typesCode()),
+                                        mb.call(mb.typesOption(), mb.typesCodeValue()),
                                         mb.call(
-                                                mb.field(mb.call(mb.typesOption(), mb.typesCode()), mb.str("none")),
+                                                mb.field(
+                                                        mb.call(mb.typesOption(), mb.typesCodeValue()), mb.str("none")),
                                                 mb.tupleOf()))),
                         rp("return_function", targetPanic(mb, "return_function")),
                         rp("stage", targetPanic(mb, "stage")),

@@ -23,7 +23,6 @@ import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
-import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.dynamic.DynUtil;
 import compilerxyz.main.eval.dynamic.JavaBytecodeBuilder;
 import compilerxyz.main.eval.dynamic.JavaBytecodeReg;
@@ -83,9 +82,8 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
             throw new IllegalStateException("Record::accessOrDrop: CodeValue has no value");
         }
         var record = MustCast.mustCast(Record.class, selfCv.value().optUnwrap());
-        var b = new JavaBytecodeBuilder(loc);
-        var carryRes = b.addCode(loc, selfCv.code());
-        if (carryRes.optIsSome()) return EResult.errs(carryRes.optUnwrap());
+        var codes = new TList<Code>();
+        codes.add(selfCv.code());
         EvalOutcome accessedOutcome = null;
         var held = new TList<CodeValue>();
         var fieldErrors = new TList<ExprErr>();
@@ -130,45 +128,47 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
                         }
                     }
                 }
-                var useAdd = b.addCode(loc, useCv.code());
-                if (useAdd.optIsSome()) return EResult.errs(useAdd.optUnwrap());
+                codes.add(useCv.code());
                 accessedOutcome = useCv.outcome();
                 continue;
             }
-            var fieldAdd = b.addCode(loc, fieldCv.code());
-            if (fieldAdd.optIsSome()) return EResult.errs(fieldAdd.optUnwrap());
-            held.add(fieldCv);
+            codes.add(fieldCv.code());
+            held.add(new CodeValue(Code.none(loc), fieldCv.outcome()));
         }
         if (!fieldErrors.isEmpty()) return EResult.errs(fieldErrors);
         var dropErrors = new TList<ExprErr>();
-        for (int hi = held.size() - 1; hi >= 0; hi--) {
-            var heldCv = held.get(hi);
-            var fullDropOpt =
-                    GenAspectDropDynamic.getMaybe(xx, heldCv.value().optUnwrap().valueType());
-            if (fullDropOpt.optIsSome()) {
-                Code dropCode;
-                switch (fullDropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, heldCv)) {
-                    case EResult.Ok<Code> result -> dropCode = result.value();
-                    case EResult.Failed<Code> result -> {
-                        dropErrors.addAll(result.failedErrors());
-                        continue;
+        boolean dropEnded = false;
+        for (int hi = held.size() - 1; hi >= 0 && !dropEnded; hi--) {
+            switch (Eval.dropValue(xx, loc, held.get(hi))) {
+                case EResult.Ok<Opt<CodeValue>> result -> {
+                    if (result.value().optIsSome()) {
+                        codes.add(result.value().optUnwrap().code());
+                        dropEnded = result.value().optUnwrap().controlEnded();
                     }
                 }
-                var dropAdd = b.addCode(loc, dropCode);
-                if (dropAdd.optIsSome()) dropErrors.addAll(dropAdd.optUnwrap());
+                case EResult.Failed<Opt<CodeValue>> result -> dropErrors.addAll(result.failedErrors());
             }
         }
         if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
-        if (accessKey.optIsSome()) {
+        EvalOutcome outcome = EvalOutcome.NO_VALUE;
+        if (dropEnded) {
+            outcome = EvalOutcome.CONTROL_ENDED;
+        } else if (accessKey.optIsSome()) {
             if (accessedOutcome == null) {
                 return EResult.err(
                         loc, "Field '" + accessKey.optUnwrap().constKeyToCanonical() + "' not found on record value");
             }
-            if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), accessedOutcome));
-            return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), accessedOutcome));
+            outcome = accessedOutcome;
         }
-        if (b.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), EvalOutcome.NO_VALUE));
-        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
+        var emitted = new TList<Code>();
+        for (var code : codes) {
+            if (!code.codeIsNone()) emitted.add(code);
+        }
+        if (emitted.isEmpty()) return EResult.ok(new CodeValue(Code.none(loc), outcome));
+        return switch (xx.target.targetSeq(loc, emitted)) {
+            case EResult.Ok<Code> result -> EResult.ok(new CodeValue(result.value(), outcome));
+            case EResult.Failed<Code> result -> result.failedReerr();
+        };
     }
 
     @Override
@@ -579,7 +579,45 @@ public record Record(IOrderedMap<ConstKey, RecordField> fields, ArtifactSupport.
 
     @Override
     public EResult<Type> typeMerge(ExprContext xx, QExprId loc, TList<Type> others) {
-        return Type.typeMergeDefault(xx, loc, this, others);
+        var selfTypes = new TOrderedMap<ConstKey, Type>();
+        for (var entry : fields) selfTypes.put(entry.getKey(), recordFieldType(entry.getValue()));
+        return typeMergeFieldWise(xx, loc, this, selfTypes, others);
+    }
+
+    public static EResult<Type> typeMergeFieldWise(
+            ExprContext xx, QExprId loc, Type self, TOrderedMap<ConstKey, Type> selfTypes, TList<Type> others) {
+        var otherFields = new TList<TOrderedMap<ConstKey, Type>>(others.size());
+        for (var other : others) {
+            var aspOpt = GenAspectRecord.getMaybe(xx, other);
+            if (aspOpt.optIsNone()) return Type.typeMergeDefault(xx, loc, self, others);
+            var types = aspOpt.optUnwrap().aspectRecordFieldTypes();
+            if (types.size() != selfTypes.size()) return Type.typeMergeDefault(xx, loc, self, others);
+            for (var k : selfTypes.keySet()) {
+                if (types.getOpt(k).optIsNone()) return Type.typeMergeDefault(xx, loc, self, others);
+            }
+            otherFields.add(types);
+        }
+        var erb = new Erb(loc);
+        var joined = new TOrderedMap<ConstKey, RecordField>();
+        for (var entry : selfTypes.entrySet()) {
+            var key = entry.getKey();
+            var rest = new TList<Type>(otherFields.size());
+            for (var types : otherFields)
+                rest.add(fieldJoinForm(xx, types.getOpt(key).optUnwrap()));
+            var mergedOpt = erb.mustEr(fieldJoinForm(xx, entry.getValue()).typeMerge(xx, loc, rest));
+            if (mergedOpt.optIsNone()) continue;
+            joined.put(key, new RecordField.Dynamic(mergedOpt.optUnwrap()));
+        }
+        if (!erb.errors().isEmpty()) return EResult.errs(erb.errors());
+        return EResult.ok(new Record(IOrderedMap.from(joined)).dynamicForm(xx));
+    }
+
+    private static Type fieldJoinForm(ExprContext xx, Type fieldType) {
+        if (AspectLookup.getMaybe(xx, fieldType, GenTrivialIdentityAspects.RECORD_IDENTITY, Record.class)
+                .optIsSome()) {
+            return fieldType;
+        }
+        return TypeForms.dynamicForm(xx, fieldType);
     }
 
     @Override
