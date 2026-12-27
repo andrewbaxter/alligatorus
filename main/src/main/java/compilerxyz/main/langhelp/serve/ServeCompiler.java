@@ -11,11 +11,13 @@ import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.gen.codec.TraceEntryCodec;
 import compilerxyz.main.langhelp.CacheView;
+import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolResult;
 import compilerxyz.main.langhelp.tools.Tools;
 import compilerxyz.main.langserver.AnnounceCompiled;
 import compilerxyz.main.langserver.AnnounceDirty;
 import compilerxyz.main.langserver.AnnounceDirtyData;
+import compilerxyz.main.langserver.AnnounceProject;
 import compilerxyz.main.langserver.AnnounceRemoved;
 import compilerxyz.main.langserver.AnnounceRemovedData;
 import compilerxyz.main.langserver.AnnounceSettled;
@@ -28,6 +30,7 @@ import compilerxyz.main.langserver.Export;
 import compilerxyz.main.langserver.FileState;
 import compilerxyz.main.langserver.Location;
 import compilerxyz.main.langserver.Log;
+import compilerxyz.main.langserver.Project;
 import compilerxyz.main.langserver.Related;
 import compilerxyz.main.langserver.RequestArtifactRead;
 import compilerxyz.main.langserver.RequestExportList;
@@ -35,7 +38,6 @@ import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
-import compilerxyz.main.langserver.RequestRoots;
 import compilerxyz.main.langserver.RequestSourceRead;
 import compilerxyz.main.langserver.RequestTool;
 import compilerxyz.main.langserver.RequestTools;
@@ -53,7 +55,6 @@ import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponseFlushData;
 import compilerxyz.main.langserver.ResponsePause;
-import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
 import compilerxyz.main.langserver.ResponseSourceReadData;
 import compilerxyz.main.langserver.ResponseTool;
@@ -84,9 +85,12 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TSet;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -112,7 +116,9 @@ public final class ServeCompiler {
     private final ServeProtocol protocol;
     private final LinkedBlockingQueue<Job> jobs = new LinkedBlockingQueue<>();
     private boolean paused = false;
-    private TreeSet<Path> roots = new TreeSet<>();
+    private final TreeSet<Path> roots = new TreeSet<>();
+    private final TMap<Path, TreeSet<String>> rootModules = new TMap<>();
+    private Opt<Project> announced = Opt.none();
     private final TreeSet<Path> queued = new TreeSet<>();
     private final TreeSet<Path> dirty = new TreeSet<>();
 
@@ -128,6 +134,8 @@ public final class ServeCompiler {
     }
 
     public void compilerRun() {
+        rootsSet(rootsScan());
+        runWave();
         while (true) {
             Job job;
             try {
@@ -143,7 +151,8 @@ public final class ServeCompiler {
                 }
                 case Job.Changes jobVariant -> {
                     applyChanges(jobVariant.changes());
-                    if (!paused) runWave();
+                    if (paused) announceProject();
+                    else runWave();
                 }
                 case Job.Message jobVariant -> {
                     Response res = switch (jobVariant.message().req()) {
@@ -166,25 +175,6 @@ public final class ServeCompiler {
                             yield new ResponseFileState(new FileState(
                                     compiles,
                                     dirty.contains(Path.of(request.value().path()))));
-                        }
-                        case RequestRoots request -> {
-                            var next = new TreeSet<Path>();
-                            for (var root : request.value().roots())
-                                next.add(dir.resolve(root).normalize());
-                            for (var root : roots) {
-                                if (next.contains(root)) continue;
-                                cache.cacheViewRootForget(root.toString());
-                                dirty.remove(root);
-                                queued.remove(root);
-                                protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(
-                                        new AnnounceRemoved(new AnnounceRemovedData(root.toString())))));
-                            }
-                            for (var root : next) {
-                                if (!roots.contains(root)) markDirty(root);
-                            }
-                            roots = next;
-                            if (!paused) runWave();
-                            yield new ResponseRoots();
                         }
                         case RequestExportRead request -> {
                             yield switch (exportArtifact(
@@ -403,13 +393,106 @@ public final class ServeCompiler {
     private void applyChanges(TList<ServeWatcher.Change> changes) {
         for (var change : changes) {
             switch (change) {
-                case ServeWatcher.Change.Changed changeVariant -> invalidate(changeVariant.path(), false);
+                case ServeWatcher.Change.Changed changeVariant -> {
+                    var path = changeVariant.path();
+                    if (rootIs(path) && roots.add(path)) markDirty(path);
+                    invalidate(path, false);
+                }
                 case ServeWatcher.Change.Deleted changeVariant -> invalidate(changeVariant.path(), true);
                 case ServeWatcher.Change.Overflow changeVariant -> {
+                    rootsSet(rootsScan());
                     for (var root : roots) markDirty(root);
                 }
             }
         }
+    }
+
+    private void announceProject() {
+        var modules = new TreeSet<String>();
+        var rootPaths = new ArrayList<String>();
+        for (var root : roots) {
+            rootPaths.add(root.toString());
+            modules.add(root.toString());
+            var known = rootModules.getOpt(root);
+            if (known.optIsSome()) modules.addAll(known.optUnwrap());
+        }
+        var project = new Project(new ArrayList<>(modules), rootPaths);
+        if (announced.optIsSome() && announced.optUnwrap().equals(project)) return;
+        announced = Opt.some(project);
+        protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(new AnnounceProject(project))));
+    }
+
+    private TreeSet<String> reached(CompileId root) {
+        var out = new TreeSet<String>();
+        var seen = new TSet<CompileId>();
+        var pending = new ArrayDeque<CompileId>();
+        pending.add(root);
+        while (!pending.isEmpty()) {
+            var unit = pending.poll();
+            if (!seen.add(unit)) continue;
+            var spec = cache.cacheViewSourceSpec(unit.source());
+            if (spec.optIsSome()) {
+                switch (spec.optUnwrap()) {
+                    case SourceSpecAbsolute.Local sourceSpecAbsolute -> out.add(sourceSpecAbsolute.path());
+                    case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
+                    case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
+                }
+            }
+            for (var dep : cache.cacheViewDependencies(unit)) pending.add(dep);
+        }
+        return out;
+    }
+
+    private boolean rootIs(Path path) {
+        if (!path.startsWith(dir) || !CacheReal.isModulePath(path.toString())) return false;
+        var relative = dir.relativize(path);
+        for (int i = 0; i < relative.getNameCount() - 1; i++) {
+            if (relative.getName(i).toString().startsWith(".")) return false;
+        }
+        var name = relative.getFileName().toString();
+        var stem = name.substring(0, name.lastIndexOf('.'));
+        return stem.equals("root") || stem.startsWith("root_");
+    }
+
+    private TreeSet<Path> rootsScan() {
+        var out = new TreeSet<Path>();
+        rootsScanDir(dir, out);
+        return out;
+    }
+
+    private void rootsScanDir(Path at, TreeSet<Path> out) {
+        try (var entries = Files.newDirectoryStream(at)) {
+            for (var entry : entries) {
+                if (Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+                    if (!entry.getFileName().toString().startsWith(".")) rootsScanDir(entry, out);
+                } else if (Files.isRegularFile(entry) && rootIs(entry)) {
+                    out.add(entry);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("serve: cannot scan " + at + " for roots", e);
+        }
+    }
+
+    private void rootsSet(TreeSet<Path> next) {
+        for (var root : roots) {
+            if (next.contains(root)) continue;
+            rootForget(root);
+        }
+        for (var root : next) {
+            if (!roots.contains(root)) markDirty(root);
+        }
+        roots.clear();
+        roots.addAll(next);
+    }
+
+    private void rootForget(Path root) {
+        rootModules.remove(root);
+        cache.cacheViewRootForget(root.toString());
+        dirty.remove(root);
+        queued.remove(root);
+        protocol.protocolWrite(new ServerMessageEv(
+                new ServerMessageEvData(new AnnounceRemoved(new AnnounceRemovedData(root.toString())))));
     }
 
     private void invalidate(Path path, boolean deleted) {
@@ -427,11 +510,8 @@ public final class ServeCompiler {
         for (var p : paths) {
             if (!roots.contains(p)) continue;
             if (p.equals(path) && deleted) {
-                cache.cacheViewRootForget(p.toString());
-                dirty.remove(p);
-                queued.remove(p);
-                protocol.protocolWrite(new ServerMessageEv(
-                        new ServerMessageEvData(new AnnounceRemoved(new AnnounceRemovedData(p.toString())))));
+                rootForget(p);
+                roots.remove(p);
             } else {
                 markDirty(p);
             }
@@ -458,6 +538,7 @@ public final class ServeCompiler {
             CompileId rootId;
             switch (cache.cacheViewCompileRoot(root.toString())) {
                 case Result.Err<CompileId, String> result -> {
+                    rootModules.remove(root);
                     var now = System.currentTimeMillis();
                     var error = new CompileError(
                             new Location(Optional.empty(), new SourceLocal(new SourceLocalData(root.toString()))),
@@ -478,6 +559,7 @@ public final class ServeCompiler {
                 }
                 case Result.Ok<CompileId, String> result -> rootId = result.value();
             }
+            rootModules.put(root, reached(rootId));
             var pending = new ArrayDeque<CompileId>();
             pending.add(rootId);
             while (!pending.isEmpty()) {
@@ -491,6 +573,7 @@ public final class ServeCompiler {
                 out.add(compiled);
             }
         }
+        announceProject();
         for (var p : dirty)
             protocol.protocolWrite(new ServerMessageEv(
                     new ServerMessageEvData(new AnnounceSettled(new AnnounceSettledData(p.toString())))));

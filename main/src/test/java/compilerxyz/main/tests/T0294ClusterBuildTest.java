@@ -26,10 +26,6 @@ import compilerxyz.main.langhelp.serve.ServeProtocol;
 import compilerxyz.main.langhelp.serve.ServeWatcher;
 import compilerxyz.main.langserver.AnnounceCompiled;
 import compilerxyz.main.langserver.AnnounceSettled;
-import compilerxyz.main.langserver.ClientMessage;
-import compilerxyz.main.langserver.ClientMessageCodec;
-import compilerxyz.main.langserver.RequestRoots;
-import compilerxyz.main.langserver.RequestRootsData;
 import compilerxyz.main.langserver.ServerMessageCodec;
 import compilerxyz.main.langserver.ServerMessageEv;
 import compilerxyz.main.langserver.ServerMessageRes;
@@ -48,7 +44,6 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -584,9 +579,6 @@ public final class T0294ClusterBuildTest {
                 });
                 reader.setDaemon(true);
                 reader.start();
-                toServer.println(ClientMessageCodec.toValue(
-                                new ClientMessage(1, new RequestRoots(new RequestRootsData(List.of("root.at")))))
-                        .toString());
                 var compiled = 0;
                 var settled = false;
                 while (!settled) {

@@ -14,11 +14,13 @@ import compilerxyz.main.langhelp.serve.ServeWatcher;
 import compilerxyz.main.langserver.Announce;
 import compilerxyz.main.langserver.AnnounceCompiled;
 import compilerxyz.main.langserver.AnnounceDirty;
+import compilerxyz.main.langserver.AnnounceProject;
 import compilerxyz.main.langserver.AnnounceRemoved;
 import compilerxyz.main.langserver.AnnounceSettled;
 import compilerxyz.main.langserver.ClientMessage;
 import compilerxyz.main.langserver.ClientMessageCodec;
 import compilerxyz.main.langserver.Compiled;
+import compilerxyz.main.langserver.Project;
 import compilerxyz.main.langserver.Request;
 import compilerxyz.main.langserver.RequestArtifactRead;
 import compilerxyz.main.langserver.RequestArtifactReadData;
@@ -27,8 +29,6 @@ import compilerxyz.main.langserver.RequestFileStateData;
 import compilerxyz.main.langserver.RequestFlush;
 import compilerxyz.main.langserver.RequestPause;
 import compilerxyz.main.langserver.RequestPauseData;
-import compilerxyz.main.langserver.RequestRoots;
-import compilerxyz.main.langserver.RequestRootsData;
 import compilerxyz.main.langserver.RequestSourceRead;
 import compilerxyz.main.langserver.RequestSourceReadData;
 import compilerxyz.main.langserver.RequestTool;
@@ -43,7 +43,6 @@ import compilerxyz.main.langserver.ResponseFailedData;
 import compilerxyz.main.langserver.ResponseFileState;
 import compilerxyz.main.langserver.ResponseFlush;
 import compilerxyz.main.langserver.ResponsePause;
-import compilerxyz.main.langserver.ResponseRoots;
 import compilerxyz.main.langserver.ResponseSourceRead;
 import compilerxyz.main.langserver.ResponseTool;
 import compilerxyz.main.langserver.ResponseTools;
@@ -195,10 +194,26 @@ public final class T0221ServeTest {
             }
         }
 
-        List<Announce> roots(String... roots) throws IOException {
-            var reply = new ArrayList<Response>();
-            var out = requestAnnouncing(new RequestRoots(new RequestRootsData(List.of(roots))), reply);
-            assertEquals(new ResponseRoots(), reply.get(0));
+        List<Announce> started() throws IOException {
+            var out = readUntil(x -> switch (x) {
+                case AnnounceSettled announce -> false;
+                case AnnounceDirty announce -> false;
+                case AnnounceCompiled announce -> false;
+                case AnnounceRemoved announce -> false;
+                case AnnounceProject announce -> true;
+            });
+            for (var a : List.copyOf(out)) {
+                switch (a) {
+                    case AnnounceDirty announce -> {
+                        var path = announce.value().path();
+                        if (!hasSettled(out, path)) out.addAll(readUntil(x -> settled(x, path)));
+                    }
+                    case AnnounceSettled announce -> {}
+                    case AnnounceCompiled announce -> {}
+                    case AnnounceRemoved announce -> {}
+                    case AnnounceProject announce -> {}
+                }
+            }
             return out;
         }
 
@@ -217,6 +232,7 @@ public final class T0221ServeTest {
             case AnnounceDirty announce -> false;
             case AnnounceCompiled announce -> false;
             case AnnounceRemoved announce -> false;
+            case AnnounceProject announce -> false;
         };
     }
 
@@ -226,6 +242,7 @@ public final class T0221ServeTest {
             case AnnounceSettled announce -> false;
             case AnnounceCompiled announce -> false;
             case AnnounceRemoved announce -> false;
+            case AnnounceProject announce -> false;
         };
     }
 
@@ -244,6 +261,7 @@ public final class T0221ServeTest {
                 case AnnounceDirty announce -> {}
                 case AnnounceSettled announce -> {}
                 case AnnounceRemoved announce -> {}
+                case AnnounceProject announce -> {}
             }
         }
         return out;
@@ -262,6 +280,7 @@ public final class T0221ServeTest {
             case AnnounceSettled announce -> false;
             case AnnounceCompiled announce -> false;
             case AnnounceRemoved announce -> false;
+            case AnnounceProject announce -> false;
         });
     }
 
@@ -271,6 +290,7 @@ public final class T0221ServeTest {
             case AnnounceDirty x -> false;
             case AnnounceCompiled x -> false;
             case AnnounceRemoved x -> false;
+            case AnnounceProject x -> false;
         });
     }
 
@@ -280,6 +300,7 @@ public final class T0221ServeTest {
             case AnnounceDirty x -> false;
             case AnnounceCompiled x -> false;
             case AnnounceSettled x -> false;
+            case AnnounceProject x -> false;
         });
     }
 
@@ -293,7 +314,22 @@ public final class T0221ServeTest {
                     case SourceLocal source -> source.value().path().equals(path);
                     case SourceRemote source -> false;
                 };
+            case AnnounceProject x -> false;
         });
+    }
+
+    private static Project projectOf(List<Announce> announces) {
+        Opt<Project> out = Opt.none();
+        for (var a : announces) {
+            switch (a) {
+                case AnnounceProject announce -> out = Opt.some(announce.value());
+                case AnnounceDirty announce -> {}
+                case AnnounceSettled announce -> {}
+                case AnnounceCompiled announce -> {}
+                case AnnounceRemoved announce -> {}
+            }
+        }
+        return out.optUnwrap();
     }
 
     @Test
@@ -301,7 +337,7 @@ public final class T0221ServeTest {
         var mb = new TestMb();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
-        var a = src.resolve("a.at").toString();
+        var a = src.resolve("root_a.at").toString();
         var b = src.resolve("b.at").toString();
         writeModule(Path.of(b), TList.of(mb.return_(mb.str("v1"))));
         writeModule(
@@ -314,7 +350,8 @@ public final class T0221ServeTest {
                                 mb.str("v")))));
 
         try (var h = new Harness(src, tmp.resolve("cache"))) {
-            var initial = h.roots(a);
+            var initial = h.started();
+            assertEquals(new Project(List.of(b, a), List.of(a)), projectOf(initial));
             assertTrue(hasDirty(initial, a) && !hasDirty(initial, b));
             assertEquals(1, compiledOf(initial, a).size());
             assertEquals(1, compiledOf(initial, b).size());
@@ -345,6 +382,7 @@ public final class T0221ServeTest {
             Files.delete(Path.of(b));
             var deleted = h.readUntil(x -> settled(x, a));
             assertTrue(!hasRemoved(deleted, b));
+            assertEquals(new Project(List.of(a), List.of(a)), projectOf(deleted));
             var aCompiled = compiledOf(deleted, a).get(0);
             assertEquals(1, aCompiled.errors().size());
             var error = aCompiled.errors().get(0);
@@ -392,7 +430,7 @@ public final class T0221ServeTest {
         var mb = new TestMb();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
-        var a = src.resolve("a.at").toString();
+        var a = src.resolve("root.at").toString();
         var b = src.resolve("b.at").toString();
         writeModule(Path.of(b), TList.of(mb.return_(mb.str("v1"))));
         var bind = mb.bind(
@@ -403,7 +441,7 @@ public final class T0221ServeTest {
                         mb.str("v")));
         writeModule(Path.of(a), TList.of(bind));
         try (var h = new Harness(src, tmp.resolve("cache"))) {
-            h.roots(a);
+            h.started();
             var fresh = traceOf(h.request(new RequestTrace(
                     new RequestTraceData(bind.id().value(), 0, new SourceLocal(new SourceLocalData(a))))));
             assertTrue(!fresh.stale());
@@ -431,13 +469,13 @@ public final class T0221ServeTest {
         var mb = new TestMb();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
-        var a = src.resolve("a.at").toString();
+        var a = src.resolve("root.at").toString();
         var name = mb.str("v");
         var bind = new SourceExpr(mb.id(), new SourceExpr.Bind(name, mb.builtin("types", "artifact")));
         var use = new SourceExpr(mb.id(), new SourceExpr.ScopeUse(mb.str("v")));
         writeModule(Path.of(a), TList.of(bind, mb.bind("w", use), mb.call(mb.log(), mb.str("x"))));
         try (var h = new Harness(src, tmp.resolve("cache"))) {
-            h.roots(a);
+            h.started();
             var tools = ((ResponseTools) h.request(new RequestTools())).value();
             var names = new ArrayList<String>();
             for (var tool : tools.tools()) {
@@ -510,24 +548,31 @@ public final class T0221ServeTest {
     public void test00200Roots(@TempDir Path tmp) throws Exception {
         var mb = new TestMb();
         var src = tmp.resolve("src");
-        Files.createDirectories(src);
-        var a = src.resolve("a.at").toString();
-        var c = src.resolve("c.at").toString();
+        Files.createDirectories(src.resolve("sub"));
+        Files.createDirectories(src.resolve(".hidden"));
+        var a = src.resolve("root.at").toString();
+        var c = src.resolve("sub").resolve("root_c.at").toString();
         var d = src.resolve("d.at").toString();
+        var hidden = src.resolve(".hidden").resolve("root.at").toString();
+        var notRoot = src.resolve("rooted.at").toString();
         writeModule(Path.of(a), TList.of(mb.call(mb.log(), mb.str("a1"))));
-        writeModule(Path.of(c), TList.of(mb.call(mb.log(), mb.str("c1"))));
         writeModule(Path.of(d), TList.of(mb.call(mb.log(), mb.str("d1"))));
+        writeModule(Path.of(hidden), TList.of(mb.call(mb.log(), mb.str("h1"))));
+        writeModule(Path.of(notRoot), TList.of(mb.call(mb.log(), mb.str("n1"))));
 
         try (var h = new Harness(src, tmp.resolve("cache"))) {
-            var initial = h.roots(a);
+            var initial = h.started();
+            assertEquals(new Project(List.of(a), List.of(a)), projectOf(initial));
             assertTrue(hasDirty(initial, a) && hasSettled(initial, a));
-            assertTrue(!mentions(initial, c) && !mentions(initial, d));
+            assertTrue(!mentions(initial, d) && !mentions(initial, hidden) && !mentions(initial, notRoot));
             assertEquals("a1", compiledOf(initial, a).get(0).logs().get(0).message());
 
-            var added = h.roots(a, c);
+            writeModule(Path.of(c), TList.of(mb.call(mb.log(), mb.str("c1"))));
+            var added = h.readUntil(x -> settled(x, c));
             assertTrue(!mentions(added, a));
-            assertTrue(hasDirty(added, c) && hasSettled(added, c));
+            assertTrue(hasDirty(added, c));
             assertEquals("c1", compiledOf(added, c).get(0).logs().get(0).message());
+            assertEquals(new Project(List.of(a, c), List.of(a, c)), projectOf(added));
 
             writeModule(Path.of(d), TList.of(mb.call(mb.log(), mb.str("d2"))));
             writeModule(Path.of(c), TList.of(mb.call(mb.log(), mb.str("c2"))));
@@ -535,17 +580,15 @@ public final class T0221ServeTest {
             assertTrue(!mentions(edited, d) && !mentions(edited, a));
             assertEquals("c2", compiledOf(edited, c).get(0).logs().get(0).message());
 
-            var dropped = h.roots(a);
+            Files.delete(Path.of(c));
+            var dropped = h.started();
             assertTrue(hasRemoved(dropped, c) && !mentions(dropped, a));
+            assertEquals(new Project(List.of(a), List.of(a)), projectOf(dropped));
 
             Files.delete(Path.of(a));
-            var deleted = h.readUntil(x -> switch (x) {
-                case AnnounceRemoved announce -> announce.value().path().equals(a);
-                case AnnounceDirty announce -> false;
-                case AnnounceSettled announce -> false;
-                case AnnounceCompiled announce -> false;
-            });
+            var deleted = h.started();
             assertTrue(hasRemoved(deleted, a));
+            assertEquals(new Project(List.of(), List.of()), projectOf(deleted));
 
             writeModule(Path.of(a), TList.of(mb.call(mb.log(), mb.str("a2"))));
             var restored = h.readUntil(x -> settled(x, a));
