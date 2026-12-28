@@ -12,6 +12,7 @@ import compilerxyz.main.eval.TypeMetadata;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.eval.builtin.DirHandle;
+import compilerxyz.main.eval.builtin.DirHtml;
 import compilerxyz.main.eval.builtin.ExecNixpkgs;
 import compilerxyz.main.eval.builtin.FileHandle;
 import compilerxyz.main.eval.dynamic.DefSetFunctionsClass;
@@ -328,6 +329,12 @@ public enum ExporterRoot implements ArtifactExporter {
         @Override
         ExporterRootDelegate delegate() {
             return Dir.DELEGATE;
+        }
+    },
+    DIR_HTML("dir_html") {
+        @Override
+        ExporterRootDelegate delegate() {
+            return DirHtml.DELEGATE;
         }
     },
     FILE_HANDLE("file_handle") {

@@ -393,6 +393,11 @@ public final class BuiltinBodies {
         return new Dir(files);
     }
 
+    @BuiltinPath(value = "dir_html", scopeId = 5143L)
+    public static DirHtml dirHtml(TOrderedMap<String, byte[]> files) {
+        return new DirHtml(files);
+    }
+
     @BuiltinPath(value = "eval.str_utf8", scopeId = 5044L)
     public static byte[] strUtf8(String s) {
         return s.getBytes(StandardCharsets.UTF_8);

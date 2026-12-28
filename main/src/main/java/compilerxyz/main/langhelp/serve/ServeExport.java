@@ -9,6 +9,7 @@ import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.eval.builtin.ArtifactApp;
 import compilerxyz.main.eval.builtin.ArtifactDir;
+import compilerxyz.main.eval.builtin.ArtifactDirHtml;
 import compilerxyz.main.eval.value.array.ArtifactArrayValue;
 import compilerxyz.main.eval.value.composite.ArtifactCompositeData;
 import compilerxyz.main.eval.value.list.ArtifactListValue;
@@ -23,6 +24,7 @@ import compilerxyz.main.gen.codec.ArtifactArrayValueCodec;
 import compilerxyz.main.gen.codec.ArtifactCompositeDataCodec;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetObjectCodec;
 import compilerxyz.main.gen.codec.ArtifactDirCodec;
+import compilerxyz.main.gen.codec.ArtifactDirHtmlCodec;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
 import compilerxyz.main.gen.codec.ArtifactRecordTypeCodec;
 import compilerxyz.main.gen.codec.ArtifactValueObjectConstCodec;
@@ -199,6 +201,10 @@ public final class ServeExport {
             if (remaining == path.size()) return Result.ok(new Walked.Value(resolved, at.toString()));
             var segment = path.get(remaining);
             remaining += 1;
+            var fileBuilder = new StringBuilder(segment);
+            for (int i = remaining; i < path.size(); i++)
+                fileBuilder.append('/').append(path.get(i));
+            var file = fileBuilder.toString();
             var tag = resolved.exporter();
             if (tag.equals(ExporterRoot.COMPOSITE_DATA.exporterRootTag())) {
                 ArtifactCompositeData composite;
@@ -288,9 +294,6 @@ public final class ServeExport {
                 continue;
             }
             if (tag.equals(ExporterRoot.DIR.exporterRootTag())) {
-                if (remaining != path.size()) {
-                    return Result.err("the dir at " + at + " is reached by " + segment + ", which cannot be a dir");
-                }
                 ArtifactDir dir;
                 switch (decode(
                         "dir", () -> ArtifactDirCodec.fromValue(resolved.body().data()))) {
@@ -300,11 +303,28 @@ public final class ServeExport {
                     }
                 }
                 for (var entry : dir.entries()) {
-                    if (entry.path().equals(segment)) {
+                    if (entry.path().equals(file)) {
                         return Result.ok(new Walked.Bytes(Base64.getDecoder().decode(entry.bytesBase64())));
                     }
                 }
-                return Result.err("the dir at " + at + " has no entry " + segment);
+                return Result.err("the dir at " + at + " has no entry " + file);
+            }
+            if (tag.equals(ExporterRoot.DIR_HTML.exporterRootTag())) {
+                ArtifactDirHtml dir;
+                switch (decode(
+                        "html dir",
+                        () -> ArtifactDirHtmlCodec.fromValue(resolved.body().data()))) {
+                    case Result.Ok<ArtifactDirHtml, String> result -> dir = result.value();
+                    case Result.Err<ArtifactDirHtml, String> result -> {
+                        return Result.err(result.error());
+                    }
+                }
+                for (var entry : dir.entries()) {
+                    if (entry.path().equals(file)) {
+                        return Result.ok(new Walked.Bytes(Base64.getDecoder().decode(entry.bytesBase64())));
+                    }
+                }
+                return Result.err("the html dir at " + at + " has no entry " + file);
             }
             return Result.err("the export at " + at + " is " + tag + ", which has no " + segment);
         }
@@ -390,6 +410,17 @@ public final class ServeExport {
                     yield Result.ok(out);
                 }
                 case Result.Err<ArtifactDir, String> result -> Result.err(result.error());
+            };
+        }
+        if (tag.equals(ExporterRoot.DIR_HTML.exporterRootTag())) {
+            return switch (decode(
+                    "html dir",
+                    () -> ArtifactDirHtmlCodec.fromValue(resolved.body().data()))) {
+                case Result.Ok<ArtifactDirHtml, String> result -> {
+                    for (var entry : result.value().entries()) out.add(entry.path());
+                    yield Result.ok(out);
+                }
+                case Result.Err<ArtifactDirHtml, String> result -> Result.err(result.error());
             };
         }
         return Result.err("the export at " + at + " is " + tag + ", which has no parts");

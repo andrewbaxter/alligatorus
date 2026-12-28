@@ -175,4 +175,39 @@ public final class T0222ServeExportTest {
             }
         }
     }
+
+    @Test
+    public void test00100DirHtmlNestedRead(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        T0047FileTest.writeModule(
+                main,
+                TList.of(e.ret(e.call(
+                        e.mb.builtin("dir_html"),
+                        e.mapNew(
+                                e.mb.typesString(),
+                                e.call(e.mb.typesArray(), e.mb.typesByte()),
+                                e.p("index.html", T0048ExecTest.bytesOf(e, "<link href=css/site.css>")),
+                                e.p("css/site.css", T0048ExecTest.bytesOf(e, "h1 {}")))))));
+        try (var cache = new CacheReal(tmp.resolve("cache"))) {
+            var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
+            Compile.CompileResult out = switch (res) {
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                    throw new AssertionError("compile failed: " + result.error());
+            };
+            assertTrue(out.artifact().optIsSome(), "root module exported nothing");
+            Artifact artifact = out.artifact().optUnwrap();
+            var export = ServeExport.exportDescribe(view(cache), artifact);
+            assertTrue(export.optIsSome(), "export not described");
+            assertEquals("dir_html", export.optUnwrap().exporter());
+            assertEquals(List.of("index.html", "css/site.css"), listOf(view(cache), artifact, TList.of()));
+            assertEquals("<link href=css/site.css>", textOf(view(cache), artifact, TList.of("index.html")));
+            assertEquals("h1 {}", textOf(view(cache), artifact, TList.of("css", "site.css")));
+            switch (ServeExport.exportRead(view(cache), artifact, TList.of("css"))) {
+                case Result.Ok<byte[], String> result -> throw new AssertionError("read a directory as a file");
+                case Result.Err<byte[], String> result -> {}
+            }
+        }
+    }
 }

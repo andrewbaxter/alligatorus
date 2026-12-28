@@ -422,27 +422,6 @@ public final class ServeCompiler {
         protocol.protocolWrite(new ServerMessageEv(new ServerMessageEvData(new AnnounceProject(project))));
     }
 
-    private TreeSet<String> reached(CompileId root) {
-        var out = new TreeSet<String>();
-        var seen = new TSet<CompileId>();
-        var pending = new ArrayDeque<CompileId>();
-        pending.add(root);
-        while (!pending.isEmpty()) {
-            var unit = pending.poll();
-            if (!seen.add(unit)) continue;
-            var spec = cache.cacheViewSourceSpec(unit.source());
-            if (spec.optIsSome()) {
-                switch (spec.optUnwrap()) {
-                    case SourceSpecAbsolute.Local sourceSpecAbsolute -> out.add(sourceSpecAbsolute.path());
-                    case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
-                    case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
-                }
-            }
-            for (var dep : cache.cacheViewDependencies(unit)) pending.add(dep);
-        }
-        return out;
-    }
-
     private boolean rootIs(Path path) {
         if (!path.startsWith(dir) || !CacheReal.isModulePath(path.toString())) return false;
         var relative = dir.relativize(path);
@@ -559,7 +538,24 @@ public final class ServeCompiler {
                 }
                 case Result.Ok<CompileId, String> result -> rootId = result.value();
             }
-            rootModules.put(root, reached(rootId));
+            var reached = new TreeSet<String>();
+            var reachedSeen = new TSet<CompileId>();
+            var reachedPending = new ArrayDeque<CompileId>();
+            reachedPending.add(rootId);
+            while (!reachedPending.isEmpty()) {
+                var unit = reachedPending.poll();
+                if (!reachedSeen.add(unit)) continue;
+                var spec = cache.cacheViewSourceSpec(unit.source());
+                if (spec.optIsSome()) {
+                    switch (spec.optUnwrap()) {
+                        case SourceSpecAbsolute.Local sourceSpecAbsolute -> reached.add(sourceSpecAbsolute.path());
+                        case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
+                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
+                    }
+                }
+                for (var dep : cache.cacheViewDependencies(unit)) reachedPending.add(dep);
+            }
+            rootModules.put(root, reached);
             var pending = new ArrayDeque<CompileId>();
             pending.add(rootId);
             while (!pending.isEmpty()) {
