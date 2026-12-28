@@ -19,7 +19,7 @@ public record BindingIteratorIndexed(BindingId baseSlot, BindingId indexSlot) im
     }
 
     @Override
-    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
+    public EResult<Opt<CodeValue>> bindingDrop(ExprContext xx, QExprId loc) {
         return EResult.ok(Opt.none());
     }
 

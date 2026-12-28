@@ -17,7 +17,6 @@ import compilerxyz.main.eval.aspect.Aspect;
 import compilerxyz.main.eval.aspect.AspectArtifactObjectConst;
 import compilerxyz.main.eval.aspect.AspectLookup;
 import compilerxyz.main.eval.aspect.PostDeserializeIdentity;
-import compilerxyz.main.eval.dynamic.CodeDynamic;
 import compilerxyz.main.eval.value.AspectConstDynamicOf;
 import compilerxyz.main.gen.GenAspectArtifact;
 import compilerxyz.main.gen.GenAspectAspect;
@@ -182,20 +181,11 @@ public record TypeObjectConst(TypeObjectMeta meta, Class externalHostClass) impl
     public EResult<CodeValue> typeCastTo(ExprContext xx, QExprId loc, CodeValue cv, Type destType) {
         for (var rule : castRules()) {
             if (rule.typeObjectCastRuleMatches(xx, destType)) {
-                CodeValue materialized = cv;
-                Opt<CodeDynamic> codeCast;
-                switch (CodeDynamic.castOpt(loc, cv.code())) {
-                    case EResult.Ok<Opt<CodeDynamic>> result -> codeCast = result.value();
-                    case EResult.Failed<Opt<CodeDynamic>> result -> {
+                CodeValue materialized;
+                switch (new ConvertObjectConst(this).convertToDynamic(xx, loc, cv)) {
+                    case EResult.Ok<CodeValue> result -> materialized = result.value();
+                    case EResult.Failed<CodeValue> result -> {
                         return result.failedReerr();
-                    }
-                }
-                if (codeCast.optIsNone()) {
-                    switch (new ConvertObjectConst(this).convertToDynamic(xx, loc, cv)) {
-                        case EResult.Ok<CodeValue> result -> materialized = result.value();
-                        case EResult.Failed<CodeValue> result -> {
-                            return result.failedReerr();
-                        }
                     }
                 }
                 return rule.typeObjectCastRuleApply(xx, loc, materialized, destType);

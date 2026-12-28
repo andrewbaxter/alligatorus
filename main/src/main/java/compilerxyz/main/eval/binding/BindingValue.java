@@ -29,7 +29,7 @@ public record BindingValue(Value value) implements Binding {
     }
 
     @Override
-    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
+    public EResult<Opt<CodeValue>> bindingDrop(ExprContext xx, QExprId loc) {
         return Binding.bindingDrop(xx, loc, this);
     }
 }

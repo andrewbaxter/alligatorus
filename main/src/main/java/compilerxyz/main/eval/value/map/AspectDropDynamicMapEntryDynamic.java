@@ -3,6 +3,7 @@ package compilerxyz.main.eval.value.map;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
@@ -18,13 +19,14 @@ import compilerxyz.prelude.util.TList;
 public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) implements AspectDropDynamic {
 
     @Override
-    public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
+    public EResult<CodeValue> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
             throw new IllegalStateException("TypeMapEntryDynamic::drop: called on absent CodeValue");
         }
         var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
         var b = new JavaBytecodeBuilder(loc);
         boolean any = false;
+        boolean ended = false;
         var dropErrors = new TList<ExprErr>();
         for (var spec : TList.of(type.keySpec(), type.valueSpec())) {
             var dropOpt = GenAspectDropDynamic.getMaybe(xx, spec.type());
@@ -32,21 +34,26 @@ public record AspectDropDynamicMapEntryDynamic(TypeMapEntryDynamic type) impleme
             var access = new JavaBytecodeBuilder(loc);
             var child = TypeMapEntryDynamic.fieldReg(xx, access, DynUtil.sourceReg(xx, access, vd), spec);
             var childCv = DynUtil.regToValue(xx, access.code(), child, spec.type());
-            Code childDrop;
+            CodeValue childDrop;
             switch (dropOpt.optUnwrap().aspectDropDynamicDrop(xx, loc, childCv)) {
-                case EResult.Ok<Code> result -> childDrop = result.value();
-                case EResult.Failed<Code> result -> {
+                case EResult.Ok<CodeValue> result -> childDrop = result.value();
+                case EResult.Failed<CodeValue> result -> {
                     dropErrors.addAll(result.failedErrors());
                     continue;
                 }
             }
             b.add(access.code());
-            var dropRes = b.addCode(loc, childDrop);
+            var dropRes = b.addCode(loc, childDrop.code());
             if (dropRes.optIsSome()) dropErrors.addAll(dropRes.optUnwrap());
             any = true;
+            if (childDrop.controlEnded()) {
+                ended = true;
+                break;
+            }
         }
         if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
-        if (!any) return EResult.ok(Code.none(loc));
-        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
+        EvalOutcome outcome = ended ? EvalOutcome.CONTROL_ENDED : EvalOutcome.NO_VALUE;
+        if (!any) return EResult.ok(new CodeValue(Code.none(loc), outcome));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), outcome));
     }
 }

@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
 import compilerxyz.main.eval.Erb;
+import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.JumpKey;
 import compilerxyz.main.eval.QExprId;
@@ -24,7 +25,7 @@ import org.objectweb.asm.Opcodes;
 
 public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> type) implements AspectDropDynamic {
     @Override
-    public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
+    public EResult<CodeValue> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         var erb = new Erb(loc);
         var elemDropOpt = erb.mustEr(GenAspectDropDynamic.get(xx, loc, type.elementType));
         if (elemDropOpt.optIsNone()) return erb.failed();
@@ -41,7 +42,10 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         var elemDropCodeOpt = erb.mustEr(elemDrop.aspectDropDynamicDrop(xx, loc, elementCv));
         if (elemDropCodeOpt.optIsNone()) return erb.failed();
         var bodyOpt = erb.mustEr(xx.target.targetSeq(
-                loc, TList.of(Code.target(CodeDynamic.MEMBER, elementLoad.code()), elemDropCodeOpt.optUnwrap())));
+                loc,
+                TList.of(
+                        Code.target(CodeDynamic.MEMBER, elementLoad.code()),
+                        elemDropCodeOpt.optUnwrap().code())));
         if (bodyOpt.optIsNone()) return erb.failed();
         var bind = new JavaBytecodeBuilder(loc);
         var list = bind.load(slots.baseSlot(), type.storeDescriptor());
@@ -69,6 +73,6 @@ public record AspectDropDynamicListDynamic<T extends Type>(TypeListDynamic<T> ty
         b.store(slots.indexSlot(), next);
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 }

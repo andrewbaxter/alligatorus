@@ -1,9 +1,12 @@
 package compilerxyz.main.eval;
 
 import compilerxyz.main.eval.dynamic.JavaDataDescriptor;
+import compilerxyz.main.gen.Target;
 import compilerxyz.prelude.annotations.BuiltinFull;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
+import compilerxyz.prelude.util.TMapIdentity;
 
 @BuiltinFull(uniqueId = 6025L)
 public final class EvalContext {
@@ -17,6 +20,9 @@ public final class EvalContext {
     private final Counter emissionCounter = new Counter();
 
     final TList<LogEntry> logs = new TList<>();
+
+    final TMapIdentity<Target, TMap<ScopeChains.ScopeChainKey, ScopeChains.ScopeChainBuilt>> scopeChains =
+            new TMapIdentity<>();
 
     public EvalContext(CompileImportContext ix, Opt<StatementSite> body) {
         this.ix = ix;

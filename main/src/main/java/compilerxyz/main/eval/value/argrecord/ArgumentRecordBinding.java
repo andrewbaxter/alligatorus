@@ -30,7 +30,7 @@ public record ArgumentRecordBinding(TOrderedMap<ConstKey, ArgumentEntry> fields)
     }
 
     @Override
-    public EResult<Opt<Code>> bindingDrop(ExprContext xx, QExprId loc) {
+    public EResult<Opt<CodeValue>> bindingDrop(ExprContext xx, QExprId loc) {
         return Binding.bindingDrop(xx, loc, this);
     }
 }

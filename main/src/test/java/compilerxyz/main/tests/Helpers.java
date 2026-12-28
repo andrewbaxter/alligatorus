@@ -195,7 +195,10 @@ public final class Helpers {
             throw new AssertionError("no captured bytecode for " + binaryName + "; captured: "
                     + result.bytecode().keySet());
         }
-        var bytes = bytesOpt.optUnwrap();
+        return disassembledBytes(bytesOpt.optUnwrap());
+    }
+
+    public static String disassembledBytes(byte[] bytes) {
         var reader = new ClassReader(bytes);
         var writer = new StringWriter();
         reader.accept(
@@ -447,6 +450,21 @@ public final class Helpers {
             } finally {
                 e.lock.unlock();
             }
+        }
+
+        public TList<String> compilesLogMessagesMerged() {
+            var out = new TList<String>();
+            mapLock.lock();
+            try {
+                for (var e : entries.entrySet()) {
+                    var value = e.getValue().value;
+                    if (value.optIsNone()) continue;
+                    for (var log : value.optUnwrap().logs()) out.add(log.message());
+                }
+            } finally {
+                mapLock.unlock();
+            }
+            return out;
         }
 
         public TList<TraceEntry> compilesTracesMerged() {

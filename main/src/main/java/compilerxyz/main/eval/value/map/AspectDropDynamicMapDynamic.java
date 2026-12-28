@@ -4,6 +4,7 @@ import compilerxyz.main.eval.BindingId;
 import compilerxyz.main.eval.Code;
 import compilerxyz.main.eval.CodeValue;
 import compilerxyz.main.eval.EResult;
+import compilerxyz.main.eval.EvalOutcome;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.JumpKey;
@@ -30,7 +31,7 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
         implements AspectDropDynamic {
 
     @Override
-    public EResult<Code> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
+    public EResult<CodeValue> aspectDropDynamicDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         var keyDropOpt = GenAspectDropDynamic.getMaybe(xx, type.keyType);
         var valDropOpt = GenAspectDropDynamic.getMaybe(xx, type.valueType);
         var vd = MustCast.mustCast(ValueDynamic.class, cv.value().optUnwrap().valueUnderlying());
@@ -51,12 +52,12 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
             switch (keyDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(xx, access.code(), key, type.keyType))) {
-                case EResult.Ok<Code> result -> {
+                case EResult.Ok<CodeValue> result -> {
                     body.add(access.code());
-                    var r = body.addCode(loc, result.value());
+                    var r = body.addCode(loc, result.value().code());
                     if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
                 }
-                case EResult.Failed<Code> result -> dropErrors.addAll(result.failedErrors());
+                case EResult.Failed<CodeValue> result -> dropErrors.addAll(result.failedErrors());
             }
         }
         if (valDropOpt.optIsSome()) {
@@ -69,12 +70,12 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
             switch (valDropOpt
                     .optUnwrap()
                     .aspectDropDynamicDrop(xx, loc, DynUtil.regToValue(xx, access.code(), val, type.valueType))) {
-                case EResult.Ok<Code> result -> {
+                case EResult.Ok<CodeValue> result -> {
                     body.add(access.code());
-                    var r = body.addCode(loc, result.value());
+                    var r = body.addCode(loc, result.value().code());
                     if (r.optIsSome()) dropErrors.addAll(r.optUnwrap());
                 }
-                case EResult.Failed<Code> result -> dropErrors.addAll(result.failedErrors());
+                case EResult.Failed<CodeValue> result -> dropErrors.addAll(result.failedErrors());
             }
         }
         if (!dropErrors.isEmpty()) return EResult.errs(dropErrors);
@@ -111,6 +112,6 @@ public record AspectDropDynamicMapDynamic<K extends Type, V extends Type>(TypeMa
         if (bodyErrs.optIsSome()) return EResult.errs(bodyErrs.optUnwrap());
         b.jump(loopKey);
         b.land(doneKey);
-        return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
+        return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
     }
 }

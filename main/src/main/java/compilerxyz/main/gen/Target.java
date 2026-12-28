@@ -50,12 +50,14 @@ public interface Target {
 
     EResult<Code> targetGuarded(QExprId loc, JumpKey dest, Code inner);
 
-    EResult<Code> targetExcCleanup(ExprContext xx, QExprId loc, JumpKey key, Code cleanup, Opt<JumpKey> parent);
+    boolean targetCallsUnwind();
+
+    EResult<Code> targetExcCleanup(ExprContext xx, QExprId loc, JumpKey key, CodeValue cleanup, Opt<JumpKey> parent);
 
     EResult<Code> targetExitTrampoline(
-            ExprContext xx, QExprId loc, JumpKey key, Opt<Type> argument, Code cleanup, JumpKey next);
+            ExprContext xx, QExprId loc, JumpKey key, Opt<Type> argument, CodeValue cleanup, JumpKey next);
 
-    EResult<Opt<Code>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
+    EResult<Opt<CodeValue>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv);
 
     EResult<CodeValue> targetReturnFunction(ExprContext xx, QExprId loc, CodeValue cv);
 

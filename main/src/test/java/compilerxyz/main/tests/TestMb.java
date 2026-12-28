@@ -626,27 +626,15 @@ public final class TestMb {
         return new SourceExpr(id(), new SourceExpr.Match(base, elementKey, out, fallback));
     }
 
-    public SourceExpr constEvalCode(SourceExpr constEvalCall) {
-        return matchEr(
-                constEvalCall,
-                "__ce_p",
-                call(field(call(typesEresult(), typesCode()), str("ok")), field(scopeUse("__ce_p"), str("code"))),
-                errs -> call(field(call(typesEresult(), typesCode()), str("errs")), errs));
-    }
-
-    public SourceExpr someCode(SourceExpr code) {
-        return call(field(call(typesOption(), typesCode()), str("some")), code);
-    }
-
     public SourceExpr constEvalDropCode(SourceExpr constEvalCall) {
-        var optionCode = call(typesOption(), typesCode());
+        var optionCodeValue = call(typesOption(), typesCodeValue());
         return matchEr(
                 constEvalCall,
                 "__ce_p",
                 call(
-                        field(call(typesEresult(), optionCode), str("ok")),
-                        someCode(field(scopeUse("__ce_p"), str("code")))),
-                errs -> call(field(call(typesEresult(), call(typesOption(), typesCode())), str("errs")), errs));
+                        field(call(typesEresult(), optionCodeValue), str("ok")),
+                        call(field(optionCodeValue, str("some")), scopeUse("__ce_p"))),
+                errs -> call(field(call(typesEresult(), call(typesOption(), typesCodeValue())), str("errs")), errs));
     }
 
     public SourceExpr tryCatchFinally(SourceExpr body, Opt<Catch> catchClause, Opt<SourceExpr> finallyBlock) {

@@ -128,10 +128,10 @@ public final class CompileModule {
                     case Expr.Tuple variant -> false;
                 };
                 EvalOutcome evalResult;
+                var evalVx = new EvalContext(cix, Opt.none());
                 evalBlock:
                 {
                     var evalRootLoc = rootExpr.loc();
-                    var evalVx = new EvalContext(cix, Opt.none());
                     gx.evalRunningSwap(Opt.some(evalVx));
                     var evalRootScope = new Scope(evalVx);
                     var evalBinaryName = "compilerxyz.main.eval.gen.EvalRoot$" + cix.evalRootCounter.next();
@@ -301,6 +301,7 @@ public final class CompileModule {
                 }
                 switch (evalResult) {
                     case EvalOutcome.Err evalOutcome -> {
+                        allLogs.addAll(evalVx.logs);
                         return new CompileModuleResult(
                                 new CompileRes(
                                         startMs,

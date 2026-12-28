@@ -17,6 +17,7 @@ public final class T0269ConstUnionPayloadLowerTest {
             "cast_exception",
             "exc_cleanup",
             "guarded",
+            "calls_unwind",
             "try_catch_finally",
             "seq",
             "jump",

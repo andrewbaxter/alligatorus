@@ -62,7 +62,7 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
-    public EResult<Opt<Code>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv) {
+    public EResult<Opt<CodeValue>> targetDrop(ExprContext xx, QExprId loc, CodeValue cv) {
         if (cv.value().optIsNone()) {
             return EResult.ok(Opt.none());
         }
@@ -72,8 +72,8 @@ public final class TargetDynamic implements Target {
             return EResult.ok(Opt.none());
         }
         return switch (dropAspect.optUnwrap().aspectDropDynamicDrop(xx, loc, cv)) {
-            case EResult.Ok<Code> result -> EResult.ok(Opt.some(result.value()));
-            case EResult.Failed<Code> result -> result.failedReerr();
+            case EResult.Ok<CodeValue> result -> EResult.ok(Opt.some(result.value()));
+            case EResult.Failed<CodeValue> result -> result.failedReerr();
         };
     }
 
@@ -288,6 +288,11 @@ public final class TargetDynamic implements Target {
     }
 
     @Override
+    public boolean targetCallsUnwind() {
+        return false;
+    }
+
+    @Override
     public EResult<Code> targetGuarded(QExprId loc, JumpKey dest, Code inner) {
         return switch (CodeDynamic.castOpt(loc, inner)) {
             case EResult.Ok<Opt<CodeDynamic>> result -> {
@@ -304,15 +309,18 @@ public final class TargetDynamic implements Target {
 
     @Override
     public EResult<Code> targetExcCleanup(
-            ExprContext xx, QExprId loc, JumpKey self, Code cleanup, Opt<JumpKey> parent) {
+            ExprContext xx, QExprId loc, JumpKey self, CodeValue cleanup, Opt<JumpKey> parent) {
         var b = new JavaBytecodeBuilder(loc);
         var exc = new JavaBytecodeReg(DESC_THROWABLE);
         b.land(self, exc);
-        switch (CodeDynamic.castOpt(loc, cleanup)) {
+        switch (CodeDynamic.castOpt(loc, cleanup.code())) {
             case EResult.Ok<Opt<CodeDynamic>> result -> b.add(result.value());
             case EResult.Failed<Opt<CodeDynamic>> result -> {
                 return result.failedReerr();
             }
+        }
+        if (cleanup.controlEnded()) {
+            return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
         }
         if (parent.optIsSome()) {
             b.jump(parent.optUnwrap(), exc);
@@ -324,7 +332,7 @@ public final class TargetDynamic implements Target {
 
     @Override
     public EResult<Code> targetExitTrampoline(
-            ExprContext xx, QExprId loc, JumpKey self, Opt<Type> argument, Code cleanup, JumpKey next) {
+            ExprContext xx, QExprId loc, JumpKey self, Opt<Type> argument, CodeValue cleanup, JumpKey next) {
         var b = new JavaBytecodeBuilder(loc);
         Opt<JavaBytecodeReg> carry = Opt.none();
         if (argument.optIsSome()) {
@@ -334,11 +342,14 @@ public final class TargetDynamic implements Target {
         } else {
             b.land(self);
         }
-        switch (CodeDynamic.castOpt(loc, cleanup)) {
+        switch (CodeDynamic.castOpt(loc, cleanup.code())) {
             case EResult.Ok<Opt<CodeDynamic>> result -> b.add(result.value());
             case EResult.Failed<Opt<CodeDynamic>> result -> {
                 return result.failedReerr();
             }
+        }
+        if (cleanup.controlEnded()) {
+            return EResult.ok(Code.target(CodeDynamic.MEMBER, b.code()));
         }
         if (carry.optIsSome()) {
             b.jump(next, carry.optUnwrap());

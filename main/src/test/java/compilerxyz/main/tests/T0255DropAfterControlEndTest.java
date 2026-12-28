@@ -66,7 +66,7 @@ public final class T0255DropAfterControlEndTest {
         SourceExpr drop;
         {
             var flaggedErr = mb.call(
-                    mb.field(mb.call(mb.typesEresult(), mb.call(mb.typesOption(), mb.typesCode())), mb.str("err")),
+                    mb.field(mb.call(mb.typesEresult(), mb.call(mb.typesOption(), mb.typesCodeValue())), mb.str("err")),
                     mb.tupleOf(arg(mb, "loc"), mb.str("dropped while flagged")));
             drop = mb.seqOf(
                     mb.bind(

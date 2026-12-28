@@ -130,8 +130,12 @@ public final class T0252ScopeBindingsTest {
                 classify,
                 "drop",
                 mb.return_(mb.call(
-                        mb.field(mb.call(mb.typesEresult(), mb.call(mb.typesOption(), mb.typesCode())), mb.str("ok")),
-                        mb.someCode(logCode))));
+                        mb.field(
+                                mb.call(mb.typesEresult(), mb.call(mb.typesOption(), mb.typesCodeValue())),
+                                mb.str("ok")),
+                        mb.call(
+                                mb.field(mb.call(mb.typesOption(), mb.typesCodeValue()), mb.str("some")),
+                                mb.call(mb.builtin("eval", "code_value_no_value"), logCode)))));
         var fork = mb.seqOf(mb.return_(sbNew(mb, mb.field(inner, mb.str("id")))));
         var merge = mb.seqOf(mb.return_(eresultOk(mb, mb.evalBinding(), sbNew(mb, mb.field(inner, mb.str("id"))))));
         var scopeBinding = TList.<SourceExpr>of(

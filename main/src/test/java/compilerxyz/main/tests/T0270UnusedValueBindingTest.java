@@ -70,7 +70,7 @@ public final class T0270UnusedValueBindingTest {
                         Opt.none(),
                         mb.tupleOf(),
                         Opt.some(mb.call(
-                                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("err")),
+                                mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("err")),
                                 mb.tupleOf(mb.field(mb.scopeUse("arg"), mb.str("loc")), mb.str(dropMessage)))),
                         Opt.none())),
                 mb.tupleOf()));
@@ -155,8 +155,12 @@ public final class T0270UnusedValueBindingTest {
                         Opt.none(),
                         mb.tupleOf(),
                         Opt.some(mb.call(
-                                mb.field(mb.call(mb.typesEresult(), mb.typesCode()), mb.str("ok")),
-                                mb.call(mb.builtin("eval", "code_none"), mb.field(mb.scopeUse("arg"), mb.str("loc"))))),
+                                mb.field(mb.call(mb.typesEresult(), mb.typesCodeValue()), mb.str("ok")),
+                                mb.call(
+                                        mb.builtin("eval", "code_value_no_value"),
+                                        mb.call(
+                                                mb.builtin("eval", "code_none"),
+                                                mb.field(mb.scopeUse("arg"), mb.str("loc")))))),
                         Opt.none())),
                 mb.tupleOf()));
     }

@@ -117,7 +117,7 @@ public final class T0251DropLiveScopeTest {
                     mb.bind("parts", strList(mb, mb.str("hold"), inner(mb, "tag"))),
                     matchOpt(mb, setterGet(mb, inner(mb, "setter")), "b", resolved, unresolved),
                     mb.bind("msg", join(mb, mb.scopeUse("parts"))),
-                    mb.return_(mb.constEvalCode(logStaged(mb, "msg"))));
+                    mb.return_(logStaged(mb, "msg")));
         }
         SourceExpr holdBind;
         {
@@ -149,7 +149,7 @@ public final class T0251DropLiveScopeTest {
                                             mb.field(mb.call(mb.typesList(), mb.typesCode()), mb.str("new")),
                                             mb.tupleOf(
                                                     mb.field(mb.scopeUse("__r"), mb.str("code")),
-                                                    mb.scopeUse("__s")))))));
+                                                    mb.field(mb.scopeUse("__s"), mb.str("code"))))))));
             holdBind = mb.seqOf(
                     mb.bind("__s", mb.erValue(speculative)),
                     mb.bind("__r", mb.erValue(defaultBind)),
