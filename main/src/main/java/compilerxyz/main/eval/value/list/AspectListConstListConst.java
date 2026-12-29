@@ -5,6 +5,7 @@ import compilerxyz.main.eval.Erb;
 import compilerxyz.main.eval.ExprContext;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.Type;
+import compilerxyz.main.eval.value.TypeForms;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.gen.AspectListConst;
 import compilerxyz.main.gen.GenAspectLift;
@@ -15,8 +16,8 @@ import compilerxyz.prelude.util.TList;
 public record AspectListConstListConst<T extends Type>(TypeListConst<T> type) implements AspectListConst {
 
     @Override
-    public Type aspectListConstElementType(Value value) {
-        return type.elementType;
+    public Type aspectListConstElementType(ExprContext xx) {
+        return TypeForms.constForm(xx, type.elementType);
     }
 
     @Override

@@ -2303,7 +2303,7 @@ public final class ConstEval {
             }
             return Opt.some(new ScopeUseFound(found.optUnwrap(), key.code()));
         }
-        erb.errPush("No bound value with id [" + ck + "]");
+        erb.errPush("No bound value named " + ck.constKeyToCanonical());
         return Opt.none();
     }
 
