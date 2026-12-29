@@ -192,7 +192,7 @@ public final class TypeObjectDynamic implements Aspect, TypeImmutable, TypeAspec
                     Opt.some(new TypeMetadata.Nested.OfType(method.funcType())),
                     Opt.none()));
         }
-        return new TypeMetadata.Content.TypeObject(typeDesc(), fields, methods, new TList<>());
+        return new TypeMetadata.Content.TypeObject(typeDesc(), Opt.none(), fields, methods, new TList<>());
     }
 
     public IList<Unique> trivialIdentityAspects() {

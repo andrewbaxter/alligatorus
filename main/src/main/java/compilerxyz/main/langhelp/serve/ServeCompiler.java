@@ -1,6 +1,7 @@
 package compilerxyz.main.langhelp.serve;
 
 import compilerxyz.main.artifact.Artifact;
+import compilerxyz.main.artifact.ArtifactBody;
 import compilerxyz.main.artifact.ArtifactIdSource;
 import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.eval.CompileConfigId;
@@ -9,7 +10,12 @@ import compilerxyz.main.eval.CompileRes;
 import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ExprSubErr;
 import compilerxyz.main.eval.SourceId;
+import compilerxyz.main.eval.TraceEntry;
+import compilerxyz.main.eval.TypeMetadata;
+import compilerxyz.main.eval.Unique;
+import compilerxyz.main.gen.codec.ArtifactTypeMetadataTypedCodec;
 import compilerxyz.main.gen.codec.TraceEntryCodec;
+import compilerxyz.main.langhelp.ArtifactResolve;
 import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolResult;
@@ -22,6 +28,7 @@ import compilerxyz.main.langserver.AnnounceRemoved;
 import compilerxyz.main.langserver.AnnounceRemovedData;
 import compilerxyz.main.langserver.AnnounceSettled;
 import compilerxyz.main.langserver.AnnounceSettledData;
+import compilerxyz.main.langserver.Call;
 import compilerxyz.main.langserver.ClientMessage;
 import compilerxyz.main.langserver.CompileError;
 import compilerxyz.main.langserver.Compiled;
@@ -33,6 +40,7 @@ import compilerxyz.main.langserver.Log;
 import compilerxyz.main.langserver.Project;
 import compilerxyz.main.langserver.Related;
 import compilerxyz.main.langserver.RequestArtifactRead;
+import compilerxyz.main.langserver.RequestCalls;
 import compilerxyz.main.langserver.RequestExportList;
 import compilerxyz.main.langserver.RequestExportRead;
 import compilerxyz.main.langserver.RequestFileState;
@@ -45,6 +53,8 @@ import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseArtifactRead;
 import compilerxyz.main.langserver.ResponseArtifactReadData;
+import compilerxyz.main.langserver.ResponseCalls;
+import compilerxyz.main.langserver.ResponseCallsData;
 import compilerxyz.main.langserver.ResponseExportList;
 import compilerxyz.main.langserver.ResponseExportListData;
 import compilerxyz.main.langserver.ResponseExportRead;
@@ -214,6 +224,104 @@ public final class ServeCompiler {
                                     new ResponseFailed(new ResponseFailedData(artifact.error()));
                             };
                         }
+                        case RequestCalls request -> {
+                            var spec = spec(request.value().source());
+                            var sourceId = cache.cacheViewSourceId(spec);
+                            var unit = new CompileId(
+                                    new CompileConfigId(request.value().importState()), sourceId);
+                            var entries = cache.cacheViewTrace(unit);
+                            if (entries.optIsNone()) {
+                                yield new ResponseFailed(
+                                        new ResponseFailedData("the source has no trace under that compile config"));
+                            }
+                            var calls = new ArrayList<Call>();
+                            var seen = new TSet<Long>();
+                            for (var entry : entries.optUnwrap()) {
+                                if (entry.loc().source() != sourceId.value()
+                                        || entry.loc().expr().optIsNone()) continue;
+                                var expr = entry.loc().expr().optUnwrap();
+                                switch (entry.variant()) {
+                                    case TraceEntry.Variant.Call variant -> {
+                                        if (!seen.add(expr)) continue;
+                                        JsonValueObject callee;
+                                        switch (metadataBody(variant.callee())) {
+                                            case Result.Ok<JsonValueObject, String> result -> callee = result.value();
+                                            case Result.Err<JsonValueObject, String> result -> {
+                                                yield new ResponseFailed(new ResponseFailedData(result.error()));
+                                            }
+                                        }
+                                        var ret = callee.get(TypeMetadata.KEY_RET);
+                                        if (ret.optIsNone()) {
+                                            calls.add(new Call(expr, Optional.empty(), Optional.empty()));
+                                            continue;
+                                        }
+                                        var typed = ArtifactTypeMetadataTypedCodec.fromValue(ret.optUnwrap());
+                                        Opt<String> name = Opt.none();
+                                        if (typed.metadata().optIsSome()) {
+                                            switch (metadataBody(
+                                                    typed.metadata().optUnwrap())) {
+                                                case Result.Ok<JsonValueObject, String> result -> {
+                                                    var found = result.value().get(TypeMetadata.KEY_NAME);
+                                                    if (found.optIsSome()) {
+                                                        switch (found.optUnwrap()) {
+                                                            case JsonValueString json -> name = Opt.some(json.value());
+                                                            case JsonValueObject json -> {
+                                                                yield new ResponseFailed(new ResponseFailedData(
+                                                                        "a type's name must be a string"));
+                                                            }
+                                                            case JsonValueArray json -> {
+                                                                yield new ResponseFailed(new ResponseFailedData(
+                                                                        "a type's name must be a string"));
+                                                            }
+                                                            case JsonValueNumber json -> {
+                                                                yield new ResponseFailed(new ResponseFailedData(
+                                                                        "a type's name must be a string"));
+                                                            }
+                                                            case JsonValueBoolean json -> {
+                                                                yield new ResponseFailed(new ResponseFailedData(
+                                                                        "a type's name must be a string"));
+                                                            }
+                                                            case JsonValueNull json -> {
+                                                                yield new ResponseFailed(new ResponseFailedData(
+                                                                        "a type's name must be a string"));
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                case Result.Err<JsonValueObject, String> result -> {
+                                                    yield new ResponseFailed(new ResponseFailedData(result.error()));
+                                                }
+                                            }
+                                        }
+                                        Opt<Source> typeSource = Opt.none();
+                                        if (typed.identity().optIsSome()) {
+                                            switch (typed.identity().optUnwrap()) {
+                                                case Unique.Builtin unique -> {}
+                                                case Unique.Source unique -> {
+                                                    var typeSpec = cache.cacheViewSourceSpec(unique.creation()
+                                                            .compileId()
+                                                            .source());
+                                                    if (typeSpec.optIsSome())
+                                                        typeSource = Opt.some(source(typeSpec.optUnwrap()));
+                                                }
+                                            }
+                                        }
+                                        calls.add(new Call(
+                                                expr,
+                                                name.optIsSome() ? Optional.of(name.optUnwrap()) : Optional.empty(),
+                                                typeSource.optIsSome()
+                                                        ? Optional.of(typeSource.optUnwrap())
+                                                        : Optional.empty()));
+                                    }
+                                    case TraceEntry.Variant.Bind variant -> {}
+                                    case TraceEntry.Variant.ScopeUse variant -> {}
+                                    case TraceEntry.Variant.Flow variant -> {}
+                                    case TraceEntry.Variant.FieldDef variant -> {}
+                                    case TraceEntry.Variant.FieldUse variant -> {}
+                                }
+                            }
+                            yield new ResponseCalls(new ResponseCallsData(calls, stale(unit)));
+                        }
                         case RequestTrace request -> {
                             var spec = spec(request.value().source());
                             var sourceId = cache.cacheViewSourceId(spec);
@@ -224,30 +332,7 @@ public final class ServeCompiler {
                                 yield new ResponseFailed(
                                         new ResponseFailedData("the source has no trace under that compile config"));
                             }
-                            var stale = cache.cacheViewCompile(unit).optIsNone();
-                            if (!stale) {
-                                var seen = new TSet<CompileId>();
-                                var pending = new ArrayDeque<CompileId>();
-                                pending.add(unit);
-                                closure:
-                                while (!pending.isEmpty()) {
-                                    var at = pending.poll();
-                                    if (!seen.add(at)) continue;
-                                    var atSpec = cache.cacheViewSourceSpec(at.source());
-                                    if (atSpec.optIsNone()) continue;
-                                    switch (atSpec.optUnwrap()) {
-                                        case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
-                                            if (dirty.contains(Path.of(sourceSpecAbsolute.path()))) {
-                                                stale = true;
-                                                break closure;
-                                            }
-                                        }
-                                        case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
-                                        case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
-                                    }
-                                    for (var dep : cache.cacheViewDependencies(at)) pending.add(dep);
-                                }
-                            }
+                            var stale = stale(unit);
                             var json = new TList<JsonValue>();
                             for (var entry : entries.optUnwrap()) {
                                 var at = Opt.some(entry.loc());
@@ -365,6 +450,43 @@ public final class ServeCompiler {
                 }
             }
         }
+    }
+
+    private boolean stale(CompileId unit) {
+        if (cache.cacheViewCompile(unit).optIsNone()) return true;
+        var seen = new TSet<CompileId>();
+        var pending = new ArrayDeque<CompileId>();
+        pending.add(unit);
+        while (!pending.isEmpty()) {
+            var at = pending.poll();
+            if (!seen.add(at)) continue;
+            var atSpec = cache.cacheViewSourceSpec(at.source());
+            if (atSpec.optIsNone()) continue;
+            switch (atSpec.optUnwrap()) {
+                case SourceSpecAbsolute.Local sourceSpecAbsolute -> {
+                    if (dirty.contains(Path.of(sourceSpecAbsolute.path()))) return true;
+                }
+                case SourceSpecAbsolute.Remote sourceSpecAbsolute -> {}
+                case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> {}
+            }
+            for (var dep : cache.cacheViewDependencies(at)) pending.add(dep);
+        }
+        return false;
+    }
+
+    private Result<JsonValueObject, String> metadataBody(Artifact artifact) {
+        return switch (ArtifactResolve.artifactResolveBody(cache, artifact)) {
+            case Result.Ok<ArtifactBody, String> result ->
+                switch (result.value().data()) {
+                    case JsonValueObject json -> Result.ok(json);
+                    case JsonValueArray json -> Result.err("type metadata must be a JSON object");
+                    case JsonValueString json -> Result.err("type metadata must be a JSON object");
+                    case JsonValueNumber json -> Result.err("type metadata must be a JSON object");
+                    case JsonValueBoolean json -> Result.err("type metadata must be a JSON object");
+                    case JsonValueNull json -> Result.err("type metadata must be a JSON object");
+                };
+            case Result.Err<ArtifactBody, String> result -> Result.err(result.error());
+        };
     }
 
     private static SourceSpecAbsolute spec(Source source) {

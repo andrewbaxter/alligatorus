@@ -37,7 +37,8 @@ public final class TypeMetadata {
     public record Field(ConstKey key, String display, Opt<Nested> nested, Opt<QExprId> definition) {}
 
     public sealed interface Content {
-        record TypeObject(String display, TList<Field> fields, TList<Field> methods, TList<Unique> interfaces)
+        record TypeObject(
+                String display, Opt<String> name, TList<Field> fields, TList<Field> methods, TList<Unique> interfaces)
                 implements Content {}
 
         record TypeRecord(String display, TList<Field> fields) implements Content {}
@@ -172,6 +173,7 @@ public final class TypeMetadata {
 
     public static final String KEY_PREFIX = "alligatorus/";
     public static final String KEY_DISPLAY = KEY_PREFIX + "display";
+    public static final String KEY_NAME = KEY_PREFIX + "name";
     public static final String KEY_FIELDS = KEY_PREFIX + "fields";
     public static final String KEY_METHODS = KEY_PREFIX + "methods";
     public static final String KEY_VARIANTS = KEY_PREFIX + "variants";
@@ -192,6 +194,9 @@ public final class TypeMetadata {
         switch (content) {
             case Content.TypeObject contentVariant -> {
                 out.put(KEY_DISPLAY, new JsonValueString(contentVariant.display()));
+                if (contentVariant.name().optIsSome()) {
+                    out.put(KEY_NAME, new JsonValueString(contentVariant.name().optUnwrap()));
+                }
                 var fields = erb.mustEr(exportFields(xx, loc, contentVariant.fields()));
                 var methods = erb.mustEr(exportFields(xx, loc, contentVariant.methods()));
                 if (fields.optIsNone() || methods.optIsNone()) return erb.failed();
