@@ -63,6 +63,8 @@ public final class ToolModule {
             var next = level + 1 < path.size() ? Opt.some(path.get(level + 1)) : Opt.<SourceExpr>none();
             var line = "#" + expr.id().value() + " "
                     + switch (expr.variant()) {
+                        case SourceExpr.AnnotationAttached variant -> KEY_ANNOTATION_ATTACHED;
+                        case SourceExpr.AnnotationStandalone variant -> KEY_ANNOTATION_STANDALONE;
                         case SourceExpr.As variant -> "as";
                         case SourceExpr.Bind variant ->
                             "bind"
