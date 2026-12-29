@@ -26,6 +26,7 @@ import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
 import compilerxyz.main.langhelp.tools.ToolEdit;
+import compilerxyz.main.langhelp.tools.ToolModule;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
@@ -207,6 +208,27 @@ public final class Helpers {
         return writer.toString();
     }
 
+    public enum ModulePrepare {
+        PLAIN,
+        ANNOTATED;
+
+        public TList<SourceExpr> modulePrepare(TestMb mb, TList<SourceExpr> exprs) {
+            return switch (this) {
+                case PLAIN -> exprs;
+                case ANNOTATED -> {
+                    var out = new TList<SourceExpr>(exprs.size());
+                    for (var expr : exprs) out.add(mb.annotatedAll(expr));
+                    yield out;
+                }
+            };
+        }
+    }
+
+    public static void writeModulePrepared(ModulePrepare prepare, TestMb mb, Path file, TList<SourceExpr> exprs)
+            throws IOException {
+        writeModule(file, prepare.modulePrepare(mb, exprs));
+    }
+
     public static void writeModule(Path file, TList<SourceExpr> exprs) throws IOException {
         var sw = new StringWriter();
         var writer = new JsonWriter(sw);
@@ -246,8 +268,14 @@ public final class Helpers {
                         };
                 if (matches) yield setToolPath(json, path, 0, replacement);
                 var out = new TOrderedMap<String, JsonValue>();
-                for (var key : json.keys())
-                    out.put(key, setToolPathAt(json.get(key).optUnwrap(), id, path, replacement));
+                for (var key : json.keys()) {
+                    out.put(
+                            key,
+                            ToolModule.jsonExprField(
+                                    key,
+                                    json.get(key).optUnwrap(),
+                                    inner -> setToolPathAt(inner, id, path, replacement)));
+                }
                 yield new JsonValueObject(out);
             }
             case JsonValueArray json -> {
@@ -292,7 +320,9 @@ public final class Helpers {
                     switch (inner) {
                         case JsonValueNumberInt number
                         when key.equals("id") -> max[0] = Math.max(max[0], number.value());
-                        default -> toolIdsMax(inner, max);
+                        default -> {
+                            for (var expr : ToolModule.jsonExprFieldExprs(key, inner)) toolIdsMax(expr, max);
+                        }
                     }
                 }
             }
@@ -315,7 +345,7 @@ public final class Helpers {
                             max[0]++;
                             out.put(key, new JsonValueNumberInt(max[0]));
                         }
-                        default -> out.put(key, toolIdsFresh(inner, max));
+                        default -> out.put(key, ToolModule.jsonExprField(key, inner, expr -> toolIdsFresh(expr, max)));
                     }
                 }
                 yield new JsonValueObject(out);

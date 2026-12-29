@@ -86,13 +86,25 @@ public final class T0282RenameTest {
 
     @Test
     public void test00000RenameMethodKeyAcrossModulesAndLocalBinding(@TempDir Path tmp) throws IOException {
+        renameMethodKeyAcrossModulesAndLocalBinding(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001RenameMethodKeyAcrossModulesAndLocalBindingAnnotated(@TempDir Path tmp) throws IOException {
+        renameMethodKeyAcrossModulesAndLocalBinding(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void renameMethodKeyAcrossModulesAndLocalBinding(Path tmp, Helpers.ModulePrepare prepare)
+            throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
         var lib = src.resolve("lib.at");
         var main = src.resolve("main.at");
         var methodName = e.mb.str("used");
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 lib,
                 TList.of(
                         e.let("d", e.define()),
@@ -128,7 +140,11 @@ public final class T0282RenameTest {
         var hBind = new SourceExpr(e.mb.id(), new SourceExpr.Bind(hName, e.call(libImport, e.tup())));
         var hUse = new SourceExpr(e.mb.id(), new SourceExpr.ScopeUse(hUseName));
         var useField = e.mb.field(hUse, useKey);
-        Helpers.writeModule(main, TList.of(hBind, e.let("x", e.call(useField, e.tup())), e.call(e.mb.log(), e.v("x"))));
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
+                main,
+                TList.of(hBind, e.let("x", e.call(useField, e.tup())), e.call(e.mb.log(), e.v("x"))));
         var cacheDir = tmp.resolve("cache");
         assertEquals("start", Helpers.compileOk(main, cacheDir).logs().get(0).message());
         try (var cache = new CacheReal(cacheDir)) {

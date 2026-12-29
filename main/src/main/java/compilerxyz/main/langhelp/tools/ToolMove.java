@@ -2,10 +2,12 @@ package compilerxyz.main.langhelp.tools;
 
 import compilerxyz.main.eval.ConstKey;
 import compilerxyz.main.eval.Eval;
+import compilerxyz.main.gen.codec.SourceExprCodec;
 import compilerxyz.main.langhelp.CacheView;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
+import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.syntax.SourceExpr;
@@ -13,8 +15,11 @@ import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TMap;
 import compilerxyz.prelude.util.TOrderedMap;
+import compilerxyz.prelude.util.TSet;
 import java.nio.file.Path;
+import java.util.function.UnaryOperator;
 
 public final class ToolMove implements Tool {
     public static final String RECORD_ENTRIES_PATH = ".variant.record";
@@ -31,7 +36,9 @@ public final class ToolMove implements Tool {
                 + " record (added when missing); the source module re-exports it from the destination when it"
                 + " exports or reads it, so other modules keep working. Refused when the binding reads another"
                 + " module-level binding that is not an import, when the destination imports the source module,"
-                + " or when the destination already binds the name.";
+                + " or when the destination already binds the name. The binding keeps its annotations and element"
+                + " ids (ids the destination already uses are renumbered), and comment code links to it from the"
+                + " source, the destination and every compiled module are retargeted to the destination.";
     }
 
     @Override
@@ -45,7 +52,7 @@ public final class ToolMove implements Tool {
     private record LocalImport(String name, String key, String path) {}
 
     private static Opt<LocalImport> localImport(SourceExpr statement) {
-        return switch (statement.variant()) {
+        return switch (ToolModule.unannotated(statement).variant()) {
             case SourceExpr.Bind bind -> {
                 var bindName = ToolModule.literalKey(bind.name());
                 var bound = switch (bindName) {
@@ -57,34 +64,36 @@ public final class ToolMove implements Tool {
                     case Opt.None<ConstKey> opt -> Opt.<String>none();
                 };
                 if (bound.optIsNone()) yield Opt.none();
-                yield switch (bind.value().variant()) {
+                yield switch (ToolModule.unannotated(bind.value()).variant()) {
                     case SourceExpr.Field field ->
-                        switch (field.base().variant()) {
+                        switch (ToolModule.unannotated(field.base()).variant()) {
                             case SourceExpr.Import imported -> {
                                 var key = ToolModule.literalKey(field.key());
                                 if (key.optIsNone()) yield Opt.none();
-                                yield switch (imported.arg().variant()) {
+                                yield switch (ToolModule.unannotated(imported.arg())
+                                        .variant()) {
                                     case SourceExpr.Record record -> {
                                         if (record.entries().size() != 1) yield Opt.none();
                                         var entry = record.entries().get(0);
                                         if (!ToolModule.literalKey(entry.key()).equals(key)) yield Opt.none();
-                                        yield switch (entry.value().variant()) {
+                                        yield switch (ToolModule.unannotated(entry.value())
+                                                .variant()) {
                                             case SourceExpr.Call call -> {
                                                 var path = ToolModule.literalKey(call.arg());
-                                                var isLocal = switch (call.func()
+                                                var isLocal = switch (ToolModule.unannotated(call.func())
                                                         .variant()) {
                                                     case SourceExpr.Field local ->
                                                         ToolModule.literalKey(local.key())
                                                                         .equals(Opt.some(new ConstKey.Str("local")))
-                                                                && switch (local.base()
+                                                                && switch (ToolModule.unannotated(local.base())
                                                                         .variant()) {
                                                                     case SourceExpr.Field sourceField ->
                                                                         ToolModule.literalKey(sourceField.key())
                                                                                         .equals(Opt.some(
                                                                                                 new ConstKey.Str(
                                                                                                         "source")))
-                                                                                && switch (sourceField
-                                                                                        .base()
+                                                                                && switch (ToolModule.unannotated(
+                                                                                                sourceField.base())
                                                                                         .variant()) {
                                                                                     case SourceExpr.ScopeUse root ->
                                                                                         ToolModule.literalKey(
@@ -127,6 +136,50 @@ public final class ToolMove implements Tool {
                 };
             }
             default -> Opt.none();
+        };
+    }
+
+    private static JsonValue movedJson(JsonValue value, TMap<Long, Long> ids, ToolLinks.LinkMove links) {
+        return switch (value) {
+            case JsonValueObject json -> {
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var key : json.keys()) {
+                    var inner = json.get(key).optUnwrap();
+                    if (key.equals("id")) {
+                        out.put(
+                                key,
+                                new JsonValueNumberInt(ids.getOpt(((JsonValueNumberInt) inner).value())
+                                        .optUnwrap()));
+                    } else if (key.equals(ToolModule.KEY_ANNOTATION_STANDALONE)) {
+                        out.put(key, ToolLinks.annotationRetarget(inner, links));
+                    } else if (key.equals(ToolModule.KEY_ANNOTATION_ATTACHED)) {
+                        var attached = (JsonValueObject) inner;
+                        var attachedOut = new TOrderedMap<String, JsonValue>();
+                        for (var field : attached.keys()) {
+                            var fieldValue = attached.get(field).optUnwrap();
+                            if (field.equals(ToolModule.KEY_ANNOTATION_CHILD)) {
+                                attachedOut.put(field, movedJson(fieldValue, ids, links));
+                            } else {
+                                var annotations = new TList<JsonValue>();
+                                for (var annotation : ((JsonValueArray) fieldValue).elements()) {
+                                    annotations.add(ToolLinks.annotationRetarget(annotation, links));
+                                }
+                                attachedOut.put(field, new JsonValueArray(annotations));
+                            }
+                        }
+                        out.put(key, new JsonValueObject(attachedOut));
+                    } else {
+                        out.put(key, movedJson(inner, ids, links));
+                    }
+                }
+                yield new JsonValueObject(out);
+            }
+            case JsonValueArray json -> {
+                var out = new TList<JsonValue>(json.len());
+                for (var element : json.elements()) out.add(movedJson(element, ids, links));
+                yield new JsonValueArray(out);
+            }
+            default -> value;
         };
     }
 
@@ -187,10 +240,11 @@ public final class ToolMove implements Tool {
         var path = ToolModule.pathTo(roots, location.expr());
         if (path.isEmpty()) return Result.err("no expression " + location.expr() + " in the module");
         var statement = path.get(0);
+        var bare = ToolModule.unannotated(statement);
         ConstKey.Str name;
         SourceExpr value;
         SourceExpr nameLiteral;
-        switch (statement.variant()) {
+        switch (bare.variant()) {
             case SourceExpr.Bind variant -> {
                 var key = ToolModule.literalKey(variant.name());
                 if (key.optIsNone()) return Result.err("the binding's name is not a literal");
@@ -218,7 +272,7 @@ public final class ToolMove implements Tool {
                             .equals(sourcePath)) {
                 return Result.err("the destination imports the source module, so the move would be circular");
             }
-            var bound = switch (other.variant()) {
+            var bound = switch (ToolModule.unannotated(other).variant()) {
                 case SourceExpr.Bind variant -> ToolModule.literalKey(variant.name());
                 default -> Opt.<ConstKey>none();
             };
@@ -240,7 +294,7 @@ public final class ToolMove implements Tool {
             var binder =
                     ToolModule.resolve(roots, ToolModule.pathTo(roots, use.id().value()), key.optUnwrap());
             if (binder.optIsNone() || valueIds.contains(binder.optUnwrap())) continue;
-            var binderPath = ToolModule.pathTo(roots, binder.optUnwrap());
+            var binderPath = ToolModule.pathUnannotated(ToolModule.pathTo(roots, binder.optUnwrap()));
             var imported = binderPath.size() == 1 ? localImport(binderPath.get(0)) : Opt.<LocalImport>none();
             if (imported.optIsNone()) {
                 return Result.err("the binding reads " + key.optUnwrap().constKeyToCanonical()
@@ -289,10 +343,10 @@ public final class ToolMove implements Tool {
                 };
                 if (!key.equals(Opt.some(name))) continue;
                 if (ToolModule.resolve(roots, ToolModule.pathTo(roots, use.id().value()), name)
-                        .equals(Opt.some(statement.id().value()))) {
+                        .equals(Opt.some(bare.id().value()))) {
                     readElsewhere = true;
                     exported = exported
-                            || switch (other.variant()) {
+                            || switch (ToolModule.unannotated(other).variant()) {
                                 case SourceExpr.Return variant -> true;
                                 default -> false;
                             };
@@ -304,7 +358,7 @@ public final class ToolMove implements Tool {
         if (readElsewhere) {
             var relative = sourceDir.relativize(destinationPath).toString();
             var reexport = new SourceExpr(
-                    statement.id(),
+                    bare.id(),
                     new SourceExpr.Bind(
                             nameLiteral,
                             importExpr(name.value(), relative, Opt.some(ToolModule.freshStr(name.value())))));
@@ -314,14 +368,21 @@ public final class ToolMove implements Tool {
             edits.add(sourceContainer.splice(location.spec(), 1, new JsonValueArray(new TList<>())));
         }
         Opt<SourceExpr> destinationReturn = Opt.none();
-        if (!destination.isEmpty()) {
-            var last = destination.get(destination.size() - 1);
+        var lastIndex = -1;
+        for (int i = destination.size() - 1; i >= 0 && lastIndex < 0; i--) {
+            switch (destination.get(i).variant()) {
+                case SourceExpr.AnnotationStandalone variant -> {}
+                default -> lastIndex = i;
+            }
+        }
+        if (lastIndex >= 0) {
+            var last = ToolModule.unannotated(destination.get(lastIndex));
             switch (last.variant()) {
                 case SourceExpr.Return variant -> {
                     if (variant.label().optIsSome() || variant.value().optIsNone()) {
                         return Result.err("the destination ends with a return that yields no module value");
                     }
-                    switch (variant.value().optUnwrap().variant()) {
+                    switch (ToolModule.unannotated(variant.value().optUnwrap()).variant()) {
                         case SourceExpr.Record record -> destinationReturn = Opt.some(last);
                         default -> {
                             return Result.err("the destination's module value is not a record literal");
@@ -331,12 +392,38 @@ public final class ToolMove implements Tool {
                 default -> {}
             }
         }
+        var movedIds = new TList<Long>();
+        ToolModule.ids(statement, movedIds);
+        var destinationIds = new TSet<Long>();
+        var destinationIdsList = new TList<Long>();
+        for (var root : destination) ToolModule.ids(root, destinationIdsList);
+        var nextId = 0L;
+        for (var id : destinationIdsList) {
+            destinationIds.add(id);
+            nextId = Math.max(nextId, id + 1);
+        }
+        for (var id : movedIds) nextId = Math.max(nextId, id + 1);
+        var movedIdMap = new TMap<Long, Long>();
+        var movedIdSet = new TSet<Long>();
+        for (var id : movedIds) {
+            movedIdSet.add(id);
+            if (destinationIds.contains(id)) {
+                movedIdMap.put(id, nextId);
+                nextId++;
+            } else {
+                movedIdMap.put(id, id);
+            }
+        }
+        UnaryOperator<ToolLinks.LinkTarget> retarget = target -> target.module().equals(sourcePath)
+                        && movedIdMap.getOpt(target.element()).optIsSome()
+                ? new ToolLinks.LinkTarget(
+                        destinationPath, movedIdMap.getOpt(target.element()).optUnwrap())
+                : target;
+        var movedLinks = new ToolLinks.LinkMove(sourcePath, destinationPath, retarget);
         var moved = new TList<JsonValue>();
         moved.addAll(copies);
-        moved.add(ToolModule.copy(
-                ToolModule.fresh(new SourceExpr.Bind(ToolModule.freshStr(name.value()), ToolModule.freshCopy(value))),
-                true));
-        var insertAt = destinationReturn.optIsSome() ? destination.size() - 1 : destination.size();
+        moved.add(movedJson(SourceExprCodec.toValue(statement), movedIdMap, movedLinks));
+        var insertAt = destinationReturn.optIsSome() ? lastIndex : destination.size();
         edits.add(new ToolEdit.Container(Opt.none(), ToolModule.ROOT_EXPRS_PATH, insertAt)
                 .splice(destinationSpec, 0, new JsonValueArray(moved)));
         var exportEntry = new SourceExpr.RecordEntry(
@@ -345,7 +432,8 @@ public final class ToolMove implements Tool {
         switch (destinationReturn) {
             case Opt.Some<SourceExpr> opt -> {
                 var record = switch (opt.value().variant()) {
-                    case SourceExpr.Return variant -> variant.value().optUnwrap();
+                    case SourceExpr.Return variant ->
+                        ToolModule.unannotated(variant.value().optUnwrap());
                     default -> throw new IllegalStateException("destinationReturn is a return");
                 };
                 var count = switch (record.variant()) {
@@ -383,8 +471,48 @@ public final class ToolMove implements Tool {
                         .splice(destinationSpec, 0, new JsonValueArray(TList.of(ToolModule.copy(ret, true)))));
             }
         }
+        var linkEdits = new TList<ToolEdit>();
+        ToolLinks.moduleRetarget(
+                location.spec(),
+                roots,
+                movedIdSet,
+                new ToolLinks.LinkMove(sourcePath, sourcePath, retarget),
+                linkEdits);
+        ToolLinks.moduleRetarget(
+                destinationSpec,
+                destination,
+                new TSet<>(),
+                new ToolLinks.LinkMove(destinationPath, destinationPath, retarget),
+                linkEdits);
+        var visited = new TSet<Path>();
+        visited.add(sourcePath);
+        visited.add(destinationPath);
+        for (var unit : cache.cacheViewTraceUnits()) {
+            switch (ToolTarget.specOf(cache, unit.source().value())) {
+                case SourceSpecAbsolute.Local spec -> {
+                    var other = Path.of(spec.path()).toAbsolutePath().normalize();
+                    if (!visited.add(other)) continue;
+                    switch (ToolModule.roots(cache, spec)) {
+                        case Result.Err<TList<SourceExpr>, String> loaded -> {
+                            return Result.err(loaded.error());
+                        }
+                        case Result.Ok<TList<SourceExpr>, String> loaded ->
+                            ToolLinks.moduleRetarget(
+                                    spec,
+                                    loaded.value(),
+                                    new TSet<>(),
+                                    new ToolLinks.LinkMove(other, other, retarget),
+                                    linkEdits);
+                    }
+                }
+                case SourceSpecAbsolute.Remote spec -> {}
+                case SourceSpecAbsolute.Virtual spec -> {}
+            }
+        }
+        edits.addAll(linkEdits);
         var report = new TOrderedMap<String, JsonValue>();
         report.put("name", new JsonValueString(name.value()));
+        report.put("annotations_retargeted", new JsonValueNumberInt(linkEdits.size()));
         report.put("destination", new JsonValueString(destinationPath.toString()));
         report.put("imports_copied", new JsonValueArray(copiedNames));
         report.put("reexported", new JsonValueBoolean(readElsewhere));

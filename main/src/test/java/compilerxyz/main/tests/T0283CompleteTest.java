@@ -60,6 +60,15 @@ public final class T0283CompleteTest {
 
     @Test
     public void test00000ScopeMembersAndRecordKeys(@TempDir Path tmp) throws IOException {
+        scopeMembersAndRecordKeys(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001ScopeMembersAndRecordKeysAnnotated(@TempDir Path tmp) throws IOException {
+        scopeMembersAndRecordKeys(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void scopeMembersAndRecordKeys(Path tmp, Helpers.ModulePrepare prepare) throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
@@ -99,10 +108,12 @@ public final class T0283CompleteTest {
         body.addAll(before);
         body.add(implCall);
         body.addAll(after);
-        Helpers.writeModule(lib, body);
+        Helpers.writeModulePrepared(prepare, e.mb, lib, body);
         var plainRecord = e.rec(e.p("a", e.n(1)));
         var xUse = e.v("x");
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 main,
                 TList.of(
                         e.let("h", e.call(e.importLocal("l", "lib.at"), e.tup())),
@@ -122,7 +133,7 @@ public final class T0283CompleteTest {
                 implCall.id(),
                 new SourceExpr.Call(implFunc, new SourceExpr(implRecord.id(), new SourceExpr.Record(trimmedEntries)))));
         trimmedBody.addAll(after);
-        Helpers.writeModule(lib, trimmedBody);
+        Helpers.writeModulePrepared(prepare, e.mb, lib, trimmedBody);
         try (var cache = new CacheReal(cacheDir)) {
             var scope = complete(cache, lib, dUse);
             assertTrue(scope.labels().contains("\"d\""), scope.toString());

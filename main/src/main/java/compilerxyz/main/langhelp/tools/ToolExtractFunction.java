@@ -63,7 +63,7 @@ public final class ToolExtractFunction implements Tool {
     }
 
     static Opt<SourceExpr> entryValue(SourceExpr record, String key) {
-        return switch (record.variant()) {
+        return switch (ToolModule.unannotated(record).variant()) {
             case SourceExpr.Record variant -> {
                 for (var entry : variant.entries()) {
                     if (ToolModule.literalKey(entry.key()).equals(Opt.some(new ConstKey.Str(key)))) {
@@ -146,9 +146,10 @@ public final class ToolExtractFunction implements Tool {
     private static void bindsBefore(TList<SourceExpr> siblings, SourceExpr before, TList<SourceExpr> out) {
         for (var sibling : siblings) {
             if (sibling.id().equals(before.id())) break;
-            switch (sibling.variant()) {
+            var bare = ToolModule.unannotated(sibling);
+            switch (bare.variant()) {
                 case SourceExpr.Bind variant -> {
-                    if (ToolModule.literalKey(variant.name()).optIsSome()) out.add(sibling);
+                    if (ToolModule.literalKey(variant.name()).optIsSome()) out.add(bare);
                 }
                 default -> {}
             }
@@ -197,7 +198,7 @@ public final class ToolExtractFunction implements Tool {
         if (container.optIsNone() || container.optUnwrap().expr().optIsNone()) {
             return Result.err("the range must be statements of a sequence inside a function body");
         }
-        var seq = path.get(path.size() - 2);
+        var seq = ToolModule.pathParent(path).optUnwrap();
         var statements = switch (seq.variant()) {
             case SourceExpr.Seq variant -> variant.exprs();
             default -> throw new IllegalStateException("containerOf yielded a non-sequence");
@@ -208,9 +209,10 @@ public final class ToolExtractFunction implements Tool {
         }
         var range = new TList<SourceExpr>();
         for (int i = index; i < index + count; i++) range.add(statements.get(i));
+        var bare = ToolModule.pathUnannotated(path);
         var stageIndex = -1;
-        for (int i = path.size() - 1; i >= 0; i--) {
-            switch (path.get(i).variant()) {
+        for (int i = bare.size() - 1; i >= 0; i--) {
+            switch (bare.get(i).variant()) {
                 case SourceExpr.Stage variant -> stageIndex = i;
                 default -> {}
             }
@@ -218,24 +220,26 @@ public final class ToolExtractFunction implements Tool {
         }
         var shape = "the range is not inside the impl_body of a definition set function";
         if (stageIndex < 2) return Result.err(shape);
-        var stage = path.get(stageIndex);
-        var implRecord = path.get(stageIndex - 1);
-        var implCall = path.get(stageIndex - 2);
+        var stage = bare.get(stageIndex);
+        var implRecord = bare.get(stageIndex - 1);
+        var implCall = bare.get(stageIndex - 2);
         if (!entryValue(implRecord, KEY_IMPL_BODY)
-                .optMap(value -> value.id().equals(stage.id()))
+                .optMap(value -> ToolModule.unannotated(value).id().equals(stage.id()))
                 .optUnwrapOr(false)) {
             return Result.err(shape);
         }
         Opt<SourceExpr> implField = switch (implCall.variant()) {
             case SourceExpr.Call variant ->
-                variant.arg().id().equals(implRecord.id()) ? Opt.some(variant.func()) : Opt.none();
+                ToolModule.unannotated(variant.arg()).id().equals(implRecord.id())
+                        ? Opt.some(ToolModule.unannotated(variant.func()))
+                        : Opt.none();
             default -> Opt.none();
         };
         if (implField.optIsNone()) return Result.err(shape);
         Opt<ConstKey> builderName = switch (implField.optUnwrap().variant()) {
             case SourceExpr.Field variant ->
                 ToolModule.literalKey(variant.key()).equals(Opt.some(new ConstKey.Str(KEY_IMPL)))
-                        ? switch (variant.base().variant()) {
+                        ? switch (ToolModule.unannotated(variant.base()).variant()) {
                             case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
                             default -> Opt.<ConstKey>none();
                         }
@@ -261,8 +265,7 @@ public final class ToolExtractFunction implements Tool {
             }
         }
         if (!implOnBuilder) return Result.err(shape);
-        var implPath = new TList<SourceExpr>();
-        for (int i = 0; i <= stageIndex - 2; i++) implPath.add(path.get(i));
+        var implPath = ToolModule.pathThrough(path, implCall);
         var implContainer = ToolModule.containerOf(roots, implPath);
         if (implContainer.optIsNone()) return Result.err("the enclosing function's impl is not a statement");
         var builderBind = ToolModule.resolve(roots, implPath, builderName.optUnwrap());
@@ -270,12 +273,13 @@ public final class ToolExtractFunction implements Tool {
         var builderPath = ToolModule.pathTo(roots, builderBind.optUnwrap());
         Opt<ConstKey> setName = switch (builderPath.get(builderPath.size() - 1).variant()) {
             case SourceExpr.Bind variant ->
-                switch (variant.value().variant()) {
+                switch (ToolModule.unannotated(variant.value()).variant()) {
                     case SourceExpr.Call call ->
-                        switch (call.func().variant()) {
+                        switch (ToolModule.unannotated(call.func()).variant()) {
                             case SourceExpr.Field field ->
                                 ToolModule.literalKey(field.key()).equals(Opt.some(new ConstKey.Str(KEY_FUNC)))
-                                        ? switch (field.base().variant()) {
+                                        ? switch (ToolModule.unannotated(field.base())
+                                                .variant()) {
                                             case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
                                             default -> Opt.<ConstKey>none();
                                         }
@@ -358,7 +362,7 @@ public final class ToolExtractFunction implements Tool {
                 case SourceExpr.Set variant -> variant.base();
                 default -> throw new IllegalStateException("collected a non-set");
             };
-            var assigned = switch (base.variant()) {
+            var assigned = switch (ToolModule.unannotated(base).variant()) {
                 case SourceExpr.ScopeUse variant -> ToolModule.literalKey(variant.key());
                 default -> Opt.<ConstKey>none();
             };
@@ -368,7 +372,8 @@ public final class ToolExtractFunction implements Tool {
             }
         }
         Opt<SourceExpr> output = Opt.none();
-        for (var statement : range) {
+        for (var annotated : range) {
+            var statement = ToolModule.unannotated(annotated);
             var bound = switch (statement.variant()) {
                 case SourceExpr.Bind variant -> ToolModule.literalKey(variant.name());
                 default -> Opt.<ConstKey>none();

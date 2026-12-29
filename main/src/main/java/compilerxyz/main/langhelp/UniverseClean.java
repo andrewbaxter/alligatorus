@@ -6,6 +6,7 @@ import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.StatementSite;
 import compilerxyz.main.gen.codec.SourceModuleCodec;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.tools.ToolModule;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
@@ -163,6 +164,8 @@ public final class UniverseClean {
         }
         if (open) interrupted.add(id);
         boolean stage = switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant -> false;
+            case SourceExpr.AnnotationStandalone variant -> false;
             case SourceExpr.As variant -> false;
             case SourceExpr.Bind variant -> false;
             case SourceExpr.Call variant -> false;
@@ -193,8 +196,20 @@ public final class UniverseClean {
         return open && !stage;
     }
 
-    private static void siteVisit(SourceExpr expr, boolean position, boolean inInterrupted, SitesWalk out) {
+    private static void siteVisit(SourceExpr statement, boolean position, boolean inInterrupted, SitesWalk out) {
+        switch (statement.variant()) {
+            case SourceExpr.AnnotationStandalone variant -> {
+                return;
+            }
+            default -> {}
+        }
+        var expr = ToolModule.unannotated(statement);
+        var reported = statement.id().value();
         Opt<SourceExpr> first = switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant ->
+                throw new IllegalStateException("Annotations are visited as their child");
+            case SourceExpr.AnnotationStandalone variant ->
+                throw new IllegalStateException("Standalone annotations are not visited");
             case SourceExpr.As variant -> Opt.<SourceExpr>none();
             case SourceExpr.Bind variant -> Opt.<SourceExpr>none();
             case SourceExpr.Call variant -> Opt.<SourceExpr>none();
@@ -216,10 +231,18 @@ public final class UniverseClean {
             case SourceExpr.Record variant -> Opt.<SourceExpr>none();
             case SourceExpr.Return variant -> Opt.<SourceExpr>none();
             case SourceExpr.ScopeUse variant -> Opt.<SourceExpr>none();
-            case SourceExpr.Seq variant ->
-                variant.exprs().isEmpty()
-                        ? Opt.<SourceExpr>none()
-                        : Opt.some(variant.exprs().get(0));
+            case SourceExpr.Seq variant -> {
+                Opt<SourceExpr> entry = Opt.none();
+                for (var candidate : variant.exprs()) {
+                    switch (candidate.variant()) {
+                        case SourceExpr.AnnotationStandalone candidateVariant -> {}
+                        default -> {
+                            if (entry.optIsNone()) entry = Opt.some(ToolModule.unannotated(candidate));
+                        }
+                    }
+                }
+                yield entry;
+            }
             case SourceExpr.Set variant -> Opt.<SourceExpr>none();
             case SourceExpr.Stage variant -> Opt.<SourceExpr>none();
             case SourceExpr.Try variant -> Opt.<SourceExpr>none();
@@ -229,11 +252,11 @@ public final class UniverseClean {
         var callSite = new StatementSite(out.source(), id);
         if (!out.called().contains(callSite)) {
             if (out.facts().functions().contains(callSite)) {
-                out.findings().add(new Finding.Uncalled(out.path(), id));
+                out.findings().add(new Finding.Uncalled(out.path(), reported));
                 return;
             }
             if (out.facts().interfaceMethods().contains(callSite)) {
-                out.findings().add(new Finding.UncalledInterfaceMethod(out.path(), id));
+                out.findings().add(new Finding.UncalledInterfaceMethod(out.path(), reported));
                 return;
             }
             if (out.facts().bodies().contains(callSite)) return;
@@ -249,10 +272,10 @@ public final class UniverseClean {
             if (!out.facts().failedSites().contains(site)) {
                 var use = out.facts().binds().getOpt(site).optUnwrapOr(BindUse.NONE);
                 if (!use.evaluated()) {
-                    if (!exempt) out.findings().add(new Finding.Unevaluated(out.path(), id));
+                    if (!exempt) out.findings().add(new Finding.Unevaluated(out.path(), reported));
                     return;
                 }
-                if (!use.read() && !use.dropped()) out.findings().add(new Finding.Unused(out.path(), id));
+                if (!use.read() && !use.dropped()) out.findings().add(new Finding.Unused(out.path(), reported));
             }
         } else {
             var site = new StatementSite(out.source(), id);
@@ -278,7 +301,7 @@ public final class UniverseClean {
                 }
             }
             if (!reached) {
-                if (!exempt) out.findings().add(new Finding.Dead(out.path(), id));
+                if (!exempt) out.findings().add(new Finding.Dead(out.path(), reported));
                 return;
             }
         }
@@ -287,6 +310,8 @@ public final class UniverseClean {
 
     private static boolean bindIs(SourceExpr expr) {
         return switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant -> bindIs(variant.child());
+            case SourceExpr.AnnotationStandalone variant -> false;
             case SourceExpr.As variant -> false;
             case SourceExpr.Bind variant -> true;
             case SourceExpr.Call variant -> false;
@@ -323,6 +348,8 @@ public final class UniverseClean {
     public static TList<Child> childrenOf(SourceExpr expr) {
         var out = new TList<Child>();
         switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant -> out.add(new Child(variant.child(), false));
+            case SourceExpr.AnnotationStandalone variant -> {}
             case SourceExpr.As variant -> {
                 out.add(new Child(variant.base(), false));
                 out.add(new Child(variant.target(), false));

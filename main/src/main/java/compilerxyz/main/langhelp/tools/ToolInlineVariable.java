@@ -100,10 +100,11 @@ public final class ToolInlineVariable implements Tool {
         for (var id : useSites) {
             var usePath = ToolModule.pathTo(roots, id);
             if (usePath.isEmpty()) return Result.err("use " + id + " is no longer in the module");
-            if (usePath.size() >= 2) {
-                var parent = usePath.get(usePath.size() - 2);
-                var assigned = switch (parent.variant()) {
-                    case SourceExpr.Set variant -> variant.base().id().value() == id;
+            var parent = ToolModule.pathParent(usePath);
+            if (parent.optIsSome()) {
+                var assigned = switch (parent.optUnwrap().variant()) {
+                    case SourceExpr.Set variant ->
+                        ToolModule.unannotated(variant.base()).id().value() == id;
                     default -> false;
                 };
                 if (assigned) return Result.err("the binding is assigned to at expression " + id);

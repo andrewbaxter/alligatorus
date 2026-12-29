@@ -74,20 +74,21 @@ public final class ToolInlineFunction implements Tool {
     static Opt<SourceExpr> implStatement(
             TList<TraceEntry> trace, long source, TList<SourceExpr> siblings, int after, ConstKey builder) {
         for (int i = after + 1; i < siblings.size(); i++) {
-            var statement = siblings.get(i);
+            var statement = ToolModule.unannotated(siblings.get(i));
             Opt<SourceExpr> field = switch (statement.variant()) {
                 case SourceExpr.Call variant ->
-                    switch (variant.func().variant()) {
+                    switch (ToolModule.unannotated(variant.func()).variant()) {
                         case SourceExpr.Field func ->
                             ToolModule.literalKey(func.key())
                                                     .equals(Opt.some(new ConstKey.Str(ToolExtractFunction.KEY_IMPL)))
-                                            && switch (func.base().variant()) {
+                                            && switch (ToolModule.unannotated(func.base())
+                                                    .variant()) {
                                                 case SourceExpr.ScopeUse base ->
                                                     ToolModule.literalKey(base.key())
                                                             .equals(Opt.some(builder));
                                                 default -> false;
                                             }
-                                    ? Opt.some(variant.func())
+                                    ? Opt.some(ToolModule.unannotated(variant.func()))
                                     : Opt.none();
                         default -> Opt.none();
                     };
@@ -171,10 +172,10 @@ public final class ToolInlineFunction implements Tool {
         }
         var creationPath = ToolModule.pathTo(roots, creation.expr().optUnwrap());
         if (creationPath.size() < 2) return Result.err("the function's declaration is no longer in the module");
-        var builderBind = creationPath.get(creationPath.size() - 2);
+        var builderBind = ToolModule.pathParent(creationPath).optUnwrap();
         Opt<ConstKey> builderName = switch (builderBind.variant()) {
             case SourceExpr.Bind variant ->
-                variant.value()
+                ToolModule.unannotated(variant.value())
                                 .id()
                                 .equals(creationPath
                                         .get(creationPath.size() - 1)
@@ -189,13 +190,13 @@ public final class ToolInlineFunction implements Tool {
             default -> Opt.<ConstKey>none();
         };
         if (functionName.optIsNone()) return Result.err("the function's name is not a literal");
-        var builderPath = new TList<SourceExpr>();
-        for (int i = 0; i < creationPath.size() - 1; i++) builderPath.add(creationPath.get(i));
+        var builderPath = ToolModule.pathThrough(creationPath, builderBind);
         var builderContainer = ToolModule.containerOf(roots, builderPath);
         if (builderContainer.optIsNone()) return Result.err("the function builder is not a statement");
-        var declarationSiblings = builderPath.size() == 1
+        var builderParent = ToolModule.pathParent(builderPath);
+        var declarationSiblings = builderParent.optIsNone()
                 ? roots
-                : switch (builderPath.get(builderPath.size() - 2).variant()) {
+                : switch (builderParent.optUnwrap().variant()) {
                     case SourceExpr.Seq variant -> variant.exprs();
                     default -> throw new IllegalStateException("containerOf yielded a non-sequence");
                 };
@@ -204,16 +205,16 @@ public final class ToolInlineFunction implements Tool {
         if (implOpt.optIsNone()) return Result.err("the function has no impl statement after its declaration");
         var impl = implOpt.optUnwrap();
         var implRecord = switch (impl.variant()) {
-            case SourceExpr.Call variant -> variant.arg();
+            case SourceExpr.Call variant -> ToolModule.unannotated(variant.arg());
             default -> throw new IllegalStateException("implStatement yielded a non-call");
         };
         var implBody = ToolExtractFunction.entryValue(implRecord, ToolExtractFunction.KEY_IMPL_BODY);
         TList<SourceExpr> body;
-        switch (implBody.optMap(SourceExpr::variant)) {
+        switch (implBody.optMap(value -> ToolModule.unannotated(value).variant())) {
             case Opt.Some<SourceExpr.Variant> opt -> {
                 switch (opt.value()) {
                     case SourceExpr.Stage stage -> {
-                        switch (stage.expr().variant()) {
+                        switch (ToolModule.unannotated(stage.expr()).variant()) {
                             case SourceExpr.Seq seq -> body = seq.exprs();
                             default -> {
                                 return Result.err("the function body is not a staged sequence");
@@ -233,8 +234,15 @@ public final class ToolInlineFunction implements Tool {
         var labels = new TList<String>();
         for (var statement : body) returns(statement, allReturns, labels);
         Opt<SourceExpr> returned = Opt.none();
-        if (!body.isEmpty()) {
-            switch (body.get(body.size() - 1).variant()) {
+        var returnIndex = -1;
+        for (int i = body.size() - 1; i >= 0 && returnIndex < 0; i--) {
+            switch (body.get(i).variant()) {
+                case SourceExpr.AnnotationStandalone variant -> {}
+                default -> returnIndex = i;
+            }
+        }
+        if (returnIndex >= 0) {
+            switch (ToolModule.unannotated(body.get(returnIndex)).variant()) {
                 case SourceExpr.Return variant -> {
                     if (variant.label().optIsNone() && variant.value().optIsSome()) returned = variant.value();
                 }
@@ -243,7 +251,9 @@ public final class ToolInlineFunction implements Tool {
         }
         for (var ret : allReturns) {
             if (returned.optIsSome()
-                    && ret.id().equals(body.get(body.size() - 1).id())) continue;
+                    && ret.id()
+                            .equals(ToolModule.unannotated(body.get(returnIndex))
+                                    .id())) continue;
             var label = switch (ret.variant()) {
                 case SourceExpr.Return variant -> variant.label();
                 default -> throw new IllegalStateException("collected a non-return");
@@ -257,13 +267,17 @@ public final class ToolInlineFunction implements Tool {
         for (int i = 0; i <= callIndex; i++) statementPath.add(path.get(i));
         Opt<SourceExpr> boundTo = Opt.none();
         if (ToolModule.containerOf(roots, statementPath).optIsNone()) {
-            if (callIndex < 1) return Result.err("the call is neither a statement nor the value of a binding");
-            var parent = path.get(callIndex - 1);
+            var parentOpt = ToolModule.pathParent(statementPath);
+            if (parentOpt.optIsNone()) {
+                return Result.err("the call is neither a statement nor the value of a binding");
+            }
+            var parent = parentOpt.optUnwrap();
             var isBindValue = switch (parent.variant()) {
-                case SourceExpr.Bind variant -> variant.value().id().equals(call.id());
+                case SourceExpr.Bind variant ->
+                    ToolModule.unannotated(variant.value()).id().equals(call.id());
                 default -> false;
             };
-            statementPath.removeLast();
+            statementPath = ToolModule.pathThrough(statementPath, parent);
             if (!isBindValue || ToolModule.containerOf(roots, statementPath).optIsNone()) {
                 return Result.err("the call is neither a statement nor the value of a binding");
             }
@@ -321,12 +335,12 @@ public final class ToolInlineFunction implements Tool {
         }
         var siblings = container.expr().optIsNone()
                 ? roots
-                : switch (statementPath.get(statementPath.size() - 2).variant()) {
+                : switch (ToolModule.pathParent(statementPath).optUnwrap().variant()) {
                     case SourceExpr.Seq variant -> variant.exprs();
                     default -> throw new IllegalStateException("containerOf yielded a non-sequence");
                 };
         for (var statement : body) {
-            var bound = switch (statement.variant()) {
+            var bound = switch (ToolModule.unannotated(statement).variant()) {
                 case SourceExpr.Bind variant -> ToolModule.literalKey(variant.name());
                 default -> Opt.<ConstKey>none();
             };
@@ -356,8 +370,8 @@ public final class ToolInlineFunction implements Tool {
         if (!argUses.isEmpty()) {
             inlined.add(ToolModule.fresh(new SourceExpr.Bind(ToolModule.freshStr(argName.value()), callArg)));
         }
-        var statementsCount = returned.optIsSome() ? body.size() - 1 : body.size();
-        for (int i = 0; i < statementsCount; i++) {
+        for (int i = 0; i < body.size(); i++) {
+            if (returned.optIsSome() && i == returnIndex) continue;
             inlined.add(ToolModule.freshCopy(ToolModule.rewrite(
                     body.get(i),
                     expr -> argUses.contains(expr.id().value())
@@ -376,6 +390,15 @@ public final class ToolInlineFunction implements Tool {
                 default -> throw new IllegalStateException("boundTo is a bind");
             };
             inlined.add(new SourceExpr(bind.id(), new SourceExpr.Bind(bindName, value)));
+        }
+        var statementAnnotated = ToolModule.pathAnnotated(statementPath);
+        if (!inlined.isEmpty()) {
+            var last = inlined.size() - 1;
+            if (boundTo.optIsSome()) {
+                inlined.set(last, ToolModule.annotationsAttach(statementAnnotated, inlined.get(last)));
+            } else {
+                inlined.set(0, ToolModule.annotationsAttach(statementAnnotated, inlined.get(0)));
+            }
         }
         var elements = new TList<JsonValue>();
         for (var statement : inlined) elements.add(ToolModule.copy(statement, true));

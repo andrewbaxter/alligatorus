@@ -176,7 +176,8 @@ public final class ToolComplete implements Tool {
             return Opt.none();
         }
 
-        private Opt<JsonValueObject> typeBody(SourceExpr expr) {
+        private Opt<JsonValueObject> typeBody(SourceExpr annotated) {
+            var expr = ToolModule.unannotated(annotated);
             return switch (expr.variant()) {
                 case SourceExpr.ScopeUse variant -> {
                     Opt<ArtifactExpr.ArtifactQExprId> bind = Opt.none();
@@ -211,6 +212,9 @@ public final class ToolComplete implements Tool {
                     }
                     yield found;
                 }
+                case SourceExpr.AnnotationAttached variant ->
+                    throw new IllegalStateException("the expression was unannotated");
+                case SourceExpr.AnnotationStandalone variant -> Opt.none();
                 case SourceExpr.Field variant -> {
                     var key = ToolModule.literalKey(variant.key());
                     if (key.optIsNone()) yield Opt.none();
@@ -309,18 +313,24 @@ public final class ToolComplete implements Tool {
         }
         var path = ToolModule.pathTo(roots, location.expr());
         if (path.isEmpty()) return Result.err("no expression " + location.expr() + " in the module");
-        var target = path.get(path.size() - 1);
-        var parent = path.size() >= 2 ? Opt.some(path.get(path.size() - 2)) : Opt.<SourceExpr>none();
+        var bare = ToolModule.pathUnannotated(path);
+        switch (path.get(path.size() - 1).variant()) {
+            case SourceExpr.AnnotationAttached variant -> bare.add(variant.child());
+            default -> {}
+        }
+        var target = bare.get(bare.size() - 1);
+        var parent = bare.size() >= 2 ? Opt.some(bare.get(bare.size() - 2)) : Opt.<SourceExpr>none();
         Opt<SourceExpr> receiver = Opt.none();
         var recordIndex = -1;
         if (parent.optIsSome()) {
             switch (parent.optUnwrap().variant()) {
                 case SourceExpr.Field variant -> {
-                    if (variant.key().id().equals(target.id())) receiver = Opt.some(variant.base());
+                    if (ToolModule.unannotated(variant.key()).id().equals(target.id()))
+                        receiver = Opt.some(variant.base());
                 }
                 case SourceExpr.Record variant -> {
                     for (var entry : variant.entries()) {
-                        if (entry.key().id().equals(target.id())) recordIndex = path.size() - 2;
+                        if (ToolModule.unannotated(entry.key()).id().equals(target.id())) recordIndex = bare.size() - 2;
                     }
                 }
                 default -> {}
@@ -329,7 +339,7 @@ public final class ToolComplete implements Tool {
         if (receiver.optIsNone() && recordIndex < 0) {
             switch (target.variant()) {
                 case SourceExpr.Field variant -> receiver = Opt.some(variant.base());
-                case SourceExpr.Record variant -> recordIndex = path.size() - 1;
+                case SourceExpr.Record variant -> recordIndex = bare.size() - 1;
                 default -> {}
             }
         }
@@ -341,7 +351,7 @@ public final class ToolComplete implements Tool {
             return report(location, members(body.optUnwrap(), new TList<>(), KIND_MEMBER), Opt.none());
         }
         if (recordIndex >= 0) {
-            var record = path.get(recordIndex);
+            var record = bare.get(recordIndex);
             var present = new TList<ConstKey>();
             switch (record.variant()) {
                 case SourceExpr.Record variant -> {
@@ -356,12 +366,13 @@ public final class ToolComplete implements Tool {
             implRule:
             {
                 if (recordIndex < 3) break implRule;
-                var literal = path.get(recordIndex);
-                var mapCall = path.get(recordIndex - 1);
-                var argRecord = path.get(recordIndex - 2);
-                var implCall = path.get(recordIndex - 3);
+                var literal = bare.get(recordIndex);
+                var mapCall = bare.get(recordIndex - 1);
+                var argRecord = bare.get(recordIndex - 2);
+                var implCall = bare.get(recordIndex - 3);
                 var wrapsLiteral = switch (mapCall.variant()) {
-                    case SourceExpr.Call variant -> variant.arg().id().equals(literal.id());
+                    case SourceExpr.Call variant ->
+                        ToolModule.unannotated(variant.arg()).id().equals(literal.id());
                     default -> false;
                 };
                 if (!wrapsLiteral) break implRule;
@@ -373,7 +384,9 @@ public final class ToolComplete implements Tool {
                             var key = ToolModule.literalKey(entry.key());
                             if (key.optIsNone()) continue;
                             if (key.optUnwrap().equals(new ConstKey.Str("record"))
-                                    && entry.value().id().equals(mapCall.id())) {
+                                    && ToolModule.unannotated(entry.value())
+                                            .id()
+                                            .equals(mapCall.id())) {
                                 underRecordKey = true;
                             }
                             if (key.optUnwrap().equals(new ConstKey.Str("iface_ref"))) {
@@ -386,7 +399,9 @@ public final class ToolComplete implements Tool {
                 if (!underRecordKey || ifaceRef.optIsNone()) break implRule;
                 Opt<SourceExpr> func = switch (implCall.variant()) {
                     case SourceExpr.Call variant ->
-                        variant.arg().id().equals(argRecord.id()) ? Opt.some(variant.func()) : Opt.none();
+                        ToolModule.unannotated(variant.arg()).id().equals(argRecord.id())
+                                ? Opt.some(ToolModule.unannotated(variant.func()))
+                                : Opt.none();
                     default -> Opt.none();
                 };
                 if (func.optIsNone()) break implRule;
@@ -434,12 +449,12 @@ public final class ToolComplete implements Tool {
             Opt<SourceExpr> call = Opt.none();
             var pipe = false;
             for (int i = recordIndex - 1; i >= 0; i--) {
-                var ancestor = path.get(i);
+                var ancestor = bare.get(i);
                 var next = Opt.<SourceExpr>none();
                 switch (ancestor.variant()) {
                     case SourceExpr.Record variant -> {
                         for (var entry : variant.entries()) {
-                            if (!entry.value().id().equals(current.id())) continue;
+                            if (!ToolModule.unannotated(entry.value()).id().equals(current.id())) continue;
                             var key = ToolModule.literalKey(entry.key());
                             if (key.optIsNone()) {
                                 return report(
@@ -452,10 +467,10 @@ public final class ToolComplete implements Tool {
                         }
                     }
                     case SourceExpr.Call variant -> {
-                        if (variant.arg().id().equals(current.id())) call = Opt.some(ancestor);
+                        if (ToolModule.unannotated(variant.arg()).id().equals(current.id())) call = Opt.some(ancestor);
                     }
                     case SourceExpr.Pipe variant -> {
-                        if (variant.arg().id().equals(current.id())) {
+                        if (ToolModule.unannotated(variant.arg()).id().equals(current.id())) {
                             call = Opt.some(ancestor);
                             pipe = true;
                         }
@@ -521,10 +536,11 @@ public final class ToolComplete implements Tool {
             var child = path.get(level + 1);
             for (var sibling : siblings) {
                 if (sibling.id().equals(child.id())) break;
-                switch (sibling.variant()) {
+                var statement = ToolModule.unannotated(sibling);
+                switch (statement.variant()) {
                     case SourceExpr.Bind variant -> {
                         var key = ToolModule.literalKey(variant.name());
-                        var display = displays.getOpt(sibling.id().value());
+                        var display = displays.getOpt(statement.id().value());
                         if (key.optIsSome() && display.optIsSome()) names.put(key.optUnwrap(), display.optUnwrap());
                     }
                     default -> {}

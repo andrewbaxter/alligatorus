@@ -61,7 +61,11 @@ public final class ToolChangeSignature implements Tool {
                 if (json.get("variant").optIsSome() && json.get("id").optIsNone()) {
                     out.put("id", new JsonValueNumberInt(ToolModule.FRESH_ID));
                 }
-                for (var key : json.keys()) out.put(key, withIds(json.get(key).optUnwrap()));
+                for (var key : json.keys()) {
+                    out.put(
+                            key,
+                            ToolModule.jsonExprField(key, json.get(key).optUnwrap(), ToolChangeSignature::withIds));
+                }
                 yield new JsonValueObject(out);
             }
             case JsonValueArray json -> {
@@ -89,7 +93,7 @@ public final class ToolChangeSignature implements Tool {
     private static void argFields(SourceExpr expr, TList<SourceExpr> roots, TList<SourceExpr> out) {
         switch (expr.variant()) {
             case SourceExpr.Field variant -> {
-                var isArg = switch (variant.base().variant()) {
+                var isArg = switch (ToolModule.unannotated(variant.base()).variant()) {
                     case SourceExpr.ScopeUse base ->
                         ToolModule.literalKey(base.key())
                                         .equals(Opt.some(new ConstKey.Str(ToolExtractFunction.KEY_ARG)))
@@ -98,7 +102,9 @@ public final class ToolChangeSignature implements Tool {
                                                 roots,
                                                 ToolModule.pathTo(
                                                         roots,
-                                                        variant.base().id().value()),
+                                                        ToolModule.unannotated(variant.base())
+                                                                .id()
+                                                                .value()),
                                                 new ConstKey.Str(ToolExtractFunction.KEY_ARG))
                                         .optIsNone();
                     default -> false;
@@ -110,10 +116,11 @@ public final class ToolChangeSignature implements Tool {
         for (var child : ToolModule.children(expr)) argFields(child, roots, out);
     }
 
-    private static Opt<SourceExpr> builderCall(TList<TraceEntry> trace, long source, SourceExpr candidate) {
+    private static Opt<SourceExpr> builderCall(TList<TraceEntry> trace, long source, SourceExpr annotated) {
+        var candidate = ToolModule.unannotated(annotated);
         return switch (candidate.variant()) {
             case SourceExpr.Call variant ->
-                switch (variant.func().variant()) {
+                switch (ToolModule.unannotated(variant.func()).variant()) {
                     case SourceExpr.Field func -> {
                         if (!ToolModule.literalKey(func.key())
                                 .equals(Opt.some(new ConstKey.Str(ToolExtractFunction.KEY_FUNC)))) yield Opt.none();
@@ -122,7 +129,9 @@ public final class ToolChangeSignature implements Tool {
                             if (entry.loc().source() != source
                                     || !entry.loc()
                                             .expr()
-                                            .equals(Opt.some(variant.func().id().value()))) continue;
+                                            .equals(Opt.some(ToolModule.unannotated(variant.func())
+                                                    .id()
+                                                    .value()))) continue;
                             switch (entry.variant()) {
                                 case TraceEntry.Variant.FieldUse use -> {
                                     if (use.identity().optIsSome()
@@ -252,17 +261,19 @@ public final class ToolChangeSignature implements Tool {
                 case SourceExpr.Call variant -> {
                     var ancestorPath = new TList<SourceExpr>();
                     for (int j = 0; j <= i; j++) ancestorPath.add(path.get(j));
-                    Opt<ConstKey> builder = switch (variant.func().variant()) {
-                        case SourceExpr.Field func ->
-                            ToolModule.literalKey(func.key())
-                                            .equals(Opt.some(new ConstKey.Str(ToolExtractFunction.KEY_IMPL)))
-                                    ? switch (func.base().variant()) {
-                                        case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
-                                        default -> Opt.<ConstKey>none();
-                                    }
-                                    : Opt.<ConstKey>none();
-                        default -> Opt.none();
-                    };
+                    Opt<ConstKey> builder =
+                            switch (ToolModule.unannotated(variant.func()).variant()) {
+                                case SourceExpr.Field func ->
+                                    ToolModule.literalKey(func.key())
+                                                    .equals(Opt.some(new ConstKey.Str(ToolExtractFunction.KEY_IMPL)))
+                                            ? switch (ToolModule.unannotated(func.base())
+                                                    .variant()) {
+                                                case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
+                                                default -> Opt.<ConstKey>none();
+                                            }
+                                            : Opt.<ConstKey>none();
+                                default -> Opt.none();
+                            };
                     if (builder.optIsNone()) continue;
                     var bind = ToolModule.resolve(roots, ancestorPath, builder.optUnwrap());
                     if (bind.optIsNone()) continue;
@@ -280,22 +291,24 @@ public final class ToolChangeSignature implements Tool {
         }
         var creationPath = ToolModule.pathTo(roots, creation.optUnwrap().id().value());
         if (creationPath.size() < 2) return Result.err("the function builder is not bound to a name");
-        var builderBind = creationPath.get(creationPath.size() - 2);
+        var builderBind = ToolModule.pathParent(creationPath).optUnwrap();
         Opt<ConstKey> builderName = switch (builderBind.variant()) {
             case SourceExpr.Bind variant ->
-                variant.value().id().equals(creation.optUnwrap().id())
+                ToolModule.unannotated(variant.value())
+                                .id()
+                                .equals(creation.optUnwrap().id())
                         ? ToolModule.literalKey(variant.name())
                         : Opt.none();
             default -> Opt.none();
         };
         if (builderName.optIsNone()) return Result.err("the function builder is not bound to a name");
-        var builderPath = new TList<SourceExpr>();
-        for (int i = 0; i < creationPath.size() - 1; i++) builderPath.add(creationPath.get(i));
+        var builderPath = ToolModule.pathThrough(creationPath, builderBind);
         var builderContainer = ToolModule.containerOf(roots, builderPath);
         if (builderContainer.optIsNone()) return Result.err("the function builder is not a statement");
-        var declarationSiblings = builderPath.size() == 1
+        var builderParent = ToolModule.pathParent(builderPath);
+        var declarationSiblings = builderParent.optIsNone()
                 ? roots
-                : switch (builderPath.get(builderPath.size() - 2).variant()) {
+                : switch (builderParent.optUnwrap().variant()) {
                     case SourceExpr.Seq variant -> variant.exprs();
                     default -> throw new IllegalStateException("containerOf yielded a non-sequence");
                 };
@@ -303,12 +316,12 @@ public final class ToolChangeSignature implements Tool {
                 trace, source, declarationSiblings, builderContainer.optUnwrap().index(), builderName.optUnwrap());
         if (implOpt.optIsNone()) return Result.err("the function has no impl statement after its declaration");
         var implRecord = switch (implOpt.optUnwrap().variant()) {
-            case SourceExpr.Call variant -> variant.arg();
+            case SourceExpr.Call variant -> ToolModule.unannotated(variant.arg());
             default -> throw new IllegalStateException("implStatement yielded a non-call");
         };
         var argTypeOpt = ToolExtractFunction.entryValue(implRecord, ToolExtractFunction.KEY_ARG);
         if (argTypeOpt.optIsNone()) return Result.err("the impl record has no arg entry");
-        var argType = argTypeOpt.optUnwrap();
+        var argType = ToolModule.unannotated(argTypeOpt.optUnwrap());
         var oldParams = new TOrderedMap<String, SourceExpr.RecordEntry>();
         switch (argType.variant()) {
             case SourceExpr.Record variant -> {
@@ -356,7 +369,7 @@ public final class ToolChangeSignature implements Tool {
                 if (!renamedTo.optUnwrap().equals(old)) {
                     edits.add(new ToolEdit(
                             location.spec(),
-                            Opt.some(key.id().value()),
+                            Opt.some(ToolModule.unannotated(key).id().value()),
                             ToolRename.LITERAL_PATH,
                             new JsonValueString(renamedTo.optUnwrap())));
                 }
@@ -367,7 +380,10 @@ public final class ToolChangeSignature implements Tool {
             if (param.from().optIsSome()) {
                 var old = oldParams.getOpt(param.from().optUnwrap()).optUnwrap();
                 declarationEntries.add(new SourceExpr.RecordEntry(
-                        new SourceExpr(old.key().id(), new SourceExpr.Literal(new SourceLiteral.Str(param.name()))),
+                        ToolModule.annotatedMap(
+                                old.key(),
+                                key -> new SourceExpr(
+                                        key.id(), new SourceExpr.Literal(new SourceLiteral.Str(param.name())))),
                         old.value()));
             } else {
                 declarationEntries.add(new SourceExpr.RecordEntry(
@@ -429,7 +445,7 @@ public final class ToolChangeSignature implements Tool {
                         reason = Opt.some("the call is no longer in the module");
                     } else {
                         argument = switch (callPath.get(callPath.size() - 1).variant()) {
-                            case SourceExpr.Call variant -> Opt.some(variant.arg());
+                            case SourceExpr.Call variant -> Opt.some(ToolModule.unannotated(variant.arg()));
                             default -> Opt.none();
                         };
                         if (argument.optIsNone()) reason = Opt.some("the call is a pipe, not a plain call");
@@ -469,9 +485,10 @@ public final class ToolChangeSignature implements Tool {
                         var old = oldArguments.getOpt(param.from().optUnwrap());
                         if (old.optIsNone()) continue;
                         entries.add(new SourceExpr.RecordEntry(
-                                new SourceExpr(
-                                        old.optUnwrap().key().id(),
-                                        new SourceExpr.Literal(new SourceLiteral.Str(param.name()))),
+                                ToolModule.annotatedMap(
+                                        old.optUnwrap().key(),
+                                        key -> new SourceExpr(
+                                                key.id(), new SourceExpr.Literal(new SourceLiteral.Str(param.name())))),
                                 old.optUnwrap().value()));
                     } else {
                         entries.add(new SourceExpr.RecordEntry(

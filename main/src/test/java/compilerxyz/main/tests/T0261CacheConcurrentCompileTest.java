@@ -15,7 +15,6 @@ import compilerxyz.main.eval.CompileResResult;
 import compilerxyz.main.eval.ImportRequest;
 import compilerxyz.main.langhelp.Compile;
 import compilerxyz.main.langhelp.Compiles;
-import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
@@ -103,9 +102,13 @@ public final class T0261CacheConcurrentCompileTest {
                         MustCast.mustCast(Sources.SourceResolved.Module.class, result.value());
                     case Result.Err<Sources.SourceResolved, String> result -> throw new AssertionError(result.error());
                 };
-                var module = SourceModuleToModule.sourceModuleToModule(resolved.id(), resolved.module());
                 var cir = CompileModule.compileModuleId(
-                        Helpers.newGxReal(first), new CompileConfigId(0), module, new TList<>(), defsSpec);
+                        Helpers.newGxReal(first),
+                        new CompileConfigId(0),
+                        resolved.id(),
+                        resolved.module(),
+                        new TList<>(),
+                        defsSpec);
                 return new Compiles.CompileProduct(
                         cir.res(),
                         resolved.local(),

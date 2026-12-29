@@ -63,6 +63,16 @@ public final class T0286ExtractFunctionTest {
 
     @Test
     public void test00000CapturesParameterAndLocalReturnsOneValue(@TempDir Path tmp) throws IOException {
+        capturesParameterAndLocalReturnsOneValue(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001CapturesParameterAndLocalReturnsOneValueAnnotated(@TempDir Path tmp) throws IOException {
+        capturesParameterAndLocalReturnsOneValue(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void capturesParameterAndLocalReturnsOneValue(Path tmp, Helpers.ModulePrepare prepare)
+            throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
@@ -70,7 +80,9 @@ public final class T0286ExtractFunctionTest {
         var main = src.resolve("main.at");
         var midBind = e.let("mid", e.cat(e.v("prefix"), e.dstr("-")));
         var tailBind = e.let("tail", e.cat(e.v("mid"), e.v("arg")));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 lib,
                 library(
                         e,

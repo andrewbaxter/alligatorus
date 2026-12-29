@@ -30,6 +30,7 @@ import compilerxyz.main.langhelp.GlobalContext;
 import compilerxyz.main.langhelp.SourceModuleToModule;
 import compilerxyz.main.langhelp.Sources;
 import compilerxyz.main.syntax.RemoteOrigin;
+import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -56,8 +57,7 @@ public final class CompileModule {
             Sources.SourceResolved.Module resolved,
             TList<CompileId> compilePath,
             SourceSpecAbsolute currentSpec) {
-        var module = SourceModuleToModule.sourceModuleToModule(resolved.id(), resolved.module());
-        var cir = compileModuleId(gx, compileConfig, module, compilePath, currentSpec);
+        var cir = compileModuleId(gx, compileConfig, resolved.id(), resolved.module(), compilePath, currentSpec);
         return new Compiles.CompileProduct(
                 cir.res(),
                 resolved.local(),
@@ -72,20 +72,34 @@ public final class CompileModule {
     public static CompileModuleResult compileModuleId(
             GlobalContext gx,
             CompileConfigId compileConfig,
-            Expr.Module source,
+            SourceId sourceId,
+            SourceModule sourceModule,
             TList<CompileId> compilePath,
             SourceSpecAbsolute currentSpec) {
-        var sourceId = switch (source) {
-            case Expr.Module.V1 v1 -> v1.source();
-        };
         var rootLoc = QExprId.root(sourceId, Opt.none());
-        Expr rootExpr = switch (source) {
-            case Expr.Module.V1 v1 -> new Expr(rootLoc, new Expr.Seq(v1.exprs(), true));
-        };
         var extendedPath = new TList<CompileId>(compilePath.size() + 1);
         extendedPath.addAll(compilePath);
         extendedPath.add(new CompileId(compileConfig, sourceId));
         var cix = new CompileImportContext(gx, compileConfig, sourceId, extendedPath, currentSpec);
+        var statements = switch (sourceModule) {
+            case SourceModule.V1 v1 -> v1.exprs();
+        };
+        var misplaced = new TList<ExprErr>();
+        for (var statement : statements)
+            SourceModuleToModule.annotationsMisplaced(sourceId, statement, true, misplaced);
+        if (!misplaced.isEmpty()) {
+            var startMs = System.currentTimeMillis();
+            return new CompileModuleResult(
+                    new CompileRes(startMs, startMs, new TList<>(), cix.local(), new CompileResResult.Err(misplaced)),
+                    cix.dependencies,
+                    cix.fetches,
+                    cix.localData,
+                    cix.binds,
+                    cix.siteRecords(misplaced),
+                    cix.trace.entries());
+        }
+        Expr rootExpr =
+                new Expr(rootLoc, new Expr.Seq(SourceModuleToModule.statementsToExprs(sourceId, statements), true));
         var previousRunning = gx.evalRunningSwap(Opt.none());
         try {
             var excess = lowerExcess(rootExpr, 0, 0);

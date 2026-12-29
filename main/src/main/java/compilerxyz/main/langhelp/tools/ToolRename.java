@@ -72,8 +72,11 @@ public final class ToolRename implements Tool {
                     yield ToolArgs.string(literal.optUnwrap(), "str");
                 }
                 for (var key : json.keys()) {
-                    var found = literalAt(json.get(key).optUnwrap(), id);
-                    if (found.optIsSome()) yield found;
+                    for (var inner :
+                            ToolModule.jsonExprFieldExprs(key, json.get(key).optUnwrap())) {
+                        var found = literalAt(inner, id);
+                        if (found.optIsSome()) yield found;
+                    }
                 }
                 yield Opt.none();
             }

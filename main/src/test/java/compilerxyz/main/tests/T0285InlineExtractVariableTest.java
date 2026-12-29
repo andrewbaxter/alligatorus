@@ -97,7 +97,7 @@ public final class T0285InlineExtractVariableTest {
     private static int countBinds(Path file, String name) throws IOException {
         var count = 0;
         for (var expr : Helpers.readModule(file)) {
-            switch (expr.variant()) {
+            switch (ToolModule.unannotated(expr).variant()) {
                 case SourceExpr.Bind variant -> {
                     if (ToolModule.literalKey(variant.name()).equals(Opt.some(new ConstKey.Str(name)))) count++;
                 }
@@ -109,6 +109,15 @@ public final class T0285InlineExtractVariableTest {
 
     @Test
     public void test00000InlineThenExtractAtModuleRoot(@TempDir Path tmp) throws IOException {
+        inlineThenExtractAtModuleRoot(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001InlineThenExtractAtModuleRootAnnotated(@TempDir Path tmp) throws IOException {
+        inlineThenExtractAtModuleRoot(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void inlineThenExtractAtModuleRoot(Path tmp, Helpers.ModulePrepare prepare) throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
@@ -116,7 +125,9 @@ public final class T0285InlineExtractVariableTest {
         var joinCall = e.cat(e.v("a"), e.s(","));
         var bUse = e.v("b");
         var bBind = e.let("b", joinCall);
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 main,
                 TList.of(
                         e.let("a", e.s("xy")),

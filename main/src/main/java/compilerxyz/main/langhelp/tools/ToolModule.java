@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 public final class ToolModule {
     private ToolModule() {}
@@ -71,9 +72,45 @@ public final class ToolModule {
         return false;
     }
 
+    public static SourceExpr unannotated(SourceExpr expr) {
+        return switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant -> variant.child();
+            default -> expr;
+        };
+    }
+
+    public static SourceExpr annotatedMap(SourceExpr expr, Function<SourceExpr, SourceExpr> map) {
+        return switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant ->
+                new SourceExpr(
+                        expr.id(),
+                        new SourceExpr.AnnotationAttached(variant.annotations(), map.apply(variant.child())));
+            default -> map.apply(expr);
+        };
+    }
+
+    public static SourceExpr annotationsAttach(SourceExpr from, SourceExpr to) {
+        return switch (from.variant()) {
+            case SourceExpr.AnnotationAttached fromVariant ->
+                switch (to.variant()) {
+                    case SourceExpr.AnnotationAttached toVariant -> {
+                        var annotations = new TList<JsonValue>();
+                        annotations.addAll(fromVariant.annotations());
+                        annotations.addAll(toVariant.annotations());
+                        yield new SourceExpr(
+                                to.id(), new SourceExpr.AnnotationAttached(annotations, toVariant.child()));
+                    }
+                    default -> fresh(new SourceExpr.AnnotationAttached(fromVariant.annotations(), to));
+                };
+            default -> to;
+        };
+    }
+
     public static TList<SourceExpr> children(SourceExpr expr) {
         var children = new TList<SourceExpr>();
         switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached variant -> children.add(variant.child());
+            case SourceExpr.AnnotationStandalone variant -> {}
             case SourceExpr.As variant -> {
                 children.add(variant.base());
                 children.add(variant.target());
@@ -166,7 +203,7 @@ public final class ToolModule {
     }
 
     public static Opt<ConstKey> literalKey(SourceExpr expr) {
-        return switch (expr.variant()) {
+        return switch (unannotated(expr).variant()) {
             case SourceExpr.Literal variant ->
                 switch (variant.value()) {
                     case SourceLiteral.Str literal -> Opt.some(new ConstKey.Str(literal.value()));
@@ -242,10 +279,10 @@ public final class ToolModule {
         Opt<Long> found = Opt.none();
         for (var sibling : siblings) {
             if (sibling.id().equals(before.id())) break;
-            switch (sibling.variant()) {
+            switch (unannotated(sibling).variant()) {
                 case SourceExpr.Bind variant -> {
                     if (literalKey(variant.name()).equals(Opt.some(name)))
-                        found = Opt.some(sibling.id().value());
+                        found = Opt.some(unannotated(sibling).id().value());
                 }
                 default -> {}
             }
@@ -267,12 +304,13 @@ public final class ToolModule {
     }
 
     public static Opt<ConstKey> builderName(TList<TraceEntry> trace, long source, SourceExpr expr, Unique builder) {
-        return switch (expr.variant()) {
+        var bare = unannotated(expr);
+        return switch (bare.variant()) {
             case SourceExpr.Call variant -> builderName(trace, source, variant.func(), builder);
             case SourceExpr.Field variant -> {
-                var identity = fieldUseIdentity(trace, source, expr.id().value());
+                var identity = fieldUseIdentity(trace, source, bare.id().value());
                 if (identity.optIsSome() && ToolTarget.sameDefinition(identity.optUnwrap(), builder)) {
-                    switch (variant.base().variant()) {
+                    switch (unannotated(variant.base()).variant()) {
                         case SourceExpr.ScopeUse base -> {
                             yield literalKey(base.key());
                         }
@@ -304,6 +342,9 @@ public final class ToolModule {
         Function<SourceExpr, SourceExpr> sub = child -> rewrite(child, replacement);
         Function<Opt<SourceExpr>, Opt<SourceExpr>> subOpt = child -> child.optMap(sub);
         SourceExpr.Variant variant = switch (expr.variant()) {
+            case SourceExpr.AnnotationAttached v ->
+                new SourceExpr.AnnotationAttached(v.annotations(), sub.apply(v.child()));
+            case SourceExpr.AnnotationStandalone v -> v;
             case SourceExpr.As v -> new SourceExpr.As(sub.apply(v.base()), sub.apply(v.target()));
             case SourceExpr.Bind v -> new SourceExpr.Bind(sub.apply(v.name()), sub.apply(v.value()));
             case SourceExpr.Call v -> new SourceExpr.Call(sub.apply(v.func()), sub.apply(v.arg()));
@@ -394,6 +435,35 @@ public final class ToolModule {
         return keepIds ? json : freshIds(json);
     }
 
+    public static final String KEY_ANNOTATION_ATTACHED = "annotation_attached";
+    public static final String KEY_ANNOTATION_STANDALONE = "annotation_standalone";
+    public static final String KEY_ANNOTATION_CHILD = "child";
+
+    public static JsonValue jsonExprField(String key, JsonValue inner, UnaryOperator<JsonValue> walk) {
+        if (key.equals(KEY_ANNOTATION_STANDALONE)) return inner;
+        if (!key.equals(KEY_ANNOTATION_ATTACHED)) return walk.apply(inner);
+        return switch (inner) {
+            case JsonValueObject json -> {
+                var out = new TOrderedMap<String, JsonValue>();
+                for (var field : json.keys()) {
+                    var value = json.get(field).optUnwrap();
+                    out.put(field, field.equals(KEY_ANNOTATION_CHILD) ? walk.apply(value) : value);
+                }
+                yield new JsonValueObject(out);
+            }
+            default -> throw new IllegalStateException("an attached annotation is an object");
+        };
+    }
+
+    public static TList<JsonValue> jsonExprFieldExprs(String key, JsonValue inner) {
+        if (key.equals(KEY_ANNOTATION_STANDALONE)) return new TList<>();
+        if (!key.equals(KEY_ANNOTATION_ATTACHED)) return TList.of(inner);
+        return switch (inner) {
+            case JsonValueObject json -> TList.of(json.get(KEY_ANNOTATION_CHILD).optUnwrap());
+            default -> throw new IllegalStateException("an attached annotation is an object");
+        };
+    }
+
     private static JsonValue freshIds(JsonValue value) {
         return switch (value) {
             case JsonValueObject json -> {
@@ -407,7 +477,7 @@ public final class ToolModule {
                                         case JsonValueNumberInt number -> new JsonValueNumberInt(FRESH_ID);
                                         default -> freshIds(inner);
                                     }
-                                    : freshIds(inner));
+                                    : jsonExprField(key, inner, ToolModule::freshIds));
                 }
                 yield new JsonValueObject(out);
             }
@@ -423,16 +493,54 @@ public final class ToolModule {
         };
     }
 
+    public static TList<SourceExpr> pathUnannotated(TList<SourceExpr> path) {
+        var out = new TList<SourceExpr>(path.size());
+        for (var element : path) {
+            switch (element.variant()) {
+                case SourceExpr.AnnotationAttached variant -> {}
+                default -> out.add(element);
+            }
+        }
+        return out;
+    }
+
+    public static TList<SourceExpr> pathThrough(TList<SourceExpr> path, SourceExpr element) {
+        var out = new TList<SourceExpr>();
+        for (var at : path) {
+            out.add(at);
+            if (at.id().equals(element.id())) return out;
+        }
+        throw new IllegalStateException("the element is not on the path");
+    }
+
+    public static int pathAnnotatedIndex(TList<SourceExpr> path) {
+        var last = path.size() - 1;
+        if (last == 0) return last;
+        return switch (path.get(last - 1).variant()) {
+            case SourceExpr.AnnotationAttached variant -> last - 1;
+            default -> last;
+        };
+    }
+
+    public static SourceExpr pathAnnotated(TList<SourceExpr> path) {
+        return path.get(pathAnnotatedIndex(path));
+    }
+
+    public static Opt<SourceExpr> pathParent(TList<SourceExpr> path) {
+        var index = pathAnnotatedIndex(path);
+        return index == 0 ? Opt.none() : Opt.some(path.get(index - 1));
+    }
+
     public static Opt<ToolEdit.Container> containerOf(TList<SourceExpr> roots, TList<SourceExpr> path) {
-        var statement = path.get(path.size() - 1);
-        if (path.size() == 1) {
+        var statement = pathAnnotated(path);
+        var parent = pathParent(path);
+        if (parent.optIsNone()) {
             return Opt.some(new ToolEdit.Container(Opt.none(), ROOT_EXPRS_PATH, roots.indexOf(statement)));
         }
-        var parent = path.get(path.size() - 2);
-        return switch (parent.variant()) {
+        return switch (parent.optUnwrap().variant()) {
             case SourceExpr.Seq variant ->
                 Opt.some(new ToolEdit.Container(
-                        Opt.some(parent.id().value()),
+                        Opt.some(parent.optUnwrap().id().value()),
                         SEQ_EXPRS_PATH,
                         variant.exprs().indexOf(statement)));
             default -> Opt.none();

@@ -36,8 +36,14 @@ public final class ToolDefinition implements Tool {
             case Result.Ok<ToolArgs.Location, String> result -> {
                 var traceOpt = cache.cacheViewTrace(result.value().unit());
                 if (traceOpt.optIsNone()) yield Result.err("the source has no trace under that compile config");
-                var site = new ToolTarget.Site(
-                        result.value().unit().source().value(), result.value().expr());
+                ToolTarget.Site site;
+                switch (ToolTarget.siteAt(
+                        cache, result.value().unit(), result.value().expr())) {
+                    case Result.Err<ToolTarget.Site, String> found -> {
+                        yield Result.err(found.error());
+                    }
+                    case Result.Ok<ToolTarget.Site, String> found -> site = found.value();
+                }
                 var definitions = new TList<JsonValue>();
                 for (var entry : traceOpt.optUnwrap()) {
                     Opt<ArtifactExpr.ArtifactQExprId> definition = switch (entry.variant()) {

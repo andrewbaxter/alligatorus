@@ -72,13 +72,23 @@ public final class T0287InlineFunctionTest {
 
     @Test
     public void test00000InlineBoundCall(@TempDir Path tmp) throws IOException {
+        inlineBoundCall(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001InlineBoundCallAnnotated(@TempDir Path tmp) throws IOException {
+        inlineBoundCall(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void inlineBoundCall(Path tmp, Helpers.ModulePrepare prepare) throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
         var lib = src.resolve("lib.at");
         var call = e.call(e.lower(e.fld(e.v("g"), "func")), e.v("arg"));
         var rBind = e.let("r", call);
-        Helpers.writeModule(lib, library(e, TList.of(rBind, e.ret(e.cat(e.dstr("["), e.v("r"), e.dstr("]"))))));
+        Helpers.writeModulePrepared(
+                prepare, e.mb, lib, library(e, TList.of(rBind, e.ret(e.cat(e.dstr("["), e.v("r"), e.dstr("]"))))));
         var main = writeMain(e, src);
         var cacheDir = tmp.resolve("cache");
         assertEquals("[xx!]", Helpers.compileOk(main, cacheDir).logs().get(0).message());

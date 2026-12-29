@@ -7,6 +7,7 @@ import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.TraceEntry;
 import compilerxyz.main.eval.Unique;
 import compilerxyz.main.langhelp.CacheView;
+import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
@@ -31,10 +32,31 @@ public sealed interface ToolTarget {
 
     record Use(ArtifactExpr.ArtifactQExprId loc, String kind, Opt<ArtifactExpr.ArtifactQExprId> literal) {}
 
+    static Result<Site, String> siteAt(CacheView cache, CompileId unit, long expr) {
+        TList<SourceExpr> roots;
+        switch (ToolModule.roots(cache, specOf(cache, unit.source().value()))) {
+            case Result.Err<TList<SourceExpr>, String> loaded -> {
+                return Result.err(loaded.error());
+            }
+            case Result.Ok<TList<SourceExpr>, String> loaded -> roots = loaded.value();
+        }
+        var path = ToolModule.pathTo(roots, expr);
+        if (path.isEmpty()) return Result.err("no expression " + expr + " in the module");
+        return Result.ok(new Site(
+                unit.source().value(),
+                ToolModule.unannotated(path.get(path.size() - 1)).id().value()));
+    }
+
     static Result<ToolTarget, String> at(CacheView cache, CompileId unit, long expr) {
         var traceOpt = cache.cacheViewTrace(unit);
         if (traceOpt.optIsNone()) return Result.err("the source has no trace under that compile config");
-        var site = new Site(unit.source().value(), expr);
+        Site site;
+        switch (siteAt(cache, unit, expr)) {
+            case Result.Err<Site, String> found -> {
+                return Result.err(found.error());
+            }
+            case Result.Ok<Site, String> found -> site = found.value();
+        }
         for (var entry : traceOpt.optUnwrap()) {
             Opt<ToolTarget> found = switch (entry.variant()) {
                 case TraceEntry.Variant.FieldDef variant ->
