@@ -1,15 +1,16 @@
 package compilerxyz.main.langhelp;
 
 import compilerxyz.main.eval.Expr;
+import compilerxyz.main.eval.ExprErr;
 import compilerxyz.main.eval.QExprId;
 import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.value.bool.TypeBoolConst;
 import compilerxyz.main.eval.value.double_.TypeDoubleConst;
 import compilerxyz.main.eval.value.object.ValueObjectConst;
 import compilerxyz.main.eval.value.string.TypeStringConst;
+import compilerxyz.main.langhelp.tools.ToolModule;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceLiteral;
-import compilerxyz.main.syntax.SourceModule;
 import compilerxyz.main.syntax.UnaryOperator;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -17,19 +18,48 @@ import compilerxyz.prelude.util.TList;
 public final class SourceModuleToModule {
     private SourceModuleToModule() {}
 
-    public static Expr.Module sourceModuleToModule(SourceId sourceId, SourceModule module) {
-        return switch (module) {
-            case SourceModule.V1 v1 -> {
-                var exprs = new TList<Expr>(v1.exprs().size());
-                for (var sub : v1.exprs()) exprs.add(sourceExprToExpr(sourceId, sub));
-                yield new Expr.Module.V1(sourceId, exprs);
+    public static void annotationsMisplaced(SourceId sourceId, SourceExpr e, boolean statement, TList<ExprErr> errors) {
+        switch (e.variant()) {
+            case SourceExpr.AnnotationStandalone variant -> {
+                if (!statement) {
+                    errors.add(ExprErr.opaque(
+                            QExprId.root(sourceId, Opt.some(e.id().value())),
+                            "A standalone annotation is not an expression; it can only be a statement of a sequence"));
+                }
             }
+            default -> {}
+        }
+        var childStatements = switch (e.variant()) {
+            case SourceExpr.Seq variant -> true;
+            default -> false;
         };
+        for (var child : ToolModule.children(e)) annotationsMisplaced(sourceId, child, childStatements, errors);
+    }
+
+    public static TList<Expr> statementsToExprs(SourceId sourceId, TList<SourceExpr> statements) {
+        var exprs = new TList<Expr>(statements.size());
+        for (var sub : statements) {
+            switch (sub.variant()) {
+                case SourceExpr.AnnotationStandalone variant -> {}
+                default -> exprs.add(sourceExprToExpr(sourceId, sub));
+            }
+        }
+        return exprs;
     }
 
     private static Expr sourceExprToExpr(SourceId sourceId, SourceExpr e) {
+        switch (e.variant()) {
+            case SourceExpr.AnnotationAttached variant -> {
+                return sourceExprToExpr(sourceId, variant.child());
+            }
+            default -> {}
+        }
         var loc = QExprId.root(sourceId, Opt.some(e.id().value()));
         var variant = switch (e.variant()) {
+            case SourceExpr.AnnotationAttached sourceExprVariant ->
+                throw new IllegalStateException("Annotations are stripped before conversion");
+            case SourceExpr.AnnotationStandalone sourceExprVariant ->
+                throw new IllegalStateException("Misplaced standalone annotations are rejected before conversion");
             case SourceExpr.Literal sourceExprVariant ->
                 new Expr.Lowered(
                         switch (sourceExprVariant.value()) {
@@ -61,11 +91,8 @@ public final class SourceModuleToModule {
                 new Expr.Field(
                         sourceExprToExpr(sourceId, sourceExprVariant.base()),
                         sourceExprToExpr(sourceId, sourceExprVariant.key()));
-            case SourceExpr.Seq sourceExprVariant -> {
-                var exprs = new TList<Expr>(sourceExprVariant.exprs().size());
-                for (var sub : sourceExprVariant.exprs()) exprs.add(sourceExprToExpr(sourceId, sub));
-                yield new Expr.Seq(exprs, true);
-            }
+            case SourceExpr.Seq sourceExprVariant ->
+                new Expr.Seq(statementsToExprs(sourceId, sourceExprVariant.exprs()), true);
             case SourceExpr.Bind sourceExprVariant ->
                 new Expr.Bind(
                         sourceExprToExpr(sourceId, sourceExprVariant.name()),

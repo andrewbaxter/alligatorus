@@ -157,6 +157,10 @@ final class CodecEmitter {
             b.addStatement("writer.value($L)", valueExpr);
             return b.build();
         }
+        if (qn.equals(JSON_VALUE.simpleName()) || qn.equals(JSON_VALUE.canonicalName())) {
+            b.addStatement("$T.encode(writer, $L)", JSON_VALUES, valueExpr);
+            return b.build();
+        }
         if (qn.equals("Integer")
                 || qn.equals("java.lang.Integer")
                 || qn.equals("Long")
@@ -306,6 +310,10 @@ final class CodecEmitter {
             b.addStatement("$L = $L.nextString()", targetVar, readerExpr);
             return b.build();
         }
+        if (qn.equals(JSON_VALUE.simpleName()) || qn.equals(JSON_VALUE.canonicalName())) {
+            b.addStatement("$L = $T.decode($L, $L)", targetVar, JSON_VALUES, readerExpr, pathExpr);
+            return b.build();
+        }
         if (qn.equals("Integer") || qn.equals("java.lang.Integer")) {
             b.addStatement("$L = $L.nextInt()", targetVar, readerExpr);
             return b.build();
@@ -438,6 +446,10 @@ final class CodecEmitter {
         }
         if (qn.equals("String") || qn.equals("java.lang.String")) {
             b.addStatement("$T $L = new $T($L)", JSON_VALUE, targetVar, JSON_VALUE_STRING, valueExpr);
+            return b.build();
+        }
+        if (qn.equals(JSON_VALUE.simpleName()) || qn.equals(JSON_VALUE.canonicalName())) {
+            b.addStatement("$T $L = $L", JSON_VALUE, targetVar, valueExpr);
             return b.build();
         }
         if (qn.equals("Integer")
@@ -632,6 +644,10 @@ final class CodecEmitter {
         }
         if (qn.equals("String") || qn.equals("java.lang.String")) {
             b.addStatement("$L = $T.string($L, $L)", targetVar, JSON_VALUES, jsonExpr, pathExpr);
+            return b.build();
+        }
+        if (qn.equals(JSON_VALUE.simpleName()) || qn.equals(JSON_VALUE.canonicalName())) {
+            b.addStatement("$L = $L", targetVar, jsonExpr);
             return b.build();
         }
         if (qn.equals("Integer") || qn.equals("java.lang.Integer")) {

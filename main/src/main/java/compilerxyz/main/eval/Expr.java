@@ -88,10 +88,6 @@ public record Expr(QExprId loc, Variant variant) implements Value {
 
     public record LoweredValue(Value loweredValueValue) {}
 
-    public sealed interface Module {
-        record V1(SourceId source, TList<Expr> exprs) implements Module {}
-    }
-
     @Override
     public Opt<ArtifactExporter> valueArtifactExporter(ExprContext xx) {
         return Opt.some(ExporterRoot.EXPR_VALUE);

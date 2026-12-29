@@ -2,6 +2,7 @@ package compilerxyz.main.langhelp.cluster;
 
 import compilerxyz.main.eval.value.source.AspectFunctionSourceLocal;
 import compilerxyz.main.langhelp.UniverseClean;
+import compilerxyz.main.langhelp.tools.ToolModule;
 import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceLiteral;
 import compilerxyz.main.syntax.SourceModule;
@@ -26,7 +27,7 @@ public final class ClusterImportHints {
     }
 
     private static Opt<String> literalString(SourceExpr expr) {
-        return switch (expr.variant()) {
+        return switch (ToolModule.unannotated(expr).variant()) {
             case SourceExpr.Literal variant ->
                 switch (variant.value()) {
                     case SourceLiteral.Str literal -> Opt.some(literal.value());
@@ -39,19 +40,19 @@ public final class ClusterImportHints {
     private static void visit(SourceExpr expr, SourceSpecAbsolute.Local current, TSet<String> seen, TList<String> out) {
         switch (expr.variant()) {
             case SourceExpr.Import variant -> {
-                switch (variant.arg().variant()) {
+                switch (ToolModule.unannotated(variant.arg()).variant()) {
                     case SourceExpr.Record record -> {
                         for (var entry : record.entries()) {
-                            switch (entry.value().variant()) {
+                            switch (ToolModule.unannotated(entry.value()).variant()) {
                                 case SourceExpr.Call call -> {
-                                    var at = call.func();
+                                    var at = ToolModule.unannotated(call.func());
                                     var matched = true;
                                     for (var segment : new String[] {"local", "source"}) {
                                         switch (at.variant()) {
                                             case SourceExpr.Field field -> {
                                                 if (!literalString(field.key()).equals(Opt.some(segment)))
                                                     matched = false;
-                                                at = field.base();
+                                                at = ToolModule.unannotated(field.base());
                                             }
                                             default -> matched = false;
                                         }

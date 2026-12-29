@@ -6,14 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import compilerxyz.main.langhelp.CacheViewLocal;
 import compilerxyz.main.langhelp.cache.CacheClient;
 import compilerxyz.main.langhelp.cache.CacheReal;
+import compilerxyz.main.langhelp.tools.ToolModule;
 import compilerxyz.main.langhelp.tools.ToolMove;
 import compilerxyz.main.langhelp.tools.ToolResult;
+import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
 import compilerxyz.main.syntax.SourceExpr;
+import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.Result;
 import compilerxyz.prelude.util.TList;
 import java.io.IOException;
@@ -42,6 +45,15 @@ public final class T0290MoveTest {
 
     @Test
     public void test00000MoveExportedBindingWithItsImport(@TempDir Path tmp) throws IOException {
+        moveExportedBindingWithItsImport(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001MoveExportedBindingWithItsImportAnnotated(@TempDir Path tmp) throws IOException {
+        moveExportedBindingWithItsImport(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void moveExportedBindingWithItsImport(Path tmp, Helpers.ModulePrepare prepare) throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src.resolve("sub"));
@@ -49,18 +61,22 @@ public final class T0290MoveTest {
         var lib = src.resolve("lib.at");
         var dest = src.resolve("sub").resolve("dest.at");
         var main = src.resolve("main.at");
-        Helpers.writeModule(util, TList.of(e.ret(e.s("u"))));
+        Helpers.writeModulePrepared(prepare, e.mb, util, TList.of(e.ret(e.s("u"))));
         var shout = e.let("shout", e.cat(e.v("u"), e.s("!")));
         var local = e.let("local", e.cat(e.v("shout"), e.s("?")));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 lib,
                 TList.of(
                         e.let("u", e.importLocal("util", "util.at")),
                         shout,
                         local,
                         e.ret(e.rec(e.p("shout", e.v("shout")), e.p("local", e.v("local"))))));
-        Helpers.writeModule(dest, TList.of(e.ret(e.rec(e.p("other", e.s("o"))))));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(prepare, e.mb, dest, TList.of(e.ret(e.rec(e.p("other", e.s("o"))))));
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 main,
                 TList.of(
                         e.let("lib", e.importLocal("lib", "lib.at")),
@@ -128,5 +144,142 @@ public final class T0290MoveTest {
         assertEquals(
                 "hi",
                 Helpers.compileOk(main, tmp.resolve("cache2")).logs().get(0).message());
+    }
+
+    private static JsonValue linkComment(Opt<String> module, long element) {
+        var moduleJson = module.optIsSome()
+                ? "{\"some\": " + JsonValues.serialize(new JsonValueString(module.optUnwrap())) + "}"
+                : "{\"none\": null}";
+        try {
+            return JsonValues.parse(
+                    "{\"comment\": [{\"paragraph\": [{\"link\": {\"target\": {\"code\": {" + "\"module\": " + moduleJson
+                            + ", \"element\": " + element + "}}, \"inlines\": [{\"text\": \"see\"}]}}]}]}");
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void linksIn(JsonValue value, TList<String> out) {
+        switch (value) {
+            case JsonValueObject json -> {
+                var code = json.get("code");
+                if (code.optIsSome()) {
+                    switch (code.optUnwrap()) {
+                        case JsonValueObject target -> {
+                            var module = (JsonValueObject) target.get("module").optUnwrap();
+                            var some = module.get("some");
+                            out.add((some.optIsSome() ? ((JsonValueString) some.optUnwrap()).value() : "") + "#"
+                                    + JsonValues.serialize(target.get("element").optUnwrap()));
+                            return;
+                        }
+                        default -> {}
+                    }
+                }
+                for (var key : json.keys()) linksIn(json.get(key).optUnwrap(), out);
+            }
+            case JsonValueArray json -> {
+                for (var element : json.elements()) linksIn(element, out);
+            }
+            default -> {}
+        }
+    }
+
+    private static TList<String> linksOf(Path file) throws IOException {
+        var out = new TList<String>();
+        linksIn(JsonValues.parse(Files.readString(file)), out);
+        return out;
+    }
+
+    @Test
+    public void test00200MoveKeepsIdsAndRetargetsCodeLinks(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src.resolve("sub"));
+        var lib = src.resolve("lib.at");
+        var dest = src.resolve("sub").resolve("dest.at");
+        var main = src.resolve("main.at");
+        var shoutValue = e.s("u!");
+        var keepValue = e.s("k");
+        var keep = e.let("keep", keepValue);
+        var shoutBind = e.let("shout", shoutValue);
+        var shout = e.mb.annotationAttached(
+                TList.of(
+                        linkComment(Opt.none(), shoutValue.id().value()),
+                        linkComment(Opt.none(), keep.id().value())),
+                shoutBind);
+        Helpers.writeModule(
+                lib,
+                TList.of(
+                        e.mb.annotationAttached(
+                                TList.of(linkComment(Opt.none(), shoutBind.id().value())), keep),
+                        shout,
+                        e.ret(e.rec(e.p("shout", e.v("shout")), e.p("keep", e.v("keep"))))));
+        var other = new TestMbShorthand();
+        Helpers.writeModule(
+                dest,
+                TList.of(
+                        other.let("filler", other.cat(other.s("a"), other.s("b"), other.s("c"), other.s("d"))),
+                        other.ret(other.rec(other.p("other", other.s("o"))))));
+        Helpers.writeModule(
+                main,
+                TList.of(
+                        e.mb.annotationStandalone(
+                                linkComment(Opt.some("lib.at"), shoutBind.id().value())),
+                        e.let("lib", e.importLocal("lib", "lib.at")),
+                        e.call(e.mb.log(), e.fld(e.v("lib"), "shout")),
+                        e.call(e.mb.log(), e.fld(e.v("lib"), "keep"))));
+        var cacheDir = tmp.resolve("cache");
+        var logs = Helpers.compileOk(main, cacheDir).logs();
+        assertEquals("u!", logs.get(0).message());
+        assertEquals("k", logs.get(1).message());
+        try (var cache = new CacheReal(cacheDir)) {
+            switch (move(cache, lib, shoutBind, "sub/dest.at")) {
+                case Result.Ok<ToolResult, String> outcome -> {
+                    var report = (JsonValueObject) outcome.value().report();
+                    assertEquals(
+                            "2",
+                            JsonValues.serialize(
+                                    report.get("annotations_retargeted").optUnwrap()),
+                            outcome.value().toString());
+                }
+                case Result.Err<ToolResult, String> outcome -> throw new AssertionError(outcome.error());
+            }
+        }
+        Opt<SourceExpr> movedWrapper = Opt.none();
+        for (var statement : Helpers.readModule(dest)) {
+            switch (statement.variant()) {
+                case SourceExpr.AnnotationAttached variant -> movedWrapper = Opt.some(statement);
+                default -> {}
+            }
+        }
+        assertTrue(movedWrapper.optIsSome(), "the moved binding keeps its annotations");
+        var movedBind = ToolModule.unannotated(movedWrapper.optUnwrap());
+        var movedValue = switch (movedBind.variant()) {
+            case SourceExpr.Bind variant -> variant.value();
+            default -> throw new AssertionError("the annotated statement is the moved binding");
+        };
+        var destIds = new TList<Long>();
+        for (var root : Helpers.readModule(dest)) ToolModule.ids(root, destIds);
+        var seen = new TList<Long>();
+        for (var id : destIds) {
+            assertTrue(id >= 0 && !seen.contains(id), "destination ids are unique: " + id);
+            seen.add(id);
+        }
+        assertTrue(
+                movedBind.id().value() != shoutBind.id().value(),
+                "the moved binding's id collided with the destination and was renumbered");
+        assertEquals(
+                TList.of("#" + movedValue.id().value(), "../lib.at#" + keep.id().value())
+                        .toString(),
+                linksOf(dest).toString());
+        assertEquals(
+                TList.of("sub/dest.at#" + movedBind.id().value()).toString(),
+                linksOf(lib).toString());
+        assertEquals(
+                TList.of("sub/dest.at#" + movedBind.id().value()).toString(),
+                linksOf(main).toString());
+        var after = Helpers.compileOk(main, tmp.resolve("cache2")).logs();
+        assertEquals("u!", after.get(0).message());
+        assertEquals("k", after.get(1).message());
     }
 }

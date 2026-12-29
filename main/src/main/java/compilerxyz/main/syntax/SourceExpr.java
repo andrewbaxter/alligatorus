@@ -1,5 +1,6 @@
 package compilerxyz.main.syntax;
 
+import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.SafeJsonSerializable;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
@@ -7,6 +8,10 @@ import compilerxyz.prelude.util.TList;
 public record SourceExpr(ExprId id, Variant variant) implements SafeJsonSerializable {
 
     public sealed interface Variant {}
+
+    public record AnnotationAttached(TList<JsonValue> annotations, SourceExpr child) implements Variant {}
+
+    public record AnnotationStandalone(JsonValue annotation) implements Variant {}
 
     public record As(SourceExpr base, SourceExpr target) implements Variant {}
 

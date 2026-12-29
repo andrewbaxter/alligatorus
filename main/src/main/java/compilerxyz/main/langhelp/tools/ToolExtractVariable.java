@@ -56,17 +56,19 @@ public final class ToolExtractVariable implements Tool {
         var path = ToolModule.pathTo(roots, location.expr());
         if (path.isEmpty()) return Result.err("no expression " + location.expr() + " in the module");
         var target = path.get(path.size() - 1);
-        var isName = path.size() >= 2
-                && switch (path.get(path.size() - 2).variant()) {
-                    case SourceExpr.Bind variant -> variant.name().id().equals(target.id());
-                    case SourceExpr.Field variant -> variant.key().id().equals(target.id());
+        var slot = ToolModule.pathAnnotated(path);
+        var slotParent = ToolModule.pathParent(path);
+        var isName = slotParent.optIsSome()
+                && switch (slotParent.optUnwrap().variant()) {
+                    case SourceExpr.Bind variant -> variant.name().id().equals(slot.id());
+                    case SourceExpr.Field variant -> variant.key().id().equals(slot.id());
                     case SourceExpr.ScopeUse variant -> true;
-                    case SourceExpr.Foreach variant -> variant.elementKey().id().equals(target.id());
-                    case SourceExpr.Match variant -> variant.elementKey().id().equals(target.id());
+                    case SourceExpr.Foreach variant -> variant.elementKey().id().equals(slot.id());
+                    case SourceExpr.Match variant -> variant.elementKey().id().equals(slot.id());
                     case SourceExpr.Record variant -> {
                         var found = false;
                         for (var entry : variant.entries()) {
-                            if (entry.key().id().equals(target.id())) found = true;
+                            if (entry.key().id().equals(slot.id())) found = true;
                         }
                         yield found;
                     }
@@ -76,21 +78,21 @@ public final class ToolExtractVariable implements Tool {
                                         .optUnwrap()
                                         .bindingName()
                                         .id()
-                                        .equals(target.id());
+                                        .equals(slot.id());
                     case SourceExpr.RegisterMetadataSupplementer variant ->
-                        variant.key().id().equals(target.id());
+                        variant.key().id().equals(slot.id());
                     default -> false;
                 };
         if (isName) return Result.err("the expression is a name or key, not a value");
-        switch (target.variant()) {
+        switch (ToolModule.unannotated(target).variant()) {
             case SourceExpr.Bind variant -> {
                 return Result.err("a binding has no value to extract");
             }
             default -> {}
         }
-        if (path.size() >= 2) {
-            var assigned = switch (path.get(path.size() - 2).variant()) {
-                case SourceExpr.Set variant -> variant.base().id().equals(target.id());
+        if (slotParent.optIsSome()) {
+            var assigned = switch (slotParent.optUnwrap().variant()) {
+                case SourceExpr.Set variant -> variant.base().id().equals(slot.id());
                 default -> false;
             };
             if (assigned) return Result.err("the expression is assigned to, not read");
@@ -103,6 +105,9 @@ public final class ToolExtractVariable implements Tool {
             var parent = statementPath.get(statementPath.size() - 2);
             var child = statementPath.get(statementPath.size() - 1);
             Opt<String> apart = switch (parent.variant()) {
+                case SourceExpr.AnnotationAttached variant -> Opt.none();
+                case SourceExpr.AnnotationStandalone variant ->
+                    throw new IllegalStateException("a standalone annotation has no children");
                 case SourceExpr.Bind variant -> Opt.none();
                 case SourceExpr.Call variant -> Opt.none();
                 case SourceExpr.Pipe variant -> Opt.none();
@@ -160,8 +165,7 @@ public final class ToolExtractVariable implements Tool {
                 "statement",
                 ToolArgs.locationJson(
                         location.spec(),
-                        Opt.some(
-                                statementPath.get(statementPath.size() - 1).id().value())));
+                        Opt.some(ToolModule.pathAnnotated(statementPath).id().value())));
         return Result.ok(new ToolResult(edits, new JsonValueObject(report)));
     }
 }

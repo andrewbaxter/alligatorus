@@ -70,7 +70,7 @@ public final class ToolInlineInterface implements Tool {
             var ancestor = path.get(i);
             if (ToolIntroduceInterface.creationOf(trace, source, ancestor, ToolIntroduceInterface.KEY_INTERFACE)
                     .optIsSome()) {
-                ifaceBind = Opt.some(ancestor.id().value());
+                ifaceBind = Opt.some(ToolModule.unannotated(ancestor).id().value());
                 break;
             }
             var named = ToolModule.builderName(trace, source, ancestor, interfaceBuilder);
@@ -93,9 +93,10 @@ public final class ToolInlineInterface implements Tool {
         };
         var container = ToolModule.containerOf(roots, ifacePath);
         if (container.optIsNone()) return Result.err("the interface declaration is not a statement");
-        var siblings = container.optUnwrap().expr().optIsNone()
+        var ifaceParent = ToolModule.pathParent(ifacePath);
+        var siblings = ifaceParent.optIsNone()
                 ? roots
-                : switch (ifacePath.get(ifacePath.size() - 2).variant()) {
+                : switch (ifaceParent.optUnwrap().variant()) {
                     case SourceExpr.Seq variant -> variant.exprs();
                     default -> throw new IllegalStateException("containerOf yielded a non-sequence");
                 };
@@ -106,8 +107,9 @@ public final class ToolInlineInterface implements Tool {
             var statement = siblings.get(i);
             var named = ToolModule.builderName(trace, source, statement, interfaceBuilder);
             if (!named.equals(Opt.some(ifaceName))) continue;
-            var statementPath = new TList<SourceExpr>();
-            for (int j = 0; j < ifacePath.size() - 1; j++) statementPath.add(ifacePath.get(j));
+            var statementPath = ifaceParent.optIsNone()
+                    ? new TList<SourceExpr>()
+                    : ToolModule.pathThrough(ifacePath, ifaceParent.optUnwrap());
             statementPath.add(statement);
             if (!ToolModule.resolve(roots, statementPath, ifaceName).equals(ifaceBind)) continue;
             deletions.add(new Deletion(
@@ -116,7 +118,10 @@ public final class ToolInlineInterface implements Tool {
                     statement));
             for (var entry : trace) {
                 if (entry.loc().source() != source
-                        || !entry.loc().expr().equals(Opt.some(statement.id().value()))) continue;
+                        || !entry.loc()
+                                .expr()
+                                .equals(Opt.some(
+                                        ToolModule.unannotated(statement).id().value()))) continue;
                 switch (entry.variant()) {
                     case TraceEntry.Variant.FieldDef variant -> identity = Opt.some(variant.identity());
                     default -> {}
@@ -144,10 +149,11 @@ public final class ToolInlineInterface implements Tool {
                                 trace, source, expr.id().value());
                         if (useIdentity.optIsNone()
                                 || !ToolTarget.sameDefinition(useIdentity.optUnwrap(), interfaceBuilder)) return;
-                        var baseName = switch (variant.base().variant()) {
-                            case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
-                            default -> Opt.<ConstKey>none();
-                        };
+                        var baseName =
+                                switch (ToolModule.unannotated(variant.base()).variant()) {
+                                    case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
+                                    default -> Opt.<ConstKey>none();
+                                };
                         if (baseName.optIsNone()
                                 || !ToolModule.resolve(roots, at, baseName.optUnwrap())
                                         .equals(ifaceBindId)) return;
@@ -156,30 +162,36 @@ public final class ToolInlineInterface implements Tool {
                     case SourceExpr.Call variant -> {
                         var statementContainer = ToolModule.containerOf(roots, at);
                         if (statementContainer.optIsNone()) return;
-                        Opt<ConstKey> objectName = switch (variant.func().variant()) {
-                            case SourceExpr.Field func ->
-                                ToolModule.literalKey(func.key())
-                                                .equals(Opt.some(
-                                                        new ConstKey.Str(ToolIntroduceInterface.KEY_IMPL_INTERFACE)))
-                                        ? switch (func.base().variant()) {
-                                            case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
-                                            default -> Opt.<ConstKey>none();
-                                        }
-                                        : Opt.<ConstKey>none();
-                            default -> Opt.none();
-                        };
+                        Opt<ConstKey> objectName =
+                                switch (ToolModule.unannotated(variant.func()).variant()) {
+                                    case SourceExpr.Field func ->
+                                        ToolModule.literalKey(func.key())
+                                                        .equals(Opt.some(new ConstKey.Str(
+                                                                ToolIntroduceInterface.KEY_IMPL_INTERFACE)))
+                                                ? switch (ToolModule.unannotated(func.base())
+                                                        .variant()) {
+                                                    case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
+                                                    default -> Opt.<ConstKey>none();
+                                                }
+                                                : Opt.<ConstKey>none();
+                                    default -> Opt.none();
+                                };
                         if (objectName.optIsNone()) return;
                         var funcIdentity = ToolModule.fieldUseIdentity(
-                                trace, source, variant.func().id().value());
+                                trace,
+                                source,
+                                ToolModule.unannotated(variant.func()).id().value());
                         if (funcIdentity.optIsNone()
                                 || !ToolTarget.sameDefinition(funcIdentity.optUnwrap(), objectBuilder)) return;
                         var ref = ToolExtractFunction.entryValue(variant.arg(), ToolIntroduceInterface.KEY_IFACE_REF);
                         if (ref.optIsNone()) return;
                         var refPath =
                                 ToolModule.pathTo(roots, ref.optUnwrap().id().value());
-                        var refersHere = switch (ref.optUnwrap().variant()) {
+                        var refersHere = switch (ToolModule.unannotated(ref.optUnwrap())
+                                .variant()) {
                             case SourceExpr.Field refVariant ->
-                                switch (refVariant.base().variant()) {
+                                switch (ToolModule.unannotated(refVariant.base())
+                                        .variant()) {
                                     case SourceExpr.ScopeUse base ->
                                         ToolModule.literalKey(refVariant.key())
                                                         .equals(Opt.some(
@@ -297,15 +309,18 @@ public final class ToolInlineInterface implements Tool {
                                         + entry.loc().expr().optUnwrap() + " is no longer in the module");
                             }
                             var field = refPath.get(refPath.size() - 1);
-                            var call = refPath.get(refPath.size() - 2);
+                            var call = ToolModule.pathParent(refPath).optUnwrap();
                             var key = switch (field.variant()) {
                                 case SourceExpr.Field fieldVariant -> fieldVariant.key();
                                 default -> throw new IllegalStateException("a field use at a non-field");
                             };
                             Opt<SourceExpr> rewritten = switch (call.variant()) {
                                 case SourceExpr.Call callVariant -> {
-                                    if (!callVariant.func().id().equals(field.id())) yield Opt.none();
-                                    yield switch (callVariant.arg().variant()) {
+                                    if (!ToolModule.unannotated(callVariant.func())
+                                            .id()
+                                            .equals(field.id())) yield Opt.none();
+                                    yield switch (ToolModule.unannotated(callVariant.arg())
+                                            .variant()) {
                                         case SourceExpr.Tuple argVariant -> {
                                             if (argVariant.exprs().isEmpty()) yield Opt.none();
                                             var rest = new TList<SourceExpr>();
@@ -313,21 +328,19 @@ public final class ToolInlineInterface implements Tool {
                                                     i < argVariant.exprs().size();
                                                     i++)
                                                 rest.add(argVariant.exprs().get(i));
+                                            var self = argVariant.exprs().get(0);
                                             yield Opt.some(new SourceExpr(
                                                     call.id(),
                                                     new SourceExpr.Call(
-                                                            new SourceExpr(
-                                                                    field.id(),
-                                                                    new SourceExpr.Field(
-                                                                            argVariant
-                                                                                    .exprs()
-                                                                                    .get(0),
-                                                                            key)),
-                                                            new SourceExpr(
-                                                                    callVariant
-                                                                            .arg()
-                                                                            .id(),
-                                                                    new SourceExpr.Tuple(rest)))));
+                                                            ToolModule.annotatedMap(
+                                                                    callVariant.func(),
+                                                                    func -> new SourceExpr(
+                                                                            func.id(),
+                                                                            new SourceExpr.Field(self, key))),
+                                                            ToolModule.annotatedMap(
+                                                                    callVariant.arg(),
+                                                                    arg -> new SourceExpr(
+                                                                            arg.id(), new SourceExpr.Tuple(rest))))));
                                         }
                                         case SourceExpr.Record argVariant -> {
                                             Opt<SourceExpr> self = Opt.none();
@@ -341,29 +354,36 @@ public final class ToolInlineInterface implements Tool {
                                                 }
                                             }
                                             if (self.optIsNone()) yield Opt.none();
+                                            var selfValue = self.optUnwrap();
                                             yield Opt.some(new SourceExpr(
                                                     call.id(),
                                                     new SourceExpr.Call(
-                                                            new SourceExpr(
-                                                                    field.id(),
-                                                                    new SourceExpr.Field(self.optUnwrap(), key)),
-                                                            new SourceExpr(
-                                                                    callVariant
-                                                                            .arg()
-                                                                            .id(),
-                                                                    new SourceExpr.Record(rest)))));
+                                                            ToolModule.annotatedMap(
+                                                                    callVariant.func(),
+                                                                    func -> new SourceExpr(
+                                                                            func.id(),
+                                                                            new SourceExpr.Field(selfValue, key))),
+                                                            ToolModule.annotatedMap(
+                                                                    callVariant.arg(),
+                                                                    arg -> new SourceExpr(
+                                                                            arg.id(), new SourceExpr.Record(rest))))));
                                         }
                                         default -> Opt.none();
                                     };
                                 }
                                 case SourceExpr.Pipe callVariant ->
-                                    callVariant.func().id().equals(field.id())
+                                    ToolModule.unannotated(callVariant.func())
+                                                    .id()
+                                                    .equals(field.id())
                                             ? Opt.some(new SourceExpr(
                                                     call.id(),
                                                     new SourceExpr.Call(
-                                                            new SourceExpr(
-                                                                    field.id(),
-                                                                    new SourceExpr.Field(callVariant.self(), key)),
+                                                            ToolModule.annotatedMap(
+                                                                    callVariant.func(),
+                                                                    func -> new SourceExpr(
+                                                                            func.id(),
+                                                                            new SourceExpr.Field(
+                                                                                    callVariant.self(), key))),
                                                             callVariant.arg())))
                                             : Opt.none();
                                 default -> Opt.none();

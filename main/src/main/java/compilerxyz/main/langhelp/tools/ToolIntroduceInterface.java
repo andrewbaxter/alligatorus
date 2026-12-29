@@ -49,14 +49,16 @@ public final class ToolIntroduceInterface implements Tool {
     record Method(ConstKey key, SourceExpr record, SourceExpr statement) {}
 
     static Opt<ConstKey> creationOf(TList<TraceEntry> trace, long source, SourceExpr bind, String key) {
-        return switch (bind.variant()) {
+        return switch (ToolModule.unannotated(bind).variant()) {
             case SourceExpr.Bind variant ->
-                switch (variant.value().variant()) {
+                switch (ToolModule.unannotated(variant.value()).variant()) {
                     case SourceExpr.Call call ->
-                        switch (call.func().variant()) {
+                        switch (ToolModule.unannotated(call.func()).variant()) {
                             case SourceExpr.Field field -> {
                                 var identity = ToolModule.fieldUseIdentity(
-                                        trace, source, call.func().id().value());
+                                        trace,
+                                        source,
+                                        ToolModule.unannotated(call.func()).id().value());
                                 if (!ToolModule.literalKey(field.key()).equals(Opt.some(new ConstKey.Str(key)))
                                         || identity.optIsNone()
                                         || !ToolTarget.sameDefinition(
@@ -65,7 +67,8 @@ public final class ToolIntroduceInterface implements Tool {
                                                         .identity())) {
                                     yield Opt.none();
                                 }
-                                yield switch (field.base().variant()) {
+                                yield switch (ToolModule.unannotated(field.base())
+                                        .variant()) {
                                     case SourceExpr.ScopeUse base -> ToolModule.literalKey(base.key());
                                     default -> Opt.<ConstKey>none();
                                 };
@@ -107,7 +110,7 @@ public final class ToolIntroduceInterface implements Tool {
         for (int i = path.size() - 1; i >= 0 && objectBind.optIsNone(); i--) {
             var ancestor = path.get(i);
             if (creationOf(trace, source, ancestor, KEY_OBJECT).optIsSome()) {
-                objectBind = Opt.some(ancestor.id().value());
+                objectBind = Opt.some(ToolModule.unannotated(ancestor).id().value());
                 break;
             }
             var named = ToolModule.builderName(
@@ -132,9 +135,10 @@ public final class ToolIntroduceInterface implements Tool {
         };
         var container = ToolModule.containerOf(roots, objectPath);
         if (container.optIsNone()) return Result.err("the object declaration is not a statement");
-        var siblings = container.optUnwrap().expr().optIsNone()
+        var objectParent = ToolModule.pathParent(objectPath);
+        var siblings = objectParent.optIsNone()
                 ? roots
-                : switch (objectPath.get(objectPath.size() - 2).variant()) {
+                : switch (objectParent.optUnwrap().variant()) {
                     case SourceExpr.Seq variant -> variant.exprs();
                     default -> throw new IllegalStateException("containerOf yielded a non-sequence");
                 };
@@ -142,21 +146,23 @@ public final class ToolIntroduceInterface implements Tool {
         var builder = GenSourceObjectBuilder.dynamicType().identity();
         for (int i = container.optUnwrap().index() + 1; i < siblings.size(); i++) {
             var statement = siblings.get(i);
-            switch (statement.variant()) {
+            switch (ToolModule.unannotated(statement).variant()) {
                 case SourceExpr.Call implCall -> {
-                    switch (implCall.func().variant()) {
+                    switch (ToolModule.unannotated(implCall.func()).variant()) {
                         case SourceExpr.Field implField -> {
                             if (!ToolModule.literalKey(implField.key())
                                     .equals(Opt.some(new ConstKey.Str(ToolExtractFunction.KEY_IMPL)))) continue;
-                            switch (implField.base().variant()) {
+                            switch (ToolModule.unannotated(implField.base()).variant()) {
                                 case SourceExpr.Call funcCall -> {
                                     var methodName = ToolModule.literalKey(funcCall.arg());
-                                    var isFunc = switch (funcCall.func().variant()) {
+                                    var isFunc = switch (ToolModule.unannotated(funcCall.func())
+                                            .variant()) {
                                         case SourceExpr.Field funcField ->
                                             ToolModule.literalKey(funcField.key())
                                                             .equals(Opt.some(
                                                                     new ConstKey.Str(ToolExtractFunction.KEY_FUNC)))
-                                                    && switch (funcField.base().variant()) {
+                                                    && switch (ToolModule.unannotated(funcField.base())
+                                                            .variant()) {
                                                         case SourceExpr.ScopeUse base ->
                                                             ToolModule.literalKey(base.key())
                                                                     .equals(Opt.some(objectName));
@@ -166,7 +172,11 @@ public final class ToolIntroduceInterface implements Tool {
                                     };
                                     if (!isFunc || methodName.optIsNone()) continue;
                                     var identity = ToolModule.fieldUseIdentity(
-                                            trace, source, funcCall.func().id().value());
+                                            trace,
+                                            source,
+                                            ToolModule.unannotated(funcCall.func())
+                                                    .id()
+                                                    .value());
                                     if (identity.optIsNone()
                                             || !ToolTarget.sameDefinition(identity.optUnwrap(), builder)) continue;
                                     methods.add(new Method(methodName.optUnwrap(), implCall.arg(), statement));

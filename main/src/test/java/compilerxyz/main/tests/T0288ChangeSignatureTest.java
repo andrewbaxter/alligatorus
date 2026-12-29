@@ -67,13 +67,24 @@ public final class T0288ChangeSignatureTest {
 
     @Test
     public void test00000RenameReorderAddAcrossModules(@TempDir Path tmp) throws IOException {
+        renameReorderAddAcrossModules(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001RenameReorderAddAcrossModulesAnnotated(@TempDir Path tmp) throws IOException {
+        renameReorderAddAcrossModules(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void renameReorderAddAcrossModules(Path tmp, Helpers.ModulePrepare prepare) throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
         var lib = src.resolve("lib.at");
         var main = src.resolve("main.at");
         var fBind = e.let("f", e.defFunc(e.v("d"), "f"));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 lib,
                 TList.of(
                         e.let("d", e.define()),
@@ -88,7 +99,9 @@ public final class T0288ChangeSignatureTest {
                         e.finish(e.v("d")),
                         e.ret(e.fld(e.v("f"), "func"))));
         var callArg = e.rec(e.p("a", e.dstr("x")), e.p("b", e.dstr("y")));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 main,
                 TList.of(e.let("f", e.importLocal("lib", "lib.at")), e.call(e.mb.log(), e.call(e.v("f"), callArg))));
         var cacheDir = tmp.resolve("cache");

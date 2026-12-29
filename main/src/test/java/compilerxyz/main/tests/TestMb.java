@@ -1,5 +1,10 @@
 package compilerxyz.main.tests;
 
+import compilerxyz.main.langhelp.tools.ToolModule;
+import compilerxyz.main.safejson.JsonValue;
+import compilerxyz.main.safejson.JsonValueArray;
+import compilerxyz.main.safejson.JsonValueObject;
+import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.syntax.BinaryOperator;
 import compilerxyz.main.syntax.ExprId;
 import compilerxyz.main.syntax.SourceExpr;
@@ -7,6 +12,7 @@ import compilerxyz.main.syntax.SourceLiteral;
 import compilerxyz.main.syntax.UnaryOperator;
 import compilerxyz.prelude.util.Opt;
 import compilerxyz.prelude.util.TList;
+import compilerxyz.prelude.util.TOrderedMap;
 import java.util.function.Function;
 
 public final class TestMb {
@@ -26,6 +32,26 @@ public final class TestMb {
 
     public SourceExpr bool(boolean v) {
         return new SourceExpr(id(), new SourceExpr.Literal(new SourceLiteral.Bool(v)));
+    }
+
+    public SourceExpr annotationAttached(TList<JsonValue> annotations, SourceExpr child) {
+        return new SourceExpr(id(), new SourceExpr.AnnotationAttached(annotations, child));
+    }
+
+    public SourceExpr annotatedAll(SourceExpr expr) {
+        var inner =
+                ToolModule.rewrite(expr, sub -> sub.id().equals(expr.id()) ? Opt.none() : Opt.some(annotatedAll(sub)));
+        var text = new TOrderedMap<String, JsonValue>();
+        text.put("text", new JsonValueString("about " + expr.id().value()));
+        var paragraph = new TOrderedMap<String, JsonValue>();
+        paragraph.put("paragraph", new JsonValueArray(TList.of(new JsonValueObject(text))));
+        var comment = new TOrderedMap<String, JsonValue>();
+        comment.put("comment", new JsonValueArray(TList.of(new JsonValueObject(paragraph))));
+        return annotationAttached(TList.of(new JsonValueObject(comment)), inner);
+    }
+
+    public SourceExpr annotationStandalone(JsonValue annotation) {
+        return new SourceExpr(id(), new SourceExpr.AnnotationStandalone(annotation));
     }
 
     public SourceExpr as(SourceExpr base, SourceExpr target) {

@@ -58,13 +58,24 @@ public final class T0289InterfaceToolsTest {
 
     @Test
     public void test00000IntroduceThenInlineRoundTrip(@TempDir Path tmp) throws IOException {
+        introduceThenInlineRoundTrip(tmp, Helpers.ModulePrepare.PLAIN);
+    }
+
+    @Test
+    public void test00001IntroduceThenInlineRoundTripAnnotated(@TempDir Path tmp) throws IOException {
+        introduceThenInlineRoundTrip(tmp, Helpers.ModulePrepare.ANNOTATED);
+    }
+
+    private static void introduceThenInlineRoundTrip(Path tmp, Helpers.ModulePrepare prepare) throws IOException {
         var e = new TestMbShorthand();
         var src = tmp.resolve("src");
         Files.createDirectories(src);
         var lib = src.resolve("lib.at");
         var main = src.resolve("main.at");
         var holder = e.let("holder", e.defObject(e.v("d"), "holder"));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 lib,
                 TList.of(
                         e.let("d", e.define()),
@@ -80,7 +91,9 @@ public final class T0289InterfaceToolsTest {
                                 e.stage(e.call(e.lower(e.fld(e.v("holder"), "new")), e.v("arg")))),
                         e.finish(e.v("d")),
                         e.ret(e.fld(e.v("mk"), "func"))));
-        Helpers.writeModule(
+        Helpers.writeModulePrepared(
+                prepare,
+                e.mb,
                 main,
                 TList.of(
                         e.let("make", e.importLocal("lib", "lib.at")),
