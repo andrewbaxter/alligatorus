@@ -267,7 +267,7 @@ public final class T0270UnusedValueBindingTest {
                         mb.bind("x", mb.str("v")),
                         mb.bind("_", mb.lower(mb.seqOf(mb.scopeUse("x")))),
                         mb.call(mb.log(), mb.str("after"))),
-                "No bound value with id");
+                "No bound value named");
     }
 
     @Test
@@ -293,7 +293,7 @@ public final class T0270UnusedValueBindingTest {
                         mb.bind("y", mb.scopeUse("nope")),
                         mb.call(mb.log(), mb.scopeUse("y"))),
                 mb.call(mb.log(), mb.str("after"))));
-        assertIterableEquals(TList.of("No bound value with id [Str[value=nope]]", "loud dropped"), errors);
+        assertIterableEquals(TList.of("No bound value named \"nope\"", "loud dropped"), errors);
     }
 
     @Test

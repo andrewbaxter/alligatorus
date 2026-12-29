@@ -4,6 +4,7 @@ import com.google.gson.stream.JsonWriter;
 import compilerxyz.main.artifact.Artifact;
 import compilerxyz.main.artifact.ArtifactJson;
 import compilerxyz.main.eval.QExprId;
+import compilerxyz.main.eval.SourceId;
 import compilerxyz.main.eval.builtin.App;
 import compilerxyz.main.eval.builtin.Dir;
 import compilerxyz.main.langhelp.cache.CacheReal;
@@ -13,15 +14,23 @@ import compilerxyz.main.langhelp.serve.ServeCompiler;
 import compilerxyz.main.langhelp.serve.ServeExport;
 import compilerxyz.main.langhelp.serve.ServeProtocol;
 import compilerxyz.main.langhelp.serve.ServeWatcher;
+import compilerxyz.main.langhelp.tools.Tool;
+import compilerxyz.main.langhelp.tools.ToolApply;
+import compilerxyz.main.langhelp.tools.ToolArgs;
+import compilerxyz.main.langhelp.tools.ToolModule;
+import compilerxyz.main.langhelp.tools.ToolResult;
+import compilerxyz.main.langhelp.tools.Tools;
 import compilerxyz.main.safejson.Json;
 import compilerxyz.main.safejson.JsonValue;
 import compilerxyz.main.safejson.JsonValueArray;
 import compilerxyz.main.safejson.JsonValueBoolean;
 import compilerxyz.main.safejson.JsonValueNull;
 import compilerxyz.main.safejson.JsonValueNumber;
+import compilerxyz.main.safejson.JsonValueNumberInt;
 import compilerxyz.main.safejson.JsonValueObject;
 import compilerxyz.main.safejson.JsonValueString;
 import compilerxyz.main.safejson.JsonValues;
+import compilerxyz.main.syntax.SourceExpr;
 import compilerxyz.main.syntax.SourceSpecAbsolute;
 import compilerxyz.prelude.util.IList;
 import compilerxyz.prelude.util.IOrderedMap;
@@ -67,12 +76,17 @@ public final class Main {
                                    [--member <fingerprint>=<role>=<name>]... [--force]]
                    alligatorus meta-read <partition> <dir>
                    alligatorus [--import-credentials <file.json>] serve
+                   alligatorus [--import-credentials <file.json>] tool <root.at> <name> <args-json>
 
             --universe <name> records the roots the run compiles as the newest generation of the universe <name>.
             clean reports, for the modules under <dir>..., the let bindings no evaluation of the universe reads
             (and whose type has no drop), the let bindings no evaluation reaches, and the modules no root of the
             universe reaches (exit 1 when it reports anything); then it deletes the cached compiles and fetched
             sources that no universe's newest generation and no running process uses.
+
+            tool compiles <root.at>, runs the language server tool <name> with <args-json> (the server's tool
+            arguments; source defaults to <root.at>, import_state to the module's one compiled import state), applies
+            its edits to the module files, and prints {report, edited}.
 
             --import-credentials names a JSON object {scope: "local" | [paths...], values: {name: string...}};
             local modules inside the scope read the values as the record returned by import_credentials ().""";
@@ -460,7 +474,8 @@ public final class Main {
                                             switch (compiled) {
                                                 case Result.Err<Compile.CompileResult, TList<MainError>> result ->
                                                     Opt.some("the build failed:\n"
-                                                            + String.join("\n", mainErrorLines(result.error())));
+                                                            + String.join(
+                                                                    "\n", mainErrorLines(compiler, result.error())));
                                                 case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
                                                     if (suiteMode.files().size() == 0
                                                             && suiteMode.log().optIsNone()
@@ -557,7 +572,8 @@ public final class Main {
                                             switch (compiled) {
                                                 case Result.Err<Compile.CompileResult, TList<MainError>> result ->
                                                     Opt.some("the build failed:\n"
-                                                            + String.join("\n", mainErrorLines(result.error())));
+                                                            + String.join(
+                                                                    "\n", mainErrorLines(compiler, result.error())));
                                                 case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
                                                     if (result.value()
                                                             .artifact()
@@ -798,10 +814,11 @@ public final class Main {
                             }
                             case Result.Err<Opt<Artifact>, TList<MainError>> result -> {
                                 w.name("errors").beginArray();
+                                var roots = new TMap<SourceId, Result<TList<SourceExpr>, String>>();
                                 for (var e : result.error()) {
                                     w.beginObject();
                                     if (e.loc().optIsSome())
-                                        writeLoc(w, compiler, e.loc().optUnwrap());
+                                        writeLoc(w, compiler, roots, e.loc().optUnwrap());
                                     w.name("messages").beginArray();
                                     for (var m : e.messages()) w.value(m);
                                     w.endArray();
@@ -821,10 +838,122 @@ public final class Main {
                     case Result.Err<Opt<Artifact>, TList<MainError>> result -> System.exit(1);
                 }
             }
-            case "run" -> {
-                Result<App, TList<MainError>> app;
+            case "tool" -> {
+                if (rest.length != 2) {
+                    System.err.println(USAGE);
+                    System.exit(2);
+                    return;
+                }
+                Opt<Tool> toolOpt = Opt.none();
+                for (var candidate : Tools.ALL) {
+                    if (candidate.toolName().equals(rest[0])) toolOpt = Opt.some(candidate);
+                }
+                if (toolOpt.optIsNone()) {
+                    System.err.println("tool: no tool named " + rest[0]);
+                    System.exit(1);
+                    return;
+                }
+                JsonValueObject given;
+                try {
+                    switch (JsonValues.parse(rest[1])) {
+                        case JsonValueObject json -> given = json;
+                        case JsonValueArray json -> throw new IOException("the arguments are not a JSON object");
+                        case JsonValueString json -> throw new IOException("the arguments are not a JSON object");
+                        case JsonValueNumber json -> throw new IOException("the arguments are not a JSON object");
+                        case JsonValueBoolean json -> throw new IOException("the arguments are not a JSON object");
+                        case JsonValueNull json -> throw new IOException("the arguments are not a JSON object");
+                    }
+                } catch (IOException e) {
+                    System.err.println("tool: " + e.getMessage());
+                    System.exit(1);
+                    return;
+                }
+                var status = 0;
                 try (var compiler = ClusterCli.cliRootCompiler(cluster, importCredentials)) {
-                    app = switch (compiler.rootCompilerCompile(path)) {
+                    switch (compiler.rootCompilerCompile(path)) {
+                        case Result.Err<Compile.CompileResult, TList<MainError>> result -> {
+                            for (var line : mainErrorLines(compiler, result.error())) System.err.println(line);
+                            status = 1;
+                        }
+                        case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
+                            var cache = compiler.rootCompilerView();
+                            var entries = new TOrderedMap<String, JsonValue>();
+                            for (var key : given.keys())
+                                entries.put(key, given.get(key).optUnwrap());
+                            if (!entries.containsKey("source")) {
+                                var local = new TOrderedMap<String, JsonValue>();
+                                local.put("path", new JsonValueString(path));
+                                var source = new TOrderedMap<String, JsonValue>();
+                                source.put("local", new JsonValueObject(local));
+                                entries.put("source", new JsonValueObject(source));
+                            }
+                            var resolved = Result.<JsonValueObject, String>ok(new JsonValueObject(entries));
+                            if (!entries.containsKey("import_state")) {
+                                switch (ToolArgs.location(cache, withImportState(entries, 0))) {
+                                    case Result.Err<ToolArgs.Location, String> location ->
+                                        resolved = Result.err(location.error());
+                                    case Result.Ok<ToolArgs.Location, String> location -> {
+                                        var units = cache.cacheViewUnitsOf(
+                                                location.value().unit().source());
+                                        if (units.size() == 1) {
+                                            resolved = Result.ok(withImportState(
+                                                    entries,
+                                                    units.get(0).compileConfig().value()));
+                                        } else {
+                                            var configs = new TList<String>();
+                                            for (var unit : units) {
+                                                configs.add(Long.toString(
+                                                        unit.compileConfig().value()));
+                                            }
+                                            resolved = Result.err("the module is compiled under " + units.size()
+                                                    + " import states [" + String.join(", ", configs) + "]");
+                                        }
+                                    }
+                                }
+                            }
+                            switch (resolved) {
+                                case Result.Err<JsonValueObject, String> toolArgs -> {
+                                    System.err.println("tool: " + toolArgs.error());
+                                    status = 1;
+                                }
+                                case Result.Ok<JsonValueObject, String> toolArgs -> {
+                                    switch (toolOpt.optUnwrap().toolRun(cache, toolArgs.value())) {
+                                        case Result.Err<ToolResult, String> run -> {
+                                            System.err.println("tool: " + run.error());
+                                            status = 1;
+                                        }
+                                        case Result.Ok<ToolResult, String> run -> {
+                                            switch (ToolApply.apply(run.value().edits())) {
+                                                case Result.Err<TList<String>, String> applied -> {
+                                                    System.err.println("tool: " + applied.error());
+                                                    status = 1;
+                                                }
+                                                case Result.Ok<TList<String>, String> applied -> {
+                                                    var edited = new TList<JsonValue>();
+                                                    for (var file : applied.value()) {
+                                                        edited.add(new JsonValueString(file));
+                                                    }
+                                                    var out = new TOrderedMap<String, JsonValue>();
+                                                    out.put(
+                                                            "report",
+                                                            run.value().report());
+                                                    out.put("edited", new JsonValueArray(edited));
+                                                    System.out.println(JsonValues.serialize(new JsonValueObject(out)));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                System.exit(status);
+            }
+            case "run" -> {
+                Result<App, TList<String>> app;
+                try (var compiler = ClusterCli.cliRootCompiler(cluster, importCredentials)) {
+                    Result<App, TList<MainError>> built = switch (compiler.rootCompilerCompile(path)) {
                         case Result.Err<Compile.CompileResult, TList<MainError>> result -> Result.err(result.error());
                         case Result.Ok<Compile.CompileResult, TList<MainError>> result -> {
                             if (result.value().artifact().optIsNone()) {
@@ -838,11 +967,16 @@ public final class Main {
                             };
                         }
                     };
+                    app = switch (built) {
+                        case Result.Ok<App, TList<MainError>> result -> Result.ok(result.value());
+                        case Result.Err<App, TList<MainError>> result ->
+                            Result.err(mainErrorLines(compiler, result.error()));
+                    };
                 }
                 switch (app) {
-                    case Result.Ok<App, TList<MainError>> result -> System.exit(runApp(result.value(), rest));
-                    case Result.Err<App, TList<MainError>> result -> {
-                        for (var line : mainErrorLines(result.error())) System.err.println(line);
+                    case Result.Ok<App, TList<String>> result -> System.exit(runApp(result.value(), rest));
+                    case Result.Err<App, TList<String>> result -> {
+                        for (var line : result.error()) System.err.println(line);
                         System.exit(1);
                     }
                 }
@@ -854,24 +988,44 @@ public final class Main {
         }
     }
 
-    private static void writeLoc(JsonWriter w, RootCompiler compiler, QExprId loc) throws IOException {
+    private static void writeLoc(
+            JsonWriter w, RootCompiler compiler, TMap<SourceId, Result<TList<SourceExpr>, String>> roots, QExprId loc)
+            throws IOException {
         var spec = compiler.rootCompilerSourceName(loc.source());
         if (spec.optIsNone()) throw new IllegalStateException("error names an unknown source id: " + loc.source());
-        w.name("source")
-                .value(
-                        switch (spec.optUnwrap()) {
-                            case SourceSpecAbsolute.Local sourceSpecAbsolute -> sourceSpecAbsolute.path();
-                            case SourceSpecAbsolute.Remote sourceSpecAbsolute ->
-                                sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
-                            case SourceSpecAbsolute.Virtual sourceSpecAbsolute ->
-                                sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
-                        });
-        if (loc.expr().optIsSome()) w.name("expr").value(loc.expr().optUnwrap());
+        w.name("source").value(sourceName(spec.optUnwrap()));
+        if (loc.expr().optIsSome()) {
+            var id = loc.expr().optUnwrap();
+            w.name("expr").value(id);
+            switch (roots.computeIfAbsentT(
+                    loc.source(), source -> ToolModule.roots(compiler.rootCompilerView(), spec.optUnwrap()))) {
+                case Result.Err<TList<SourceExpr>, String> result ->
+                    w.name("context_error").value(result.error());
+                case Result.Ok<TList<SourceExpr>, String> result -> {
+                    switch (ToolModule.context(result.value(), id)) {
+                        case Result.Err<TList<String>, String> context ->
+                            w.name("context_error").value(context.error());
+                        case Result.Ok<TList<String>, String> context -> {
+                            w.name("context").beginArray();
+                            for (var line : context.value()) w.value(line);
+                            w.endArray();
+                        }
+                    }
+                }
+            }
+        }
         if (loc.site().optIsSome()) {
             w.name("site").beginObject();
-            writeLoc(w, compiler, loc.site().optUnwrap());
+            writeLoc(w, compiler, roots, loc.site().optUnwrap());
             w.endObject();
         }
+    }
+
+    private static JsonValueObject withImportState(TOrderedMap<String, JsonValue> entries, long importState) {
+        var out = new TOrderedMap<String, JsonValue>();
+        out.putAll(entries);
+        out.put("import_state", new JsonValueNumberInt(importState));
+        return new JsonValueObject(out);
     }
 
     private static <T> Result<T, TList<MainError>> mainError(String message) {
@@ -892,14 +1046,54 @@ public final class Main {
         }
     }
 
-    static TList<String> mainErrorLines(TList<MainError> errors) {
+    static TList<String> mainErrorLines(RootCompiler compiler, TList<MainError> errors) {
+        var roots = new TMap<SourceId, Result<TList<SourceExpr>, String>>();
         var out = new TList<String>();
         for (var e : errors) {
             for (var m : e.messages()) {
-                out.add(e.loc().optIsSome() ? "error at " + e.loc().optUnwrap() + ": " + m : "error: " + m);
+                if (e.loc().optIsNone()) {
+                    out.add("error: " + m);
+                    continue;
+                }
+                var at = new TList<String>();
+                Opt<QExprId> loc = e.loc();
+                while (loc.optIsSome()) {
+                    var here = loc.optUnwrap();
+                    var spec = compiler.rootCompilerSourceName(here.source());
+                    if (spec.optIsNone())
+                        throw new IllegalStateException("error names an unknown source id: " + here.source());
+                    var text = sourceName(spec.optUnwrap());
+                    if (here.expr().optIsSome()) {
+                        var id = here.expr().optUnwrap();
+                        text += "#" + id + " ["
+                                + switch (roots.computeIfAbsentT(
+                                        here.source(),
+                                        source -> ToolModule.roots(compiler.rootCompilerView(), spec.optUnwrap()))) {
+                                    case Result.Err<TList<SourceExpr>, String> result -> result.error();
+                                    case Result.Ok<TList<SourceExpr>, String> result ->
+                                        switch (ToolModule.context(result.value(), id)) {
+                                            case Result.Err<TList<String>, String> context -> context.error();
+                                            case Result.Ok<TList<String>, String> context ->
+                                                String.join(" > ", context.value());
+                                        };
+                                }
+                                + "]";
+                    }
+                    at.add(text);
+                    loc = here.site();
+                }
+                out.add("error at " + String.join(" via ", at) + ": " + m);
             }
         }
         return out;
+    }
+
+    private static String sourceName(SourceSpecAbsolute spec) {
+        return switch (spec) {
+            case SourceSpecAbsolute.Local sourceSpecAbsolute -> sourceSpecAbsolute.path();
+            case SourceSpecAbsolute.Remote sourceSpecAbsolute -> sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
+            case SourceSpecAbsolute.Virtual sourceSpecAbsolute -> sourceSpecAbsolute.sourceSpecAbsoluteSpecKey();
+        };
     }
 
     static List<String> appInstall(App app, Path exe) throws IOException {

@@ -151,6 +151,10 @@ public final class TargetDynamic implements Target {
             return EResult.ok(new CodeValue(Code.target(CodeDynamic.MEMBER, b.code()), EvalOutcome.NO_VALUE));
         }
         var type = argument.optUnwrap();
+        if (GenAspectDynamic.getMaybe(xx, TypeForms.registerForm(xx, type)).optIsNone()) {
+            return EResult.err(
+                    loc, "a value of type " + type.typeDesc() + " reaches runtime code here and has no runtime form");
+        }
         var param = new JavaBytecodeReg(JvmSort.descriptor(xx, type));
         b.land(dest, param);
         return EResult.ok(DynUtil.regToValue(xx, b.code(), param, type));

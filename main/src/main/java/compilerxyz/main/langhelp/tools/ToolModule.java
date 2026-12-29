@@ -53,6 +53,76 @@ public final class ToolModule {
         };
     }
 
+    public static Result<TList<String>, String> context(TList<SourceExpr> roots, long id) {
+        var path = pathTo(roots, id);
+        if (path.isEmpty()) return Result.err("the module has no expression with id " + id);
+        var lines = new TList<String>();
+        for (int level = 0; level < path.size(); level++) {
+            var expr = path.get(level);
+            var next = level + 1 < path.size() ? Opt.some(path.get(level + 1)) : Opt.<SourceExpr>none();
+            var line = "#" + expr.id().value() + " "
+                    + switch (expr.variant()) {
+                        case SourceExpr.As variant -> "as";
+                        case SourceExpr.Bind variant ->
+                            "bind"
+                                    + literalKey(variant.name())
+                                            .optMap(k -> " " + k.constKeyToCanonical())
+                                            .optUnwrapOr("");
+                        case SourceExpr.Call variant -> "call";
+                        case SourceExpr.Field variant ->
+                            "field"
+                                    + literalKey(variant.key())
+                                            .optMap(k -> " " + k.constKeyToCanonical())
+                                            .optUnwrapOr("");
+                        case SourceExpr.Foreach variant -> "foreach";
+                        case SourceExpr.Graft variant -> "graft";
+                        case SourceExpr.If variant -> "if";
+                        case SourceExpr.Import variant -> "import";
+                        case SourceExpr.ImportOverride variant -> "import_override";
+                        case SourceExpr.RegisterMetadataSupplementer variant -> "register_metadata_supplementer";
+                        case SourceExpr.Labeled variant -> "labeled " + variant.label();
+                        case SourceExpr.Loop variant -> "loop";
+                        case SourceExpr.Literal variant ->
+                            "literal "
+                                    + literalKey(expr)
+                                            .optMap(ConstKey::constKeyToCanonical)
+                                            .optUnwrapOr("");
+                        case SourceExpr.Lower variant -> "lower";
+                        case SourceExpr.Match variant -> "match";
+                        case SourceExpr.OperatorBinary variant -> "operator_binary";
+                        case SourceExpr.OperatorUnary variant -> "operator_unary";
+                        case SourceExpr.Pipe variant -> "pipe";
+                        case SourceExpr.Record variant ->
+                            "record"
+                                    + next.optMap(child -> {
+                                                for (var entry : variant.entries()) {
+                                                    if (entry.value().id().value()
+                                                            == child.id().value()) {
+                                                        return literalKey(entry.key())
+                                                                .optMap(k -> " " + k.constKeyToCanonical())
+                                                                .optUnwrapOr("");
+                                                    }
+                                                }
+                                                return "";
+                                            })
+                                            .optUnwrapOr("");
+                        case SourceExpr.Return variant -> "return";
+                        case SourceExpr.ScopeUse variant ->
+                            "scope_use"
+                                    + literalKey(variant.key())
+                                            .optMap(k -> " " + k.constKeyToCanonical())
+                                            .optUnwrapOr("");
+                        case SourceExpr.Seq variant -> "seq";
+                        case SourceExpr.Set variant -> "set";
+                        case SourceExpr.Stage variant -> "stage";
+                        case SourceExpr.Try variant -> "try";
+                        case SourceExpr.Tuple variant -> "tuple";
+                    };
+            lines.add(line);
+        }
+        return Result.ok(lines);
+    }
+
     public static TList<SourceExpr> pathTo(TList<SourceExpr> roots, long id) {
         var path = new TList<SourceExpr>();
         for (var root : roots) {
