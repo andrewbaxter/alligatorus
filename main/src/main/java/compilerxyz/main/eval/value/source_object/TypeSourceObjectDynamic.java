@@ -113,7 +113,7 @@ public final class TypeSourceObjectDynamic implements Aspect, Type {
             var interfaces = new TList<Unique>(interfaceImpls.size());
             for (var impl : interfaceImpls) interfaces.add(impl.interface_.identity);
             metadata = Opt.some(TypeMetadata.shared(
-                    new TypeMetadata.Content.TypeObject(typeDesc(), new TList<>(), methodFields, interfaces)));
+                    new TypeMetadata.Content.TypeObject(typeDesc(), name, new TList<>(), methodFields, interfaces)));
         }
         return metadata.optUnwrap();
     }

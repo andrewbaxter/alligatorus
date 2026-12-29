@@ -210,4 +210,63 @@ public final class T0222ServeExportTest {
             }
         }
     }
+
+    @Test
+    public void test00200UnionStep(@TempDir Path tmp) throws IOException {
+        var e = new TestMbShorthand();
+        var main = tmp.resolve("main.at");
+        T0047FileTest.writeModule(
+                main,
+                TList.of(
+                        e.let(
+                                "lib",
+                                e.lower(e.seq(
+                                        e.let("d", e.define()),
+                                        e.let("u", e.call(e.fld(e.v("d"), "union"), e.mb.tupleOf())),
+                                        e.let(
+                                                "new_a",
+                                                e.call(
+                                                        e.fld(e.v("u"), "variant"),
+                                                        e.rec(
+                                                                e.p("tag", e.s("a")),
+                                                                e.p("type_ref", e.rec(e.p("x", e.mb.typesString())))))),
+                                        e.let(
+                                                "new_b",
+                                                e.call(
+                                                        e.fld(e.v("u"), "variant"),
+                                                        e.rec(
+                                                                e.p("tag", e.s("b")),
+                                                                e.p("type_ref", e.mb.typesString())))),
+                                        e.finish(e.v("d")),
+                                        e.ret(e.rec(
+                                                e.p("type", e.fld(e.v("u"), "type")),
+                                                e.p("a", e.v("new_a")),
+                                                e.p("b", e.v("new_b"))))))),
+                        e.ret(e.rec(e.p(
+                                "items",
+                                e.listNew(
+                                        e.fld(e.v("lib"), "type"),
+                                        e.call(e.fld(e.v("lib"), "a"), e.rec(e.p("x", e.s("hi")))),
+                                        e.call(e.fld(e.v("lib"), "b"), e.s("yo"))))))));
+        try (var cache = new CacheReal(tmp.resolve("cache"))) {
+            var res = Helpers.compile(Helpers.newGxReal(cache), new SourceSpecAbsolute.Local(main.toString()));
+            Compile.CompileResult out = switch (res) {
+                case Result.Ok<Compile.CompileResult, TList<ExprErr>> result -> result.value();
+                case Result.Err<Compile.CompileResult, TList<ExprErr>> result ->
+                    throw new AssertionError("compile failed: " + result.error());
+            };
+            assertTrue(out.artifact().optIsSome(), "root module exported nothing");
+            Artifact artifact = out.artifact().optUnwrap();
+            assertEquals(List.of("a"), listOf(view(cache), artifact, TList.of("items", "0")));
+            assertEquals(List.of("x"), listOf(view(cache), artifact, TList.of("items", "0", "a")));
+            assertEquals("hi", textOf(view(cache), artifact, TList.of("items", "0", "a", "x")));
+            assertEquals(List.of("b"), listOf(view(cache), artifact, TList.of("items", "1")));
+            assertEquals("yo", textOf(view(cache), artifact, TList.of("items", "1", "b")));
+            switch (ServeExport.exportRead(view(cache), artifact, TList.of("items", "1", "a"))) {
+                case Result.Ok<byte[], String> result -> throw new AssertionError("read the inactive variant");
+                case Result.Err<byte[], String> result ->
+                    assertEquals("the union at /items/1 is variant b, not a", result.error());
+            }
+        }
+    }
 }

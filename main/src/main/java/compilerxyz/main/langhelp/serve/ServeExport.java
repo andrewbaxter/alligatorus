@@ -18,15 +18,19 @@ import compilerxyz.main.eval.value.object.ArtifactValueObjectConst;
 import compilerxyz.main.eval.value.option.ArtifactOptionValue;
 import compilerxyz.main.eval.value.record.ArtifactRecordType;
 import compilerxyz.main.eval.value.source_object.ArtifactDataDefSetObject;
+import compilerxyz.main.eval.value.source_union.ArtifactDataSourceUnion;
+import compilerxyz.main.eval.value.source_union.ArtifactSourceUnionValue;
 import compilerxyz.main.eval.value.value_source_object.ValueSourceObjectConst.ArtifactValueSourceObject;
 import compilerxyz.main.gen.codec.ArtifactAppCodec;
 import compilerxyz.main.gen.codec.ArtifactArrayValueCodec;
 import compilerxyz.main.gen.codec.ArtifactCompositeDataCodec;
 import compilerxyz.main.gen.codec.ArtifactDataDefSetObjectCodec;
+import compilerxyz.main.gen.codec.ArtifactDataSourceUnionCodec;
 import compilerxyz.main.gen.codec.ArtifactDirCodec;
 import compilerxyz.main.gen.codec.ArtifactDirHtmlCodec;
 import compilerxyz.main.gen.codec.ArtifactOptionValueCodec;
 import compilerxyz.main.gen.codec.ArtifactRecordTypeCodec;
+import compilerxyz.main.gen.codec.ArtifactSourceUnionValueCodec;
 import compilerxyz.main.gen.codec.ArtifactValueObjectConstCodec;
 import compilerxyz.main.gen.codec.ValueSourceObjectConstArtifactValueSourceObjectCodec;
 import compilerxyz.main.langhelp.ArtifactResolve;
@@ -171,6 +175,31 @@ public final class ServeExport {
         };
     }
 
+    private static Result<String, String> unionTag(Artifacts artifacts, ArtifactSourceUnionValue value) {
+        Resolved union;
+        switch (resolve(artifacts, value.union())) {
+            case Result.Ok<Resolved, String> result -> union = result.value();
+            case Result.Err<Resolved, String> result -> {
+                return Result.err(result.error());
+            }
+        }
+        if (!union.exporter().equals(ExporterRoot.SOURCE_UNION_DYNAMIC.exporterRootTag())) {
+            return Result.err("the union value's type is " + union.exporter() + ", not a source union");
+        }
+        return switch (decode(
+                "union",
+                () -> ArtifactDataSourceUnionCodec.fromValue(union.body().data()))) {
+            case Result.Ok<ArtifactDataSourceUnion, String> result -> {
+                var variants = result.value().variants();
+                if (value.variantIndex() >= variants.size()) {
+                    yield Result.err("the union value's variant " + value.variantIndex() + " isn't in its type");
+                }
+                yield Result.ok(keyText(variants.get(value.variantIndex()).tag()));
+            }
+            case Result.Err<ArtifactDataSourceUnion, String> result -> Result.err(result.error());
+        };
+    }
+
     private sealed interface Walked {
         record Value(Resolved resolved, String at) implements Walked {}
 
@@ -276,6 +305,31 @@ public final class ServeExport {
                         };
                 };
                 current = new Artifact.Inline(new ArtifactBody(list.datas().get((int) index - ri), exporter));
+                continue;
+            }
+            if (tag.equals(ExporterRoot.SOURCE_UNION_VALUE.exporterRootTag())) {
+                ArtifactSourceUnionValue union;
+                switch (decode(
+                        "union value",
+                        () -> ArtifactSourceUnionValueCodec.fromValue(
+                                resolved.body().data()))) {
+                    case Result.Ok<ArtifactSourceUnionValue, String> result -> union = result.value();
+                    case Result.Err<ArtifactSourceUnionValue, String> result -> {
+                        return Result.err(result.error());
+                    }
+                }
+                switch (unionTag(artifacts, union)) {
+                    case Result.Ok<String, String> result -> {
+                        if (!segment.equals(result.value())) {
+                            return Result.err(
+                                    "the union at " + at + " is variant " + result.value() + ", not " + segment);
+                        }
+                    }
+                    case Result.Err<String, String> result -> {
+                        return Result.err(result.error());
+                    }
+                }
+                current = union.payload();
                 continue;
             }
             if (tag.equals(ExporterRoot.OPTION_CONST.exporterRootTag())) {
@@ -389,6 +443,22 @@ public final class ServeExport {
                     yield Result.ok(out);
                 }
                 case Result.Err<ArtifactListValue, String> result -> Result.err(result.error());
+            };
+        }
+        if (tag.equals(ExporterRoot.SOURCE_UNION_VALUE.exporterRootTag())) {
+            return switch (decode(
+                    "union value",
+                    () -> ArtifactSourceUnionValueCodec.fromValue(
+                            resolved.body().data()))) {
+                case Result.Ok<ArtifactSourceUnionValue, String> result ->
+                    switch (unionTag(cache, result.value())) {
+                        case Result.Ok<String, String> tagResult -> {
+                            out.add(tagResult.value());
+                            yield Result.ok(out);
+                        }
+                        case Result.Err<String, String> tagResult -> Result.err(tagResult.error());
+                    };
+                case Result.Err<ArtifactSourceUnionValue, String> result -> Result.err(result.error());
             };
         }
         if (tag.equals(ExporterRoot.OPTION_CONST.exporterRootTag())) {

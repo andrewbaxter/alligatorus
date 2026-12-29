@@ -24,6 +24,8 @@ import compilerxyz.main.langserver.Project;
 import compilerxyz.main.langserver.Request;
 import compilerxyz.main.langserver.RequestArtifactRead;
 import compilerxyz.main.langserver.RequestArtifactReadData;
+import compilerxyz.main.langserver.RequestCalls;
+import compilerxyz.main.langserver.RequestCallsData;
 import compilerxyz.main.langserver.RequestFileState;
 import compilerxyz.main.langserver.RequestFileStateData;
 import compilerxyz.main.langserver.RequestFlush;
@@ -38,6 +40,7 @@ import compilerxyz.main.langserver.RequestTrace;
 import compilerxyz.main.langserver.RequestTraceData;
 import compilerxyz.main.langserver.Response;
 import compilerxyz.main.langserver.ResponseArtifactRead;
+import compilerxyz.main.langserver.ResponseCalls;
 import compilerxyz.main.langserver.ResponseFailed;
 import compilerxyz.main.langserver.ResponseFailedData;
 import compilerxyz.main.langserver.ResponseFileState;
@@ -461,6 +464,49 @@ public final class T0221ServeTest {
             var again = traceOf(h.request(new RequestTrace(
                     new RequestTraceData(bind.id().value(), 0, new SourceLocal(new SourceLocalData(a))))));
             assertTrue(!again.stale());
+        }
+    }
+
+    @Test
+    public void test00155CallsDescribeResultTypes(@TempDir Path tmp) throws Exception {
+        var e = new TestMbShorthand();
+        var src = tmp.resolve("src");
+        Files.createDirectories(src);
+        var a = src.resolve("root.at").toString();
+        var b = src.resolve("color.at").toString();
+        writeModule(
+                Path.of(b),
+                TList.of(e.ret(e.lower(e.seq(
+                        e.let("d", e.define()),
+                        e.let("color_o", e.defObject(e.v("d"), "color")),
+                        e.objectImpl(e.v("color_o"), e.rec(e.p("name", e.mb.typesString()))),
+                        e.let("named_b", e.defFunc(e.v("d"), "named")),
+                        e.funcImpl(
+                                e.v("named_b"),
+                                e.mb.typesString(),
+                                e.retSome(e.fld(e.v("color_o"), "type")),
+                                e.mb.optNoneType(),
+                                e.stage(e.call(e.lower(e.fld(e.v("color_o"), "new")), e.rec(e.p("name", e.v("arg")))))),
+                        e.finish(e.v("d")),
+                        e.ret(e.rec(e.p("named", e.fld(e.v("named_b"), "func")))))))));
+        var call = e.call(e.fld(e.v("color"), "named"), e.s("red"));
+        writeModule(Path.of(a), TList.of(e.let("color", e.importLocal("color", "color.at")), e.let("red", call)));
+        try (var h = new Harness(src, tmp.resolve("cache"))) {
+            h.started();
+            var reply = h.request(new RequestCalls(new RequestCallsData(0, new SourceLocal(new SourceLocalData(a)))));
+            var calls = switch (reply) {
+                case ResponseCalls response -> response.value();
+                default -> throw new AssertionError("expected a calls reply, got " + reply);
+            };
+            assertTrue(!calls.stale());
+            var found = calls.calls().stream()
+                    .filter(c -> c.expr() == call.id().value())
+                    .toList();
+            assertEquals(1, found.size(), calls.toString());
+            assertEquals(Optional.of("color"), found.get(0).typeName());
+            assertEquals(
+                    Optional.of(new SourceLocal(new SourceLocalData(b))),
+                    found.get(0).typeSource());
         }
     }
 
